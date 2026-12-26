@@ -1,0 +1,8 @@
+{
+  "name": "MeGUI Showcase",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": { "MeGUI": { "$path": "src" }, "MeGUITests": { "$path": "tests/ui.luau" } },
+    "StarterPlayer": { "StarterPlayerScripts": { "Showcase": { "$path": "examples/showcase.client.luau" } } }
+  }
+}

@@ -1,0 +1,20 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Luau
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo luau-lang/luau --pattern luau-ubuntu.zip
+          unzip -q luau-ubuntu.zip -d luau-bin
+          chmod +x luau-bin/*
+      - name: Compile everything
+        run: for f in src/*.luau examples/*.luau tests/*.luau; do ./luau-bin/luau-compile --null "$f"; done
+      - name: Test the parts that need no engine
+        run: ./luau-bin/luau tests/pure.luau
