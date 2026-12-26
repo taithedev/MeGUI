@@ -146,6 +146,12 @@ public static unsafe partial class Native
     public static partial int mg_embed_init_d3d11(nint device, nint context);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_embed_init_d3d12(nint device, nint queue);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_d3d12_target(nint list, nint resource, int format);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_embed_shutdown();
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]

@@ -103,9 +103,11 @@ struct Renderer {
     unsigned (*wrap)(void* native);
     bool (*effect)(int index, const char* code, std::string& err); // compile a custom shader effect
 };
-// Both set g->rd when they succeed.
+// They set g->rd when they succeed.
 bool gl_init(mg_gl_loader loader, std::string& err);
 bool d3d11_init(void* device, void* context, std::string& err);
+bool d3d12_init(void* device, void* queue, std::string& err);
+void d3d12_target(void* list, void* resource, int format);
 void gl_clear(float r, float g, float b, float a);
 bool save_shot();
 bool save_png(const char* path, const std::vector<u8>& rgba, int w, int h, int channels);
