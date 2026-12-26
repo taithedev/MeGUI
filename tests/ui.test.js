@@ -86,6 +86,13 @@ test("docking, long lists and motion", () => {
   assert.equal(ui.keyframes([[0, 1], [1, 3]], 0.5, "linear"), 2);
 });
 
+test("a separate window falls back to the app without a desktop", () => {
+  let shown = false;
+  draw(() => ui.dock("d", 200, () => { ui.dockPanel("Side", "", { side: "outside" }, () => { shown = true; }); }), 5);
+  assert.ok(shown);
+  assert.equal(ui.native.mg_outside_count(), 0);
+});
+
 test("state comes back", () => {
   const file = join(tmpdir(), `megui-\u00fc-${process.pid}.state`);
   let on = true, name = "line \u{1f642}";

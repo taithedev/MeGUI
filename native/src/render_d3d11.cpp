@@ -36,7 +36,10 @@ ID3D11DepthStencilState* depth = nullptr;
 ID3D11Texture2D* atlas = nullptr;
 ID3D11ShaderResourceView* atlasView = nullptr;
 std::vector<ID3D11ShaderResourceView*> textures; // texture ids are positions in here, plus one
-Target blur[3], bloom[BLOOM];
+// Every size on screen keeps its own set, because separate windows would otherwise resize one set all the time.
+struct Chain { Target blur[3], bloom[BLOOM]; int w = 0, h = 0, used = 0; };
+std::vector<Chain> chains;
+Target *blur = nullptr, *bloom = nullptr;
 
 ID3DBlob* build(const std::string& src, const char* entry, const char* target, std::string& err) {
     ID3DBlob *out = nullptr, *log = nullptr;
@@ -48,6 +51,16 @@ ID3DBlob* build(const std::string& src, const char* entry, const char* target, s
 std::string main_source(const char* effect) { return std::string(MG_HLSL_PRELUDE MG_SHADER_HELPERS) + effect + MG_SHADER_EFFECTS + MG_SHADER_SHADE MG_HLSL_MAIN; }
 
 void free_target(Target& t) { drop(t.srv); drop(t.rtv); drop(t.tex); t = Target(); }
+void free_chain(Chain& c) { for (auto& t : c.blur) free_target(t); for (auto& t : c.bloom) free_target(t); }
+void use_chain(int w, int h) {
+    int frame = g->frame;
+    for (size_t i = chains.size(); i-- > 0;) if (chains[i].used < frame - 120 || (chains[i].used < frame - 1 && (chains[i].w != w || chains[i].h != h))) { free_chain(chains[i]); chains.erase(chains.begin() + (long)i); }
+    Chain* c = nullptr;
+    for (auto& q : chains) if (q.w == w && q.h == h) c = &q;
+    if (!c) { chains.emplace_back(); c = &chains.back(); c->w = w; c->h = h; }
+    c->used = frame;
+    blur = c->blur; bloom = c->bloom;
+}
 bool ensure(Target& t, int w, int h, DXGI_FORMAT f) {
     if (t.tex && t.w == w && t.h == h && t.f == f) return true;
     free_target(t);
@@ -189,6 +202,7 @@ struct Saved {
 
 void dx_render(const DrawList& dl, int w, int h, float time) {
     if (w <= 0 || h <= 0 || dl.v.empty()) return;
+    use_chain(w, h);
     Saved saved;
     ID3D11RenderTargetView* target = saved.rt[0];
     if (!target) return;
@@ -217,12 +231,13 @@ void dx_render(const DrawList& dl, int w, int h, float time) {
     ctx->OMSetRenderTargets(1, &target, nullptr);
     viewport(w, h);
     draw_all(dl, target, w, h, time, 0);
-    if (g->bloom > 0 && g->emitted) do_bloom(dl, target, w, h, time, g->bloom, lerpf(.35f, 1.1f, g->bloomRadius));
+    if (g->bloom > 0 && glows(dl)) do_bloom(dl, target, w, h, time, g->bloom, lerpf(.35f, 1.1f, g->bloomRadius));
 }
 
 void dx_shutdown() {
-    for (auto& t : blur) free_target(t);
-    for (auto& t : bloom) free_target(t);
+    for (auto& c : chains) free_chain(c);
+    chains.clear();
+    blur = bloom = nullptr;
     for (auto& t : textures) drop(t);
     for (auto& p : custom) drop(p);
     textures.clear(); custom.clear();

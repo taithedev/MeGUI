@@ -49,12 +49,16 @@ static void remove_tab(Dock& d, const std::string& t) {
     prune(d.root);
     for (size_t i = d.floats.size(); i-- > 0;) if (d.floats[i]->node->tabs.empty()) d.floats.erase(d.floats.begin() + (long)i);
 }
-static void add_float(Dock& d, const std::string& t, Rect r) {
+static void add_float(Dock& d, const std::string& t, Rect r, bool outside) {
     auto f = std::make_unique<DockFloat>();
     f->node = new_leaf(t);
-    r.w = clampf(r.w, 200, std::max(200.f, g->w)); r.h = clampf(r.h, 120, std::max(120.f, g->h));
+    f->outside = outside;
+    r.w = clampf(r.w, 200, outside ? 8000.f : std::max(200.f, g->w)); r.h = clampf(r.h, 120, outside ? 8000.f : std::max(120.f, g->h));
     f->r = r;
     f->id = hash(hash(d.id, "float"), t.c_str());
+    // The group this tab was dragged out of may still have the id.
+    auto taken = [&] { for (auto& q : d.floats) if (q->id == f->id) return true; return false; };
+    while (taken()) f->id = hash(f->id, "+");
     d.floats.push_back(std::move(f));
 }
 
@@ -81,7 +85,7 @@ static std::string write_dock(const Dock& d) {
     write_node(o, *d.root);
     for (auto& f : d.floats) {
         char b[96];
-        snprintf(b, sizeof b, "{%.1f,%.1f,%.1f,%.1f,", (double)f->r.x, (double)f->r.y, (double)f->r.w, (double)f->r.h);
+        snprintf(b, sizeof b, "{%s%.1f,%.1f,%.1f,%.1f,", f->outside ? "!" : "", (double)f->r.x, (double)f->r.y, (double)f->r.w, (double)f->r.h);
         o += b; write_node(o, *f->node); o += '}';
     }
     return o;
@@ -135,6 +139,8 @@ static bool read_dock(Dock& d, const std::string& s) {
     std::vector<std::unique_ptr<DockFloat>> floats;
     while (r.ok && *r.p == '{') {
         r.p++;
+        bool outside = *r.p == '!';
+        if (outside) r.p++;
         Rect q{r.num(), r.num(), r.num(), r.num()};
         NodeP n = r.node(38);
         if (!r.ok || *r.p++ != '}' || n->a) { r.ok = false; break; }
@@ -142,7 +148,8 @@ static bool read_dock(Dock& d, const std::string& s) {
         auto f = std::make_unique<DockFloat>();
         f->id = hash(hash(d.id, "float"), n->tabs[0].c_str());
         f->node = std::move(n);
-        f->r = {q.x, q.y, clampf(q.w, 200, 8000), clampf(q.h, 120, 8000)};
+        f->r = {clampf(q.x, -FAR_AWAY, FAR_AWAY), clampf(q.y, -FAR_AWAY, FAR_AWAY), clampf(q.w, 200, 8000), clampf(q.h, 120, 8000)};
+        f->outside = outside;
         floats.push_back(std::move(f));
     }
     if (!r.ok || *r.p) return false;
@@ -183,11 +190,11 @@ static void layout(Dock& d, Node& n, const Rect& r, u64 id) {
 }
 
 // Background and tab strip of one group.
-static void draw_group(Dock& d, Node& n, bool floating) {
+static void draw_group(Dock& d, Node& n, bool floating, bool outside = false) {
     Rect r = n.r;
     float rd = M(MG_METRIC_CARD_RADIUS), fs = M(MG_METRIC_FONT_SIZE);
     if (floating) {
-        shadow(r, rd, 26, T(MG_COL_SHADOW));
+        if (!outside) shadow(r, rd, 26, T(MG_COL_SHADOW));
         Col bg = T(MG_COL_WINDOW); bg.a = 1;
         rect(r, rd, bg);
     }
@@ -303,9 +310,12 @@ static void drop(Dock& d, const Drop& o) {
     if (!from) return;
     if (!o.at) { // not on a target: becomes, or moves as, a floating panel
         Rect r = from->r;
-        r.w = clampf(r.w, 240, 460); r.h = clampf(r.h, 180, 380);
+        bool alone = false;
+        for (auto& f : d.floats) alone = alone || (f->node.get() == from && from->tabs.size() == 1);
+        if (!alone) { r.w = clampf(r.w, 240, 460); r.h = clampf(r.h, 180, 380); }
         remove_tab(d, t);
-        add_float(d, t, {g->mx - 60, g->my - 16, r.w, r.h});
+        r.x = floorf(g->mx - 60); r.y = floorf(g->my - 16);
+        add_float(d, t, r, g->outOn && (d.outside || leaves_app(r)));
         return;
     }
     if (o.at == from && from->tabs.size() == 1) return;
@@ -327,7 +337,13 @@ static void drop(Dock& d, const Drop& o) {
 
 static void place_new(Dock& d, const std::string& t, int side, float size) {
     size = size > 0 && size < 1 ? size : side == MG_DOCK_BELOW ? .5f : .25f;
-    if (side == MG_DOCK_FLOAT) { float k = 30.f * d.floats.size(); add_float(d, t, {d.r.cx() - 160 + k, d.r.cy() - 120 + k, 320, 240}); return; }
+    if (side == MG_DOCK_FLOAT || side == MG_DOCK_OUTSIDE) {
+        float k = 30.f * d.floats.size();
+        bool out = g->outOn && (side == MG_DOCK_OUTSIDE || d.outside);
+        // Next to the app. If there is no room, keep_reachable moves it onto the monitor.
+        add_float(d, t, out ? Rect{g->w + 16 + k, 40 + k, 340, 380} : Rect{d.r.cx() - 160 + k, d.r.cy() - 120 + k, 320, 240}, out);
+        return;
+    }
     Node* at = nullptr;
     if (side == MG_DOCK_BELOW) {
         at = d.previous.empty() ? nullptr : find_leaf(d, d.previous);
@@ -354,7 +370,7 @@ static void float_end() {
     Layer l = run.saved;
     g->clips.resize(l.clips);
     g->lay.resize(l.layouts);
-    g->layer = l.layer; g->dl = l.dl; g->alpha = l.alpha;
+    g->layer = l.layer; g->dl = l.dl; g->alpha = l.alpha; g->outside = l.outside;
     run.floating = false;
 }
 void dock_recover() {
@@ -379,6 +395,7 @@ void mg_dock_begin(const char* label, float height) {
     d.frame = g->frame;
     d.previous.clear();
     d.owner = g->layer;
+    d.outside = g->outside;
     g->docks.push_back({&d, false, false, {}});
     id_push(label);
     shown(d, *d.root);
@@ -410,26 +427,40 @@ int mg_dock_panel_begin(const char* title, const char* ic, int* open, int side, 
         if (!w) { g->windows.push_back(std::make_unique<Window>()); w = g->windows.back().get(); w->id = f->id; }
         w->owner = d.owner;
         run.floating = true;
-        run.saved = {g->layer, g->dl, g->popLevel, g->alpha, false, g->clips.size(), g->lay.size(), g->ids.size()};
+        run.saved = {g->layer, g->dl, g->popLevel, g->alpha, false, g->clips.size(), g->lay.size(), g->ids.size(), g->outside};
         g->layer = f->id;
         g->dl = &w->dl;
         w->dl.clear();
         w->frame = g->frame;
         w->flags = 0;
-        g->clips.push_back({0, 0, g->w, g->h});
+        w->title = t.substr(0, (size_t)(label_end(t.c_str()) - t.c_str()));
+        // Moved over the edge it leaves the app, and dropped completely inside it comes back.
+        bool was_out = f->outside;
+        if (!g->outOn) { if (was_out) bring_inside(f->r); f->outside = false; }
+        else if (d.outside) f->outside = true;
+        else if (f->outside && !g->down[0] && inside_app(f->r)) f->outside = false;
+        if (was_out != f->outside) d.dirty = true;
+        g->clips.push_back(f->outside ? everywhere() : app_rect());
         Rect grip{f->r.r() - 16, f->r.b() - 16, 16, 16};
         Hit hs = d.drag.empty() ? hit(hash(f->id, "size"), grip, false) : Hit();
         if (hs.hover || hs.held) g->cursor = 5;
         if (hs.held && g->pressed[0]) { d.grabX = f->r.r() - g->mx; d.grabY = f->r.b() - g->my; }
         else if (hs.held) { f->r.w = std::max(200.f, g->mx + d.grabX - f->r.x); f->r.h = std::max(120.f, g->my + d.grabY - f->r.y); d.dirty = true; }
-        f->r.w = std::min(f->r.w, std::max(200.f, g->w)); f->r.h = std::min(f->r.h, std::max(120.f, g->h));
-        f->r.x = clampf(f->r.x, 60 - f->r.w, std::max(0.f, g->w - 60));
-        f->r.y = clampf(f->r.y, 0, std::max(0.f, g->h - 40));
+        if (hs.held && !f->outside && leaves_app(f->r)) f->outside = true;
+        if (f->outside) {
+            f->r.w = std::min(f->r.w, 8000.f); f->r.h = std::min(f->r.h, 8000.f);
+            if (!g->down[0]) keep_reachable(f->r);
+        } else {
+            f->r.w = std::min(f->r.w, std::max(200.f, g->w)); f->r.h = std::min(f->r.h, std::max(120.f, g->h));
+            f->r.x = clampf(f->r.x, 60 - f->r.w, std::max(0.f, g->w - 60));
+            f->r.y = clampf(f->r.y, 0, std::max(0.f, g->h - 40));
+        }
+        g->outside = w->outside = f->outside;
         w->r = n->r = f->r;
-        draw_group(d, *n, true);
+        draw_group(d, *n, true, f->outside);
         Hit hm = d.drag.empty() ? hit(hash(f->id, "move"), {f->r.x, f->r.y, f->r.w, STRIP}, false) : Hit(); // tabs were asked first
         if (hm.held && g->pressed[0]) { d.grabX = g->mx - f->r.x; d.grabY = g->my - f->r.y; }
-        else if (hm.held) { f->r.x = g->mx - d.grabX; f->r.y = g->my - d.grabY; d.dirty = true; }
+        else if (hm.held) { f->r.x = g->mx - d.grabX; f->r.y = g->my - d.grabY; d.dirty = true; if (leaves_app(f->r)) f->outside = true; }
         for (int i = 0; i < 2; i++) line(f->r.r() - 6 - i * 4.f, f->r.b() - 4, f->r.r() - 4, f->r.b() - 6 - i * 4.f, 1.2f, T(MG_COL_TEXT_FAINT));
         n = f->node.get();
     }
@@ -458,8 +489,8 @@ void mg_dock_end(void) {
         DrawList* dl = g->dl;
         float al = g->alpha;
         size_t clips = g->clips.size();
-        g->dl = &g->over; g->alpha = 1;
-        g->clips.push_back({0, 0, g->w, g->h});
+        g->dl = &g->every; g->alpha = 1; // the targets can be in any window
+        g->clips.push_back(everywhere());
         // The preview glides from place to place, one frame behind so it stays under the buttons.
         u64 pid = hash(d.id, "preview");
         const float want[4] = {d.show.x, d.show.y, d.show.w, d.show.h};
@@ -469,13 +500,7 @@ void mg_dock_end(void) {
         if (on > 0) panel({at[0], at[1], at[2], at[3]}, M(MG_METRIC_CARD_RADIUS), fade(T(MG_COL_ACCENT), (at[2] < 8 ? .9f : .2f) * on), fade(T(MG_COL_ACCENT2), .8f * on));
         Drop o = drop_targets(d);
         d.show = o.at ? o.show : Rect();
-        const char *s = d.drag.c_str(), *e = label_end(s);
-        float fs = M(MG_METRIC_FONT_SIZE), w = text_w(s, e, fs, 0) + 24;
-        Rect tag{g->mx + 12, g->my + 10, w, 28};
-        Col bg = T(MG_COL_WINDOW); bg.a = .97f;
-        shadow(tag, 8, 14, T(MG_COL_SHADOW));
-        panel(tag, 8, bg, T(MG_COL_ACCENT));
-        text(tag.x + 12, tag.cy(), fs, 0, T(MG_COL_TEXT), s, e);
+        drag_tag(d.drag.c_str(), label_end(d.drag.c_str()));
         g->clips.resize(clips); g->dl = dl; g->alpha = al;
         bool cancel = take_key(256);
         if (cancel) g->active = 0;

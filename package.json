@@ -1,6 +1,6 @@
 {
   "name": "megui",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A modern immediate-mode GUI that looks finished by default",
   "license": "MIT",
   "author": "taithedev",

@@ -13,7 +13,7 @@ export const version = native.mg_version();
 const LEVELS = { info: 0, success: 1, warning: 2, error: 3 };
 const STYLES = { default: 0, accent: 1, ghost: 2, danger: 3 };
 const SIDEBARS = { full: 0, stacked: 1, icons: 2 };
-const SIDES = { center: 0, left: 1, right: 2, top: 3, bottom: 4, below: 5, float: 6 };
+const SIDES = { center: 0, left: 1, right: 2, top: 3, bottom: 4, below: 5, float: 6, outside: 7 };
 const EASES = { linear: 0, in: 1, out: 2, inOut: 3, back: 4, elastic: 5, bounce: 6 };
 const MOTIONS = { fade: 0, up: 1, down: 2, left: 3, right: 4, zoom: 5, pop: 6 };
 const pick = (options, name) => {
@@ -74,10 +74,10 @@ function claim() {
 /** Opens a window and calls the function for every frame. The promise ends when the window closes. Timers, fetch and other events keep working. */
 export async function open(title, width, height, options, frame) {
   [options, frame] = late([options, frame]);
-  const { systemFrame = false, fixedSize = false, vsync = true, hidden = false, powerSave = false } = options ?? {};
+  const { systemFrame = false, fixedSize = false, vsync = true, hidden = false, powerSave = false, singleWindow = false } = options ?? {};
   body(frame, "open");
   claim();
-  start(native.mg_app_open(title, width, height, (systemFrame ? 0 : 3) | (fixedSize ? 4 : 0) | (vsync ? 0 : 8) | (hidden ? 16 : 0) | (powerSave ? 32 : 0)));
+  start(native.mg_app_open(title, width, height, (systemFrame ? 0 : 3) | (fixedSize ? 4 : 0) | (vsync ? 0 : 8) | (hidden ? 16 : 0) | (powerSave ? 32 : 0) | (singleWindow ? 64 : 0)));
   try {
     while (native.mg_app_begin()) {
       frame();

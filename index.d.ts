@@ -1,7 +1,7 @@
 /** Colors are 0xRRGGBBAA. Icons are names, listed by `icons()`. */
 export type Level = "info" | "success" | "warning" | "error";
 export type ButtonStyle = "default" | "accent" | "ghost" | "danger";
-export type Side = "center" | "left" | "right" | "top" | "bottom" | "below" | "float";
+export type Side = "center" | "left" | "right" | "top" | "bottom" | "below" | "float" | "outside";
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "elastic" | "bounce";
 export type Motion = "fade" | "up" | "down" | "left" | "right" | "zoom" | "pop";
 export type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
@@ -16,6 +16,8 @@ export interface AppOptions {
   hidden?: boolean;
   /** Sleeps while nothing on screen changes. */
   powerSave?: boolean;
+  /** Panels and floating windows cannot leave the app window. */
+  singleWindow?: boolean;
 }
 export interface Item { x: number; y: number; width: number; height: number; hovered: boolean; held: boolean; clicked: boolean; rightClicked: boolean }
 export interface Screen {
