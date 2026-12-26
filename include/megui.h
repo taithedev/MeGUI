@@ -191,7 +191,7 @@ MG_API void mg_dock_begin(const char* id, float height); /* height 0 = fill */
 MG_API int  mg_dock_panel_begin(const char* title, const char* icon, int* open, int side, float size);
 MG_API void mg_dock_panel_end(void);
 MG_API void mg_dock_end(void);
-MG_API void mg_dock_show(const char* id, const char* title); /* bring a panel's tab to the front */
+MG_API void mg_dock_show(const char* id, const char* title); /* bring a panel's tab to the front. Works from anywhere, by the dock's id */
 MG_API void mg_dock_reset(const char* id); /* back to the starting layout */
 
 /* ---- controls ------------------------------------------------------------ */
@@ -344,7 +344,7 @@ MG_API const char* mg_icon_name(int index);
 MG_API unsigned mg_texture_create(const unsigned char* rgba, int width, int height);
 MG_API void mg_texture_destroy(unsigned texture);
 MG_API unsigned mg_texture_wrap(void* native); /* your own GL texture name, or ID3D11ShaderResourceView* */
-MG_API void mg_image(unsigned texture, float width, float height); /* width 0 = fill; */
+MG_API void mg_image(unsigned texture, float width, float height); /* width 0 = fill */
 
 /* ---- custom widgets ------------------------------------------------------------------ */
 
