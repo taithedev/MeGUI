@@ -1,0 +1,916 @@
+from __future__ import annotations
+
+import builtins
+import os
+from ctypes import byref, c_char_p, c_float, c_int, c_uint, create_string_buffer
+from typing import Any, Callable, Iterable, Iterator, Literal, NamedTuple, Optional, Sequence, TypeVar, Union
+
+from . import _library
+from . import _native as n
+
+_lib = n.load(_library.find())
+T = TypeVar("T")
+Path = Union[str, "os.PathLike[str]"]
+Level = Literal["info", "success", "warning", "error"]
+Style = Literal["default", "accent", "ghost", "danger"]
+Side = Literal["center", "left", "right", "top", "bottom", "below", "float"]
+Ease = Literal["linear", "in", "out", "in_out", "back", "elastic", "bounce"]
+Motion = Literal["fade", "up", "down", "left", "right", "zoom", "pop"]
+
+_LEVELS = {"info": 0, "success": 1, "warning": 2, "error": 3}
+_STYLES = {"default": 0, "accent": 1, "ghost": 2, "danger": 3}
+_SIDEBARS = {"full": 0, "stacked": 1, "icons": 2}
+_SIDES = {"center": 0, "left": 1, "right": 2, "top": 3, "bottom": 4, "below": 5, "float": 6}
+_EASES = {"linear": 0, "in": 1, "out": 2, "in_out": 3, "back": 4, "elastic": 5, "bounce": 6}
+_MOTIONS = {"fade": 0, "up": 1, "down": 2, "left": 3, "right": 4, "zoom": 5, "pop": 6}
+
+_running = False
+_changed = False
+
+
+def _pick(options: dict[str, int], name: str) -> int:
+    try:
+        return options[name]
+    except KeyError:
+        raise ValueError(f"{name!r} is not one of {', '.join(options)}") from None
+
+
+def _c(text: Any) -> bytes:
+    return str(text).encode("utf-8", "replace")
+
+
+def _s(value: Optional[bytes]) -> str:
+    return (value or b"").decode("utf-8", "replace")
+
+
+def _strings(items: Sequence[Any]):
+    return (c_char_p * max(1, len(items)))(*[_c(i) for i in items])
+
+
+def _floats(values: Iterable[float]):
+    values = tuple(values)
+    return (c_float * max(1, len(values)))(*values), len(values)
+
+
+def _did(result: int) -> bool:
+    global _changed
+    _changed = result != 0
+    return _changed
+
+
+class _Part:
+    """A part of the page, for ``with``. It closes that part at the end of the block."""
+
+    __slots__ = ("_end", "_value")
+
+    def __init__(self, end: Optional[Callable[[], None]], value: Any = None):
+        self._end, self._value = end, value
+
+    def __enter__(self) -> Any:
+        return self._value
+
+    def __exit__(self, *_: Any) -> None:
+        if self._end:
+            self._end()
+
+
+def _maybe(is_open: int, end: Callable[[], None]) -> _Part:
+    return _Part(end if is_open else None, is_open != 0)
+
+
+# ---- app ------------------------------------------------------------------------
+
+
+def run(title: str, width: int, height: int, *, system_frame: bool = False, fixed_size: bool = False, vsync: bool = True, hidden: bool = False, power_save: bool = False) -> Iterator[int]:
+    """Opens a window. Loop over it and draw one frame each time: ``for frame in ui.run("App", 800, 600):``
+
+    ``system_frame`` uses the title bar of the system. ``hidden`` renders off-screen.
+    ``power_save`` sleeps while nothing on screen changes.
+    """
+    flags = 0 if system_frame else n.MG_APP_BORDERLESS | n.MG_APP_TRANSPARENT
+    flags |= (n.MG_APP_FIXED_SIZE if fixed_size else 0) | (0 if vsync else n.MG_APP_NO_VSYNC) | (n.MG_APP_HIDDEN if hidden else 0) | (n.MG_APP_POWER_SAVE if power_save else 0)
+    _start(lambda: _lib.mg_app_open(_c(title), width, height, flags))
+    try:
+        frame = 0
+        while _lib.mg_app_begin():
+            yield frame
+            _lib.mg_app_end()
+            frame += 1
+    finally:
+        _stop(_lib.mg_app_close)
+
+
+def _start(opener: Callable[[], int]) -> None:
+    global _running
+    if _running:
+        raise RuntimeError("MeGUI is already running")
+    if not opener():
+        raise RuntimeError("MeGUI: " + _s(_lib.mg_error()))
+    _running = True
+
+
+def _stop(closer: Callable[[], None]) -> None:
+    global _running
+    if _running:
+        _running = False
+        closer()
+
+
+class headless:
+    """Runs the UI without a window, for tests: ``with ui.headless() as screen, screen.frame(): ...``"""
+
+    def __init__(self, width: float = 800, height: float = 600):
+        self.width, self.height = width, height
+        _start(lambda: _lib.mg_embed_init(None))
+
+    def __enter__(self) -> headless:
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.close()
+
+    def close(self) -> None:
+        _stop(_lib.mg_embed_shutdown)
+
+    def frame(self, seconds: float = 1 / 60) -> _Part:
+        _lib.mg_frame_begin(self.width, self.height, 1, seconds)
+        return _Part(_lib.mg_frame_end)
+
+    def mouse(self, x: float, y: float) -> None:
+        _lib.mg_input_mouse(x, y)
+
+    def mouse_button(self, button: int, down: bool) -> None:
+        """0 is left, 1 is right, 2 is middle."""
+        _lib.mg_input_button(button, down)
+
+    def scroll(self, x: float, y: float) -> None:
+        _lib.mg_input_scroll(x, y)
+
+    def key(self, key: int, down: bool, mods: int = 0) -> None:
+        """GLFW key codes. ``mods``: 1 Shift, 2 Ctrl, 4 Alt, 8 Super."""
+        _lib.mg_input_key(key, down, mods)
+
+    def type(self, text: str) -> None:
+        for ch in text:
+            _lib.mg_input_char(ord(ch))
+
+
+def quit() -> None:
+    """Closes the app after this frame."""
+    _lib.mg_app_quit()
+
+
+def version() -> str:
+    return _s(_lib.mg_version())
+
+
+def changed() -> bool:
+    """Whether the last control was changed or clicked."""
+    return _changed
+
+
+# ---- structure --------------------------------------------------------------------
+
+
+def window(title: str, width: float = 0, height: float = 0, *, move: bool = True, resize: bool = True, shadow: bool = True) -> _Part:
+    """Fills the app, or floats inside it when you give a size."""
+    flags = (0 if width > 0 else n.MG_WINDOW_FILL) | (0 if move else n.MG_WINDOW_NO_MOVE) | (0 if resize else n.MG_WINDOW_NO_RESIZE) | (0 if shadow else n.MG_WINDOW_NO_SHADOW)
+    return _Part(_lib.mg_window_end, _lib.mg_window_begin(_c(title), width, height, flags) != 0)
+
+
+def window_position(x: float, y: float) -> None:
+    """Where the next floating window first appears."""
+    _lib.mg_window_position(x, y)
+
+
+def window_controls() -> bool:
+    """Minimize and close buttons. True when close was clicked."""
+    return _did(_lib.mg_window_controls())
+
+
+def sidebar(style: Literal["full", "stacked", "icons"] = "full", width: float = 0) -> _Part:
+    _lib.mg_sidebar_begin(_pick(_SIDEBARS, style), width)
+    return _Part(_lib.mg_sidebar_end)
+
+
+def sidebar_bottom() -> None:
+    """Pins what follows to the bottom of the sidebar."""
+    _lib.mg_sidebar_bottom()
+
+
+def brand(title: str, subtitle: str = "", icon: str = "") -> None:
+    _lib.mg_brand(_c(title), _c(subtitle), _c(icon))
+
+
+def nav_group(label: str) -> None:
+    _lib.mg_nav_group(_c(label))
+
+
+def _choose(current: T, value: T, call: Callable[[Any], int]) -> T:
+    v = c_int(current == value)
+    before = v.value
+    _did(call(byref(v)))
+    return value if v.value and not before else current
+
+
+def nav(label: str, icon: str, current: T, value: T) -> T:
+    """A navigation entry: ``page = ui.nav("Home", "home", page, "home")``. Values can be anything you can compare."""
+    return _choose(current, value, lambda p: _lib.mg_nav_item(_c(label), _c(icon), p, 1))
+
+
+def profile(name: str, detail: str = "") -> bool:
+    return _did(_lib.mg_profile(_c(name), _c(detail)))
+
+
+def header() -> _Part:
+    _lib.mg_header_begin()
+    return _Part(_lib.mg_header_end)
+
+
+def header_right() -> None:
+    """Aligns what follows in the header to the right."""
+    _lib.mg_header_right()
+
+
+def title(title: str, subtitle: str = "") -> None:
+    _lib.mg_title(_c(title), _c(subtitle))
+
+
+def tabs(id: str, current: int, items: Sequence[str]) -> int:
+    v = c_int(current)
+    _did(_lib.mg_tabs(_c(id), _strings(items), len(items), byref(v)))
+    return v.value
+
+
+def icon_button(id: str, icon: str, tooltip: str = "") -> bool:
+    return _did(_lib.mg_icon_button(_c(id), _c(icon), _c(tooltip)))
+
+
+def footer(left: str, right: str = "") -> None:
+    _lib.mg_footer(_c(left), _c(right))
+
+
+def content() -> _Part:
+    """The scrolling page area."""
+    _lib.mg_content_begin()
+    return _Part(_lib.mg_content_end)
+
+
+def columns(count: int) -> _Part:
+    """Call ``next_column`` between columns."""
+    _lib.mg_columns_begin(count)
+    return _Part(_lib.mg_columns_end)
+
+
+def next_column() -> None:
+    _lib.mg_column_next()
+
+
+def row(count: int) -> _Part:
+    """The next items share one line equally."""
+    _lib.mg_row_begin(count)
+    return _Part(_lib.mg_row_end)
+
+
+def card(title: str, icon: str = "") -> _Part:
+    _lib.mg_card_begin(_c(title), _c(icon))
+    return _Part(_lib.mg_card_end)
+
+
+def card_toggle(title: str, icon: str, enabled: bool) -> _Part:
+    """A card with a switch in its header: ``with ui.card_toggle("Sound", "volume", on) as on:``"""
+    v = c_int(bool(enabled))
+    _lib.mg_card_toggle_begin(_c(title), _c(icon), byref(v))
+    return _Part(_lib.mg_card_end, v.value != 0)
+
+
+def panel(title: str, icon: str = "", height: float = 0) -> _Part:
+    """A card with a fixed height that scrolls. Height 0 fills the space left."""
+    _lib.mg_panel_begin(_c(title), _c(icon), height)
+    return _Part(_lib.mg_panel_end)
+
+
+def scroll(id: str, height: float = 0) -> _Part:
+    _lib.mg_scroll_begin(_c(id), height)
+    return _Part(_lib.mg_scroll_end)
+
+
+def split(id: str, ratio: float, *, stacked: bool = False, height: float = 0) -> _Part:
+    """Two panes with a divider: ``with ui.split("s", ratio) as ratio:``. Call ``next_pane`` between them."""
+    v = c_float(ratio)
+    _lib.mg_split_begin(_c(id), stacked, byref(v), height)
+    return _Part(_lib.mg_split_end, v.value if v.value != c_float(ratio).value else ratio)
+
+
+def next_pane() -> None:
+    _lib.mg_split_next()
+
+
+# ---- docking, menus, drag and drop, long lists ---------------------------------------
+
+
+def dock(id: str, height: float = 0) -> _Part:
+    """An area with panels that people drag to rearrange. Height 0 fills the space left."""
+    _lib.mg_dock_begin(_c(id), height)
+    return _Part(_lib.mg_dock_end)
+
+
+def dock_panel(title: str, icon: str = "", side: Side = "center", size: float = 0) -> _Part:
+    """``with ui.dock_panel("Scene") as visible:``. Side and size only matter the first time."""
+    return _maybe(_lib.mg_dock_panel_begin(_c(title), _c(icon), None, _pick(_SIDES, side), size), _lib.mg_dock_panel_end)
+
+
+def dock_panel_closable(title: str, icon: str, open: bool, side: Side = "center", size: float = 0) -> _Part:
+    """A panel with a close button: ``with ui.dock_panel_closable("Log", "", log) as (visible, log):``"""
+    v = c_int(bool(open))
+    visible = _lib.mg_dock_panel_begin(_c(title), _c(icon), byref(v), _pick(_SIDES, side), size)
+    return _Part(_lib.mg_dock_panel_end if visible else None, (visible != 0, v.value != 0))
+
+
+def dock_show(dock: str, panel: str) -> None:
+    """Brings a panel's tab to the front."""
+    _lib.mg_dock_show(_c(dock), _c(panel))
+
+
+def dock_reset(dock: str) -> None:
+    """Goes back to the starting layout."""
+    _lib.mg_dock_reset(_c(dock))
+
+
+def menu(label: str) -> _Part:
+    """A button that opens a menu: ``with ui.menu("File") as is_open:``"""
+    return _maybe(_lib.mg_menu_begin(_c(label)), _lib.mg_menu_end)
+
+
+def menu_item(label: str, icon: str = "", shortcut: str = "") -> bool:
+    """``shortcut`` is only shown. Use the ``shortcut`` function to react to it."""
+    return _did(_lib.mg_menu_item(_c(label), _c(icon), _c(shortcut)))
+
+
+def drag_source(type: str, payload: int, label: str = "") -> bool:
+    """Lets people drag the previous item. True while they do."""
+    return _lib.mg_drag_source(_c(type), payload, _c(label)) != 0
+
+
+def drop_target(type: str) -> Optional[int]:
+    """Lets the previous item accept a drag of this type. Returns the payload when something was dropped."""
+    v = c_int()
+    return v.value if _lib.mg_drop_target(_c(type), byref(v)) else None
+
+
+def rows(id: str, height: float, count: int, row_height: float) -> Iterator[int]:
+    """Only the rows on screen, so a million cost the same as twenty: ``for i in ui.rows("log", 300, len(log), 24):``"""
+    first, last = c_int(), c_int()
+    _lib.mg_list_begin(_c(id), height, count, row_height, byref(first), byref(last))
+    try:
+        yield from builtins.range(first.value, last.value)
+    finally:
+        _lib.mg_list_end()
+
+
+# ---- controls ----------------------------------------------------------------------------
+
+
+def button(label: str, style: Style = "default", icon: str = "") -> bool:
+    return _did(_lib.mg_button_ex(_c(label), _c(icon), _pick(_STYLES, style)))
+
+
+def toggle(label: str, value: bool) -> bool:
+    v = c_int(bool(value))
+    _did(_lib.mg_toggle(_c(label), byref(v)))
+    return v.value != 0
+
+
+def checkbox(label: str, value: bool) -> bool:
+    v = c_int(bool(value))
+    _did(_lib.mg_checkbox(_c(label), byref(v)))
+    return v.value != 0
+
+
+def radio(label: str, current: T, value: T) -> T:
+    return _choose(current, value, lambda p: _lib.mg_radio(_c(label), p, 1))
+
+
+def _float(value: float, call: Callable[[Any], int]) -> float:
+    v = c_float(value)
+    before = v.value
+    _did(call(byref(v)))
+    return value if v.value == before else v.value  # keep the exact number
+
+
+def slider(label: str, value: float, min: float, max: float, format: str = "%.2f") -> float:
+    """``format`` is a C format with one number, such as ``"%.0f%%"``."""
+    return _float(value, lambda p: _lib.mg_slider_float(_c(label), p, min, max, _c(format)))
+
+
+def slider_int(label: str, value: int, min: int, max: int, format: str = "%d") -> int:
+    v = c_int(value)
+    _did(_lib.mg_slider_int(_c(label), byref(v), min, max, _c(format)))
+    return v.value
+
+
+def range(label: str, low: float, high: float, min: float, max: float, format: str = "%.0f") -> tuple[float, float]:
+    """``near, far = ui.range("Distance", near, far, 0, 100)``"""
+    a, b = c_float(low), c_float(high)
+    _did(_lib.mg_range(_c(label), byref(a), byref(b), min, max, _c(format)))
+    return a.value, b.value
+
+
+def number(label: str, value: float, step: float = 1, min: float = -1e9, max: float = 1e9, format: str = "%.0f") -> float:
+    return _float(value, lambda p: _lib.mg_number(_c(label), p, step, min, max, _c(format)))
+
+
+def combo(label: str, current: int, items: Sequence[str]) -> int:
+    v = c_int(current)
+    _did(_lib.mg_combo(_c(label), byref(v), _strings(items), len(items)))
+    return v.value
+
+
+def multi_combo(label: str, chosen: Iterable[str], items: Sequence[str]) -> set[str]:
+    """Any of up to 32 items, as a set of their names."""
+    if len(items) > 32:
+        raise ValueError("at most 32 items")
+    chosen = set(chosen)
+    v = c_uint(sum(1 << i for i, item in enumerate(items) if item in chosen))
+    _did(_lib.mg_multi_combo(_c(label), byref(v), _strings(items), len(items)))
+    return {item for i, item in enumerate(items) if v.value >> i & 1}
+
+
+def keybind(label: str, key: int) -> int:
+    """A key code, or -(button + 1) for a mouse button. 0 is none."""
+    v = c_int(key)
+    _did(_lib.mg_keybind(_c(label), byref(v)))
+    return v.value
+
+
+def color(label: str, rgba: Sequence[float]) -> tuple[float, float, float, float]:
+    """Red, green, blue and alpha from 0 to 1."""
+    v = (c_float * 4)(*rgba)
+    before = tuple(v)
+    _did(_lib.mg_color(_c(label), v))
+    return tuple(rgba) if tuple(v) == before else tuple(v)  # type: ignore[return-value]
+
+
+def selectable(label: str, selected: bool, icon: str = "") -> bool:
+    return _did(_lib.mg_selectable(_c(label), _c(icon), bool(selected)))
+
+
+def _edit(text: str, room: int, call: Callable[[Any, int], int]) -> str:
+    data = _c(text).split(b"\0")[0]
+    buffer = create_string_buffer(data, len(data) + room)
+    return _s(buffer.value) if _did(call(buffer, len(buffer))) else text
+
+
+def _flags(password: bool, read_only: bool, line_numbers: bool, code: bool) -> int:
+    return password | read_only << 1 | line_numbers << 2 | code << 3
+
+
+def search(id: str, text: str, hint: str = "Search") -> str:
+    return _edit(text, 512, lambda b, size: _lib.mg_search(_c(id), b, size, _c(hint)))
+
+
+def input(label: str, text: str, hint: str = "", *, password: bool = False, read_only: bool = False) -> str:
+    return _edit(text, 4096, lambda b, size: _lib.mg_input_text(_c(label), b, size, _c(hint), _flags(password, read_only, False, False)))
+
+
+def text_area(id: str, text: str, height: float = 0, *, read_only: bool = False, line_numbers: bool = False, code: bool = False) -> str:
+    """Several lines of text. Height 0 fills the space left."""
+    return _edit(text, 65536, lambda b, size: _lib.mg_text_area(_c(id), b, size, height, _flags(False, read_only, line_numbers, code)))
+
+
+# ---- text and feedback -----------------------------------------------------------------------
+
+
+def text(text: Any, rgba: Optional[int] = None) -> None:
+    if rgba is None:
+        _lib.mg_text(_c(text))
+    else:
+        _lib.mg_text_colored(_c(text), rgba)
+
+
+def muted(text: Any) -> None:
+    _lib.mg_text_muted(_c(text))
+
+
+def heading(text: Any) -> None:
+    _lib.mg_heading(_c(text))
+
+
+def badge(label: str, value: Any, level: Level = "info") -> None:
+    _lib.mg_badge(_c(label), _c(value), _pick(_LEVELS, level))
+
+
+def separator() -> None:
+    _lib.mg_separator()
+
+
+def space(height: float) -> None:
+    _lib.mg_space(height)
+
+
+def describe(text: str) -> None:
+    """Small text under the next toggle, checkbox or slider."""
+    _lib.mg_describe(_c(text))
+
+
+def tooltip(text: str) -> None:
+    """Tooltip for the previous item."""
+    _lib.mg_tooltip(_c(text))
+
+
+def progress(label: str, fraction: float) -> None:
+    _lib.mg_progress(_c(label), fraction)
+
+
+def spinner(size: float = 22) -> None:
+    _lib.mg_spinner(size)
+
+
+def notify(level: Level, title: str, text: str = "", seconds: float = 4) -> None:
+    _lib.mg_notify(_pick(_LEVELS, level), _c(title), _c(text), seconds)
+
+
+def loading(title: str, status: str = "", fraction: Optional[float] = None) -> None:
+    """A loading screen over the whole window. No fraction means the progress is unknown."""
+    _lib.mg_loading(_c(title), _c(status), -1 if fraction is None else fraction)
+
+
+# ---- data ------------------------------------------------------------------------------------------
+
+
+def tree(label: str, icon: str, selected: T, value: T) -> _Part:
+    """A tree branch: ``with ui.tree("World", "globe", selected, "world") as (is_open, selected):``"""
+    is_open = False
+
+    def call(p: Any) -> int:
+        nonlocal is_open
+        is_open = _lib.mg_tree_begin(_c(label), _c(icon), p, 1) != 0
+        return is_open
+
+    selected = _choose(selected, value, call)
+    return _Part(_lib.mg_tree_end if is_open else None, (is_open, selected))
+
+
+def leaf(label: str, icon: str, selected: T, value: T) -> T:
+    return _choose(selected, value, lambda p: _lib.mg_tree_leaf(_c(label), _c(icon), p, 1))
+
+
+class Sort(NamedTuple):
+    column: Optional[int]
+    descending: bool
+
+
+def table(id: str, headers: Sequence[str], height: float = 0) -> _Part:
+    """``with ui.table("t", ["Name", "Size"]) as sort:``. Sort your data by ``sort.column``, then add rows."""
+    _lib.mg_table_begin(_c(id), _strings(headers), len(headers), height)
+    column, descending = c_int(-1), c_int()
+    _lib.mg_table_sort(byref(column), byref(descending))
+    return _Part(_lib.mg_table_end, Sort(column.value if column.value >= 0 else None, descending.value != 0))
+
+
+def table_row(selected: bool = False) -> bool:
+    """Starts a row. True when it was clicked."""
+    return _did(_lib.mg_table_row(bool(selected)))
+
+
+def cell(text: Any, level: Optional[Level] = None) -> None:
+    """With a level it is a badge."""
+    if level is None:
+        _lib.mg_table_cell(_c(text))
+    else:
+        _lib.mg_table_cell_badge(_c(text), _pick(_LEVELS, level))
+
+
+def log(id: str, height: float = 0) -> _Part:
+    """Add lines with ``log_line``."""
+    _lib.mg_log_begin(_c(id), height)
+    return _Part(_lib.mg_log_end)
+
+
+def log_line(level: Level, time: str, text: Any) -> None:
+    _lib.mg_log_line(_pick(_LEVELS, level), _c(time), _c(text))
+
+
+def stat(label: str, value: Any, change: str = "", level: Level = "success", history: Iterable[float] = ()) -> None:
+    data, count = _floats(history)
+    _lib.mg_stat(_c(label), _c(value), _c(change), _pick(_LEVELS, level), data, count)
+
+
+def plot_line(id: str, values: Iterable[float], height: float = 130, min: float = 0, max: float = 0) -> None:
+    """Equal min and max fit the data."""
+    data, count = _floats(values)
+    _lib.mg_plot_line(_c(id), data, count, min, max, height)
+
+
+def plot_bars(id: str, values: Iterable[float], height: float = 130, min: float = 0, max: float = 0) -> None:
+    data, count = _floats(values)
+    _lib.mg_plot_bars(_c(id), data, count, min, max, height)
+
+
+def gauge(label: str, value: Any, fraction: float) -> None:
+    _lib.mg_gauge(_c(label), _c(value), fraction)
+
+
+# ---- popups --------------------------------------------------------------------------------------------
+
+
+def settings() -> _Part:
+    """A gear on the previous toggle, checkbox or card: ``with ui.settings() as is_open:``"""
+    return _maybe(_lib.mg_settings_begin(), _lib.mg_settings_end)
+
+
+def open_popup(id: str) -> None:
+    _lib.mg_popup_open(_c(id))
+
+
+def popup(id: str, width: float = 200) -> _Part:
+    return _maybe(_lib.mg_popup_begin(_c(id), width), _lib.mg_popup_end)
+
+
+def open_modal(id: str) -> None:
+    _lib.mg_modal_open(_c(id))
+
+
+def modal(id: str, title: str, width: float = 380) -> _Part:
+    return _maybe(_lib.mg_modal_begin(_c(id), _c(title), width), _lib.mg_modal_end)
+
+
+def close_popup() -> None:
+    """Closes the popup or modal this is called in."""
+    _lib.mg_popup_close()
+
+
+def context_menu(id: str, width: float = 190) -> _Part:
+    """A right-click menu for the previous item."""
+    if _lib.mg_item_right_clicked():
+        open_popup(id)
+    return popup(id, width)
+
+
+# ---- animation and effects ---------------------------------------------------------------------------------
+
+
+def animate(id: str, target: float, seconds: float = 0.25, ease: Ease = "out") -> float:
+    """Follows the target smoothly. Call it every frame with the same id."""
+    return _lib.mg_animate(_c(id), target, seconds, _pick(_EASES, ease))
+
+
+def animate_color(id: str, target: int, seconds: float = 0.25, ease: Ease = "out") -> int:
+    return _lib.mg_animate_color(_c(id), target, seconds, _pick(_EASES, ease))
+
+
+def spring(id: str, target: float, stiffness: float = 200, damping: float = 18) -> float:
+    return _lib.mg_spring(_c(id), target, stiffness, damping)
+
+
+def ease(ease: Ease, t: float) -> float:
+    return _lib.mg_ease(_pick(_EASES, ease), t)
+
+
+def loop(seconds: float) -> float:
+    """0 to 1, again and again."""
+    return _lib.mg_loop(seconds)
+
+
+def pulse(seconds: float) -> float:
+    """0 to 1 and back."""
+    return _lib.mg_pulse(seconds)
+
+
+def keyframes(keys: Sequence[tuple[float, float]], time: float, ease: Ease = "in_out") -> float:
+    """``keys`` are pairs of time and value, sorted by time."""
+    data, count = _floats(v for key in keys for v in key)
+    return _lib.mg_keyframes(data, count // 2, time, _pick(_EASES, ease))
+
+
+def motion(id: str, kind: Motion, seconds: float = 0.35, delay: float = 0) -> _Part:
+    """What is drawn inside enters like this when it first appears, or appears again."""
+    _lib.mg_motion_begin(_c(id), _pick(_MOTIONS, kind), seconds, delay)
+    return _Part(_lib.mg_motion_end)
+
+
+def replay(id: str) -> None:
+    _lib.mg_motion_replay(_c(id))
+
+
+def page_motion(kind: Motion, seconds: float = 0.4, stagger: float = 0.05) -> None:
+    """Cards enter one after another on every page change. Seconds 0 turns it off."""
+    _lib.mg_page_motion(_pick(_MOTIONS, kind), seconds, stagger)
+
+
+def group(x: float = 0, y: float = 0, scale: float = 1, opacity: float = 1) -> _Part:
+    """Moves, scales and fades what is drawn inside. Clicks still use the unmoved place."""
+    _lib.mg_group_begin(x, y, scale, opacity)
+    return _Part(_lib.mg_group_end)
+
+
+def animations(enabled: bool) -> None:
+    _lib.mg_animations(bool(enabled))
+
+
+def bloom(strength: float, radius: float = 0.6) -> None:
+    """Makes accent colors and effects glow. 0 is off and 1 is strong."""
+    _lib.mg_bloom(strength, radius)
+
+
+def emission(amount: Optional[float] = None) -> None:
+    """How much the next ``draw_`` calls glow, from 0 to 1. None is automatic."""
+    _lib.mg_emission(-1 if amount is None else amount)
+
+
+def effect(name: Literal["glow", "edge", "shine", "pulse", "ripple"], strength: float = 1) -> None:
+    """On the previous item or card."""
+    _lib.mg_item_effect(_c(name), strength)
+
+
+def burst(kind: Literal["confetti", "sparks", "ring"], x: Optional[float] = None, y: Optional[float] = None) -> None:
+    """Plays once, at the mouse if you give no place."""
+    mx, my = mouse()
+    _lib.mg_burst(_c(kind), mx if x is None else x, my if y is None else y)
+
+
+def text_effect(text: Any, effect: Literal["shimmer", "wave", "rainbow", "type", "gradient"], size: float = 0) -> None:
+    _lib.mg_text_effect(_c(text), _c(effect), size)
+
+
+def register_effect(name: str, shader: str) -> None:
+    """Adds a background of your own: ``vec3 effect(vec2 uv, float aspect, float time)``. See mg_effect_register in megui.h."""
+    if not _lib.mg_effect_register(_c(name), _c(shader)):
+        raise ValueError(_s(_lib.mg_error()))
+
+
+# ---- look and utilities -----------------------------------------------------------------------------------------
+
+
+def theme(name: str) -> bool:
+    """False if there is no theme with this name."""
+    return _lib.mg_theme(_c(name)) != 0
+
+
+def themes() -> list[str]:
+    return [_s(_lib.mg_theme_name(i)) for i in builtins.range(_lib.mg_theme_count())]
+
+
+def icons() -> list[str]:
+    return [_s(_lib.mg_icon_name(i)) for i in builtins.range(_lib.mg_icon_count())]
+
+
+def accent(rgba: int, gradient_end: Optional[int] = None) -> None:
+    _lib.mg_accent(rgba, rgba if gradient_end is None else gradient_end)
+
+
+def zoom(factor: float) -> None:
+    _lib.mg_zoom(factor)
+
+
+def background(effect: str) -> None:
+    """none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name."""
+    _lib.mg_background(_c(effect))
+
+
+def window_effect(effect: str, opacity: float = 1) -> None:
+    _lib.mg_window_effect(_c(effect), opacity)
+
+
+def disabled(disabled: bool = True) -> _Part:
+    _lib.mg_disabled_begin(bool(disabled))
+    return _Part(_lib.mg_disabled_end)
+
+
+def id(id: Any) -> _Part:
+    """Keeps the state of equal labels apart, for example in a loop."""
+    _lib.mg_push_id(_c(id))
+    return _Part(_lib.mg_pop_id)
+
+
+def filter(text: str = "") -> None:
+    """Hides controls whose label does not contain the text. Empty turns it off."""
+    _lib.mg_filter(_c(text))
+
+
+def item_hovered() -> bool:
+    return _lib.mg_item_hovered() != 0
+
+
+def shortcut(key: Union[int, str], *, shift: bool = False, ctrl: bool = False, alt: bool = False, super: bool = False) -> bool:
+    """True on the frame it is pressed: ``ui.shortcut("S", ctrl=True)``"""
+    code = ord(key.upper()) if isinstance(key, str) else key
+    return _lib.mg_shortcut(code, shift | ctrl << 1 | alt << 2 | super << 3) != 0
+
+
+def key_name(key: int) -> str:
+    return _s(_lib.mg_key_name(key))
+
+
+def time() -> float:
+    return _lib.mg_time()
+
+
+def fps() -> float:
+    return _lib.mg_fps()
+
+
+def stats() -> tuple[int, int]:
+    """Draw calls and primitives of the last frame."""
+    return _lib.mg_stat_draw_calls(), _lib.mg_stat_primitives()
+
+
+def save_state(path: Path) -> bool:
+    """Saves the value of every control except passwords."""
+    return _lib.mg_state_save(_c(os.fspath(path))) != 0
+
+
+def load_state(path: Path) -> bool:
+    """Each control takes its value the next time it is shown."""
+    return _lib.mg_state_load(_c(os.fspath(path))) != 0
+
+
+def screenshot(path: Path) -> bool:
+    """Writes this frame to a PNG file."""
+    return _lib.mg_screenshot(_c(os.fspath(path))) != 0
+
+
+def font(regular: Path, bold: Path = "") -> bool:
+    return _lib.mg_font(_c(os.fspath(regular)), _c(os.fspath(bold))) != 0
+
+
+def font_fallback(path: Path) -> bool:
+    """Used for characters the main font lacks."""
+    return _lib.mg_font_fallback(_c(os.fspath(path))) != 0
+
+
+def register_icon(name: str, svg_path: str) -> None:
+    """24x24 SVG path data, drawn as a stroke."""
+    _lib.mg_icon_register(_c(name), _c(svg_path))
+
+
+def create_texture(rgba: bytes, width: int, height: int) -> int:
+    """Needs 4 bytes for each pixel. Works with ``numpy_array.tobytes()`` and ``pillow_image.tobytes()``."""
+    data = bytes(rgba)
+    if width <= 0 or height <= 0 or len(data) < width * height * 4:
+        raise ValueError("needs width * height * 4 bytes")
+    return _lib.mg_texture_create(data, width, height)
+
+
+def destroy_texture(texture: int) -> None:
+    _lib.mg_texture_destroy(texture)
+
+
+def image(texture: int, width: float = 0, height: float = 200) -> None:
+    """Width 0 fills the space."""
+    _lib.mg_image(texture, width, height)
+
+
+class Item(NamedTuple):
+    x: float
+    y: float
+    width: float
+    height: float
+    hovered: bool
+    held: bool
+    clicked: bool
+    right_clicked: bool
+
+
+def item(id: str, width: float = 0, height: float = 40) -> Item:
+    """Reserves space for a widget you draw yourself. Width 0 fills the space."""
+    r = (c_float * 4)()
+    state = _lib.mg_item(_c(id), width, height, r)
+    return Item(*r, *(state & bit != 0 for bit in (1, 2, 4, 8)))
+
+
+def mouse() -> tuple[float, float]:
+    x, y = c_float(), c_float()
+    _lib.mg_mouse(byref(x), byref(y))
+    return x.value, y.value
+
+
+def draw_rect(x: float, y: float, width: float, height: float, radius: float, rgba: int) -> None:
+    _lib.mg_draw_rect(x, y, width, height, radius, rgba)
+
+
+def draw_line(x1: float, y1: float, x2: float, y2: float, thickness: float, rgba: int) -> None:
+    _lib.mg_draw_line(x1, y1, x2, y2, thickness, rgba)
+
+
+def draw_circle(x: float, y: float, radius: float, rgba: int) -> None:
+    _lib.mg_draw_circle(x, y, radius, rgba)
+
+
+def draw_text(x: float, y: float, size: float, rgba: int, text: Any, bold: bool = False) -> None:
+    _lib.mg_draw_text(x, y, size, bold, rgba, _c(text))
+
+
+def draw_icon(x: float, y: float, size: float, rgba: int, icon: str) -> None:
+    _lib.mg_draw_icon(x, y, size, rgba, _c(icon))
+
+
+def text_width(text: Any, size: float, bold: bool = False) -> float:
+    return _lib.mg_text_width(_c(text), size, bold)
+
+
+__all__ = [
+    name
+    for name, value in builtins.list(globals().items())
+    if not name.startswith("_") and callable(value) and getattr(value, "__module__", None) == __name__ and name not in ("T",)
+]

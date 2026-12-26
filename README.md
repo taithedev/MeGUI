@@ -1,0 +1,145 @@
+# MeGUI for Python
+
+A modern immediate-mode GUI. You write plain code each frame, and it looks finished without styling work.
+
+![Training page](docs/previews/training.png)
+
+```python
+import megui as ui
+
+enabled, volume = True, 0.6
+
+for _ in ui.run("Hello MeGUI", 460, 380):
+    with ui.window("Hello"), ui.content():
+        with ui.card_toggle("Sound", "volume", enabled) as enabled:
+            volume = ui.slider("Volume", volume, 0, 1)
+```
+
+`with` closes each part for you. Controls return the new value, so you assign it to your variable.
+
+## Install
+
+```sh
+pip install "git+https://github.com/taithedev/MeGUI@python"
+```
+
+You need Python 3.9 and OpenGL 3.3. There are no Python dependencies. **Windows x64** needs nothing else. On **Linux and macOS**, the installation compiles the native library, so install CMake and a C++ compiler first. On Linux, also install `xorg-dev libwayland-dev libxkbcommon-dev`.
+
+Try the examples from a clone:
+
+```sh
+git clone -b python https://github.com/taithedev/MeGUI
+cd MeGUI
+pip install .
+python examples/hello.py
+python examples/showcase.py
+```
+
+## What it looks like
+
+| | |
+|---|---|
+| ![Workspace with docking](docs/previews/workspace.png) | ![Notebook](docs/previews/notebook.png) |
+
+## Common tasks
+
+**Navigation.** The value can be anything you can compare:
+
+```python
+with ui.sidebar():
+    ui.brand("NOVA", "v1.0", "planet")
+    page = ui.nav("Home", "home", page, "home")
+    page = ui.nav("Settings", "settings", page, "settings")
+```
+
+**React to a change.** `changed()` is about the control before it:
+
+```python
+quality = ui.combo("Quality", quality, ["Low", "Medium", "High"])
+if ui.changed():
+    apply(quality)
+```
+
+**Popups, dialogs and extra options.** These can be closed, so check them first:
+
+```python
+on = ui.toggle("Custom view", on)
+with ui.settings() as is_open:
+    if is_open:
+        offset = ui.slider("Offset", offset, 0, 4)
+
+if ui.button("Delete"):
+    ui.open_modal("delete")
+with ui.modal("delete", "Delete this file?") as is_open:
+    if is_open and ui.button("Cancel"):
+        ui.close_popup()
+```
+
+**Docking.** People drag the tabs to move, split or float the panels:
+
+```python
+with ui.dock("workspace"):
+    with ui.dock_panel("Viewport", "camera") as visible:
+        if visible:
+            viewport()
+    with ui.dock_panel_closable("Console", "terminal", console, "bottom", 0.25) as (visible, console):
+        if visible:
+            show_log()
+```
+
+**A million rows.** Only the visible ones are drawn:
+
+```python
+for i in ui.rows("records", 300, len(records), 30):
+    ui.selectable(records[i].name, i == picked)
+```
+
+**Bloom, effects and animation**
+
+```python
+ui.bloom(0.7)                                # accent colors glow, text stays sharp
+ui.page_motion("up")                         # cards enter one by one
+if ui.button("Buy"):
+    ui.burst("confetti")                     # confetti sparks ring
+ui.effect("shine")                           # on the previous item: glow edge shine pulse ripple
+ui.text_effect("New season", "shimmer", 22)  # shimmer wave rainbow type gradient
+
+width = ui.animate("width", 240 if is_open else 60, 0.3, "in_out")
+scale = ui.spring("scale", 1.1 if hovered else 1)
+```
+
+**Look**
+
+```python
+ui.theme("violet")        # ocean violet rose frost crimson eclipse lunar emerald graphite light
+ui.accent(0x22C55EFF)     # 0xRRGGBBAA
+ui.background("aurora")   # aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+```
+
+**Images** from Pillow or NumPy, as RGBA bytes:
+
+```python
+texture = ui.create_texture(picture.convert("RGBA").tobytes(), *picture.size)   # once
+ui.image(texture, 0, 200)                                                       # every frame
+```
+
+**Save and restore every control**
+
+```python
+ui.save_state("settings.state")
+ui.load_state("settings.state")
+```
+
+A control takes its saved value the next time it is shown. Passwords are never saved.
+
+## Good to know
+
+- Python runs your drawing code every frame. For very large pages or the lowest latency, use [Rust](https://github.com/taithedev/MeGUI/tree/rust) or [C++](https://github.com/taithedev/MeGUI/tree/cpp), the recommended languages.
+- Call MeGUI from one thread.
+- `ui.headless()` runs the UI without a window, for tests. See `tests/test_ui.py`.
+- Slider formats use C style, such as `"%.0f%%"`.
+- Panels cannot leave the app window: separate OS windows are not available.
+
+## License
+
+MIT. The Inter font is under the SIL Open Font License, and stb_truetype is public domain.
