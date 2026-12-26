@@ -64,12 +64,12 @@ The examples rendered every picture.
 | Gamepad | Yes | Yes |
 | Page layout, settings search, saved values | Yes | You write these |
 | Docking | Yes | Yes, in the docking branch |
-| Direct3D 11 and OpenGL | Yes | Yes |
+| Direct3D 11, Direct3D 12 and OpenGL | Yes | Yes |
 | Panels as separate desktop windows, with tabs and splits | Yes | Yes, in the docking branch |
-| Vulkan, Metal and Direct3D 12 | Connect them yourself | Yes |
+| Vulkan and Metal | Connect them yourself | Yes |
 | Track record | New | Over ten years in production |
 
-Choose MeGUI for a polished look with little code. Choose Dear ImGui if you need a ready-made Vulkan, Metal or Direct3D 12 renderer, or its long track record. The [C++ guide](https://github.com/taithedev/MeGUI/tree/cpp#how-it-differs-from-dear-imgui) has the full comparison.
+Choose MeGUI for a polished look with little code. Choose Dear ImGui if you need a ready-made Vulkan or Metal renderer, or its long track record. The [C++ guide](https://github.com/taithedev/MeGUI/tree/cpp#how-it-differs-from-dear-imgui) has the full comparison.
 
 ## License
 
