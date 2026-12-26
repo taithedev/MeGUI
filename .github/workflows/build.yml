@@ -1,0 +1,25 @@
+name: build
+on:
+  push:
+    branches: [csharp]
+  pull_request:
+    branches: [csharp]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xorg-dev libwayland-dev libxkbcommon-dev
+      - if: runner.os != 'Windows'
+        run: tools/build-native.sh
+      - run: dotnet build examples/Showcase -c Release
+      - run: dotnet build examples/Hello -c Release
+      - run: dotnet run -c Release --project tests

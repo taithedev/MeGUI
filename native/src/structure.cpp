@@ -1,0 +1,678 @@
+// Windows, sidebar, header, content, cards, columns, splits and popups.
+#include "internal.h"
+
+using namespace mg;
+
+static Window* find_window(const char* title, u64 id) {
+    for (auto& w : g->windows) if (w->id == id) return w.get();
+    g->windows.push_back(std::make_unique<Window>());
+    Window* w = g->windows.back().get();
+    w->id = id;
+    w->title.assign(title, label_end(title));
+    return w;
+}
+static void body_layout() {
+    Window& w = *g->win;
+    float p = M(MG_METRIC_PADDING);
+    Layout& l = g->lay[w.layDepth];
+    l = Layout();
+    l.x = l.x0 = w.body.x + p; l.y = l.y0 = w.body.y + p;
+    l.w = w.body.w - 2 * p; l.h = w.body.h - 2 * p; l.gap = M(MG_METRIC_GAP); l.bottom = w.body.b() - p;
+}
+static float win_radius() { return g->win->flags & MG_WINDOW_FILL ? (g->rounded ? M(MG_METRIC_WINDOW_RADIUS) : 0.f) : M(MG_METRIC_WINDOW_RADIUS); }
+
+extern "C" {
+
+void mg_window_position(float x, float y) { if (g) { g->hasNextPos = true; g->nextX = x; g->nextY = y; } }
+
+int mg_window_begin(const char* title, float width, float height, unsigned flags) {
+    if (!g || g->win) return 0;
+    if (!title) title = "Window";
+    u64 id = hash(hash(14695981039346656037ull, "window:"), title);
+    Window& w = *find_window(title, id);
+    bool fill = (flags & MG_WINDOW_FILL) != 0;
+    bool fresh = w.frame < 0;
+    if (fresh) {
+        w.r = {(g->w - width) * .5f, (g->h - height) * .5f, width, height};
+        if (g->hasNextPos) { w.r.x = g->nextX; w.r.y = g->nextY; }
+        w.open = g->animOn ? 0.f : 1.f;
+        w.minW = std::min(320.f, width); w.minH = std::min(180.f, height);
+    } else if (w.frame < g->frame - 1) w.open = g->animOn ? 0.f : 1.f;
+    g->hasNextPos = false;
+    w.flags = flags;
+    w.frame = g->frame;
+    g->win = &w;
+    g->layer = id;
+    g->dl = &w.dl;
+    w.dl.clear();
+
+    const int cursors[] = {0, 3, 3, 0, 4, 0, 5, 0, 4};
+    int edge = 0;
+    bool canSize = !(flags & (MG_WINDOW_NO_RESIZE | MG_WINDOW_FILL)) || (fill && g->rounded && !(flags & MG_WINDOW_NO_RESIZE));
+    if (canSize && g->hoverLayer == id && g->active == 0) {
+        Rect o = w.r;
+        if (g->mx > o.r() - 6) edge |= 2;
+        if (g->my > o.b() - 6) edge |= 4;
+        if (g->mx > o.r() - 14 && g->my > o.b() - 14) edge = 6;
+        if (edge) g->cursor = cursors[edge];
+        if (edge && g->pressed[0]) {
+            g->pressClaimed = true;
+            if (fill) g->wantOsEdge = edge;
+            else { w.dragging = true; w.dragEdge = edge; w.grabX = g->mx; w.grabY = g->my; w.grabRect = w.r; }
+            g->active = id; g->activeFrame = g->frame;
+        }
+    }
+    if (g->active == id) {
+        g->activeFrame = g->frame;
+        if (!g->down[0]) { g->active = 0; w.dragging = false; }
+    }
+    if (fill) w.r = {0, 0, g->w, g->h};
+    else {
+        if (w.dragging) {
+            float dx = g->mx - w.grabX, dy = g->my - w.grabY;
+            if (!w.dragEdge) { w.r.x = w.grabRect.x + dx; w.r.y = w.grabRect.y + dy; }
+            if (w.dragEdge & 2) w.r.w = std::max(w.minW, w.grabRect.w + dx);
+            if (w.dragEdge & 4) w.r.h = std::max(w.minH, w.grabRect.h + dy);
+            if (w.dragEdge) g->cursor = cursors[w.dragEdge];
+        }
+        w.r.w = std::min(w.r.w, std::max(w.minW, g->w)); w.r.h = std::min(w.r.h, std::max(w.minH, g->h));
+        w.r.x = clampf(w.r.x, 60 - w.r.w, std::max(0.f, g->w - 60)); // always leave a grip on screen
+        w.r.y = clampf(w.r.y, 0, std::max(0.f, g->h - 40));
+    }
+    if (w.open < 1) { w.open += (1.02f - w.open) * (1 - expf(-12 * g->dt)); if (w.open > .99f) w.open = 1; g->animating = true; }
+    g->alpha = w.open;
+    w.body = w.r;
+    w.pageNext.clear();
+    w.navSeen = false;
+    w.inContent = false;
+    float rd = win_radius(), glass = M(MG_METRIC_GLASS);
+    if (!fill && !(flags & MG_WINDOW_NO_SHADOW)) shadow(w.r, rd, 34, T(MG_COL_SHADOW), true);
+    Col bg = T(MG_COL_WINDOW);
+    if (glass > .01f && !(fill && g->rounded)) {
+        blur_behind();
+        blur_rect(w.r, rd, fade(bg, 1.f));
+        border(w.r, rd, 1, T(MG_COL_BORDER));
+    } else {
+        if (fill && g->rounded) bg.a = std::max(bg.a, .97f);
+        panel(w.r, rd, bg, fill && !g->rounded ? Col{0, 0, 0, 0} : T(MG_COL_BORDER));
+    }
+    w.clipDepth = g->clips.size();
+    w.layDepth = g->lay.size();
+    w.idDepth = g->ids.size();
+    g->clips.push_back(w.r);
+    lay_push(Flow::V, w.body, 0);
+    body_layout();
+    id_push(title);
+    return 1;
+}
+
+void mg_window_end(void) {
+    if (!g || !g->win) return;
+    Window& w = *g->win;
+    // Recover from missing *_end calls instead of corrupting the frame.
+    while (!g->layers.empty()) popup_end();
+    while (!g->scrollStack.empty()) scroll_end();
+    g->cards.clear(); g->columns.clear(); g->splits.clear(); g->disabled.clear();
+    while (g->ids.size() > w.idDepth) id_pop();
+    g->lay.resize(w.layDepth);
+    g->clips.resize(w.clipDepth);
+    g->alpha = 1;
+    bool fill = (w.flags & MG_WINDOW_FILL) != 0;
+    if (g->hoverLayer == w.id && g->pressed[0] && g->active == 0 && !g->pressClaimed && !(w.flags & MG_WINDOW_NO_MOVE)) {
+        g->pressClaimed = true;
+        g->focus = 0;
+        if (fill) { if (g->my < 56 || g->mx < w.body.x) g->wantOsMove = true; }
+        else {
+            g->active = w.id; g->activeFrame = g->frame;
+            w.dragging = true; w.dragEdge = 0; w.grabX = g->mx; w.grabY = g->my; w.grabRect = w.r;
+        }
+    }
+    g->win = nullptr;
+    g->layer = 0;
+    g->dl = &g->back;
+}
+
+int mg_window_controls(void) {
+    if (!g || !g->win) return 0;
+    bool fill = (g->win->flags & MG_WINDOW_FILL) != 0, closed = false;
+    if (fill && mg_icon_button("##minimize", "minus", nullptr)) g->wantMinimize = true;
+    if (mg_icon_button("##close", "x", nullptr)) { closed = true; if (fill) g->wantClose = true; }
+    return closed;
+}
+
+// ---- sidebar ---------------------------------------------------------------------
+
+void mg_sidebar_begin(int style, float width) {
+    if (!g || !g->win) return;
+    Window& w = *g->win;
+    g->sideStyle = style;
+    if (width <= 0) width = style == MG_SIDEBAR_FULL ? 176.f : style == MG_SIDEBAR_STACKED ? 92.f : 60.f;
+    width = std::min(width, w.body.w * .5f);
+    g->side = {w.body.x, w.body.y, width, w.body.h};
+    float rd = win_radius();
+    bool leftmost = w.body.x == w.r.x;
+    rect(g->side, rd, T(MG_COL_SIDEBAR), leftmost ? C_TL | C_BL : 0);
+    rect({g->side.r() - 1, g->side.y + 1, 1, g->side.h - 2}, 0, T(MG_COL_BORDER));
+    g->clips.push_back(intersect(g->side, g->clips.back()));
+    float p = style == MG_SIDEBAR_FULL ? 12.f : 9.f;
+    lay_push(Flow::V, {g->side.x + p, g->side.y + 14, width - 2 * p, g->side.h - 28}, style == MG_SIDEBAR_FULL ? 3.f : 6.f);
+    g->sideBottom = false;
+    // Sliding highlight behind the selected item.
+    if (w.navInit) {
+        float k = g->animOn ? 1 - expf(-20 * g->dt) : 1;
+        Rect &a = w.navRect, b = w.navTarget;
+        if (fabsf(a.y - b.y) + fabsf(a.h - b.h) + fabsf(a.x - b.x) + fabsf(a.w - b.w) < .4f) a = b;
+        else { a = {lerpf(a.x, b.x, k), lerpf(a.y, b.y, k), lerpf(a.w, b.w, k), lerpf(a.h, b.h, k)}; g->animating = true; }
+        Rect r{w.r.x + a.x, w.r.y + a.y, a.w, a.h};
+        float fr = M(MG_METRIC_FIELD_RADIUS);
+        if (g->th.solid > 0) {
+            if (M(MG_METRIC_GLOW) > 0) shadow(r, fr, 12, fade(T(MG_COL_ACCENT), .25f * M(MG_METRIC_GLOW)));
+            rect(r, fr, T(MG_COL_ACCENT));
+        } else if (style == MG_SIDEBAR_FULL) {
+            panel(r, fr, fade(T(MG_COL_TEXT), .07f), T(MG_COL_BORDER));
+            rect({r.x, r.cy() - 8, 3, 16}, 1.5f, T(MG_COL_ACCENT));
+        } else {
+            shadow({r.cx() - 10, r.y + 8, 20, 20}, 10, 16, fade(T(MG_COL_ACCENT), .55f * M(MG_METRIC_GLOW)));
+            panel(r, fr + 2, fade(T(MG_COL_ACCENT), .16f), fade(T(MG_COL_ACCENT), .3f));
+        }
+    }
+}
+void mg_sidebar_bottom(void) {
+    if (!g || !g->win || g->sideBottom) return;
+    Layout& l = top();
+    g->sideBottom = true;
+    g->sideBottomY = std::max(l.y, g->side.b() - 14 - g->win->bottomH);
+    l.y = g->sideBottomY;
+}
+void mg_sidebar_end(void) {
+    if (!g || !g->win) return;
+    Window& w = *g->win;
+    if (g->sideBottom) w.bottomH = top().y - top().gap - g->sideBottomY;
+    if (w.navSeen && !w.navInit) { w.navRect = w.navTarget; w.navInit = true; }
+    lay_pop();
+    clip_pop();
+    w.body.x += g->side.w;
+    w.body.w -= g->side.w;
+    body_layout();
+}
+void mg_brand(const char* title, const char* sub, const char* ic) {
+    if (!g || g->lay.empty()) return;
+    bool full = g->sideStyle == MG_SIDEBAR_FULL;
+    float fs = M(MG_METRIC_FONT_SIZE);
+    if (top().flow == Flow::H) {
+        Rect r = alloc(text_w(title, nullptr, fs + 1, 1) + 28, 28);
+        icon(ic, r.x + 9, r.cy(), 17, T(MG_COL_TEXT));
+        text(r.x + 26, r.cy(), fs + 1, 1, T(MG_COL_TEXT), title);
+        return;
+    }
+    Rect r = alloc(0, full ? 40.f : 46.f);
+    if (full) {
+        float x = r.x + 4;
+        if (has_icon(ic)) {
+            Rect b{x, r.y + 1, 30, 30};
+            if (M(MG_METRIC_GLOW) > 0) shadow(b, 9, 12, fade(T(MG_COL_ACCENT), .4f * M(MG_METRIC_GLOW)));
+            gradient(b, 9, T(MG_COL_ACCENT2), T(MG_COL_ACCENT), true);
+            icon(ic, b.cx(), b.cy(), 17, T(MG_COL_ON_ACCENT));
+            x += 40;
+        }
+        bool two = sub && *sub;
+        text_fit(x, r.y + (two ? 9.f : 16.f), r.r() - x, fs + 1.5f, 1, T(MG_COL_TEXT), title);
+        if (two) text_fit(x, r.y + 25, r.r() - x, fs - 2.5f, 0, T(MG_COL_TEXT_FAINT), sub);
+    } else {
+        icon(ic, r.cx(), r.y + 14, 24, T(MG_COL_TEXT));
+        if (g->sideStyle == MG_SIDEBAR_STACKED) text_center({r.x - 6, r.y + 30, r.w + 12, 12}, fs - 2.5f, 1, T(MG_COL_TEXT), title);
+    }
+    mg_space(g->sideStyle == MG_SIDEBAR_ICONS ? 0.f : 6.f);
+}
+void mg_nav_group(const char* label) {
+    if (!g || !g->win) return;
+    if (g->sideStyle != MG_SIDEBAR_FULL) { Rect r = alloc(0, 7); rect({r.x + 8, r.cy(), r.w - 16, 1}, 0, T(MG_COL_BORDER)); return; }
+    Rect r = alloc(0, 24);
+    text_fit(r.x + 8, r.y + 15, r.w - 8, M(MG_METRIC_FONT_SIZE) - 2, 1, T(MG_COL_TEXT_FAINT), label, label_end(label));
+}
+int mg_nav_item(const char* label, const char* ic, int* cur, int value) {
+    if (!g || !g->win || !label) return 0;
+    Window& w = *g->win;
+    int style = g->sideStyle;
+    float fs = M(MG_METRIC_FONT_SIZE);
+    u64 id = widget_id(label);
+    Rect r = alloc(0, style == MG_SIDEBAR_FULL ? 33.f : style == MG_SIDEBAR_STACKED ? 58.f : 42.f);
+    Hit h = hit(id, r);
+    bool ch = false;
+    if (h.click && cur && *cur != value) { *cur = value; ch = true; }
+    bool on = cur && *cur == value;
+    if (on) {
+        w.navTarget = {r.x - w.r.x, r.y - w.r.y, r.w, r.h};
+        w.navSeen = true;
+        w.pageNext.assign(label, label_end(label));
+    }
+    float hv = anim(id, 0, h.hover ? 1.f : 0.f), sel = anim(id, 1, on ? 1.f : 0.f);
+    float fr = M(MG_METRIC_FIELD_RADIUS);
+    if (hv > 0 && sel < 1) rect(r, fr, fade(T(MG_COL_TEXT), .045f * hv * (1 - sel)));
+    Col idle = mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv * .7f), lit = g->th.solid > 0 ? T(MG_COL_ON_ACCENT) : T(MG_COL_TEXT);
+    Col ci = mix(idle, g->th.solid > 0 ? lit : mix(T(MG_COL_ACCENT2), T(MG_COL_TEXT), .15f), sel), ct = mix(idle, lit, sel);
+    if (style == MG_SIDEBAR_FULL) {
+        icon(ic, r.x + 20, r.cy(), 16, ci);
+        text_fit(r.x + 37, r.cy(), r.w - 42, fs, 0, ct, label, label_end(label));
+    } else if (style == MG_SIDEBAR_STACKED) {
+        icon(ic, r.cx(), r.y + 22, 20, ci);
+        text_center({r.x + 2, r.y + 38, r.w - 4, 12}, fs - 2.5f, 1, ct, label, label_end(label));
+    } else icon(ic, r.cx(), r.cy(), 19, ci);
+    focus_ring(h, r, fr);
+    g->last = {id, r, h.hover, h.hover && g->pressed[1]};
+    if (style == MG_SIDEBAR_ICONS) { std::string t(label, label_end(label)); mg_tooltip(t.c_str()); }
+    return ch;
+}
+int mg_profile(const char* name, const char* detail) {
+    if (!g || !name) return 0;
+    u64 id = widget_id(name);
+    bool full = g->sideStyle == MG_SIDEBAR_FULL || top().flow == Flow::H;
+    float fs = M(MG_METRIC_FONT_SIZE);
+    Rect r = alloc(top().flow == Flow::H ? 150.f : 0.f, 42);
+    Hit h = hit(id, r);
+    float hv = anim(id, 0, h.hover ? 1.f : 0.f), fr = M(MG_METRIC_FIELD_RADIUS);
+    if (full) panel(r, fr, fade(T(MG_COL_TEXT), .035f + .04f * hv), T(MG_COL_BORDER));
+    float ax = full ? r.x + 21 : r.cx();
+    gradient({ax - 13, r.cy() - 13, 26, 26}, 13, T(MG_COL_ACCENT2), T(MG_COL_ACCENT), true);
+    const char* e = name;
+    if (*e) utf8(e, nullptr);
+    std::string ini(name, e);
+    if (ini.size() == 1) ini[0] = (char)toupper((u8)ini[0]);
+    text_center({ax - 13, r.cy() - 13, 26, 26}, fs - 1, 1, T(MG_COL_ON_ACCENT), ini.c_str());
+    if (full) {
+        bool two = detail && *detail;
+        text_fit(r.x + 42, r.cy() - (two ? 7.f : 0.f), r.w - 48, fs - .5f, 1, T(MG_COL_TEXT), name);
+        if (two) text_fit(r.x + 42, r.cy() + 8, r.w - 48, fs - 2.5f, 0, T(MG_COL_TEXT_FAINT), detail);
+    }
+    focus_ring(h, r, fr);
+    g->last = {id, r, h.hover, h.hover && g->pressed[1]};
+    return h.click;
+}
+
+// ---- header and footer ------------------------------------------------------------
+
+void mg_header_begin(void) {
+    if (!g || !g->win) return;
+    Window& w = *g->win;
+    float hh = 54;
+    Rect r{w.body.x, w.body.y, w.body.w, hh};
+    rect({r.x, r.b() - 1, r.w, 1}, 0, T(MG_COL_BORDER));
+    float p = M(MG_METRIC_PADDING) + 2;
+    lay_push(Flow::H, {r.x + p, r.y, r.w - 2 * p, hh}, 8);
+    g->headerRight = false;
+}
+void mg_header_right(void) {
+    if (!g || !g->win || g->headerRight || top().flow != Flow::H) return;
+    Layout& l = top();
+    g->headerRight = true;
+    g->headerX = std::max(l.x, l.x0 + l.w - g->win->rightW);
+    l.x = g->headerX;
+}
+void mg_header_end(void) {
+    if (!g || !g->win || top().flow != Flow::H) return;
+    if (g->headerRight) g->win->rightW = top().x - top().gap - g->headerX;
+    lay_pop();
+    g->win->body.y += 54;
+    g->win->body.h -= 54;
+    body_layout();
+}
+void mg_title(const char* title, const char* sub) {
+    if (!g || g->lay.empty()) return;
+    float fs = M(MG_METRIC_FONT_SIZE);
+    bool two = sub && *sub;
+    float w = std::max(text_w(title, nullptr, fs + 2, 1), two ? text_w(sub, nullptr, fs - 2, 0) : 0.f);
+    Rect r = alloc(w + 8, 36);
+    text(r.x, r.cy() - (two ? 7.f : 0.f), fs + 2, 1, T(MG_COL_TEXT), title);
+    if (two) text(r.x, r.cy() + 10, fs - 2, 0, T(MG_COL_TEXT_FAINT), sub);
+}
+int mg_tabs(const char* label, const char* const* items, int n, int* cur) {
+    if (!g || !items || n <= 0 || !cur) return 0;
+    float fs = M(MG_METRIC_FONT_SIZE), hgt = 32;
+    u64 id = widget_id(label);
+    { float v = (float)*cur; if (persist(id, 'f', 1, &v, nullptr)) *cur = (int)v; }
+    *cur = std::max(0, std::min(n - 1, *cur));
+    std::vector<float> ws((size_t)n);
+    float tw = 6;
+    for (int i = 0; i < n; i++) tw += ws[(size_t)i] = text_w(items[i], label_end(items[i]), fs, 0) + 26;
+    bool H = top().flow == Flow::H;
+    Rect r = alloc(H ? tw : 0.f, hgt);
+    if (!H) { float cw = (r.w - 6) / n; for (float& w : ws) w = cw; }
+    float fr = M(MG_METRIC_FIELD_RADIUS) + 1;
+    panel(r, fr, fade(T(MG_COL_FIELD), .7f), T(MG_COL_BORDER));
+    float x = r.x + 3, sx = 0;
+    for (int i = 0; i < *cur; i++) sx += ws[(size_t)i];
+    float ax = anim(id, 0, sx, 20), aw = anim(id, 1, ws[(size_t)*cur], 20);
+    Rect pill{r.x + 3 + ax, r.y + 3, aw, hgt - 6};
+    bool ch = false;
+    if (g->th.solid > 0) rect(pill, fr - 2, T(MG_COL_ACCENT));
+    else {
+        shadow(pill, fr - 2, 10, fade(T(MG_COL_ACCENT), .35f * M(MG_METRIC_GLOW)));
+        gradient(pill, fr - 2, T(MG_COL_ACCENT2), T(MG_COL_ACCENT), true);
+    }
+    for (int i = 0; i < n; i++) {
+        Rect c{x, r.y + 3, ws[(size_t)i], hgt - 6};
+        u64 tid = hash(id, std::to_string(i).c_str());
+        Hit h = hit(tid, c);
+        if (h.click && *cur != i) { *cur = i; ch = true; }
+        float s = anim(tid, 0, *cur == i ? 1.f : 0.f), hv = anim(tid, 1, h.hover ? 1.f : 0.f);
+        text_center(c, fs, 0, mix(mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv), T(MG_COL_ON_ACCENT), s), items[i], label_end(items[i]));
+        focus_ring(h, c, fr - 2);
+        x += ws[(size_t)i];
+    }
+    if (g->win && !g->win->inContent) { g->win->pageNext += "/"; g->win->pageNext.append(items[*cur], label_end(items[*cur])); }
+    g->last = {id, r, mouse_in(r), false};
+    return ch;
+}
+int mg_search(const char* label, char* buf, int cap, const char* hint) {
+    if (!g || !buf || cap < 2) return 0;
+    u64 id = widget_id(label);
+    Rect r = alloc(top().flow == Flow::H ? 200.f : 0.f, 32);
+    if (g->popups.empty() && take_key('F', 2)) { g->focus = id; }
+    bool on = g->focus == id;
+    float a = anim(id, 0, on ? 1.f : 0.f), hv = anim(id, 1, mouse_in(r) ? 1.f : 0.f), fr = M(MG_METRIC_FIELD_RADIUS);
+    panel(r, fr, mix(fade(T(MG_COL_FIELD), .7f), T(MG_COL_FIELD), std::max(a, hv)), mix(T(MG_COL_BORDER), T(MG_COL_ACCENT), a));
+    icon("search", r.x + 17, r.cy(), 14, mix(T(MG_COL_TEXT_FAINT), T(MG_COL_TEXT), a));
+    bool ch = false;
+    if (*buf) {
+        Rect x{r.r() - 27, r.y + 4, 24, 24};
+        Hit h = hit(hash(id, "clear"), x, false);
+        icon("x", x.cx(), x.cy(), 12, h.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_FAINT));
+        if (h.click) { *buf = 0; ch = true; }
+    }
+    ch |= edit_line(id, {r.x + 32, r.y + 2, r.w - 62, r.h - 4}, buf, cap, hint, 0, false, nullptr);
+    g->last = {id, r, mouse_in(r), false};
+    return ch;
+}
+int mg_icon_button(const char* label, const char* ic, const char* tip) {
+    if (!g) return 0;
+    u64 id = widget_id(label);
+    Rect r = alloc(32, 32);
+    Hit h = hit(id, r);
+    float hv = anim(id, 0, h.hover ? 1.f : 0.f), fr = M(MG_METRIC_FIELD_RADIUS);
+    if (hv > 0) rect(r, fr, fade(T(MG_COL_TEXT), (h.held ? .13f : .08f) * hv));
+    icon(ic, r.cx(), r.cy(), h.held ? 16.f : 17.f, mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv));
+    focus_ring(h, r, fr);
+    g->last = {id, r, h.hover, h.hover && g->pressed[1]};
+    if (tip && *tip) mg_tooltip(tip);
+    return h.click;
+}
+void mg_footer(const char* left, const char* right) {
+    if (!g || !g->win) return;
+    Window& w = *g->win;
+    float fh = 30, fs = M(MG_METRIC_FONT_SIZE) - 2, p = M(MG_METRIC_PADDING) + 2;
+    Rect r{w.body.x, w.r.b() - fh, w.body.w, fh};
+    rect({r.x, r.y, r.w, 1}, 0, T(MG_COL_BORDER));
+    if (left) text_fit(r.x + p, r.cy(), r.w * .6f, fs, 0, T(MG_COL_TEXT_FAINT), left);
+    if (right) text(r.r() - p - text_w(right, nullptr, fs, 0), r.cy(), fs, 0, T(MG_COL_TEXT_FAINT), right);
+    w.footerH = fh;
+    w.footerFrame = g->frame;
+}
+
+// ---- content -----------------------------------------------------------------------
+
+void mg_content_begin(void) {
+    if (!g || !g->win || g->win->inContent) return;
+    Window& w = *g->win;
+    w.inContent = true;
+    Rect v = w.body;
+    if (w.footerFrame >= g->frame - 1) v.h -= w.footerH;
+    if (w.page != w.pageNext) { if (!w.page.empty() && g->animOn) w.pageAnim = 0; w.page = w.pageNext; }
+    if (w.pageAnim < 1) { w.pageAnim += (1.02f - w.pageAnim) * (1 - expf(-13 * g->dt)); if (w.pageAnim > .99f) w.pageAnim = 1; g->animating = true; }
+    w.savedAlpha = g->alpha;
+    g->alpha *= w.pageAnim;
+    id_push(w.page.c_str());
+    scroll_begin(hash_id("content"), v, M(MG_METRIC_PADDING), M(MG_METRIC_GAP), false);
+    top().y += (1 - w.pageAnim) * 10;
+}
+void mg_content_end(void) {
+    if (!g || !g->win || !g->win->inContent) return;
+    scroll_end();
+    id_pop();
+    g->alpha = g->win->savedAlpha;
+    g->win->inContent = false;
+}
+
+void mg_columns_begin(int n) {
+    if (!g || g->lay.empty()) return;
+    Layout& l = top();
+    n = std::max(1, std::min(n, 8));
+    while (n > 1 && (l.w - l.gap * (n - 1)) / n < 210) n--;
+    float w = (l.w - l.gap * (n - 1)) / n;
+    g->columns.push_back({n, 0, l.x, l.y, w, l.y, l.gap});
+    float b = l.bottom, x = l.x, y = l.y, h = l.h, gp = l.gap;
+    lay_push(Flow::V, {x, y, w, h}, gp);
+    top().bottom = b;
+}
+void mg_column_next(void) {
+    if (!g || g->columns.empty()) return;
+    ColumnSet& c = g->columns.back();
+    Layout& l = top();
+    c.maxY = std::max(c.maxY, l.y);
+    c.cur = (c.cur + 1) % c.n;
+    if (c.cur == 0) c.y = c.maxY; // wrapped onto a new line, also when columns were stacked
+    l.x = l.x0 = c.x + c.cur * (c.w + c.gap);
+    l.y = c.y;
+}
+void mg_columns_end(void) {
+    if (!g || g->columns.empty()) return;
+    ColumnSet c = g->columns.back();
+    g->columns.pop_back();
+    c.maxY = std::max(c.maxY, top().y);
+    lay_pop();
+    top().y = c.maxY;
+}
+void mg_row_begin(int n) {
+    if (!g || g->lay.empty()) return;
+    Layout l = top();
+    lay_push(Flow::Cells, {l.x, l.y, l.w, l.h}, std::max(8.f, l.gap));
+    top().cols = std::max(1, n);
+    top().bottom = l.bottom;
+}
+void mg_row_end(void) {
+    if (!g || top().flow != Flow::Cells) return;
+    Layout l = top();
+    float gp = l.gap;
+    if (l.col > 0) l.y += l.rowMax + gp;
+    lay_pop();
+    top().y = std::max(top().y, l.y - gp + top().gap);
+}
+
+static void card_head(const char* title, const char* ic, int* enabled, bool isPanel, float height) {
+    float p = M(MG_METRIC_PADDING), fs = M(MG_METRIC_FONT_SIZE);
+    u64 id = widget_id(title);
+    Layout l = top();
+    Rect r{l.x, l.y, l.w, height};
+    if (l.flow == Flow::Cells) { float cw = (l.w - l.gap * (l.cols - 1)) / l.cols; r.x = l.x0 + l.col * (cw + l.gap); r.w = cw; }
+    Card c;
+    c.cmds = g->dl->cmds.size();
+    c.inst = placeholder();
+    c.r = r;
+    c.items = 0;
+    c.panel = isPanel;
+    c.dim = false;
+    c.alpha = g->alpha;
+    c.id = id;
+    c.match = false;
+    if (!g->filter.empty()) {
+        std::string a(title ? title : ""), f = g->filter;
+        for (char& k : a) k = (char)tolower((u8)k);
+        for (char& k : f) k = (char)tolower((u8)k);
+        c.match = a.find(f) != std::string::npos;
+    }
+    float y = r.y + p;
+    const char* te = label_end(title);
+    if (title && te != title) {
+        float tx = r.x + p, cy = r.y + p + 8, right = r.r() - p;
+        if (has_icon(ic)) { icon(ic, tx + 7, cy, 15, T(MG_COL_ACCENT2)); tx += 23; }
+        bool click = false;
+        Item it;
+        it.id = id;
+        if (enabled) {
+            float v = (float)*enabled;
+            if (persist(id, 'f', 1, &v, nullptr)) *enabled = v != 0;
+            Rect sw{right - 34, cy - 9.5f, 34, 19}, hr{r.x, r.y, r.w, p + 22};
+            Rect gear{sw.x - 28, cy - 11, 22, 22};
+            bool onGear = st(id).gear >= g->frame - 1 && gear.has(g->mx, g->my);
+            Hit h = onGear ? Hit() : hit(id, hr);
+            click = h.click;
+            if (click) *enabled = !*enabled;
+            float a = anim(id, 0, *enabled ? 1.f : 0.f, 18);
+            Col off = mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .1f);
+            if (a > 0) shadow(sw, 9.5f, 9, fade(T(MG_COL_ACCENT), .5f * a * M(MG_METRIC_GLOW)));
+            gradient(sw, 9.5f, mix(off, T(MG_COL_ACCENT), a), mix(off, T(MG_COL_ACCENT2), a), false);
+            circle(sw.x + 9.5f + a * 15, sw.cy(), 6.5f, mix(T(MG_COL_TEXT_DIM), T(MG_COL_ON_ACCENT), a));
+            focus_ring(h, sw, 9.5f);
+            it.hover = h.hover;
+            it.ctl = sw.x;
+            right = sw.x - 8;
+        } else it.ctl = right + 6;
+        it.r = {r.x, r.y, r.w, p + 22};
+        it.right = it.hover && g->pressed[1];
+        g->last = it;
+        text_fit(tx, cy, right - tx, fs + .5f, 1, T(MG_COL_TEXT), title, te);
+        y += 28;
+        if (g->desc.size()) {
+            for (auto& w : wrap(g->desc.c_str(), r.w - 2 * p, fs - 2, 0)) { text(r.x + p, y - 4, fs - 2, 0, T(MG_COL_TEXT_FAINT), w.first, w.second); y += fs + 1; }
+            y += 4;
+            g->desc.clear();
+        }
+    }
+    g->cards.push_back(c);
+    id_push(title);
+    if (isPanel) scroll_begin(hash_id("panel"), {r.x + 1, y - 6, r.w - 2, std::max(10.f, r.b() - y + 5)}, 6, 5, false);
+    else {
+        lay_push(Flow::V, {r.x + p, y, r.w - 2 * p, 0}, 5);
+        top().bottom = l.bottom - p;
+    }
+    if (isPanel) { Layout& q = top(); q.x = q.x0 = r.x + p; q.w = r.w - 2 * p; }
+    if (enabled && !*enabled) { g->cards.back().dim = true; mg_disabled_begin(1); }
+}
+
+void mg_card_begin(const char* title, const char* ic) { if (g && g->lay.size()) card_head(title ? title : "", ic, nullptr, false, 0); }
+int mg_card_toggle_begin(const char* title, const char* ic, int* on) {
+    if (!g || g->lay.empty() || !on) return 0;
+    card_head(title ? title : "", ic, on, false, 0);
+    return *on != 0;
+}
+void mg_panel_begin(const char* title, const char* ic, float height) {
+    if (!g || g->lay.empty()) return;
+    if (height <= 0) height = std::max(80.f, top().bottom - top().y);
+    card_head(title ? title : "", ic, nullptr, true, height);
+}
+void mg_card_end(void) {
+    if (!g || g->cards.empty()) return;
+    Card c = g->cards.back();
+    g->cards.pop_back();
+    if (c.dim) mg_disabled_end();
+    float p = M(MG_METRIC_PADDING);
+    if (c.panel) scroll_end();
+    else { c.r.h = std::max(2 * p, top().y - top().gap - c.r.y + p); lay_pop(); }
+    id_pop();
+    if (!c.panel && !g->filter.empty() && !c.items && !c.match) { // nothing matched: leave no trace
+        g->dl->v.resize(c.inst);
+        g->dl->cmds.resize(std::max(c.cmds, (size_t)1));
+        return;
+    }
+    fill_panel(c.inst, c.r, M(MG_METRIC_CARD_RADIUS), T(MG_COL_CARD), T(MG_COL_BORDER));
+    alloc(0, c.r.h);
+}
+void mg_panel_end(void) { mg_card_end(); }
+
+void mg_scroll_begin(const char* id, float h) {
+    if (!g || g->lay.empty()) return;
+    if (h <= 0) h = std::max(40.f, top().bottom - top().y);
+    u64 i = widget_id(id);
+    Rect r = alloc(0, h);
+    scroll_begin(i, r, 0, 5, false);
+    top().w -= 10; // room for the bar
+}
+void mg_scroll_end(void) { if (g) scroll_end(); }
+
+void mg_split_begin(const char* label, int vertical, float* ratio, float h) {
+    if (!g || g->lay.empty() || !ratio) return;
+    if (h <= 0) h = std::max(60.f, top().bottom - top().y);
+    u64 id = widget_id(label);
+    persist(id, 'f', 1, ratio, nullptr);
+    Rect r = alloc(0, h);
+    *ratio = clampf(*ratio, .08f, .92f);
+    float gp = 10, len = vertical ? r.h : r.w, a = (len - gp) * *ratio;
+    Rect bar = vertical ? Rect{r.x, r.y + a, r.w, gp} : Rect{r.x + a, r.y, gp, r.h};
+    Hit hh = hit(id, bar, false);
+    if (hh.held) { *ratio = clampf(((vertical ? g->my - r.y : g->mx - r.x) - gp * .5f) / std::max(1.f, len - gp), .08f, .92f); g->animating = true; }
+    if (hh.hover || hh.held) g->cursor = vertical ? 4 : 3;
+    float v = anim(id, 0, hh.held ? 1.f : hh.hover ? .7f : 0.f);
+    float cx = bar.cx(), cy = bar.cy();
+    Rect grip = vertical ? Rect{cx - 16, cy - 1.5f, 32, 3} : Rect{cx - 1.5f, cy - 16, 3, 32};
+    rect(grip, 1.5f, mix(T(MG_COL_BORDER), T(MG_COL_ACCENT), v));
+    g->splits.push_back({id, vertical != 0, r, ratio, 0});
+    Rect pane = vertical ? Rect{r.x, r.y, r.w, a} : Rect{r.x, r.y, a, r.h};
+    clip_push(pane);
+    lay_push(Flow::V, pane, M(MG_METRIC_GAP));
+}
+void mg_split_next(void) {
+    if (!g || g->splits.empty() || g->splits.back().part) return;
+    auto& s = g->splits.back();
+    s.part = 1;
+    lay_pop();
+    clip_pop();
+    float gp = 10, len = s.vertical ? s.r.h : s.r.w, a = (len - gp) * *s.ratio + gp;
+    Rect pane = s.vertical ? Rect{s.r.x, s.r.y + a, s.r.w, s.r.h - a} : Rect{s.r.x + a, s.r.y, s.r.w - a, s.r.h};
+    clip_push(pane);
+    lay_push(Flow::V, pane, M(MG_METRIC_GAP));
+}
+void mg_split_end(void) {
+    if (!g || g->splits.empty()) return;
+    g->splits.pop_back();
+    lay_pop();
+    clip_pop();
+}
+
+// ---- popups ------------------------------------------------------------------------------
+
+int mg_settings_begin(void) {
+    if (!g || !g->last.id) return 0;
+    Item it = g->last;
+    u64 id = hash(it.id, "gear");
+    st(it.id).gear = g->frame;
+    float right = it.ctl > 0 ? it.ctl : it.r.r();
+    Rect r{right - 28, it.r.cy() - 11, 22, 22};
+    if (it.r.h > 34 && it.gear) r.y = it.r.y + 2; // rows with a description keep controls on the first line
+    Hit h = hit(id, r);
+    bool open = popup_is_open(id);
+    float a = anim(id, 0, h.hover || open ? 1.f : 0.f);
+    icon("settings", r.cx(), r.cy(), 14, mix(T(MG_COL_TEXT_FAINT), T(MG_COL_TEXT), a));
+    focus_ring(h, r, 5);
+    if (h.click) popup_open(id, false);
+    if (!popup_begin(id, {r.x - 100, r.y, r.w, r.h}, 250, 420)) return 0;
+    top().x += 6; top().x0 += 6; top().w -= 12; top().y += 4; top().gap = 5;
+    return 1;
+}
+void mg_settings_end(void) { if (g) { top().y += 4; popup_end(); } }
+void mg_popup_open(const char* id) { if (g) popup_open(hash(77, id ? id : ""), false); }
+int mg_popup_begin(const char* id, float width) {
+    if (!g) return 0;
+    u64 h = hash(77, id ? id : "");
+    if (!popup_is_open(h)) return 0;
+    State& s = st(h);
+    if (g->popups[(size_t)g->popLevel]->opened >= g->frame - 1 && s.frame != g->popups[(size_t)g->popLevel]->opened) { s.frame = g->popups[(size_t)g->popLevel]->opened; s.a[0] = g->mx; s.a[1] = g->my; }
+    return popup_begin(h, {s.a[0], s.a[1] - 4, 1, 1}, width > 0 ? width : 200, 460);
+}
+void mg_popup_end(void) { if (g) popup_end(); }
+void mg_popup_close(void) { if (g && g->popLevel > 0) g->popups[(size_t)g->popLevel - 1]->opened = -1; }
+void mg_modal_open(const char* id) { if (g) { int l = g->popLevel; g->popLevel = 0; popup_open(hash(78, id ? id : ""), true); g->popLevel = l; } }
+int mg_modal_begin(const char* id, const char* title, float width) {
+    if (!g) return 0;
+    if (!popup_begin(hash(78, id ? id : ""), {}, width > 0 ? width : 380, g->h - 40)) return 0;
+    if (title && *title) {
+        Rect r = alloc(0, 22);
+        text_fit(r.x, r.cy(), r.w, M(MG_METRIC_FONT_SIZE) + 2.5f, 1, T(MG_COL_TEXT), title);
+    }
+    return 1;
+}
+void mg_modal_end(void) { if (g) popup_end(); }
+
+void mg_window_effect(const char* e, float op) {
+    if (!g || !g->win) return;
+    effect(e, g->win->r.inset(1), std::max(0.f, win_radius() - 1), op);
+}
+}

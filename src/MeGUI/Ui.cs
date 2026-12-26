@@ -1,0 +1,293 @@
+using System.Numerics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace MeGUI;
+
+[Flags]
+public enum AppFlags
+{
+    None = 0,
+    /// <summary>No system title bar, with rounded see-through corners. Drag the header to move.</summary>
+    Borderless = Native.AppBorderless | Native.AppTransparent,
+    FixedSize = Native.AppFixedSize,
+    NoVsync = Native.AppNoVsync,
+    /// <summary>Render off-screen.</summary>
+    Hidden = Native.AppHidden,
+    /// <summary>Sleep while nothing on screen changes.</summary>
+    PowerSave = Native.AppPowerSave,
+}
+
+[Flags]
+public enum WindowFlags { None = 0, Fill = 1, NoMove = 2, NoResize = 4, NoShadow = 8 }
+public enum SidebarStyle { Full, Stacked, Icons }
+public enum ButtonStyle { Default, Accent, Ghost, Danger }
+public enum Level { Info, Success, Warning, Error }
+[Flags]
+public enum TextFlags { None = 0, Password = 1, ReadOnly = 2, LineNumbers = 4, Code = 8 }
+[Flags]
+public enum ItemState { None = 0, Hovered = 1, Held = 2, Clicked = 4, RightClicked = 8 }
+[Flags]
+public enum Mods { None = 0, Shift = 1, Ctrl = 2, Alt = 4, Super = 8 }
+
+/// <summary>A part of the page. Dispose it, normally with <c>using</c>, to close that part.</summary>
+public readonly struct Scope : IDisposable
+{
+    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id }
+    private readonly Kind _kind;
+    /// <summary>False when a popup, tree branch or similar part is closed. Skip its contents then.</summary>
+    public bool Open { get; }
+    internal Scope(Kind kind, bool open = true) { _kind = kind; Open = open; }
+
+    public void Dispose()
+    {
+        switch (_kind)
+        {
+            case Kind.Window: Native.mg_window_end(); break;
+            case Kind.Sidebar: Native.mg_sidebar_end(); break;
+            case Kind.Header: Native.mg_header_end(); break;
+            case Kind.Content: Native.mg_content_end(); break;
+            case Kind.Columns: Native.mg_columns_end(); break;
+            case Kind.Row: Native.mg_row_end(); break;
+            case Kind.Card: Native.mg_card_end(); break;
+            case Kind.Panel: Native.mg_panel_end(); break;
+            case Kind.Scroll: Native.mg_scroll_end(); break;
+            case Kind.Split: Native.mg_split_end(); break;
+            case Kind.Table: Native.mg_table_end(); break;
+            case Kind.Log: Native.mg_log_end(); break;
+            case Kind.Disabled: Native.mg_disabled_end(); break;
+            case Kind.Id: Native.mg_pop_id(); break;
+            case Kind.Tree when Open: Native.mg_tree_end(); break;
+            case Kind.Settings when Open: Native.mg_settings_end(); break;
+            case Kind.Popup when Open: Native.mg_popup_end(); break;
+            case Kind.Modal when Open: Native.mg_modal_end(); break;
+        }
+    }
+    public static implicit operator bool(Scope s) => s.Open;
+}
+
+/// <summary>MeGUI for .NET. Call everything from one thread, inside the frame callback of <see cref="Run"/>.</summary>
+public static unsafe class Ui
+{
+    // Runs before any other code here, also when Native is used directly.
+#pragma warning disable CA2255
+    [ModuleInitializer]
+#pragma warning restore CA2255
+    internal static void RegisterLibrary() => NativeLibrary.SetDllImportResolver(typeof(Ui).Assembly, Resolve);
+
+    /// <summary>Finds the library beside the app or in runtimes/, which also covers plain project references.</summary>
+    private static nint Resolve(string name, Assembly assembly, DllImportSearchPath? path)
+    {
+        if (name != "megui_native") return 0;
+        string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+        string file = OperatingSystem.IsWindows() ? "megui_native.dll" : OperatingSystem.IsMacOS() ? "libmegui_native.dylib" : "libmegui_native.so";
+        string rid = $"{os}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
+        foreach (string p in new[] { Path.Combine(AppContext.BaseDirectory, file), Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native", file) })
+            if (File.Exists(p) && NativeLibrary.TryLoad(p, out nint h)) return h;
+        return 0; // fall back to the system search
+    }
+
+    private static string Str(nint p) => Marshal.PtrToStringUTF8(p) ?? "";
+
+    // ---- app ----------------------------------------------------------------
+
+    /// <summary>Opens a window and calls <paramref name="frame"/> until it is closed.</summary>
+    public static void Run(string title, int width, int height, Action frame, AppFlags flags = AppFlags.Borderless)
+    {
+        if (Native.mg_app_open(title, width, height, (uint)flags) == 0) throw new InvalidOperationException("MeGUI: " + Str(Native.mg_error()));
+        try { while (Native.mg_app_begin() != 0) { frame(); Native.mg_app_end(); } }
+        finally { Native.mg_app_close(); }
+    }
+    public static void Quit() => Native.mg_app_quit();
+    public static string Version => Str(Native.mg_version());
+    public static float Time => Native.mg_time();
+    public static float Fps => Native.mg_fps();
+    public static int DrawCalls => Native.mg_stat_draw_calls();
+    public static int Primitives => Native.mg_stat_primitives();
+
+    // ---- structure ------------------------------------------------------------
+
+    /// <summary>A window that fills the app.</summary>
+    public static Scope Window(string title) => Window(title, 0, 0, WindowFlags.Fill);
+    /// <summary>A floating window.</summary>
+    public static Scope Window(string title, float width, float height, WindowFlags flags = WindowFlags.None) => new(Scope.Kind.Window, Native.mg_window_begin(title, width, height, (uint)flags) != 0);
+    public static void WindowPosition(float x, float y) => Native.mg_window_position(x, y);
+    /// <summary>Minimize and close buttons. True when close was clicked.</summary>
+    public static bool WindowControls() => Native.mg_window_controls() != 0;
+    public static Scope Sidebar(SidebarStyle style = SidebarStyle.Full, float width = 0) { Native.mg_sidebar_begin((int)style, width); return new(Scope.Kind.Sidebar); }
+    public static void SidebarBottom() => Native.mg_sidebar_bottom();
+    public static void Brand(string title, string subtitle = "", string icon = "") => Native.mg_brand(title, subtitle, icon);
+    public static void NavGroup(string label) => Native.mg_nav_group(label);
+    public static bool Nav(string label, string icon, ref int current, int value) { fixed (int* p = &current) return Native.mg_nav_item(label, icon, p, value) != 0; }
+    public static bool Nav<T>(string label, string icon, ref T current, T value) where T : struct, Enum
+    {
+        int c = Convert.ToInt32(current);
+        bool r = Nav(label, icon, ref c, Convert.ToInt32(value));
+        if (r) current = value;
+        return r;
+    }
+    public static bool Profile(string name, string detail = "") => Native.mg_profile(name, detail) != 0;
+    public static Scope Header() { Native.mg_header_begin(); return new(Scope.Kind.Header); }
+    /// <summary>Aligns what follows in the header to the right.</summary>
+    public static void HeaderRight() => Native.mg_header_right();
+    public static void Title(string title, string subtitle = "") => Native.mg_title(title, subtitle);
+    public static bool Tabs(string id, ref int current, params string[] items) { fixed (int* p = &current) return Native.mg_tabs(id, items, items.Length, p) != 0; }
+    public static bool IconButton(string id, string icon, string tooltip = "") => Native.mg_icon_button(id, icon, tooltip) != 0;
+    public static void Footer(string left, string right = "") => Native.mg_footer(left, right);
+    /// <summary>The scrolling page area.</summary>
+    public static Scope Content() { Native.mg_content_begin(); return new(Scope.Kind.Content); }
+    public static Scope Columns(int count) { Native.mg_columns_begin(count); return new(Scope.Kind.Columns); }
+    public static void NextColumn() => Native.mg_column_next();
+    /// <summary>The next items share one line equally.</summary>
+    public static Scope Row(int count) { Native.mg_row_begin(count); return new(Scope.Kind.Row); }
+    public static Scope Card(string title, string icon = "") { Native.mg_card_begin(title, icon); return new(Scope.Kind.Card); }
+    /// <summary>A card with a switch in its header. Its controls dim while it is off.</summary>
+    public static Scope Card(string title, string icon, ref bool enabled) { int v = enabled ? 1 : 0; Native.mg_card_toggle_begin(title, icon, &v); enabled = v != 0; return new(Scope.Kind.Card); }
+    /// <summary>A card with a fixed height that scrolls. Height 0 fills the space left.</summary>
+    public static Scope Panel(string title, string icon = "", float height = 0) { Native.mg_panel_begin(title, icon, height); return new(Scope.Kind.Panel); }
+    public static Scope Scroll(string id, float height = 0) { Native.mg_scroll_begin(id, height); return new(Scope.Kind.Scroll); }
+    /// <summary>Two panes with a draggable divider. Call <see cref="SplitNext"/> between them.</summary>
+    public static Scope Split(string id, ref float ratio, bool vertical = false, float height = 0) { float r = ratio; Native.mg_split_begin(id, vertical ? 1 : 0, &r, height); ratio = r; return new(Scope.Kind.Split); }
+    public static void SplitNext() => Native.mg_split_next();
+
+    // ---- controls -----------------------------------------------------------------
+
+    public static bool Button(string label, ButtonStyle style = ButtonStyle.Default, string icon = "") => Native.mg_button_ex(label, icon, (int)style) != 0;
+    public static bool Toggle(string label, ref bool value) { int v = value ? 1 : 0; bool r = Native.mg_toggle(label, &v) != 0; value = v != 0; return r; }
+    public static bool Checkbox(string label, ref bool value) { int v = value ? 1 : 0; bool r = Native.mg_checkbox(label, &v) != 0; value = v != 0; return r; }
+    public static bool Radio(string label, ref int current, int value) { fixed (int* p = &current) return Native.mg_radio(label, p, value) != 0; }
+    /// <param name="format">C format with one number, such as "%.0f%%".</param>
+    public static bool Slider(string label, ref float value, float min, float max, string format = "%.2f") { fixed (float* p = &value) return Native.mg_slider_float(label, p, min, max, format) != 0; }
+    public static bool Slider(string label, ref int value, int min, int max, string format = "%d") { fixed (int* p = &value) return Native.mg_slider_int(label, p, min, max, format) != 0; }
+    public static bool Range(string label, ref float low, ref float high, float min, float max, string format = "%.0f") { fixed (float* a = &low, b = &high) return Native.mg_range(label, a, b, min, max, format) != 0; }
+    public static bool Number(string label, ref float value, float step = 1, float min = -1e9f, float max = 1e9f, string format = "%.0f") { fixed (float* p = &value) return Native.mg_number(label, p, step, min, max, format) != 0; }
+    public static bool Combo(string label, ref int current, params string[] items) { fixed (int* p = &current) return Native.mg_combo(label, p, items, items.Length) != 0; }
+    /// <summary>Picks a value of an enum by name.</summary>
+    public static bool Combo<T>(string label, ref T current) where T : struct, Enum
+    {
+        int i = Array.IndexOf(EnumCache<T>.Values, current);
+        bool r = Combo(label, ref i, EnumCache<T>.Names);
+        if (r) current = EnumCache<T>.Values[i];
+        return r;
+    }
+    private static class EnumCache<T> where T : struct, Enum { public static readonly T[] Values = Enum.GetValues<T>(); public static readonly string[] Names = Enum.GetNames<T>(); }
+    /// <summary>Any of up to 32 items, one bit each.</summary>
+    public static bool MultiCombo(string label, ref uint mask, params string[] items) { fixed (uint* p = &mask) return Native.mg_multi_combo(label, p, items, items.Length) != 0; }
+    /// <summary>A key code, or -(button + 1) for a mouse button. 0 is none.</summary>
+    public static bool Keybind(string label, ref int key) { fixed (int* p = &key) return Native.mg_keybind(label, p) != 0; }
+    /// <summary>Red, green, blue and alpha from 0 to 1.</summary>
+    public static bool Color(string label, ref Vector4 rgba) { fixed (Vector4* p = &rgba) return Native.mg_color(label, (float*)p) != 0; }
+    public static bool Selectable(string label, bool selected, string icon = "") => Native.mg_selectable(label, icon, selected ? 1 : 0) != 0;
+    public static bool Search(string id, ref string text, string hint = "Search") => Edit(ref text, 512, (b, n) => Native.mg_search(id, (byte*)b, n, hint));
+    public static bool Input(string label, ref string text, string hint = "", TextFlags flags = TextFlags.None) => Edit(ref text, 4096, (b, n) => Native.mg_input_text(label, (byte*)b, n, hint, (uint)flags));
+    public static bool TextArea(string id, ref string text, float height = 0, TextFlags flags = TextFlags.None) => Edit(ref text, 65536, (b, n) => Native.mg_text_area(id, (byte*)b, n, height, (uint)flags));
+
+    private static byte[] _buffer = new byte[8192]; // reused by every text control
+    private static bool Edit(ref string text, int room, Func<nint, int, int> call)
+    {
+        text ??= "";
+        int need = Encoding.UTF8.GetMaxByteCount(text.Length) + room;
+        if (_buffer.Length < need) _buffer = new byte[need * 2];
+        int n = Encoding.UTF8.GetBytes(text, _buffer);
+        _buffer[n] = 0;
+        fixed (byte* p = _buffer)
+        {
+            if (call((nint)p, n + room) == 0) return false;
+            text = Str((nint)p);
+            return true;
+        }
+    }
+
+    // ---- text and feedback -----------------------------------------------------------
+
+    public static void Text(string text) => Native.mg_text(text);
+    public static void Muted(string text) => Native.mg_text_muted(text);
+    /// <param name="rgba">0xRRGGBBAA</param>
+    public static void Text(string text, uint rgba) => Native.mg_text_colored(text, rgba);
+    public static void Heading(string text) => Native.mg_heading(text);
+    public static void Badge(string label, string value, Level level = Level.Info) => Native.mg_badge(label, value, (int)level);
+    public static void Separator() => Native.mg_separator();
+    public static void Space(float height) => Native.mg_space(height);
+    /// <summary>Small text under the next toggle, checkbox or slider.</summary>
+    public static void Describe(string text) => Native.mg_describe(text);
+    /// <summary>Tooltip for the previous item.</summary>
+    public static void Tooltip(string text) => Native.mg_tooltip(text);
+    public static void Progress(string label, float fraction) => Native.mg_progress(label, fraction);
+    public static void Spinner(float size = 22) => Native.mg_spinner(size);
+    public static void Notify(Level level, string title, string text = "", float seconds = 4) => Native.mg_notify((int)level, title, text, seconds);
+    /// <summary>A full-window loading screen. A negative fraction means unknown.</summary>
+    public static void Loading(string title, string status = "", float fraction = -1) => Native.mg_loading(title, status, fraction);
+
+    // ---- data ----------------------------------------------------------------------------
+
+    /// <summary>A tree branch. Check <see cref="Scope.Open"/> before adding children.</summary>
+    public static Scope Tree(string label, string icon, ref int selected, int value) { fixed (int* p = &selected) return new(Scope.Kind.Tree, Native.mg_tree_begin(label, icon, p, value) != 0); }
+    public static bool Leaf(string label, string icon, ref int selected, int value) { fixed (int* p = &selected) return Native.mg_tree_leaf(label, icon, p, value) != 0; }
+    public static Scope Table(string id, float height, params string[] headers) { Native.mg_table_begin(id, headers, headers.Length, height); return new(Scope.Kind.Table); }
+    /// <summary>The column the user sorted by, or -1. Sort your data, then add rows.</summary>
+    public static (int Column, bool Descending) TableSort() { int c, d; Native.mg_table_sort(&c, &d); return (c, d != 0); }
+    public static bool TableRow(bool selected = false) => Native.mg_table_row(selected ? 1 : 0) != 0;
+    public static void Cell(string text) => Native.mg_table_cell(text);
+    public static void Cell(string text, Level level) => Native.mg_table_cell_badge(text, (int)level);
+    public static Scope Log(string id, float height = 0) { Native.mg_log_begin(id, height); return new(Scope.Kind.Log); }
+    public static void LogLine(Level level, string time, string text) => Native.mg_log_line((int)level, time, text);
+    public static void Stat(string label, string value, string change = "", Level level = Level.Success, ReadOnlySpan<float> history = default) { fixed (float* p = history) Native.mg_stat(label, value, change, (int)level, p, history.Length); }
+    /// <summary>Equal min and max fit the data.</summary>
+    public static void PlotLine(string id, ReadOnlySpan<float> values, float min = 0, float max = 0, float height = 130) { fixed (float* p = values) Native.mg_plot_line(id, p, values.Length, min, max, height); }
+    public static void PlotBars(string id, ReadOnlySpan<float> values, float min = 0, float max = 0, float height = 130) { fixed (float* p = values) Native.mg_plot_bars(id, p, values.Length, min, max, height); }
+    public static void Gauge(string label, string value, float fraction) => Native.mg_gauge(label, value, fraction);
+
+    // ---- popups ------------------------------------------------------------------------------
+
+    /// <summary>A gear on the previous toggle, checkbox or card that opens more options.</summary>
+    public static Scope Settings() => new(Scope.Kind.Settings, Native.mg_settings_begin() != 0);
+    public static void OpenPopup(string id) => Native.mg_popup_open(id);
+    public static Scope Popup(string id, float width = 200) => new(Scope.Kind.Popup, Native.mg_popup_begin(id, width) != 0);
+    public static void OpenModal(string id) => Native.mg_modal_open(id);
+    public static Scope Modal(string id, string title, float width = 380) => new(Scope.Kind.Modal, Native.mg_modal_begin(id, title, width) != 0);
+    /// <summary>Closes the popup or modal this is called in.</summary>
+    public static void ClosePopup() => Native.mg_popup_close();
+    /// <summary>A right-click menu for the previous item.</summary>
+    public static Scope ContextMenu(string id, float width = 190) { if (Native.mg_item_right_clicked() != 0) OpenPopup(id); return Popup(id, width); }
+
+    // ---- look and utilities ----------------------------------------------------------------------
+
+    public static bool Theme(string name) => Native.mg_theme(name) != 0;
+    public static IReadOnlyList<string> Themes { get; } = Enumerable.Range(0, Native.mg_theme_count()).Select(i => Str(Native.mg_theme_name(i))).ToArray();
+    public static IEnumerable<string> Icons => Enumerable.Range(0, Native.mg_icon_count()).Select(i => Str(Native.mg_icon_name(i)));
+    /// <param name="rgba">0xRRGGBBAA</param>
+    /// <param name="gradientEnd">0 uses the same color.</param>
+    public static void Accent(uint rgba, uint gradientEnd = 0) => Native.mg_accent(rgba, gradientEnd == 0 ? rgba : gradientEnd);
+    public static void Zoom(float factor) => Native.mg_zoom(factor);
+    /// <summary>none, aurora, silk, eclipse, stars, particles, snow or lights.</summary>
+    public static void Background(string effect) => Native.mg_background(effect);
+    public static void WindowEffect(string effect, float opacity = 1) => Native.mg_window_effect(effect, opacity);
+    public static void Animations(bool enabled) => Native.mg_animations(enabled ? 1 : 0);
+    public static Scope Disabled(bool disabled = true) { Native.mg_disabled_begin(disabled ? 1 : 0); return new(Scope.Kind.Disabled); }
+    public static Scope Id(string id) { Native.mg_push_id(id); return new(Scope.Kind.Id); }
+    /// <summary>Hides controls whose label does not contain the text. Empty turns it off.</summary>
+    public static void Filter(string text) => Native.mg_filter(text);
+    public static bool ItemHovered => Native.mg_item_hovered() != 0;
+    public static bool Shortcut(int key, Mods mods = Mods.None) => Native.mg_shortcut(key, (int)mods) != 0;
+    public static string KeyName(int key) => Str(Native.mg_key_name(key));
+    /// <summary>Saves every control's value. Passwords are left out.</summary>
+    public static bool SaveState(string path) => Native.mg_state_save(path) != 0;
+    /// <summary>Controls take their value the next time they are shown.</summary>
+    public static bool LoadState(string path) => Native.mg_state_load(path) != 0;
+    /// <summary>Writes the frame that ends next to a PNG file.</summary>
+    public static bool Screenshot(string path) => Native.mg_screenshot(path) != 0;
+    public static void RegisterIcon(string name, string svgPath) => Native.mg_icon_register(name, svgPath);
+    public static bool Font(string regularPath, string boldPath = "") => Native.mg_font(regularPath, boldPath) != 0;
+    public static bool FontFallback(string path) => Native.mg_font_fallback(path) != 0;
+    public static uint CreateTexture(ReadOnlySpan<byte> rgba, int width, int height)
+    {
+        if (rgba.Length < (long)width * height * 4) throw new ArgumentException("Needs width * height * 4 bytes.", nameof(rgba));
+        fixed (byte* p = rgba) return Native.mg_texture_create(p, width, height);
+    }
+    public static void DestroyTexture(uint texture) => Native.mg_texture_destroy(texture);
+    public static void Image(uint texture, float width, float height) => Native.mg_image(texture, width, height);
+    /// <summary>Reserves space for a widget you draw yourself with the Native.mg_draw_ functions.</summary>
+    public static ItemState Item(string id, float width, float height, out Vector4 rect) { fixed (Vector4* p = &rect) return (ItemState)Native.mg_item(id, width, height, (float*)p); }
+}

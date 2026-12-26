@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+native/src/fonts.cpp linguist-generated
+native/third_party/** linguist-vendored
+*.dll binary
+src/MeGUI/Native.g.cs linguist-generated
