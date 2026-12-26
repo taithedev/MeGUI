@@ -10,8 +10,9 @@ extern "C" {
 }
 #if LUA_VERSION_NUM < 502
 #define lua_rawlen lua_objlen
-static void luaL_setfuncs(lua_State* L, const luaL_Reg* l, int) { for (; l->name; l++) { lua_pushcfunction(L, l->func); lua_setfield(L, -2, l->name); } }
 #endif
+// Lua 5.1 has no luaL_setfuncs, but LuaJIT does and also reports version 5.1.
+static void set_functions(lua_State* L, const luaL_Reg* l) { for (; l->name; l++) { lua_pushcfunction(L, l->func); lua_setfield(L, -2, l->name); } }
 #if defined(_WIN32)
 #define EXPORT extern "C" __declspec(dllexport)
 #else
@@ -488,9 +489,9 @@ const luaL_Reg FUNCS[] = {
 
 EXPORT int luaopen_megui(lua_State* L) {
     lua_newtable(L);
-    luaL_setfuncs(L, FUNCS, 0);
+    set_functions(L, FUNCS);
     lua_newtable(L);
-    luaL_setfuncs(L, TEST, 0);
+    set_functions(L, TEST);
     lua_setfield(L, -2, "test");
     lua_pushstring(L, mg_version());
     lua_setfield(L, -2, "version");
