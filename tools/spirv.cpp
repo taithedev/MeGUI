@@ -26,8 +26,8 @@ int main(int argc, char** argv) {
     auto status = (int (*)(void*))find(lib, "shaderc_result_get_compilation_status");
     auto message = (const char* (*)(void*))find(lib, "shaderc_result_get_error_message");
     const struct { const char* name; int stage; std::string code; } all[] = {
-        {"SPV_VERTEX", 0, MG_VK_VERTEX}, {"SPV_FRAGMENT", 1, MG_VK_PRELUDE MG_SHADER_HELPERS MG_SHADER_NO_EFFECT MG_SHADER_EFFECTS MG_SHADER_SHADE MG_GLSL_MAIN},
-        {"SPV_POST_VERTEX", 0, MG_VK_POST_VERTEX}, {"SPV_POST_FRAGMENT", 1, MG_VK_POST_PRELUDE MG_SHADER_POST MG_GLSL_POST_MAIN}};
+        {"SPV_VERTEX", 0, MG_VK_VERTEX}, {"SPV_FRAGMENT", 1, mg_join({MG_VK_PRELUDE, MG_SHADER_HELPERS, MG_SHADER_NO_EFFECT, MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_GLSL_MAIN})},
+        {"SPV_POST_VERTEX", 0, MG_VK_POST_VERTEX}, {"SPV_POST_FRAGMENT", 1, mg_join({MG_VK_POST_PRELUDE, MG_SHADER_POST, MG_GLSL_POST_MAIN})}};
     std::string out = "// Made from shader.h by tools/spirv.cpp. Do not edit.\n";
     uint32_t hash = 2166136261u;
     for (auto& s : all) {
