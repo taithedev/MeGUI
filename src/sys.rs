@@ -163,6 +163,8 @@ extern "C" {
     pub fn mg_version() -> *const c_char;
     pub fn mg_embed_init(loader: Option<unsafe extern "C" fn(*const c_char) -> *mut c_void>) -> c_int;
     pub fn mg_embed_init_d3d11(device: *mut c_void, context: *mut c_void) -> c_int;
+    pub fn mg_embed_init_d3d12(device: *mut c_void, queue: *mut c_void) -> c_int;
+    pub fn mg_d3d12_target(list: *mut c_void, resource: *mut c_void, format: c_int);
     pub fn mg_embed_shutdown();
     pub fn mg_frame_begin(width: f32, height: f32, scale: f32, dt: f32);
     pub fn mg_frame_end();

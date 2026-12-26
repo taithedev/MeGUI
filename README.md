@@ -149,7 +149,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 App::new("My app", 1100, 760).system_frame().power_save().run(|ui| { /* ... */ })
 ```
 
-**Inside your own program**, use `Embedded::new(loader)` for OpenGL 3.3 or `Embedded::new_d3d11(device, context)` for Direct3D 11, and turn off the default features. `Embedded::headless()` runs without a GPU, for tests or for a renderer of your own: draw what `draw_data()` returns with the shaders from `megui::shader_source`.
+**Inside your own program**, use `Embedded::new(loader)` for OpenGL 3.3 or `Embedded::new_d3d11(device, context)` for Direct3D 11 or `Embedded::new_d3d12(device, queue)` for Direct3D 12 (call `d3d12_target` before every frame), and turn off the default features. `Embedded::headless()` runs without a GPU, for tests or for a renderer of your own: draw what `draw_data()` returns with the shaders from `megui::shader_source`.
 
 ## Good to know
 

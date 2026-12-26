@@ -257,6 +257,21 @@ impl Embedded {
     pub unsafe fn new_d3d11(device: *mut c_void, context: *mut c_void) -> Result<Self, Error> {
         Ok(Self { _context: Context::open(sys::mg_embed_shutdown, || sys::mg_embed_init_d3d11(device, context))?, ui: Ui::new() })
     }
+    /// Draws with Direct3D 12. Call [`d3d12_target`](Self::d3d12_target) before every [`frame`](Self::frame) and [`outside_render`](Self::outside_render).
+    ///
+    /// # Safety
+    /// `device` must be a valid `ID3D12Device*` and `queue` the direct `ID3D12CommandQueue*` that the frames are submitted to, used only from this thread.
+    /// Every list that MeGUI drew into must be submitted before the next frame and before this is dropped.
+    #[cfg(windows)]
+    pub unsafe fn new_d3d12(device: *mut c_void, queue: *mut c_void) -> Result<Self, Error> {
+        Ok(Self { _context: Context::open(sys::mg_embed_shutdown, || sys::mg_embed_init_d3d12(device, queue))?, ui: Ui::new() })
+    }
+    /// Where the next frame or separate window is drawn. `format` is the `DXGI_FORMAT` of the view, or 0 for the format of the resource.
+    ///
+    /// # Safety
+    /// `list` must be an open `ID3D12GraphicsCommandList*` and `resource` an `ID3D12Resource*` in the render target state. Both must stay valid until the drawing is done.
+    #[cfg(windows)]
+    pub unsafe fn d3d12_target(&mut self, list: *mut c_void, resource: *mut c_void, format: i32) { sys::mg_d3d12_target(list, resource, format) }
     /// What the last frame drew, for a renderer of your own. Start with [`headless`](Self::headless) and use the shaders from [`shader_source`].
     pub fn draw_data(&mut self) -> &sys::mg_draw_list { unsafe { &*sys::mg_draw_data() } }
     /// Builds and draws one frame. `seconds` is the time since the last one.
