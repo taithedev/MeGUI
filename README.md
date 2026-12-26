@@ -1,6 +1,6 @@
 # MeGUI
 
-A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, animation, bloom, docking, icons and glass are built in.
+A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, animation, bloom, docking, separate windows, icons and glass are built in.
 
 ![Animation, bloom and effects](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/motion.png)
 
@@ -40,8 +40,9 @@ The examples rendered every picture.
 
 | | |
 |---|---|
-| ![Docking](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/docking.png) Docking: drag a tab to move, split or float a panel | ![Ocean](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/ocean.png) `ocean` |
-| ![Violet](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/violet.png) `violet` with snow and lights | ![Frost](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/frost.png) `frost` glass |
+| ![Separate windows](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/windows.png) Drag a panel out of the app and it becomes its own desktop window | ![Docking](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
+| ![Ocean](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/ocean.png) `ocean` | ![Violet](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/violet.png) `violet` with snow and lights |
+| ![Frost](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/frost.png) `frost` glass |
 | ![Crimson](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/crimson.png) `crimson` with a code editor | ![Eclipse](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/eclipse.png) `eclipse` |
 | ![Burst](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/burst.png) Button effects and confetti | ![Emerald](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/emerald.png) `emerald` dashboard |
 | ![Python](https://raw.githubusercontent.com/taithedev/MeGUI/python/docs/previews/training.png) Made with Python | ![JavaScript](https://raw.githubusercontent.com/taithedev/MeGUI/javascript/docs/previews/monitor.png) Made with JavaScript |
@@ -57,11 +58,11 @@ The examples rendered every picture.
 | Page layout, settings search, saved values | Yes | You write these |
 | Docking | Yes | Yes, in the docking branch |
 | Direct3D 11 and OpenGL | Yes | Yes |
+| Panels as separate desktop windows | Yes | Yes, in the docking branch |
 | Vulkan, Metal and Direct3D 12 | Connect them yourself | Yes |
-| Panels in separate OS windows | **No** | Yes, in the docking branch |
 | Track record | New | Over ten years in production |
 
-Choose MeGUI for a polished look with little code. Choose Dear ImGui if you need one of its last three rows today. The [C++ guide](https://github.com/taithedev/MeGUI/tree/cpp#how-it-differs-from-dear-imgui) has the full comparison.
+Choose MeGUI for a polished look with little code. Choose Dear ImGui if you need a ready-made Vulkan, Metal or Direct3D 12 renderer, or its long track record. The [C++ guide](https://github.com/taithedev/MeGUI/tree/cpp#how-it-differs-from-dear-imgui) has the full comparison.
 
 ## License
 
