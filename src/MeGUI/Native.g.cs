@@ -17,10 +17,12 @@ public static unsafe partial class Native
     public const int AppPowerSave = 32;
     public const int AppSingleWindow = 64;
     public const int AppNoGamepad = 128;
+    public const int AppSquare = 256;
     public const int WindowFill = 1;
     public const int WindowNoMove = 2;
     public const int WindowNoResize = 4;
     public const int WindowNoShadow = 8;
+    public const int WindowGlass = 16;
     public const int SidebarFull = 0;
     public const int SidebarStacked = 1;
     public const int SidebarIcons = 2;
@@ -28,6 +30,7 @@ public static unsafe partial class Native
     public const int ButtonAccent = 1;
     public const int ButtonGhost = 2;
     public const int ButtonDanger = 3;
+    public const int ButtonGlass = 4;
     public const int Info = 0;
     public const int Success = 1;
     public const int Warning = 2;
@@ -76,6 +79,20 @@ public static unsafe partial class Native
     public const int ItemHeld = 2;
     public const int ItemClicked = 4;
     public const int ItemRightClicked = 8;
+    public const int SoundHover = 0;
+    public const int SoundType = 1;
+    public const int SoundSlide = 2;
+    public const int SoundClick = 3;
+    public const int SoundTab = 4;
+    public const int SoundOn = 5;
+    public const int SoundOff = 6;
+    public const int SoundOpen = 7;
+    public const int SoundClose = 8;
+    public const int SoundInfo = 9;
+    public const int SoundSuccess = 10;
+    public const int SoundWarning = 11;
+    public const int SoundError = 12;
+    public const int SoundEventCount = 13;
     public const int ColBackground = 0;
     public const int ColBackground2 = 1;
     public const int ColWindow = 2;
@@ -103,16 +120,48 @@ public static unsafe partial class Native
     public const int MetricGap = 6;
     public const int MetricGlass = 7;
     public const int MetricGlow = 8;
-    public const int MetricCount = 9;
+    public const int MetricSolid = 9;
+    public const int MetricSmoothing = 10;
+    public const int MetricBorderWidth = 11;
+    public const int MetricShadow = 12;
+    public const int MetricPopupRadius = 13;
+    public const int MetricButtonRadius = 14;
+    public const int MetricSwitchRadius = 15;
+    public const int MetricCheckRadius = 16;
+    public const int MetricKnobRadius = 17;
+    public const int MetricKnobSize = 18;
+    public const int MetricTrackHeight = 19;
+    public const int MetricScrollbar = 20;
+    public const int MetricHeaderHeight = 21;
+    public const int MetricIconStroke = 22;
+    public const int MetricMotionSpeed = 23;
+    public const int MetricBounce = 24;
+    public const int MetricLiquid = 25;
+    public const int MetricGlassBlur = 26;
+    public const int MetricGlassRefraction = 27;
+    public const int MetricGlassDispersion = 28;
+    public const int MetricGlassHighlight = 29;
+    public const int MetricGlassDepth = 30;
+    public const int MetricGlassLight = 31;
+    public const int MetricCount = 32;
     public const int ShaderGlslVertex = 0;
     public const int ShaderGlslFragment = 1;
     public const int ShaderGlslPostVertex = 2;
     public const int ShaderGlslPostFragment = 3;
     public const int ShaderHlsl = 4;
     public const int ShaderHlslPost = 5;
+    public const int ShaderVulkanVertex = 6;
+    public const int ShaderVulkanFragment = 7;
+    public const int ShaderVulkanPostVertex = 8;
+    public const int ShaderVulkanPostFragment = 9;
     public const int OutsideWindow = 0;
     public const int OutsidePopup = 1;
     public const int OutsideLabel = 2;
+    public const int WaveSine = 0;
+    public const int WaveTriangle = 1;
+    public const int WaveSquare = 2;
+    public const int WaveSaw = 3;
+    public const int WaveNoise = 4;
 
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -150,6 +199,12 @@ public static unsafe partial class Native
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_d3d12_target(nint list, nint resource, int format);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_embed_init_vulkan(nint instance, nint physical_device, nint device, nint queue, nint get_instance_proc_addr, int frames);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_vulkan_target(nint command_buffer, ulong image, ulong view, int format, int width, int height, int samples);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_embed_shutdown();
@@ -680,6 +735,30 @@ public static unsafe partial class Native
     public static partial uint mg_theme_color_get(int slot);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial float mg_theme_metric_get(int slot);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_theme_add(string? name);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_theme_save(string? path);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_theme_load(string? path);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_style_color(int slot, uint color);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_style_metric(int slot, float value);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_style_pop(int count);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_corners(float top_left, float top_right, float bottom_right, float bottom_left);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_zoom(float factor);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -687,6 +766,21 @@ public static unsafe partial class Native
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_window_effect(string? effect, float opacity);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_draw_glass(float x, float y, float w, float h, float radius, uint tint);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_draw_glass_pair(float* a, float* b, float radius, float blend, uint tint);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_draw_rim(float x, float y, float w, float h, float radius, float strength);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_glass_begin(string? id, float height);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_glass_end();
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial float mg_animate(string? id, float target, float seconds, int easing);
@@ -747,6 +841,63 @@ public static unsafe partial class Native
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_effect_register(string? name, string? shader_code);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_ui_sounds(float volume);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_ui_sound(int @event, string? sound);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_ui_event();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_sound_event_name(int @event);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_sound_load(string? name, string? path);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_sound_load_memory(string? name, void* data, int size);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_sound_create(string? name, float* samples, int frames, int channels, int rate);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_sound_tone(string? name, int wave, float from_hz, float to_hz, float seconds, float volume);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_sound_play(string? name, float volume, float pitch, float pan);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_sound_loop(string? name, float volume, float pitch, float pan);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_sound_set(int number, float volume, float pitch, float pan);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_sound_stop(int number, float fade_seconds);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_sound_playing(int number);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_sound_volume(float volume);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_sound_level(float* left, float* right);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_sound_spectrum(float* bands, int count);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_visualizer(string? id, int bands, float height);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_sound_external(int enabled);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_sound_mix(float* stereo, int frames, int rate);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_push_id(string? id);

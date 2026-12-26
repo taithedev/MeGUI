@@ -57,7 +57,9 @@ void transform(DrawList& d, size_t from, float px, float py, float dx, float dy,
         if (kind == K_LINE) { q.uv[0] = X(q.uv[0]); q.uv[1] = Y(q.uv[1]); q.uv[2] = X(q.uv[2]); q.uv[3] = Y(q.uv[3]); }
         else if (kind == K_AREA) for (float& v : q.uv) v = Y(v);
         else if (kind == K_SHINE) q.uv[0] *= s;
-        q.radius *= s; q.soft *= s;
+        else if (kind == K_GLASS && q.uv[2] > 0) { q.uv[0] = X(q.uv[0]); q.uv[1] = Y(q.uv[1]); q.uv[2] *= s; q.uv[3] *= s; q.border *= s; }
+        q.radius *= s;
+        if (kind == K_SHADOW || kind == K_SHINE || kind == K_CHECKER) q.soft *= s;
         if (kind == K_ARC || kind == K_EDGE) q.border *= s;
         if (a < 1) {
             fadeCol(q.c0); fadeCol(q.c1); fadeCol(q.c2);

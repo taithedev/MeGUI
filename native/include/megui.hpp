@@ -29,7 +29,7 @@
 
 namespace megui {
 
-enum class Button { Default, Accent, Ghost, Danger };
+enum class Button { Default, Accent, Ghost, Danger, Glass };
 enum class Level { Info, Success, Warning, Error };
 enum class Sidebar { Full, Stacked, Icons };
 enum class Ease { Linear, In, Out, InOut, Back, Elastic, Bounce };
@@ -272,6 +272,9 @@ inline float pulse(float seconds) { return mg_pulse(seconds); }
 struct Key { float time, value; };
 inline float keyframes(std::initializer_list<Key> keys, float time, Ease e = Ease::InOut) { return mg_keyframes(&keys.begin()->time, (int)keys.size(), time, (int)e); }
 // Everything drawn by f() enters like this when it first appears, or when it appears again.
+// A sheet of liquid glass. With a height, its controls stand in one line, like a toolbar.
+template <class F> void glass(const char* id, float height, F&& f) { mg_glass_begin(id, height); f(); mg_glass_end(); }
+template <class F> void glass(const char* id, F&& f) { glass(id, 0, f); }
 template <class F> void motion(const char* id, Motion m, float seconds, float delay, F&& f) { mg_motion_begin(id, (int)m, seconds, delay); f(); mg_motion_end(); }
 template <class F> void motion(const char* id, Motion m, F&& f) { motion(id, m, .35f, 0, f); }
 inline void replay(const char* id) { mg_motion_replay(id); }
@@ -287,6 +290,24 @@ inline bool register_effect(const char* name, const char* shader) { return mg_ef
 // ---- look and utilities ------------------------------------------------------------------------
 
 inline bool theme(const char* name) { return mg_theme(name) != 0; }
+inline bool save_theme(const char* path) { return mg_theme_save(path) != 0; }
+inline bool load_theme(const char* path) { return mg_theme_load(path) != 0; }
+// One change of the look, for styled() and theme(): {MG_COL_ACCENT, 0xFF8800FFu} or {MG_METRIC_BUTTON_RADIUS, 12.f}.
+struct Style {
+    int slot; bool metric; mg_color_t color; float value;
+    Style(mg_theme_color_slot s, mg_color_t c) : slot(s), metric(false), color(c), value(0) {}
+    Style(mg_theme_metric_slot s, float v) : slot(s), metric(true), color(0), value(v) {}
+};
+// Changes the theme until the next change.
+inline void theme(std::initializer_list<Style> s) { for (auto& x : s) if (x.metric) mg_theme_metric(x.slot, x.value); else mg_theme_color(x.slot, x.color); }
+// Changes the look of only what f() draws.
+template <class F> void styled(std::initializer_list<Style> s, F&& f) {
+    for (auto& x : s) if (x.metric) mg_style_metric(x.slot, x.value); else mg_style_color(x.slot, x.color);
+    f();
+    mg_style_pop((int)s.size());
+}
+// The radii of the next window, card, button or shape: top left, top right, bottom right, bottom left.
+inline void corners(float tl, float tr, float br, float bl) { mg_corners(tl, tr, br, bl); }
 inline void accent(mg_color_t c) { mg_accent(c, c); }
 inline void accent(mg_color_t c, mg_color_t gradient_end) { mg_accent(c, gradient_end); }
 inline void background(const char* effect) { mg_background(effect); }
@@ -296,6 +317,16 @@ template <class F> void scope(const char* id, F&& f) { mg_push_id(id); f(); mg_p
 inline void filter(const std::string& s) { mg_filter(s.c_str()); }
 inline bool save_state(const char* path) { return mg_state_save(path) != 0; }
 inline bool load_state(const char* path) { return mg_state_load(path) != 0; }
+
+// ---- sound -------------------------------------------------------------------------------------
+
+inline void ui_sounds(float volume) { mg_ui_sounds(volume); } // clicks, switches, menus ...; 0 = off
+inline void ui_sound(mg_sound_event e, const char* sound) { mg_ui_sound(e, sound); }
+inline int play(const char* sound, float volume = 1, float pitch = 1, float pan = 0) { return mg_sound_play(sound, volume, pitch, pan); }
+inline int play_loop(const char* sound, float volume = 1, float pitch = 1, float pan = 0) { return mg_sound_loop(sound, volume, pitch, pan); }
+inline void stop(int number, float fade = 0) { mg_sound_stop(number, fade); }
+inline bool load_sound(const char* name, const char* path) { return mg_sound_load(name, path) != 0; }
+inline void visualizer(const char* id, int bands = 32, float height = 64) { mg_visualizer(id, bands, height); }
 
 inline bool undo() { return mg_undo() != 0; }
 inline bool redo() { return mg_redo() != 0; }

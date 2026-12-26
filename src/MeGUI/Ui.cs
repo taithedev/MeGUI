@@ -22,10 +22,13 @@ public enum AppFlags
     SingleWindow = Native.AppSingleWindow,
     /// <summary>Gamepads do not move the focus.</summary>
     NoGamepad = Native.AppNoGamepad,
+    /// <summary>A borderless window with square corners.</summary>
+    Square = Native.AppSquare,
 }
 
 [Flags]
-public enum WindowFlags { None = 0, Fill = 1, NoMove = 2, NoResize = 4, NoShadow = 8 }
+public enum WindowFlags { None = 0, Fill = 1, NoMove = 2, NoResize = 4, NoShadow = 8, /// <summary>Liquid glass with any theme.</summary>
+    Glass = 16 }
 /// <summary>How the numbers of a chart are drawn.</summary>
 public enum Series { Line, Area, Bars, Scatter }
 [Flags]
@@ -34,7 +37,13 @@ public enum ChartFlags { None = 0, /// <summary>No panning or zooming.</summary>
 /// <summary>What part of a canvas is visible: the point in its top left corner, and the zoom.</summary>
 public struct CanvasView { public float X, Y, Zoom; public CanvasView() => Zoom = 1; }
 public enum SidebarStyle { Full, Stacked, Icons }
-public enum ButtonStyle { Default, Accent, Ghost, Danger }
+public enum ButtonStyle { Default, Accent, Ghost, Danger, Glass }
+public enum ThemeColor { Background, Background2, Window, Sidebar, Card, Field, Border, Text, TextDim, TextFaint, Accent, Accent2, OnAccent, Danger, Success, Warning, Shadow }
+/// <summary>A size of the theme. See MG_METRIC_ in megui.h for what each one does.</summary>
+public enum Metric { WindowRadius, CardRadius, FieldRadius, FontSize, RowHeight, Padding, Gap, Glass, Glow, Solid, Smoothing, BorderWidth, Shadow, PopupRadius, ButtonRadius, SwitchRadius, CheckRadius, KnobRadius, KnobSize, TrackHeight, Scrollbar, HeaderHeight, IconStroke, MotionSpeed, Bounce, Liquid, GlassBlur, GlassRefraction, GlassDispersion, GlassHighlight, GlassDepth, GlassLight }
+/// <summary>What people do in the UI, see <see cref="Ui.UiSounds"/>.</summary>
+public enum SoundEvent { None = -1, Hover, Type, Slide, Click, Tab, On, Off, Open, Close, Info, Success, Warning, Error }
+public enum Wave { Sine, Triangle, Square, Saw, Noise }
 public enum Level { Info, Success, Warning, Error }
 /// <summary>Where a dock panel goes the first time. Below is under the panel before it, Outside is a separate window.</summary>
 public enum DockSide { Center, Left, Right, Top, Bottom, Below, Float, Outside }
@@ -51,8 +60,10 @@ public enum Mods { None = 0, Shift = 1, Ctrl = 2, Alt = 4, Super = 8 }
 /// <summary>A part of the page. Dispose it, normally with <c>using</c>, to close that part.</summary>
 public readonly struct Scope : IDisposable
 {
-    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group, Chart, Cell, Submenu, Palette }
+    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group, Chart, Cell, Submenu, Palette, Glass, Style }
     private readonly Kind _kind;
+    private readonly int _count;
+    internal Scope(int styles) { _kind = Kind.Style; _count = styles; Open = true; }
     /// <summary>False when a popup, tree branch or similar part is closed. Skip its contents then.</summary>
     public bool Open { get; }
     internal Scope(Kind kind, bool open = true) { _kind = kind; Open = open; }
@@ -77,6 +88,8 @@ public readonly struct Scope : IDisposable
             case Kind.Id: Native.mg_pop_id(); break;
             case Kind.Dock: Native.mg_dock_end(); break;
             case Kind.Motion: Native.mg_motion_end(); break;
+            case Kind.Glass: Native.mg_glass_end(); break;
+            case Kind.Style: Native.mg_style_pop(_count); break;
             case Kind.Group: Native.mg_group_end(); break;
             case Kind.Chart: Native.mg_chart_end(); break;
             case Kind.Cell when Open: Native.mg_table_cell_end(); break;
@@ -480,6 +493,61 @@ public static unsafe class Ui
     /// <param name="rgba">0xRRGGBBAA</param>
     /// <param name="gradientEnd">0 uses the same color.</param>
     public static void Accent(uint rgba, uint gradientEnd = 0) => Native.mg_accent(rgba, gradientEnd == 0 ? rgba : gradientEnd);
+    /// <summary>Changes the theme until the next change.</summary>
+    public static void ThemeColor(ThemeColor slot, uint rgba) => Native.mg_theme_color((int)slot, rgba);
+    public static void ThemeMetric(Metric slot, float value) => Native.mg_theme_metric((int)slot, value);
+    public static uint ThemeColor(ThemeColor slot) => Native.mg_theme_color_get((int)slot);
+    public static float ThemeMetric(Metric slot) => Native.mg_theme_metric_get((int)slot);
+    /// <summary>Changes the look of only what follows, until it is disposed.</summary>
+    public static Scope Style(ThemeColor slot, uint rgba) { Native.mg_style_color((int)slot, rgba); return new(1); }
+    public static Scope Style(Metric slot, float value) { Native.mg_style_metric((int)slot, value); return new(1); }
+    /// <summary>Keeps the current look as a theme with this name.</summary>
+    public static bool AddTheme(string name) => Native.mg_theme_add(name) != 0;
+    /// <summary>Writes the look to a small text file.</summary>
+    public static bool SaveTheme(string path) => Native.mg_theme_save(path) != 0;
+    public static bool LoadTheme(string path) => Native.mg_theme_load(path) != 0;
+    /// <summary>The radii of the next window, card, button or shape.</summary>
+    public static void Corners(float topLeft, float topRight, float bottomRight, float bottomLeft) => Native.mg_corners(topLeft, topRight, bottomRight, bottomLeft);
+
+    /// <summary>A sheet of liquid glass. With a height, its controls stand in one line, like a toolbar.</summary>
+    public static Scope Glass(string id, float height = 0) { Native.mg_glass_begin(id, height); return new(Scope.Kind.Glass); }
+    public static void DrawGlass(float x, float y, float width, float height, float radius, uint tint) => Native.mg_draw_glass(x, y, width, height, radius, tint);
+    /// <summary>Two shapes (x, y, width, height) that flow together like drops when they are closer than blend.</summary>
+    public static void DrawGlassPair(Vector4 a, Vector4 b, float radius, float blend, uint tint) => Native.mg_draw_glass_pair((float*)&a, (float*)&b, radius, blend, tint);
+    public static void DrawRim(float x, float y, float width, float height, float radius, float strength) => Native.mg_draw_rim(x, y, width, height, radius, strength);
+
+    // ---- sound -------------------------------------------------------------------------------------
+
+    /// <summary>The controls play sounds. 0 is off, which is how it starts.</summary>
+    public static void UiSounds(float volume) => Native.mg_ui_sounds(volume);
+    /// <summary>Another sound for something people do. Empty is silence, null the usual one.</summary>
+    public static void UiSound(SoundEvent e, string? sound) => Native.mg_ui_sound((int)e, sound);
+    /// <summary>What happened in the last frame, for your own audio engine.</summary>
+    public static SoundEvent UiEvent => (SoundEvent)Native.mg_ui_event();
+    /// <summary>Plays a built-in sound or one of your own. Pan is -1 (left) to 1 (right). Returns its number, or 0 if there is no such sound.</summary>
+    public static int Play(string sound, float volume = 1, float pitch = 1, float pan = 0) => Native.mg_sound_play(sound, volume, pitch, pan);
+    public static int PlayLoop(string sound, float volume = 1, float pitch = 1, float pan = 0) => Native.mg_sound_loop(sound, volume, pitch, pan);
+    public static void SetSound(int number, float volume, float pitch = 1, float pan = 0) => Native.mg_sound_set(number, volume, pitch, pan);
+    /// <summary>Number 0 stops everything.</summary>
+    public static void StopSound(int number = 0, float fadeSeconds = 0) => Native.mg_sound_stop(number, fadeSeconds);
+    public static bool IsPlaying(int number = 0) => Native.mg_sound_playing(number) != 0;
+    public static void SoundVolume(float volume) => Native.mg_sound_volume(volume);
+    /// <summary>A WAV file.</summary>
+    public static bool LoadSound(string name, string path) => Native.mg_sound_load(name, path) != 0;
+    public static bool LoadSound(string name, ReadOnlySpan<byte> wav) { fixed (byte* p = wav) return Native.mg_sound_load_memory(name, p, wav.Length) != 0; }
+    /// <summary>Samples from -1 to 1. With 2 channels: left, right, left, right.</summary>
+    public static bool CreateSound(string name, ReadOnlySpan<float> samples, int channels = 1, int rate = 48000) { ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels); fixed (float* p = samples) return Native.mg_sound_create(name, p, samples.Length / channels, channels, rate) != 0; }
+    /// <summary>A tone that slides from one pitch to another and fades away.</summary>
+    public static bool CreateTone(string name, Wave wave, float fromHz, float toHz, float seconds, float volume = 1) => Native.mg_sound_tone(name, (int)wave, fromHz, toHz, seconds, volume) != 0;
+    public static (float Left, float Right) SoundLevel { get { float l, r; Native.mg_sound_level(&l, &r); return (l, r); } }
+    /// <summary>Fills the bands from low to high, each 0 to 1.</summary>
+    public static void SoundSpectrum(Span<float> bands) { fixed (float* p = bands) Native.mg_sound_spectrum(p, bands.Length); }
+    /// <summary>Bars that move with the sound.</summary>
+    public static void Visualizer(string id, int bands = 32, float height = 64) => Native.mg_visualizer(id, bands, height);
+    /// <summary>Hands the sound to your own engine instead of the system's output. Then call <see cref="SoundMix"/> from its audio thread.</summary>
+    public static void ExternalSound(bool enabled) => Native.mg_sound_external(enabled ? 1 : 0);
+    public static void SoundMix(Span<float> stereo, int rate) { fixed (float* p = stereo) Native.mg_sound_mix(p, stereo.Length / 2, rate); }
+
     public static void Zoom(float factor) => Native.mg_zoom(factor);
     /// <summary>none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name.</summary>
     public static void Background(string effect) => Native.mg_background(effect);

@@ -6,9 +6,9 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.5.0", "version");
-Check(Ui.Themes.Count == 10 && Ui.Themes.Contains("violet"), "theme names");
-Check(Ui.Icons.Count() >= 70 && Ui.Icons.Contains("home"), "icon names");
+Check(Ui.Version == "1.6.0", "version");
+Check(Ui.Themes.Count == 12 && Ui.Themes.Contains("violet"), "theme names");
+Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
 bool toggle = false; float slider = 5; string text = "h\u00e9llo \u20ac"; var color = new Vector4(1, 0, 0, 1); var pick = Fruit.Banana; int combo = 1, key = 0; uint mask = 3;
 Vector4 rToggle = default, rText = default;
@@ -133,6 +133,35 @@ unsafe
     Ui.OpenPalette(); for (int i = 0; i < 3; i++) Tools();
     foreach (char c in "bet") Native.mg_input_char(c); Tools(); Native.mg_input_key(257, 1, 0); for (int i = 0; i < 3; i++) Tools();
     Check(ran == 10, "command palette");
+}
+// styles, glass and sound
+{
+    string file = Path.Combine(Path.GetTempPath(), "megui-cs-theme.txt");
+    Native.mg_frame_begin(800, 600, 1, 1 / 60f);
+    using (Ui.Window("Glass", 500, 500, WindowFlags.Glass))
+    using (Ui.Content())
+    {
+        Ui.ThemeColor(ThemeColor.Accent, 0x112233FF); Ui.ThemeMetric(Metric.GlassLight, 45);
+        float before = Ui.ThemeMetric(Metric.ButtonRadius);
+        using (Ui.Style(ThemeColor.Accent, 0xFF8800FF))
+        using (Ui.Style(Metric.ButtonRadius, 3)) { Check(Ui.ThemeColor(ThemeColor.Accent) == 0xFF8800FF && Ui.ThemeMetric(Metric.ButtonRadius) == 3, "own style"); Ui.Button("Styled", ButtonStyle.Glass); }
+        Check(Ui.ThemeColor(ThemeColor.Accent) == 0x112233FF && Ui.ThemeMetric(Metric.ButtonRadius) == before && Ui.ThemeMetric(Metric.GlassLight) == 45, "style is taken back");
+        Check(Ui.AddTheme("mine") && Ui.SaveTheme(file) && Ui.Theme("liquid") && Ui.ThemeMetric(Metric.Liquid) == 1 && Ui.LoadTheme(file) && Ui.ThemeColor(ThemeColor.Accent) == 0x112233FF, "theme file");
+        Ui.Corners(12, 0, 12, 0);
+        using (Ui.Glass("bar", 48)) Ui.Button("In glass");
+        Ui.DrawGlass(10, 10, 80, 40, 20, 0xFFFFFF20); Ui.DrawGlassPair(new(10, 10, 40, 40), new(55, 10, 40, 40), 20, 16, 0); Ui.DrawRim(10, 10, 80, 40, 20, 1);
+
+        var samples = new float[4800]; Array.Fill(samples, .5f); var mix = new float[9600];
+        Ui.ExternalSound(true); Ui.UiSounds(1);
+        Check(Ui.Play("no such sound") == 0 && Ui.CreateSound("mine", samples) && Ui.CreateTone("beep", Wave.Triangle, 440, 880, .1f) && !Ui.LoadSound("bad", "not a sound"u8), "making sounds");
+        int voice = Ui.PlayLoop("mine", pan: -1); Ui.SoundMix(mix, 48000);
+        var spectrum = new float[16]; Ui.SoundSpectrum(spectrum);
+        Check(voice > 0 && Ui.IsPlaying(voice) && mix[2000] > .1f && Math.Abs(mix[2001]) < .01f && Ui.SoundLevel.Left > Ui.SoundLevel.Right, "playing");
+        Ui.SetSound(voice, .5f); Ui.StopSound(); Ui.SoundMix(mix, 48000); Check(!Ui.IsPlaying(voice), "stopping");
+        Ui.UiSound(SoundEvent.Click, "beep"); Ui.UiSound(SoundEvent.Click, null); Ui.Visualizer("v");
+    }
+    Native.mg_frame_end();
+    File.Delete(file);
 }
 Native.mg_embed_shutdown();
 Console.WriteLine($"{checks} checks, {failed} failed");

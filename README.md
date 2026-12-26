@@ -83,10 +83,38 @@ using (var modal = Ui.Modal("delete", "Delete this file?"))
 **Look**
 
 ```csharp
-Ui.Theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light
+Ui.Theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
 Ui.Accent(0x22C55EFF);     // 0xRRGGBBAA
-Ui.Background("aurora");   // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+Ui.Background("aurora");   // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Glass, sound and styles of your own**
+
+![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
+
+```csharp
+Ui.Theme("liquid");                                 // windows, menus, switches and tabs are glass
+Ui.Button("Glass", ButtonStyle.Glass, "sparkles");  // or a single button, with any theme
+using (Ui.Glass("player", 56))                      // a bar of glass
+    if (Ui.IconButton("play", "play", "Play")) Ui.Play("click");
+
+Ui.ThemeMetric(Metric.WindowRadius, 28);            // the whole app
+using (Ui.Style(ThemeColor.Accent, 0xFF7A3DFF))     // only what is inside
+using (Ui.Style(Metric.ButtonRadius, 4))
+    Ui.Button("Only this one");
+Ui.Corners(22, 4, 22, 4);                           // of the next window, card or button
+Ui.Button("Leaf");
+Ui.SaveTheme("mine.txt");                           // and LoadTheme reads it back
+
+Ui.UiSounds(0.5f);                                  // the controls make sounds
+Ui.Play("success");                                 // 20 are built in
+Ui.CreateTone("beep", Wave.Triangle, 440, 880, 0.1f);
+int hum = Ui.PlayLoop("beep", volume: 0.8f, pan: -1);
+Ui.StopSound(hum, fadeSeconds: 0.3f);
+Ui.Visualizer("spectrum");
+```
+
+The glass bends whatever is behind it, so give the app a background. `ThemeEditor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
 
 **Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 
