@@ -1,4 +1,5 @@
 """Headless tests for the Python layer: python tests/test_ui.py. The core has its own suite on the cpp branch."""
+import datetime
 import inspect
 import os
 import sys
@@ -149,6 +150,79 @@ class Tests(unittest.TestCase):
         self.draw(build)
         self.assertEqual(s, {"on": True, "name": "line \U0001f642"})
 
+    def test_tools(self):
+        points, view, day = [(0, 0), (1, 1)], ui.View(), datetime.date(2026, 12, 31)
+        s = {"on": False, "x": 5, "y": 6, "chosen": {1}, "ran": 0, "city": "Rome", "v": (1, 2, 3), "time": 1, "clip": (1, 3), "key": 2, "look": False}
+
+        def build():
+            ui.undo_keys()
+            s["on"] = ui.toggle("On", s["on"])
+            s["under"] = ui.item("under", 0, 1)
+            with ui.chart("c", 120):
+                ui.axis_x("Day")
+                ui.series("area", "A", [1, 4, 2])
+                ui.series("scatter", "B", [3, 1], [0, 2], 0xFF0000FF)
+            ui.donut("d", {"X": 1, "Y": 2}, 100)
+            ui.heatmap("h", [[0, 1], [2, 3]], 40)
+            with ui.table("t", ["A", "B"]):
+                for i in range(3):
+                    s["chosen"] = ui.multi_select("t", ui.table_row(i in s["chosen"]), i, s["chosen"], 3)
+                    ui.cell("x")
+                    with ui.cell_control() as visible:
+                        if visible:
+                            self.assertEqual(ui.knob("##k", 0.5, 0, 1), 0.5)
+            with ui.nodes("n", 200) as graph:
+                with ui.node(1, "One", "cube", s["x"], s["y"], 150) as box:
+                    ui.node_output(10, "Out")
+                s["x"], s["y"] = box.x, box.y
+                self.assertFalse(box.deleted or ui.node_link(1, 10, 20) or ui.node_selected(1))
+            self.assertIsNone(graph.connected)
+            with ui.canvas("v", view, 100):
+                ui.canvas_item(10, 10, 80)
+                ui.text("x")
+                ui.canvas_point(1, 1), ui.canvas_mouse()
+            self.assertIs(ui.curve("Curve", points, 80), points)
+            with ui.timeline("tl", s["time"], 10, 100) as s["time"]:
+                ui.track("T")
+                s["clip"] = ui.clip("C", *s["clip"])
+                s["key"] = ui.track_key("k", s["key"])
+            s["v"] = ui.vector("V", s["v"])
+            ui.slider_vertical("S", 0.5, 0, 1, 100)
+            self.assertEqual(ui.date("D", day), day)
+            s["city"] = ui.input_suggest("City", s["city"], ["Rome", "Oslo"])
+            self.assertIsNone(ui.markdown("# Hi\n[a](b)"))
+            ui.theme_editor()
+
+        self.draw(build, 5)
+        r = s["under"]
+        self.screen.mouse(r.x + r.width - 15, r.y - 24)
+        self.draw(build)
+        self.screen.mouse_button(0, True)
+        self.draw(build)
+        self.screen.mouse_button(0, False)
+        self.draw(build)
+        self.assertTrue(s["on"] and ui.can_undo() and ui.undo())
+        self.draw(build)
+        self.assertTrue(not s["on"] and ui.can_redo())
+        self.assertEqual((s["x"], s["chosen"], s["v"], s["time"], s["clip"], s["key"], s["city"], view.zoom), (5, {1}, (1, 2, 3), 1, (1, 3), 2, "Rome", 1))
+        self.assertAlmostEqual(ui.curve_at(points, 0.5), 0.5, 2)
+
+        def commands():
+            with ui.palette() as is_open:
+                if is_open:
+                    s["ran"] += ui.command("Alpha") + 10 * ui.command("Beta")
+            s["look"] = ui.inspector(True)
+
+        ui.open_palette()
+        self.draw(commands, 3)
+        self.screen.type("bet")
+        self.draw(commands)
+        self.screen.key(257, True)
+        self.draw(commands, 3)
+        self.assertEqual((s["ran"], s["look"]), (10, True))
+        with self.assertRaisesRegex(ValueError, "scatter"):
+            self.draw(lambda: ui.series("pie", "x", []))
+
     def test_mistakes_are_exceptions(self):
         with self.assertRaises(RuntimeError):
             ui.headless()
@@ -166,7 +240,7 @@ class Tests(unittest.TestCase):
         self.assertIn("home", ui.icons())
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.3.0")
+        self.assertEqual(ui.__version__, "1.4.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 

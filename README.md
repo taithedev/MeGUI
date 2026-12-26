@@ -123,6 +123,36 @@ texture = ui.create_texture(picture.convert("RGBA").tobytes(), *picture.size)   
 ui.image(texture, 0, 200)                                                       # every frame
 ```
 
+**Charts, nodes, commands and undo**
+
+![Node editor](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png)
+
+```python
+ui.undo_keys()                                           # Ctrl+Z and Ctrl+Y for every control
+with ui.palette("Type a command") as is_open:            # opens with Ctrl+K
+    if is_open and ui.command("Save", "save", "Ctrl+S"):
+        save()
+
+with ui.chart("sales"):                                  # drag to pan, wheel to zoom
+    ui.axis_x("Day")
+    ui.series("area", "Visits", visits)                  # line, area, bars, scatter
+ui.donut("traffic", {"Search": 46, "Direct": 28})
+
+with ui.nodes("graph") as graph:
+    for n in nodes:
+        with ui.node(n.id, n.name, "layers", n.x, n.y) as box:
+            ui.node_input(n.id * 10, "In")
+            n.amount = ui.slider("Amount", n.amount, 0, 1)   # any control
+            ui.node_output(n.id * 10 + 1, "Out")
+        n.x, n.y, n.deleted = box.x, box.y, box.deleted
+    for i, (start, end) in enumerate(links):
+        ui.node_link(i, start, end)
+if graph.connected:
+    links.append(graph.connected)
+```
+
+Also new: `canvas`, `curve`, `timeline`, `heatmap`, `cell_control`, `multi_select`, `date`, `knob`, `vector`, `input_suggest`, `submenu`, `markdown`, `inspector` and `theme_editor`.
+
 **Save and restore every control**
 
 ```python
@@ -134,6 +164,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 
 ## Good to know
 
+- Keyboard and gamepad: Tab, the arrow keys or the D-pad move, Space, Enter or A activate, Esc or B goes back. `gamepad=False` in `ui.run` turns the gamepad off.
 - Python runs your drawing code every frame. For very large pages or the lowest latency, use [Rust](https://github.com/taithedev/MeGUI/tree/rust) or [C++](https://github.com/taithedev/MeGUI/tree/cpp), the recommended languages.
 - Call MeGUI from one thread.
 - `ui.headless()` runs the UI without a window, for tests. See `tests/test_ui.py`.

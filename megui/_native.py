@@ -11,6 +11,7 @@ MG_APP_NO_VSYNC = 8
 MG_APP_HIDDEN = 16
 MG_APP_POWER_SAVE = 32
 MG_APP_SINGLE_WINDOW = 64
+MG_APP_NO_GAMEPAD = 128
 MG_WINDOW_FILL = 1
 MG_WINDOW_NO_MOVE = 2
 MG_WINDOW_NO_RESIZE = 4
@@ -38,6 +39,20 @@ MG_DOCK_BOTTOM = 4
 MG_DOCK_BELOW = 5
 MG_DOCK_FLOAT = 6
 MG_DOCK_OUTSIDE = 7
+MG_CHART_LINE = 0
+MG_CHART_AREA = 1
+MG_CHART_BARS = 2
+MG_CHART_SCATTER = 3
+MG_CHART_FIXED = 1
+MG_CHART_NO_LEGEND = 2
+MG_PAD_ACCEPT = 1
+MG_PAD_BACK = 2
+MG_PAD_UP = 4
+MG_PAD_DOWN = 8
+MG_PAD_LEFT = 16
+MG_PAD_RIGHT = 32
+MG_PAD_NEXT = 64
+MG_PAD_PREVIOUS = 128
 MG_EASE_LINEAR = 0
 MG_EASE_IN = 1
 MG_EASE_OUT = 2
@@ -126,6 +141,7 @@ FUNCTIONS = {
     "mg_input_scroll": (None, [c_float, c_float]),
     "mg_input_key": (None, [c_int, c_int, c_int]),
     "mg_input_char": (None, [c_uint]),
+    "mg_input_gamepad": (None, [c_uint, c_float, c_float]),
     "mg_wants_mouse": (c_int, []),
     "mg_wants_keyboard": (c_int, []),
     "mg_clipboard_hooks": (None, [c_void_p, c_void_p]),
@@ -189,9 +205,14 @@ FUNCTIONS = {
     "mg_slider_int": (c_int, [c_char_p, POINTER(c_int), c_int, c_int, c_char_p]),
     "mg_range": (c_int, [c_char_p, POINTER(c_float), POINTER(c_float), c_float, c_float, c_char_p]),
     "mg_number": (c_int, [c_char_p, POINTER(c_float), c_float, c_float, c_float, c_char_p]),
+    "mg_vector": (c_int, [c_char_p, POINTER(c_float), c_int, c_float, c_char_p]),
+    "mg_knob": (c_int, [c_char_p, POINTER(c_float), c_float, c_float, c_char_p]),
+    "mg_slider_vertical": (c_int, [c_char_p, POINTER(c_float), c_float, c_float, c_float, c_char_p]),
+    "mg_date": (c_int, [c_char_p, POINTER(c_int), POINTER(c_int), POINTER(c_int)]),
     "mg_combo": (c_int, [c_char_p, POINTER(c_int), POINTER(c_char_p), c_int]),
     "mg_multi_combo": (c_int, [c_char_p, POINTER(c_uint), POINTER(c_char_p), c_int]),
     "mg_input_text": (c_int, [c_char_p, c_char_p, c_int, c_char_p, c_uint]),
+    "mg_input_suggest": (c_int, [c_char_p, c_char_p, c_int, c_char_p, POINTER(c_char_p), c_int]),
     "mg_text_area": (c_int, [c_char_p, c_char_p, c_int, c_float, c_uint]),
     "mg_keybind": (c_int, [c_char_p, POINTER(c_int)]),
     "mg_color": (c_int, [c_char_p, POINTER(c_float)]),
@@ -200,6 +221,7 @@ FUNCTIONS = {
     "mg_text_muted": (None, [c_char_p]),
     "mg_text_colored": (None, [c_char_p, c_uint]),
     "mg_heading": (None, [c_char_p]),
+    "mg_markdown": (c_char_p, [c_char_p]),
     "mg_badge": (None, [c_char_p, c_char_p, c_int]),
     "mg_separator": (None, []),
     "mg_space": (None, [c_float]),
@@ -217,7 +239,11 @@ FUNCTIONS = {
     "mg_table_row": (c_int, [c_int]),
     "mg_table_cell": (None, [c_char_p]),
     "mg_table_cell_badge": (None, [c_char_p, c_int]),
+    "mg_table_cell_begin": (c_int, []),
+    "mg_table_cell_end": (None, []),
+    "mg_table_row_height": (None, [c_float]),
     "mg_table_end": (None, []),
+    "mg_multi_select": (c_int, [c_char_p, c_int, c_int, c_void_p, c_int]),
     "mg_log_begin": (None, [c_char_p, c_float]),
     "mg_log_line": (None, [c_int, c_char_p, c_char_p]),
     "mg_log_end": (None, []),
@@ -225,6 +251,34 @@ FUNCTIONS = {
     "mg_plot_line": (None, [c_char_p, POINTER(c_float), c_int, c_float, c_float, c_float]),
     "mg_plot_bars": (None, [c_char_p, POINTER(c_float), c_int, c_float, c_float, c_float]),
     "mg_gauge": (None, [c_char_p, c_char_p, c_float]),
+    "mg_chart_begin": (None, [c_char_p, c_float, c_uint]),
+    "mg_chart_axis": (None, [c_int, c_char_p, c_float, c_float, c_char_p]),
+    "mg_chart_color": (None, [c_uint]),
+    "mg_chart_series": (None, [c_int, c_char_p, POINTER(c_float), POINTER(c_float), c_int]),
+    "mg_chart_end": (None, []),
+    "mg_donut": (None, [c_char_p, POINTER(c_char_p), POINTER(c_float), c_int, c_float]),
+    "mg_heatmap": (None, [c_char_p, POINTER(c_float), c_int, c_int, c_float, c_float, c_float]),
+    "mg_canvas_begin": (None, [c_char_p, c_float, POINTER(c_float), POINTER(c_float), POINTER(c_float)]),
+    "mg_canvas_item": (None, [c_float, c_float, c_float]),
+    "mg_canvas_point": (None, [c_float, c_float, POINTER(c_float), POINTER(c_float)]),
+    "mg_canvas_mouse": (None, [POINTER(c_float), POINTER(c_float)]),
+    "mg_canvas_end": (None, []),
+    "mg_nodes_begin": (None, [c_char_p, c_float]),
+    "mg_node_begin": (None, [c_int, c_char_p, c_char_p, POINTER(c_float), POINTER(c_float), c_float]),
+    "mg_node_input": (None, [c_int, c_char_p, c_uint]),
+    "mg_node_output": (None, [c_int, c_char_p, c_uint]),
+    "mg_node_end": (c_int, []),
+    "mg_node_link": (c_int, [c_int, c_int, c_int]),
+    "mg_nodes_end": (c_int, [POINTER(c_int), POINTER(c_int)]),
+    "mg_node_selected": (c_int, [c_int]),
+    "mg_nodes_fit": (None, []),
+    "mg_curve": (c_int, [c_char_p, POINTER(c_float), POINTER(c_int), c_int, c_float]),
+    "mg_curve_at": (c_float, [POINTER(c_float), c_int, c_float]),
+    "mg_timeline_begin": (c_int, [c_char_p, POINTER(c_float), c_float, c_float]),
+    "mg_timeline_track": (None, [c_char_p, c_char_p]),
+    "mg_timeline_clip": (c_int, [c_char_p, POINTER(c_float), POINTER(c_float), c_uint]),
+    "mg_timeline_key": (c_int, [c_char_p, POINTER(c_float)]),
+    "mg_timeline_end": (None, []),
     "mg_settings_begin": (c_int, []),
     "mg_settings_end": (None, []),
     "mg_popup_open": (None, [c_char_p]),
@@ -237,6 +291,13 @@ FUNCTIONS = {
     "mg_menu_begin": (c_int, [c_char_p]),
     "mg_menu_item": (c_int, [c_char_p, c_char_p, c_char_p]),
     "mg_menu_end": (None, []),
+    "mg_menu_check": (c_int, [c_char_p, POINTER(c_int), c_char_p]),
+    "mg_submenu_begin": (c_int, [c_char_p, c_char_p]),
+    "mg_submenu_end": (None, []),
+    "mg_palette_open": (None, []),
+    "mg_palette_begin": (c_int, [c_char_p]),
+    "mg_palette_item": (c_int, [c_char_p, c_char_p, c_char_p]),
+    "mg_palette_end": (None, []),
     "mg_drag_source": (c_int, [c_char_p, c_int, c_char_p]),
     "mg_drop_target": (c_int, [c_char_p, POINTER(c_int)]),
     "mg_list_begin": (None, [c_char_p, c_float, c_int, c_float, POINTER(c_int), POINTER(c_int)]),
@@ -284,6 +345,13 @@ FUNCTIONS = {
     "mg_fps": (c_float, []),
     "mg_stat_draw_calls": (c_int, []),
     "mg_stat_primitives": (c_int, []),
+    "mg_undo": (c_int, []),
+    "mg_redo": (c_int, []),
+    "mg_can_undo": (c_int, []),
+    "mg_can_redo": (c_int, []),
+    "mg_undo_keys": (None, []),
+    "mg_inspector": (None, [POINTER(c_int)]),
+    "mg_theme_editor": (c_int, []),
     "mg_state_save": (c_int, [c_char_p]),
     "mg_state_load": (c_int, [c_char_p]),
     "mg_screenshot": (c_int, [c_char_p]),

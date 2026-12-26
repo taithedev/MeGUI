@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 import builtins
+import datetime
 import os
-from ctypes import byref, c_char_p, c_float, c_int, c_uint, create_string_buffer
-from typing import Any, Callable, Iterable, Iterator, Literal, NamedTuple, Optional, Sequence, TypeVar, Union
+from ctypes import byref, c_char_p, c_float, c_int, c_ubyte, c_uint, create_string_buffer
+from typing import Any, Callable, Iterable, Iterator, Literal, Mapping, NamedTuple, Optional, Sequence, TypeVar, Union
 
 from . import _library
 from . import _native as n
@@ -15,6 +16,7 @@ Level = Literal["info", "success", "warning", "error"]
 Style = Literal["default", "accent", "ghost", "danger"]
 Side = Literal["center", "left", "right", "top", "bottom", "below", "float", "outside"]
 Ease = Literal["linear", "in", "out", "in_out", "back", "elastic", "bounce"]
+Series = Literal["line", "area", "bars", "scatter"]
 Motion = Literal["fade", "up", "down", "left", "right", "zoom", "pop"]
 
 _LEVELS = {"info": 0, "success": 1, "warning": 2, "error": 3}
@@ -23,6 +25,8 @@ _SIDEBARS = {"full": 0, "stacked": 1, "icons": 2}
 _SIDES = {"center": 0, "left": 1, "right": 2, "top": 3, "bottom": 4, "below": 5, "float": 6, "outside": 7}
 _EASES = {"linear": 0, "in": 1, "out": 2, "in_out": 3, "back": 4, "elastic": 5, "bounce": 6}
 _MOTIONS = {"fade": 0, "up": 1, "down": 2, "left": 3, "right": 4, "zoom": 5, "pop": 6}
+
+_SERIES = {"line": 0, "area": 1, "bars": 2, "scatter": 3}
 
 _running = False
 _changed = False
@@ -81,14 +85,15 @@ def _maybe(is_open: int, end: Callable[[], None]) -> _Part:
 # ---- app ------------------------------------------------------------------------
 
 
-def run(title: str, width: int, height: int, *, system_frame: bool = False, fixed_size: bool = False, vsync: bool = True, hidden: bool = False, power_save: bool = False, single_window: bool = False) -> Iterator[int]:
+def run(title: str, width: int, height: int, *, system_frame: bool = False, fixed_size: bool = False, vsync: bool = True, hidden: bool = False, power_save: bool = False, single_window: bool = False, gamepad: bool = True) -> Iterator[int]:
     """Opens a window. Loop over it and draw one frame each time: ``for frame in ui.run("App", 800, 600):``
 
     ``system_frame`` uses the title bar of the system. ``hidden`` renders off-screen.
     ``power_save`` sleeps while nothing on screen changes. ``single_window`` keeps panels inside the app window.
+    ``gamepad`` lets gamepads move the focus.
     """
     flags = 0 if system_frame else n.MG_APP_BORDERLESS | n.MG_APP_TRANSPARENT
-    flags |= (n.MG_APP_FIXED_SIZE if fixed_size else 0) | (0 if vsync else n.MG_APP_NO_VSYNC) | (n.MG_APP_HIDDEN if hidden else 0) | (n.MG_APP_POWER_SAVE if power_save else 0) | (n.MG_APP_SINGLE_WINDOW if single_window else 0)
+    flags |= (n.MG_APP_FIXED_SIZE if fixed_size else 0) | (0 if vsync else n.MG_APP_NO_VSYNC) | (n.MG_APP_HIDDEN if hidden else 0) | (n.MG_APP_POWER_SAVE if power_save else 0) | (n.MG_APP_SINGLE_WINDOW if single_window else 0) | (0 if gamepad else n.MG_APP_NO_GAMEPAD)
     _start(lambda: _lib.mg_app_open(_c(title), width, height, flags))
     try:
         frame = 0
@@ -153,6 +158,10 @@ class headless:
     def type(self, text: str) -> None:
         for ch in text:
             _lib.mg_input_char(ord(ch))
+
+    def gamepad(self, buttons: int, x: float = 0, y: float = 0) -> None:
+        """The buttons that are down: 1 accept, 2 back, 4 up, 8 down, 16 left, 32 right, 64 next, 128 previous."""
+        _lib.mg_input_gamepad(buttons, x, y)
 
 
 def quit() -> None:
@@ -907,6 +916,344 @@ def draw_icon(x: float, y: float, size: float, rgba: int, icon: str) -> None:
 
 def text_width(text: Any, size: float, bold: bool = False) -> float:
     return _lib.mg_text_width(_c(text), size, bold)
+
+
+
+# ---- number fields, dates, suggestions ---------------------------------------------------
+
+
+def vector(label: str, values: Sequence[float], step: float = 0.1, format: str = "%.2f") -> tuple[float, ...]:
+    """1 to 4 numbers: ``position = ui.vector("Position", position)``. Drag sideways, or click to type."""
+    values = tuple(values)
+    v, count = _floats(values)
+    before = tuple(v)
+    _did(_lib.mg_vector(_c(label), v, builtins.min(count, 4), step, _c(format)))
+    return tuple(old if new == was else new for old, new, was in zip(values, v, before))
+
+
+def knob(label: str, value: float, min: float, max: float, format: str = "%.2f") -> float:
+    return _float(value, lambda p: _lib.mg_knob(_c(label), p, min, max, _c(format)))
+
+
+def slider_vertical(label: str, value: float, min: float, max: float, height: float = 160, format: str = "%.2f") -> float:
+    return _float(value, lambda p: _lib.mg_slider_vertical(_c(label), p, min, max, height, _c(format)))
+
+
+def date(label: str, value: datetime.date) -> datetime.date:
+    y, m, d = c_int(value.year), c_int(value.month), c_int(value.day)
+    return datetime.date(y.value, m.value, d.value) if _did(_lib.mg_date(_c(label), byref(y), byref(m), byref(d))) else value
+
+
+def input_suggest(label: str, text: str, items: Sequence[str], hint: str = "") -> str:
+    """A text field that offers matching items while people type."""
+    return _edit(text, 4096, lambda b, size: _lib.mg_input_suggest(_c(label), b, size, _c(hint), _strings(items), len(items)))
+
+
+# ---- charts, and tables with controls -------------------------------------------------------
+
+
+def chart(id: str, height: float = 220, *, fixed: bool = False, legend: bool = True) -> _Part:
+    """``with ui.chart("sales"): ui.series("line", "Sales", values)``
+
+    Has axes, a legend and a tooltip. Drag to pan, wheel to zoom (with Ctrl on pages that scroll), double-click to fit.
+    """
+    _lib.mg_chart_begin(_c(id), height, (n.MG_CHART_FIXED if fixed else 0) | (0 if legend else n.MG_CHART_NO_LEGEND))
+    return _Part(_lib.mg_chart_end)
+
+
+def axis_x(label: str = "", min: float = 0, max: float = 0, format: str = "") -> None:
+    """Equal min and max fit the data."""
+    _lib.mg_chart_axis(0, _c(label), min, max, _c(format))
+
+
+def axis_y(label: str = "", min: float = 0, max: float = 0, format: str = "") -> None:
+    _lib.mg_chart_axis(1, _c(label), min, max, _c(format))
+
+
+def series(kind: Series, name: str, y: Iterable[float], x: Optional[Iterable[float]] = None, rgba: Optional[int] = None) -> None:
+    """Without ``x`` the values are at 0, 1, 2 and so on. ``rgba`` is picked for you."""
+    ys, count = _floats(y)
+    xs = None
+    if x is not None:
+        xs, across = _floats(x)
+        count = builtins.min(count, across)
+    if rgba is not None:
+        _lib.mg_chart_color(rgba)
+    _lib.mg_chart_series(_pick(_SERIES, kind), _c(name), xs, ys, count)
+
+
+def donut(id: str, parts: Mapping[str, float], height: float = 170) -> None:
+    values, count = _floats(parts.values())
+    _lib.mg_donut(_c(id), _strings(tuple(parts)), values, count, height)
+
+
+def heatmap(id: str, rows: Sequence[Sequence[float]], height: float = 0, min: float = 0, max: float = 0) -> None:
+    """A list of rows with the same length. Equal min and max fit the data."""
+    across = len(rows[0]) if rows else 0
+    if any(len(r) != across for r in rows):
+        raise ValueError("every row needs the same length")
+    values, _ = _floats(v for r in rows for v in r)
+    _lib.mg_heatmap(_c(id), values, len(rows), across, min, max, height)
+
+
+def cell_control() -> _Part:
+    """A table cell with a control in it: ``with ui.cell_control() as visible:``. Add the control when it is visible."""
+    return _maybe(_lib.mg_table_cell_begin(), _lib.mg_table_cell_end)
+
+
+def table_row_height(height: float) -> None:
+    """For the rows that follow."""
+    _lib.mg_table_row_height(height)
+
+
+_asked: dict[str, float] = {}
+
+
+def multi_select(id: str, clicked: bool, index: int, selected: set[int], count: int) -> set[int]:
+    """Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item:
+
+    ``chosen = ui.multi_select("files", ui.table_row(i in chosen), i, chosen, len(files))``
+    """
+    now = _lib.mg_time()
+    if not clicked and _asked.get(id) == now:
+        return selected  # once a frame is enough for Ctrl+A
+    _asked[id] = now
+    flags = (c_ubyte * builtins.max(1, count))()
+    for i in selected:
+        if 0 <= i < count:
+            flags[i] = 1
+    if not _did(_lib.mg_multi_select(_c(id), clicked, index, flags, count)):
+        return selected
+    return {i for i in builtins.range(count) if flags[i]}
+
+
+# ---- canvas, nodes, curves, timeline -----------------------------------------------------------
+
+
+class View:
+    """What part of a canvas is visible: the point in its top left corner, and the zoom."""
+
+    __slots__ = ("x", "y", "zoom")
+
+    def __init__(self, x: float = 0, y: float = 0, zoom: float = 1):
+        self.x, self.y, self.zoom = x, y, zoom
+
+
+def canvas(id: str, view: View, height: float = 0) -> _Part:
+    """An endless area people pan and zoom: ``with ui.canvas("board", view):``. Any control works inside, see ``canvas_item``.
+
+    It keeps ``view`` up to date. Height 0 fills the space left.
+    """
+    x, y, zoom = c_float(view.x), c_float(view.y), c_float(view.zoom)  # the core writes them at the end
+    _lib.mg_canvas_begin(_c(id), height, byref(x), byref(y), byref(zoom))
+
+    def end() -> None:
+        _lib.mg_canvas_end()
+        view.x, view.y, view.zoom = x.value, y.value, zoom.value
+
+    return _Part(end)
+
+
+def canvas_item(x: float, y: float, width: float) -> None:
+    """Places what follows on the canvas."""
+    _lib.mg_canvas_item(x, y, width)
+
+
+def canvas_point(x: float, y: float) -> tuple[float, float]:
+    """Turns a canvas position into one for the ``draw_`` functions."""
+    a, b = c_float(), c_float()
+    _lib.mg_canvas_point(x, y, byref(a), byref(b))
+    return a.value, b.value
+
+
+def canvas_mouse() -> tuple[float, float]:
+    a, b = c_float(), c_float()
+    _lib.mg_canvas_mouse(byref(a), byref(b))
+    return a.value, b.value
+
+
+class nodes:
+    """A node editor. Add each ``node``, then each ``node_link``::
+
+        with ui.nodes("graph") as graph:
+            ...
+        if graph.connected:
+            links.append(graph.connected)  # (from_pin, to_pin)
+    """
+
+    def __init__(self, id: str, height: float = 0):
+        self.connected: Optional[tuple[int, int]] = None
+        _lib.mg_nodes_begin(_c(id), height)
+
+    def __enter__(self) -> nodes:
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        a, b = c_int(), c_int()
+        if _lib.mg_nodes_end(byref(a), byref(b)):
+            self.connected = a.value, b.value
+
+
+class node:
+    """Pins and any controls::
+
+        with ui.node(1, "Mix", "layers", x, y) as box:
+            ...
+        x, y = box.x, box.y
+        if box.deleted:  # by the user
+            ...
+    """
+
+    def __init__(self, node: int, title: str, icon: str, x: float, y: float, width: float = 190):
+        a, b = c_float(x), c_float(y)
+        before = a.value, b.value
+        _lib.mg_node_begin(node, _c(title), _c(icon), byref(a), byref(b), width)
+        self.x: float = x if a.value == before[0] else a.value
+        self.y: float = y if b.value == before[1] else b.value
+        self.deleted = False
+
+    def __enter__(self) -> node:
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        self.deleted = _lib.mg_node_end() != 0
+
+
+def node_input(pin: int, label: str, rgba: int = 0) -> None:
+    """Color 0 is the accent."""
+    _lib.mg_node_input(pin, _c(label), rgba)
+
+
+def node_output(pin: int, label: str, rgba: int = 0) -> None:
+    _lib.mg_node_output(pin, _c(label), rgba)
+
+
+def node_link(link: int, from_pin: int, to_pin: int) -> bool:
+    """True when the user removed it: remove it from your list."""
+    return _lib.mg_node_link(link, from_pin, to_pin) != 0
+
+
+def node_selected(node: int) -> bool:
+    return _lib.mg_node_selected(node) != 0
+
+
+def nodes_fit() -> None:
+    """Right after ``nodes``: shows every node."""
+    _lib.mg_nodes_fit()
+
+
+Points = Sequence[Sequence[float]]
+
+
+def curve(label: str, points: Points, height: float = 150) -> Points:
+    """Pairs of x and y from 0 to 1, sorted by x. Double-click adds one, right-click removes one."""
+    room = builtins.max(32, len(points) + 1)
+    v = (c_float * (room * 2))(*(q for p in points for q in p))
+    count = c_int(len(points))
+    if not _did(_lib.mg_curve(_c(label), v, byref(count), room, height)):
+        return points
+    return [(v[i * 2], v[i * 2 + 1]) for i in builtins.range(count.value)]
+
+
+def curve_at(points: Points, x: float) -> float:
+    v, _ = _floats(q for p in points for q in p)
+    return _lib.mg_curve_at(v, len(points), x)
+
+
+def timeline(id: str, time: float, length: float, height: float = 0) -> _Part:
+    """``with ui.timeline("shots", now, 60) as now:``. Times are seconds. Add ``track``, ``clip`` and ``track_key``."""
+    v = c_float(time)
+    before = v.value
+    _did(_lib.mg_timeline_begin(_c(id), byref(v), length, height))
+    return _Part(_lib.mg_timeline_end, time if v.value == before else v.value)
+
+
+def track(label: str, icon: str = "") -> None:
+    _lib.mg_timeline_track(_c(label), _c(icon))
+
+
+def clip(label: str, start: float, end: float, rgba: int = 0) -> tuple[float, float]:
+    """``start, end = ui.clip("Intro", start, end)``"""
+    a, b = c_float(start), c_float(end)
+    return (a.value, b.value) if _did(_lib.mg_timeline_clip(_c(label), byref(a), byref(b), rgba)) else (start, end)
+
+
+def track_key(id: str, time: float) -> float:
+    return _float(time, lambda p: _lib.mg_timeline_key(_c(id), p))
+
+
+# ---- commands, undo, Markdown, developer tools ---------------------------------------------------
+
+
+def submenu(label: str, icon: str = "") -> _Part:
+    """A menu inside a menu or popup: ``with ui.submenu("Export") as is_open:``"""
+    return _maybe(_lib.mg_submenu_begin(_c(label), _c(icon)), _lib.mg_submenu_end)
+
+
+def menu_check(label: str, value: bool, shortcut: str = "") -> bool:
+    v = c_int(bool(value))
+    _did(_lib.mg_menu_check(_c(label), byref(v), _c(shortcut)))
+    return v.value != 0
+
+
+def palette(hint: str = "") -> _Part:
+    """A searchable list of everything your app can do. Ctrl+K opens it. Use it every frame, outside windows::
+
+        with ui.palette() as is_open:
+            if is_open:
+                if ui.command("Save", "save", "Ctrl+S"):
+                    save()
+    """
+    return _maybe(_lib.mg_palette_begin(_c(hint)), _lib.mg_palette_end)
+
+
+def command(label: str, icon: str = "", shortcut: str = "") -> bool:
+    """True when it was chosen: run it."""
+    return _lib.mg_palette_item(_c(label), _c(icon), _c(shortcut)) != 0
+
+
+def open_palette() -> None:
+    _lib.mg_palette_open()
+
+
+def undo() -> bool:
+    """Takes back the last drag, click or stretch of typing. The control then reports a change. False if there was nothing to undo."""
+    return _lib.mg_undo() != 0
+
+
+def redo() -> bool:
+    return _lib.mg_redo() != 0
+
+
+def can_undo() -> bool:
+    return _lib.mg_can_undo() != 0
+
+
+def can_redo() -> bool:
+    return _lib.mg_can_redo() != 0
+
+
+def undo_keys() -> None:
+    """Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z for every control. Call it every frame."""
+    _lib.mg_undo_keys()
+
+
+def markdown(text: Any) -> Optional[str]:
+    """Returns the address of a link that was clicked."""
+    link = _lib.mg_markdown(_c(text))
+    return None if link is None else _s(link)
+
+
+def inspector(open: bool = True) -> bool:
+    """A window with speed, shapes and a picker for controls. Call it outside other windows. Returns whether it is still open."""
+    v = c_int(bool(open))
+    _lib.mg_inspector(byref(v))
+    return v.value != 0
+
+
+def theme_editor() -> bool:
+    """Controls for every color and size of the theme, and a button that copies them as code."""
+    return _did(_lib.mg_theme_editor())
 
 
 __all__ = [
