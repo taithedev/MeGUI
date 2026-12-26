@@ -239,7 +239,7 @@ int main(int argc, char** argv) {
         CHECK(!mg_state_load(nullptr) && !mg_state_load(""));
         // Paths are UTF-8, also on Windows.
         CHECK(mg_state_save("megui_\xC3\xBC.state") && mg_state_load("megui_\xC3\xBC.state"));
-        CHECK(std::filesystem::remove(std::filesystem::path(L"megui_\u00fc.state")));
+        CHECK(std::filesystem::remove(std::filesystem::u8path("megui_\xC3\xBC.state")));
     });
     test("nothing keeps the caller's pointers", [] {
         float left = 0, right = 0;
