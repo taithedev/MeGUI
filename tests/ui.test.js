@@ -43,7 +43,9 @@ test("tools", () => {
     on = ui.toggle("On", on);
     under = ui.item("under", 0, 1);
     ui.chart("c", { height: 120 }, () => { ui.axisX("Day"); ui.series("area", "A", [1, 4, 2]); ui.series("scatter", "B", [3, 1], { x: [0, 2], rgba: 0xff0000ff }); });
-    ui.donut("d", { X: 1, Y: 2 }, 100);
+    ui.donut("d", { X: 1, Y: 2 }, 100); ui.rings("r", { A: 1.2, B: 0.5 }, 100);
+    assert.deepEqual(ui.chips("Chips", ["A", "C"], ["A", "B", "C"]), ["A", "C"]);
+    assert.deepEqual([ui.tile("Wi-Fi", true, "wifi", "Home"), ui.rating("Stars", 3), ui.iconPicker("Icon", "home"), ui.tabBar("bar", 1, ["Home", "You"], ["home", "user"])], [true, 3, "home", 1]);
     ui.heatmap("h", [[0, 1], [2, 3]], { height: 40 });
     ui.table("t", ["A", "B"], () => { for (let i = 0; i < 3; i++) { chosen = ui.multiSelect("t", ui.tableRow(chosen.has(i)), i, chosen, 3); ui.cell("x"); ui.cellControl(() => assert.equal(ui.knob("##k", 0.1, 0, 1), 0.1)); } });
     assert.equal(ui.nodes("n", 200, () => {

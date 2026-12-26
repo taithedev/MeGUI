@@ -142,6 +142,23 @@ ui.visualizer("spectrum");
 
 The glass bends whatever is behind it, so give the app a background. `themeEditor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
 
+**Phone-style controls, and 913 icons**
+
+```js
+ui.row(2, () => {
+  wifi = ui.tile("Wi-Fi", wifi, "wifi", "Home");           // large switches
+  focus = ui.tile("Focus", focus, "moon");
+});
+genres = ui.chips("Genres", genres, ["Calm", "Party", "Sleep"]);
+stars = ui.rating("Your rating", stars);
+ui.rings("activity", { Move: 0.8, Stand: 0.5 });           // 1 is a full round
+cover = ui.iconPicker("Cover", cover);                     // all icons, with a search
+ui.button("Saved", "default", "folder+check");             // any icon with a sign on it
+page = ui.tabBar("bar", page, ["Home", "Music"], ["home", "music"]); // after the content
+```
+
+The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
+
 **Charts, nodes, commands and undo**
 
 ![Node editor](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png)

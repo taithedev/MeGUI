@@ -29,6 +29,23 @@
 #  define MG_API
 #endif
 
+/* Set by the NuGet package: picks the library that matches the C runtime of the project. */
+#if defined(MEGUI_AUTOLINK) && defined(_MSC_VER)
+#  if defined(_DLL) && defined(_DEBUG)
+#    pragma comment(lib, "megui-mdd.lib")
+#  elif defined(_DLL)
+#    pragma comment(lib, "megui-md.lib")
+#  elif defined(_DEBUG)
+#    pragma comment(lib, "megui-mtd.lib")
+#  else
+#    pragma comment(lib, "megui-mt.lib")
+#  endif
+#  pragma comment(lib, "user32.lib")
+#  pragma comment(lib, "gdi32.lib")
+#  pragma comment(lib, "shell32.lib")
+#  pragma comment(lib, "ole32.lib")
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -239,6 +256,8 @@ MG_API void mg_header_right(void); /* align what follows to the right */
 MG_API void mg_header_end(void);
 MG_API void mg_title(const char* title, const char* subtitle);
 MG_API int  mg_tabs(const char* id, const char* const* items, int count, int* current);
+/* Floats over the bottom of the window, on glass. icons may be NULL. Call it after mg_content_end */
+MG_API int  mg_tab_bar(const char* id, const char* const* items, const char* const* icons, int count, int* current);
 MG_API int  mg_search(const char* id, char* buffer, int capacity, const char* hint);
 MG_API int  mg_icon_button(const char* id, const char* icon, const char* tooltip);
 MG_API void mg_footer(const char* left, const char* right);
@@ -279,6 +298,9 @@ MG_API int  mg_button(const char* label);
 MG_API int  mg_button_ex(const char* label, const char* icon, int style);
 MG_API int  mg_toggle(const char* label, int* value);
 MG_API int  mg_checkbox(const char* label, int* value);
+MG_API int  mg_tile(const char* label, const char* detail, const char* icon, int* value); /* a large switch with an icon, for a row of them */
+MG_API int  mg_chips(const char* label, const char* const* items, int count, unsigned* mask); /* small switches that wrap, up to 32 */
+MG_API int  mg_rating(const char* label, int* value, int most); /* stars. most 0 = 5 */
 MG_API int  mg_radio(const char* label, int* current, int value);
 MG_API int  mg_slider_float(const char* label, float* value, float min, float max, const char* format);
 MG_API int  mg_slider_int(const char* label, int* value, int min, int max, const char* format);
@@ -345,6 +367,7 @@ MG_API void mg_chart_color(mg_color_t color); /* for the next series */
 MG_API void mg_chart_series(int kind, const char* name, const float* x, const float* y, int count); /* x NULL = 0, 1, 2 ... */
 MG_API void mg_chart_end(void);
 MG_API void mg_donut(const char* id, const char* const* names, const float* values, int count, float height);
+MG_API void mg_rings(const char* id, const char* const* names, const float* values, int count, float height); /* up to 6, 1 = a full round. names may be NULL */
 MG_API void mg_heatmap(const char* id, const float* values, int rows, int columns, float min, float max, float height); /* row by row */
 /* ---- canvas, nodes, curves, timeline --------------------------------------------- */
 /* An endless area people pan and zoom. Any control works inside, sharp at every zoom. x, y: the canvas point in the top left corner. */
@@ -423,7 +446,8 @@ MG_API void mg_style_metric(int slot, float value);
 MG_API void mg_style_pop(int count); /* the last count changes */
 MG_API void mg_corners(float top_left, float top_right, float bottom_right, float bottom_left); /* radii of the next window, card, button or mg_draw_* shape */
 MG_API void mg_zoom(float factor);
-/* none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name */
+/* flow is a wallpaper of broad ribbons that shows off glass */
+/* none, aurora, silk, eclipse, waves, grid, nebula, flow, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name */
 MG_API void mg_background(const char* effect); /* behind everything. Call it every frame */
 MG_API void mg_window_effect(const char* effect, float opacity);
 
@@ -528,6 +552,8 @@ MG_API int  mg_font(const char* regular_path, const char* bold_path); /* replace
 MG_API int  mg_font_code(const char* path); /* text areas with MG_TEXT_CODE; default is the system monospace font */
 MG_API int  mg_font_fallback(const char* path); /* used for characters the main font lacks */
 MG_API void mg_icon_register(const char* name, const char* svg_path); /* 24x24 stroke path data */
+/* Any icon can carry a small sign: "folder+check". Signs: plus minus x check alert up down clock, and off, which crosses it out. */
+MG_API int  mg_icon_picker(const char* label, char* icon, int capacity); /* a field that opens all icons, with a search */
 MG_API int  mg_icon_count(void);
 MG_API const char* mg_icon_name(int index);
 MG_API unsigned mg_texture_create(const unsigned char* rgba, int width, int height);

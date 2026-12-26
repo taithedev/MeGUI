@@ -147,6 +147,11 @@ export function header(build) { const fn = body(build, "header"); native.mg_head
 export function headerRight() { native.mg_header_right(); }
 export function title(title, subtitle = "") { native.mg_title(title, subtitle); }
 export function tabs(id, current, items) { i32[0] = current; did(native.mg_tabs(id, items, items.length, i32)); return i32[0]; }
+/** Floats over the bottom of the window, on glass. Call it after `content`. */
+export function tabBar(id, current, items, icons) {
+  if (items.length !== icons.length) throw new RangeError("one icon for each item");
+  i32[0] = current; did(native.mg_tab_bar(id, items, icons, items.length, i32)); return i32[0];
+}
 export function iconButton(id, icon, tooltip = "") { return did(native.mg_icon_button(id, icon, tooltip)); }
 export function footer(left, right = "") { native.mg_footer(left, right); }
 /** The scrolling page area. */
@@ -222,6 +227,10 @@ export function list(id, height, count, rowHeight, build) {
 
 export function button(label, style = "default", icon = "") { return did(native.mg_button_ex(label, icon, pick(STYLES, style))); }
 export function toggle(label, value) { i32[0] = value ? 1 : 0; did(native.mg_toggle(label, i32)); return i32[0] !== 0; }
+/** A large switch with an icon, for a row of them. */
+export function tile(label, value, icon, detail = "") { i32[0] = value ? 1 : 0; did(native.mg_tile(label, detail, icon, i32)); return i32[0] !== 0; }
+/** Stars. */
+export function rating(label, value, most = 5) { i32[0] = value; did(native.mg_rating(label, i32, most)); return i32[0]; }
 export function checkbox(label, value) { i32[0] = value ? 1 : 0; did(native.mg_checkbox(label, i32)); return i32[0] !== 0; }
 export function radio(label, current, value) { return choose(current, value, (v) => native.mg_radio(label, v, 1)); }
 /** `format` is a C format with one number, such as `"%.0f%%"`. */
@@ -236,12 +245,15 @@ export function range(label, low, high, min, max, format = "%.0f") {
 export function number(label, value, step = 1, min = -1e9, max = 1e9, format = "%.0f") { return float(value, (v) => native.mg_number(label, v, step, min, max, format)); }
 export function combo(label, current, items) { i32[0] = current; did(native.mg_combo(label, i32, items, items.length)); return i32[0]; }
 /** Any of up to 32 items, as a list of their names. */
-export function multiCombo(label, chosen, items) {
+export function multiCombo(label, chosen, items) { return some(chosen, items, (mask) => native.mg_multi_combo(label, mask, items, items.length)); }
+/** Small switches that wrap, up to 32. */
+export function chips(label, chosen, items) { return some(chosen, items, (mask) => native.mg_chips(label, items, items.length, mask)); }
+function some(chosen, items, control) {
   if (items.length > 32) throw new RangeError("at most 32 items");
   const mask = new Uint32Array(1);
   items.forEach((item, i) => { if (chosen.includes(item)) mask[0] |= 1 << i; });
   const before = mask[0];
-  did(native.mg_multi_combo(label, mask, items, items.length));
+  did(control(mask));
   return mask[0] === before ? chosen : items.filter((_, i) => (mask[0] >>> i) & 1);
 }
 /** A key code, or -(button + 1) for a mouse button. 0 is none. */
@@ -350,6 +362,8 @@ export function date(label, value) {
   if (!did(native.mg_date(label, y, m, d))) return value;
   return `${String(y[0]).padStart(4, "0")}-${String(m[0]).padStart(2, "0")}-${String(d[0]).padStart(2, "0")}`;
 }
+/** A field that opens all icons, with a search. */
+export function iconPicker(label, icon) { return edit(icon, 64, (b) => native.mg_icon_picker(label, b, b.length)); }
 /** A text field that offers matching items while people type. */
 export function inputSuggest(label, text, items, hint = "") { return edit(text, 4096, (b) => native.mg_input_suggest(label, b, b.length, hint, items, items.length)); }
 
@@ -372,6 +386,8 @@ export function series(kind, name, y, { x, rgba } = {}) {
 }
 /** `ui.donut("traffic", { Search: 46, Direct: 28 })` */
 export function donut(id, parts, height = 170) { const names = Object.keys(parts); native.mg_donut(id, names, Float32Array.from(Object.values(parts)), names.length, height); }
+/** Rings like those of a fitness watch, up to 6. 1 is a full round, more than 1 goes around again. */
+export function rings(id, parts, height = 130) { const names = Object.keys(parts); native.mg_rings(id, names, Float32Array.from(Object.values(parts)), names.length, height); }
 /** Rows with the same length. */
 export function heatmap(id, rows, { height = 0, min = 0, max = 0 } = {}) {
   const across = rows[0]?.length ?? 0;

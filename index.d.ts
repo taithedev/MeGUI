@@ -73,6 +73,8 @@ export function header(build: () => void): void;
 /** Aligns what follows in the header to the right. */
 export function headerRight(): void;
 export function title(title: string, subtitle?: string): void;
+/** Floats over the bottom of the window, on glass. Call it after `content`. */
+export function tabBar(id: string, current: number, items: readonly string[], icons: readonly string[]): number;
 export function tabs(id: string, current: number, items: readonly string[]): number;
 export function iconButton(id: string, icon: string, tooltip?: string): boolean;
 export function footer(left: string, right?: string): void;
@@ -115,6 +117,14 @@ export function dropTarget(type: string): number | undefined;
 export function list(id: string, height: number, count: number, rowHeight: number, build: (index: number) => void): void;
 
 export function button(label: string, style?: ButtonStyle, icon?: string): boolean;
+/** A large switch with an icon, for a row of them. */
+export function tile(label: string, value: boolean, icon: string, detail?: string): boolean;
+/** Stars. `most` is 5 if left out. */
+export function rating(label: string, value: number, most?: number): number;
+/** Small switches that wrap, up to 32. */
+export function chips(label: string, chosen: readonly string[], items: readonly string[]): string[];
+/** A field that opens all icons, with a search. */
+export function iconPicker(label: string, icon: string): string;
 export function toggle(label: string, value: boolean): boolean;
 export function checkbox(label: string, value: boolean): boolean;
 export function radio<T>(label: string, current: T, value: T): T;
@@ -201,6 +211,8 @@ export function axisX(label?: string, options?: { min?: number; max?: number; fo
 export function axisY(label?: string, options?: { min?: number; max?: number; format?: string }): void;
 /** Without `x` the values are at 0, 1, 2 and so on. The color is picked for you. */
 export function series(kind: "line" | "area" | "bars" | "scatter", name: string, y: ArrayLike<number>, options?: { x?: ArrayLike<number>; rgba?: number }): void;
+/** Rings like those of a fitness watch, up to 6. 1 is a full round. */
+export function rings(id: string, parts: Record<string, number>, height?: number): void;
 /** `ui.donut("traffic", { Search: 46, Direct: 28 })` */
 export function donut(id: string, parts: Record<string, number>, height?: number): void;
 /** Rows with the same length. Equal min and max fit the data. */
