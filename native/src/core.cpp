@@ -702,7 +702,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.2.0"; }
+const char* mg_version(void) { return "1.3.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -759,12 +759,7 @@ void mg_outside_close(unsigned id) {
     if (!g) return;
     for (auto& w : g->windows) if (w->outside && !w->owner && surface_id(w->id) == id) { w->outside = false; bring_inside(w->r); } // back into the app
     for (auto& q : g->dockspaces)
-        for (auto& f : q.second->floats) {
-            if (!f->outside || surface_id(f->id) != id) continue;
-            Dock& d = *q.second;
-            if (d.panels[f->node->active].closable) d.closing = f->node->active;
-            else { f->outside = false; bring_inside(f->r); d.dirty = true; }
-        }
+        for (auto& f : q.second->floats) if (f->outside && surface_id(f->id) == id) dock_close(*q.second, *f);
     g->idleFrames = 0;
 }
 const char* mg_shader_source(int which) {

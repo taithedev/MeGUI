@@ -130,7 +130,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - For the lowest latency or a small program without Node.js, use [Rust](https://github.com/taithedev/MeGUI/tree/rust) or [C++](https://github.com/taithedev/MeGUI/tree/cpp), the recommended languages.
 - Long work inside the frame function freezes the window. Use a worker for it.
 - `ui.headless()` runs the UI without a window, for tests. See `tests/ui.test.js`.
-- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. Drop it inside the app to bring it back. A panel with `side: "outside"` starts as one, and `singleWindow: true` in `open` turns this off. On Wayland everything stays inside.
+- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. It can hold tabs and splits, just like the app. Drop it inside the app to bring it back. A panel with `side: "outside"` starts as one, `side: "below"` after it puts the next panel under it in the same window, and `singleWindow: true` in `open` turns this off. On Wayland everything stays inside.
 
 ## License
 

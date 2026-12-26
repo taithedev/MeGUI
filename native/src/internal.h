@@ -250,7 +250,8 @@ struct Dock {
     std::unique_ptr<DockNode> root;
     std::vector<std::unique_ptr<DockFloat>> floats;
     std::unordered_map<std::string, DockPanel> panels;
-    std::string label, drag, closing, previous, saved;
+    std::string label, drag, previous, saved;
+    std::vector<std::string> closing;
     float grabX = 0, grabY = 0;
     Rect show; // where a dragged panel would land
     bool dirty = false;
@@ -458,6 +459,7 @@ bool inside_app(const Rect& r);             // completely
 bool leaves_app(const Rect& r);             // it may, and it does
 Rect screen_at(float x, float y);           // the monitor there, or the nearest one
 void keep_reachable(Rect& r);
+void dock_close(Dock& d, DockFloat& f);
 void bring_inside(Rect& r);
 bool glows(const DrawList& d);
 void drag_tag(const char* s, const char* e); // the label that follows the mouse
