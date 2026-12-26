@@ -110,6 +110,7 @@ int run(lua_State* L) {
     if (option(L, 4, "no_vsync")) flags |= MG_APP_NO_VSYNC;
     if (option(L, 4, "hidden")) flags |= MG_APP_HIDDEN;
     if (option(L, 4, "power_save")) flags |= MG_APP_POWER_SAVE;
+    if (option(L, 4, "single_window")) flags |= MG_APP_SINGLE_WINDOW;
     if (!mg_app_open(title, w, h, flags)) return luaL_error(L, "MeGUI: %s", mg_error());
     running = true;
     int bad = 0;
@@ -408,7 +409,7 @@ int context_menu(lua_State* L) {
 int dock(lua_State* L) { int fn = find_function(L, 2); mg_dock_begin(str(L, 1), before_num(L, 2, fn, 0)); return body(L, fn, mg_dock_end); }
 // (title, icon, { side, size, open }, fn) -> open
 int dock_panel(lua_State* L) {
-    static const char* const SIDES[] = {"center", "left", "right", "top", "bottom", "below", "float", nullptr};
+    static const char* const SIDES[] = {"center", "left", "right", "top", "bottom", "below", "float", "outside", nullptr};
     const char *title = str(L, 1), *icon = opt(L, 2);
     int fn = find_function(L, 2), side = 0, open = 1;
     if (fn == 2) icon = "";

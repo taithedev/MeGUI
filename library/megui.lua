@@ -22,7 +22,7 @@ local ui = {}
 ---@param title string
 ---@param width integer
 ---@param height integer
----@param options { system_frame: boolean?, fixed_size: boolean?, no_vsync: boolean?, hidden: boolean?, power_save: boolean? }
+---@param options { system_frame: boolean?, fixed_size: boolean?, no_vsync: boolean?, hidden: boolean?, power_save: boolean?, single_window: boolean? }
 ---@param frame fun()
 ---@overload fun(title: string, width: integer, height: integer, frame: fun())
 function ui.run(title, width, height, options, frame) end
@@ -434,7 +434,7 @@ function ui.text_width(text, size, bold) end
 ---@overload fun(id: string, build: fun())
 function ui.dock(id, height, build) end
 ---@class megui.DockOptions
----@field side? "center"|"left"|"right"|"top"|"bottom"|"below"|"float" where it goes the first time
+---@field side? "center"|"left"|"right"|"top"|"bottom"|"below"|"float"|"outside" where it goes the first time; "outside" is a separate window
 ---@field size? number its share of the space
 ---@field open? boolean give this to show a close button
 ---@param title string

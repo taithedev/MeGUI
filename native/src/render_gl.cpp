@@ -17,7 +17,7 @@ using GLenum = unsigned; using GLuint = unsigned; using GLint = int; using GLsiz
     X(void, Enable, (GLenum)) X(void, Disable, (GLenum)) X(GLboolean, IsEnabled, (GLenum)) \
     X(void, BlendFuncSeparate, (GLenum, GLenum, GLenum, GLenum)) X(void, BlendEquation, (GLenum)) \
     X(void, Viewport, (GLint, GLint, GLsizei, GLsizei)) X(void, ClearColor, (float, float, float, float)) X(void, Clear, (unsigned)) \
-    X(void, GetIntegerv, (GLenum, GLint*)) X(void, GetFloatv, (GLenum, float*)) X(void, PixelStorei, (GLenum, GLint)) X(GLenum, GetError, ()) \
+    X(void, GetIntegerv, (GLenum, GLint*)) X(void, GetFloatv, (GLenum, float*)) X(void, PixelStorei, (GLenum, GLint)) X(GLenum, GetError, ()) X(void, Flush, ()) \
     X(void, ReadPixels, (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*)) \
     X(void, GenTextures, (GLsizei, GLuint*)) X(void, DeleteTextures, (GLsizei, const GLuint*)) X(void, BindTexture, (GLenum, GLuint)) \
     X(void, TexImage2D, (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*)) \
@@ -53,7 +53,12 @@ GLint pDir, pMode, pPx, pGain;
 
 constexpr int BLOOM = 6;
 struct Target { GLuint tex = 0, fbo = 0; int w = 0, h = 0; };
-Target blur[3], bloom[BLOOM];
+// Every size on screen keeps its own set, because separate windows would otherwise resize one set all the time.
+struct Chain { Target blur[3], bloom[BLOOM]; int w = 0, h = 0, used = 0; };
+std::vector<Chain> chains;
+Target *blur = nullptr, *bloom = nullptr;
+struct Sheet { u32 id; Target t; };
+std::vector<Sheet> sheets; // the pictures of separate windows
 
 GLuint build(const char* v, const std::string& f, std::string& err) {
     GLuint p = gl.CreateProgram(), s[2];
@@ -113,6 +118,19 @@ void ensure(Target& t, int w, int h, bool hdr) {
     gl.BindFramebuffer(FBO, t.fbo);
     gl.FramebufferTexture2D(FBO, 0x8CE0, TEX2D, t.tex, 0);
     t.w = w; t.h = h;
+}
+void use_chain(int w, int h) {
+    int frame = g->frame;
+    for (size_t i = chains.size(); i-- > 0;) if (chains[i].used < frame - 120 || (chains[i].used < frame - 1 && (chains[i].w != w || chains[i].h != h))) {
+        for (auto& t : chains[i].blur) free_target(t);
+        for (auto& t : chains[i].bloom) free_target(t);
+        chains.erase(chains.begin() + (long)i);
+    }
+    Chain* c = nullptr;
+    for (auto& q : chains) if (q.w == w && q.h == h) c = &q;
+    if (!c) { chains.emplace_back(); c = &chains.back(); c->w = w; c->h = h; }
+    c->used = frame;
+    blur = c->blur; bloom = c->bloom;
 }
 void post(const Target& src, GLuint dst, int w, int h, float mode, float dx, float dy, float gain) {
     gl.BindFramebuffer(FBO, dst);
@@ -245,6 +263,7 @@ bool gl_init(mg_gl_loader load, std::string& err) {
 namespace {
 void gl_render(const DrawList& dl, int w, int h, float time) {
     if (w <= 0 || h <= 0 || dl.v.empty()) return;
+    use_chain(w, h);
     // Remember the host program's state.
     float oClear[4];
     gl.GetFloatv(0x0C22, oClear);
@@ -275,7 +294,7 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
     gl.BufferData(ARRAY, (ptrdiff_t)(dl.v.size() * sizeof(Inst)), dl.v.data(), 0x88E0);
     for (GLuint i = 0; i < 8; i++) { gl.EnableVertexAttribArray(i); gl.VertexAttribDivisor(i, 1); }
     draw_all(dl, (GLuint)oDraw, w, h, time, 0);
-    if (g->bloom > 0 && g->emitted) do_bloom(dl, (GLuint)oDraw, w, h, time, g->bloom, lerpf(.35f, 1.1f, g->bloomRadius));
+    if (g->bloom > 0 && glows(dl)) do_bloom(dl, (GLuint)oDraw, w, h, time, g->bloom, lerpf(.35f, 1.1f, g->bloomRadius));
 
     for (int i = 0; i < 3; i++) { gl.ActiveTexture(TEX0 + (GLenum)i); gl.BindTexture(TEX2D, (GLuint)oTex[i]); }
     gl.ActiveTexture((GLenum)oAct);
@@ -292,8 +311,10 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
 }
 
 void gl_shutdown() {
-    for (auto& t : blur) free_target(t);
-    for (auto& t : bloom) free_target(t);
+    for (auto& c : chains) { for (auto& t : c.blur) free_target(t); for (auto& t : c.bloom) free_target(t); }
+    for (auto& s : sheets) free_target(s.t);
+    chains.clear(); sheets.clear();
+    blur = bloom = nullptr;
     if (atlasTex) gl.DeleteTextures(1, &atlasTex);
     if (vbo) gl.DeleteBuffers(1, &vbo);
     if (vao) gl.DeleteVertexArrays(1, &vao);
@@ -323,6 +344,54 @@ unsigned gl_texture(const u8* p, int w, int h) {
 }
 void gl_texture_free(unsigned t) { gl.DeleteTextures(1, &t); }
 } // namespace
+
+// Vertex arrays and framebuffers belong to one context, but textures are shared. So the main context draws every
+// separate window into a texture, and the context of that window only has to copy it.
+void gl_surface(u32 id, const DrawList& dl, int w, int h, float time) {
+    Sheet* s = nullptr;
+    for (auto& q : sheets) if (q.id == id) s = &q;
+    if (!s) { sheets.push_back({id, {}}); s = &sheets.back(); }
+    GLint fb, tx;
+    gl.GetIntegerv(0x8CA6, &fb); gl.GetIntegerv(0x8069, &tx);
+    ensure(s->t, w, h, false);
+    gl.BindTexture(TEX2D, (GLuint)tx);
+    gl.BindFramebuffer(FBO, s->t.fbo);
+    gl.Viewport(0, 0, w, h);
+    gl_clear(0, 0, 0, 0);
+    gl_render(dl, w, h, time);
+    gl.BindFramebuffer(FBO, (GLuint)fb);
+    gl.Flush(); // other contexts see it from here on
+}
+void gl_surface_present(u32 id, int fbw, int fbh) {
+    gl.Viewport(0, 0, fbw, fbh);
+    gl_clear(0, 0, 0, 0);
+    for (auto& s : sheets) {
+        if (s.id != id) continue;
+        GLuint f;
+        gl.GenFramebuffers(1, &f);
+        gl.BindFramebuffer(READ_FBO, f);
+        gl.FramebufferTexture2D(READ_FBO, 0x8CE0, TEX2D, s.t.tex, 0);
+        int w = std::min(s.t.w, fbw), h = std::min(s.t.h, fbh); // from the top left corner while the sizes differ
+        gl.BlitFramebuffer(0, s.t.h - h, w, s.t.h, 0, fbh - h, w, fbh, 0x4000, NEAREST);
+        gl.BindFramebuffer(READ_FBO, 0);
+        gl.DeleteFramebuffers(1, &f);
+    }
+}
+void gl_surface_free(u32 id) {
+    for (size_t i = sheets.size(); i-- > 0;) if (sheets[i].id == id) { free_target(sheets[i].t); sheets.erase(sheets.begin() + (long)i); }
+}
+bool gl_surface_read(u32 id, std::vector<u8>& px, int& w, int& h) {
+    for (auto& s : sheets) {
+        if (s.id != id) continue;
+        GLint fb;
+        gl.GetIntegerv(0x8CAA, &fb);
+        gl.BindFramebuffer(READ_FBO, s.t.fbo);
+        bool ok = gl_read(px, w = s.t.w, h = s.t.h);
+        gl.BindFramebuffer(READ_FBO, (GLuint)fb);
+        return ok;
+    }
+    return false;
+}
 void gl_clear(float r, float gg, float b, float a) { gl.ClearColor(r, gg, b, a); gl.Clear(0x4000); }
 
 } // namespace mg

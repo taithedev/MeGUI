@@ -15,7 +15,7 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.1.0", "version")
+check(ui.version == "1.2.0", "version")
 check(#ui.themes() == 10 and #ui.icons() >= 70, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
@@ -84,6 +84,9 @@ check(shown == 2 and open, "dock panels, got " .. shown)
 check(rows[1] == 1 and #rows > 4 and #rows < 12, "long list, got " .. #rows)
 target = 2; run(60, docked); check(value == 2, "animate")
 check(ui.keyframes({ 0, 1, 1, 3 }, 0.5, "linear") == 2, "keyframes")
+local outside = false
+run(5, function() ui.dock("o", 200, function() ui.dock_panel("Side", "", { side = "outside" }, function() outside = true end) end) end)
+check(outside, "a separate window falls back to the app without a desktop")
 check(ui.register_effect("mine", "x") == true, "register effect")
 check(not pcall(frame, function() ui.list("l", 100, 5, 20, function() error("stop") end) end), "errors leave a list")
 check(not pcall(frame, function() ui.motion("m", "sideways", function() end) end), "bad motion")

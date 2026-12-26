@@ -99,7 +99,7 @@ template <class A, class B> void split(const char* id, bool vertical, float& rat
 
 // ---- docking ------------------------------------------------------------------------
 
-enum class Dock { Center, Left, Right, Top, Bottom, Below, Float };
+enum class Dock { Center, Left, Right, Top, Bottom, Below, Float, Outside };
 template <class F> void dock(const char* id, float height, F&& f) { mg_dock_begin(id, height); f(); mg_dock_end(); }
 template <class F> void dock(const char* id, F&& f) { dock(id, 0, f); }
 // A panel people can drag to another place. side and size only matter the first time.

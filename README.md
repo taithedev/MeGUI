@@ -105,7 +105,7 @@ ui.accent(0x22C55EFF)     -- 0xRRGGBBAA
 ui.background("aurora")   -- aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
 
-**Docking.** People drag the tabs to move, split or float the panels:
+**Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 
 ```lua
 ui.dock("workspace", function()
@@ -145,7 +145,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - An error in your code closes the window and shows the file and line.
 - `ui.test` runs the UI without a window, for tests. See `tests/tests.lua`.
 - Slider formats use C style, such as `"%.0f%%"`.
-- Panels cannot leave the app window: separate OS windows are not available.
+- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. Drop it inside the app to bring it back. A panel with `side = "outside"` starts as one, and `single_window = true` in `ui.run` turns this off. On Wayland everything stays inside.
 
 ## License
 

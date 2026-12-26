@@ -34,7 +34,11 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
     bool fresh = w.frame < 0;
     if (fresh) {
         w.r = {(g->w - width) * .5f, (g->h - height) * .5f, width, height};
-        if (g->hasNextPos) { w.r.x = g->nextX; w.r.y = g->nextY; }
+        if (g->hasNextPos) {
+            w.r.x = g->nextX; w.r.y = g->nextY;
+            Rect seen = intersect(w.r, app_rect());
+            w.outside = g->outOn && !fill && (seen.w <= 0 || seen.h <= 0);
+        }
         w.open = g->animOn ? 0.f : 1.f;
         w.pageStart = g->time - g->dt;
         w.minW = std::min(320.f, width); w.minH = std::min(180.f, height);
@@ -76,10 +80,20 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
             if (w.dragEdge & 4) w.r.h = std::max(w.minH, w.grabRect.h + dy);
             if (w.dragEdge) g->cursor = cursors[w.dragEdge];
         }
-        w.r.w = std::min(w.r.w, std::max(w.minW, g->w)); w.r.h = std::min(w.r.h, std::max(w.minH, g->h));
-        w.r.x = clampf(w.r.x, 60 - w.r.w, std::max(0.f, g->w - 60)); // always leave a grip on screen
-        w.r.y = clampf(w.r.y, 0, std::max(0.f, g->h - 40));
+        // Dragged over the edge it leaves the app, and dropped completely inside it comes back.
+        if (w.dragging && leaves_app(w.r)) w.outside = true;
+        if (w.outside && !g->outOn) { w.outside = false; bring_inside(w.r); }
+        if (w.outside && !g->down[0] && inside_app(w.r)) w.outside = false;
+        if (w.outside) {
+            w.r.w = std::min(w.r.w, 8000.f); w.r.h = std::min(w.r.h, 8000.f);
+            if (!w.dragging) keep_reachable(w.r);
+        } else {
+            w.r.w = std::min(w.r.w, std::max(w.minW, g->w)); w.r.h = std::min(w.r.h, std::max(w.minH, g->h));
+            w.r.x = clampf(w.r.x, 60 - w.r.w, std::max(0.f, g->w - 60)); // always leave a grip on screen
+            w.r.y = clampf(w.r.y, 0, std::max(0.f, g->h - 40));
+        }
     }
+    bool out = g->outside = w.outside = w.outside && !fill;
     if (w.open < 1) { w.open += (1.02f - w.open) * (1 - expf(-12 * g->dt)); if (w.open > .99f) w.open = 1; g->animating = true; }
     g->alpha = w.open;
     w.body = w.r;
@@ -88,14 +102,14 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
     w.inContent = false;
     w.cardIndex = 0;
     float rd = win_radius(), glass = M(MG_METRIC_GLASS);
-    if (!fill && !(flags & MG_WINDOW_NO_SHADOW)) shadow(w.r, rd, 34, T(MG_COL_SHADOW), true);
+    if (!fill && !out && !(flags & MG_WINDOW_NO_SHADOW)) shadow(w.r, rd, 34, T(MG_COL_SHADOW), true);
     Col bg = T(MG_COL_WINDOW);
-    if (glass > .01f && !(fill && g->rounded)) {
+    if (glass > .01f && !(fill && g->rounded) && !out) {
         blur_behind();
         blur_rect(w.r, rd, fade(bg, 1.f));
         border(w.r, rd, 1, T(MG_COL_BORDER));
     } else {
-        if (fill && g->rounded) bg.a = std::max(bg.a, .97f);
+        if ((fill && g->rounded) || out) bg.a = std::max(bg.a, .97f); // nothing behind it to blur
         panel(w.r, rd, bg, fill && !g->rounded ? Col{0, 0, 0, 0} : T(MG_COL_BORDER));
     }
     w.clipDepth = g->clips.size();
@@ -131,6 +145,7 @@ void mg_window_end(void) {
         }
     }
     g->win = nullptr;
+    g->outside = false;
     g->layer = 0;
     g->dl = &g->back;
 }
