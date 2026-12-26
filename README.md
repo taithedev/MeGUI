@@ -8,15 +8,15 @@ A modern GUI library for tools, games and dashboards. It looks finished from the
 
 **We recommend [Rust](https://github.com/taithedev/MeGUI/tree/rust) or [C++](https://github.com/taithedev/MeGUI/tree/cpp).** They have the least overhead, build into a single program, and draw inside your own engine. New to both? Rust catches more mistakes while compiling. C++ is the core itself, so it gets everything first.
 
-| | Branch | Use it for | Start |
-|---|---|---|---|
-| ⭐ | [`rust`](https://github.com/taithedev/MeGUI/tree/rust) | Rust | Cargo git dependency |
-| ⭐ | [`cpp`](https://github.com/taithedev/MeGUI/tree/cpp) | C++17 and plain C | CMake `FetchContent` |
-| | [`csharp`](https://github.com/taithedev/MeGUI/tree/csharp) | .NET 8 and newer | Add the project to your solution |
-| | [`python`](https://github.com/taithedev/MeGUI/tree/python) | Python 3.10 and newer | `pip install "git+https://github.com/taithedev/MeGUI@python"` |
-| | [`javascript`](https://github.com/taithedev/MeGUI/tree/javascript) | Node.js 18 and newer, with TypeScript types | `npm install github:taithedev/MeGUI#javascript` |
-| | [`java`](https://github.com/taithedev/MeGUI/tree/java) | Java 22 and newer | Maven |
-| | [`lua`](https://github.com/taithedev/MeGUI/tree/lua) | Desktop Lua 5.1 to 5.4 and LuaJIT | `bin/megui.exe your.lua` |
+| Language | Branch | Start |
+|---|---|---|
+| ⭐ **Rust** | [`rust`](https://github.com/taithedev/MeGUI/tree/rust) | Cargo git dependency |
+| ⭐ **C++17** and C | [`cpp`](https://github.com/taithedev/MeGUI/tree/cpp) | CMake `FetchContent` |
+| C#, .NET 8+ | [`csharp`](https://github.com/taithedev/MeGUI/tree/csharp) | Add the project to your solution |
+| Python 3.10+ | [`python`](https://github.com/taithedev/MeGUI/tree/python) | `pip install` from GitHub |
+| JavaScript and TypeScript, Node.js 18+ | [`javascript`](https://github.com/taithedev/MeGUI/tree/javascript) | `npm install` from GitHub |
+| Java 22+ | [`java`](https://github.com/taithedev/MeGUI/tree/java) | Maven |
+| Lua 5.1 to 5.4, LuaJIT | [`lua`](https://github.com/taithedev/MeGUI/tree/lua) | `bin/megui.exe your.lua` |
 
 Each branch has a guide, examples and tests. All of them share one core, so they look the same and have the same controls and effects. A Roblox (Luau) version is in progress and not published yet.
 
@@ -24,27 +24,15 @@ Using another language? Any language that can call C can use the functions in [`
 
 ## The same slider in every language
 
-```rust
-ui.slider("Volume", &mut volume, 0.0..=1.0);                           // Rust
-```
-```cpp
-ui::slider("Volume", volume, 0, 1);                                    // C++
-```
-```csharp
-Ui.Slider("Volume", ref volume, 0, 1);                                 // C#
-```
-```python
-volume = ui.slider("Volume", volume, 0, 1)                             # Python
-```
-```js
-volume = ui.slider("Volume", volume, 0, 1);                            // JavaScript
-```
-```java
-volume = slider("Volume", volume, 0, 1);                               // Java
-```
-```lua
-volume = ui.slider("Volume", volume, 0, 1)                             -- Lua
-```
+| | |
+|---|---|
+| Rust | `ui.slider("Volume", &mut volume, 0.0..=1.0);` |
+| C++ | `ui::slider("Volume", volume, 0, 1);` |
+| C# | `Ui.Slider("Volume", ref volume, 0, 1);` |
+| Python | `volume = ui.slider("Volume", volume, 0, 1)` |
+| JavaScript | `volume = ui.slider("Volume", volume, 0, 1);` |
+| Java | `volume = slider("Volume", volume, 0, 1);` |
+| Lua | `volume = ui.slider("Volume", volume, 0, 1)` |
 
 ## Previews
 
