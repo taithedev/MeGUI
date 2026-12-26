@@ -12,10 +12,12 @@ MG_APP_HIDDEN = 16
 MG_APP_POWER_SAVE = 32
 MG_APP_SINGLE_WINDOW = 64
 MG_APP_NO_GAMEPAD = 128
+MG_APP_SQUARE = 256
 MG_WINDOW_FILL = 1
 MG_WINDOW_NO_MOVE = 2
 MG_WINDOW_NO_RESIZE = 4
 MG_WINDOW_NO_SHADOW = 8
+MG_WINDOW_GLASS = 16
 MG_SIDEBAR_FULL = 0
 MG_SIDEBAR_STACKED = 1
 MG_SIDEBAR_ICONS = 2
@@ -23,6 +25,7 @@ MG_BUTTON_DEFAULT = 0
 MG_BUTTON_ACCENT = 1
 MG_BUTTON_GHOST = 2
 MG_BUTTON_DANGER = 3
+MG_BUTTON_GLASS = 4
 MG_INFO = 0
 MG_SUCCESS = 1
 MG_WARNING = 2
@@ -71,6 +74,20 @@ MG_ITEM_HOVERED = 1
 MG_ITEM_HELD = 2
 MG_ITEM_CLICKED = 4
 MG_ITEM_RIGHT_CLICKED = 8
+MG_SOUND_HOVER = 0
+MG_SOUND_TYPE = 1
+MG_SOUND_SLIDE = 2
+MG_SOUND_CLICK = 3
+MG_SOUND_TAB = 4
+MG_SOUND_ON = 5
+MG_SOUND_OFF = 6
+MG_SOUND_OPEN = 7
+MG_SOUND_CLOSE = 8
+MG_SOUND_INFO = 9
+MG_SOUND_SUCCESS = 10
+MG_SOUND_WARNING = 11
+MG_SOUND_ERROR = 12
+MG_SOUND_EVENT_COUNT = 13
 MG_COL_BACKGROUND = 0
 MG_COL_BACKGROUND2 = 1
 MG_COL_WINDOW = 2
@@ -98,16 +115,48 @@ MG_METRIC_PADDING = 5
 MG_METRIC_GAP = 6
 MG_METRIC_GLASS = 7
 MG_METRIC_GLOW = 8
-MG_METRIC_COUNT = 9
+MG_METRIC_SOLID = 9
+MG_METRIC_SMOOTHING = 10
+MG_METRIC_BORDER_WIDTH = 11
+MG_METRIC_SHADOW = 12
+MG_METRIC_POPUP_RADIUS = 13
+MG_METRIC_BUTTON_RADIUS = 14
+MG_METRIC_SWITCH_RADIUS = 15
+MG_METRIC_CHECK_RADIUS = 16
+MG_METRIC_KNOB_RADIUS = 17
+MG_METRIC_KNOB_SIZE = 18
+MG_METRIC_TRACK_HEIGHT = 19
+MG_METRIC_SCROLLBAR = 20
+MG_METRIC_HEADER_HEIGHT = 21
+MG_METRIC_ICON_STROKE = 22
+MG_METRIC_MOTION_SPEED = 23
+MG_METRIC_BOUNCE = 24
+MG_METRIC_LIQUID = 25
+MG_METRIC_GLASS_BLUR = 26
+MG_METRIC_GLASS_REFRACTION = 27
+MG_METRIC_GLASS_DISPERSION = 28
+MG_METRIC_GLASS_HIGHLIGHT = 29
+MG_METRIC_GLASS_DEPTH = 30
+MG_METRIC_GLASS_LIGHT = 31
+MG_METRIC_COUNT = 32
 MG_SHADER_GLSL_VERTEX = 0
 MG_SHADER_GLSL_FRAGMENT = 1
 MG_SHADER_GLSL_POST_VERTEX = 2
 MG_SHADER_GLSL_POST_FRAGMENT = 3
 MG_SHADER_HLSL = 4
 MG_SHADER_HLSL_POST = 5
+MG_SHADER_VULKAN_VERTEX = 6
+MG_SHADER_VULKAN_FRAGMENT = 7
+MG_SHADER_VULKAN_POST_VERTEX = 8
+MG_SHADER_VULKAN_POST_FRAGMENT = 9
 MG_OUTSIDE_WINDOW = 0
 MG_OUTSIDE_POPUP = 1
 MG_OUTSIDE_LABEL = 2
+MG_WAVE_SINE = 0
+MG_WAVE_TRIANGLE = 1
+MG_WAVE_SQUARE = 2
+MG_WAVE_SAW = 3
+MG_WAVE_NOISE = 4
 
 
 class mg_draw_command(Structure):
@@ -135,6 +184,8 @@ FUNCTIONS = {
     "mg_embed_init_d3d11": (c_int, [c_void_p, c_void_p]),
     "mg_embed_init_d3d12": (c_int, [c_void_p, c_void_p]),
     "mg_d3d12_target": (None, [c_void_p, c_void_p, c_int]),
+    "mg_embed_init_vulkan": (c_int, [c_void_p, c_void_p, c_void_p, c_void_p, c_void_p, c_int]),
+    "mg_vulkan_target": (None, [c_void_p, c_void_p, c_void_p, c_int, c_int, c_int, c_int]),
     "mg_embed_shutdown": (None, []),
     "mg_frame_begin": (None, [c_float, c_float, c_float, c_float]),
     "mg_frame_end": (None, []),
@@ -311,9 +362,22 @@ FUNCTIONS = {
     "mg_theme_color": (None, [c_int, c_uint]),
     "mg_theme_metric": (None, [c_int, c_float]),
     "mg_theme_color_get": (c_uint, [c_int]),
+    "mg_theme_metric_get": (c_float, [c_int]),
+    "mg_theme_add": (c_int, [c_char_p]),
+    "mg_theme_save": (c_int, [c_char_p]),
+    "mg_theme_load": (c_int, [c_char_p]),
+    "mg_style_color": (None, [c_int, c_uint]),
+    "mg_style_metric": (None, [c_int, c_float]),
+    "mg_style_pop": (None, [c_int]),
+    "mg_corners": (None, [c_float, c_float, c_float, c_float]),
     "mg_zoom": (None, [c_float]),
     "mg_background": (None, [c_char_p]),
     "mg_window_effect": (None, [c_char_p, c_float]),
+    "mg_draw_glass": (None, [c_float, c_float, c_float, c_float, c_float, c_uint]),
+    "mg_draw_glass_pair": (None, [POINTER(c_float), POINTER(c_float), c_float, c_float, c_uint]),
+    "mg_draw_rim": (None, [c_float, c_float, c_float, c_float, c_float, c_float]),
+    "mg_glass_begin": (None, [c_char_p, c_float]),
+    "mg_glass_end": (None, []),
     "mg_animate": (c_float, [c_char_p, c_float, c_float, c_int]),
     "mg_spring": (c_float, [c_char_p, c_float, c_float, c_float]),
     "mg_animate_color": (c_uint, [c_char_p, c_uint, c_float, c_int]),
@@ -334,6 +398,25 @@ FUNCTIONS = {
     "mg_burst": (None, [c_char_p, c_float, c_float]),
     "mg_text_effect": (None, [c_char_p, c_char_p, c_float]),
     "mg_effect_register": (c_int, [c_char_p, c_char_p]),
+    "mg_ui_sounds": (None, [c_float]),
+    "mg_ui_sound": (None, [c_int, c_char_p]),
+    "mg_ui_event": (c_int, []),
+    "mg_sound_event_name": (c_char_p, [c_int]),
+    "mg_sound_load": (c_int, [c_char_p, c_char_p]),
+    "mg_sound_load_memory": (c_int, [c_char_p, c_void_p, c_int]),
+    "mg_sound_create": (c_int, [c_char_p, POINTER(c_float), c_int, c_int, c_int]),
+    "mg_sound_tone": (c_int, [c_char_p, c_int, c_float, c_float, c_float, c_float]),
+    "mg_sound_play": (c_int, [c_char_p, c_float, c_float, c_float]),
+    "mg_sound_loop": (c_int, [c_char_p, c_float, c_float, c_float]),
+    "mg_sound_set": (None, [c_int, c_float, c_float, c_float]),
+    "mg_sound_stop": (None, [c_int, c_float]),
+    "mg_sound_playing": (c_int, [c_int]),
+    "mg_sound_volume": (None, [c_float]),
+    "mg_sound_level": (None, [POINTER(c_float), POINTER(c_float)]),
+    "mg_sound_spectrum": (None, [POINTER(c_float), c_int]),
+    "mg_visualizer": (None, [c_char_p, c_int, c_float]),
+    "mg_sound_external": (None, [c_int]),
+    "mg_sound_mix": (None, [POINTER(c_float), c_int, c_int]),
     "mg_push_id": (None, [c_char_p]),
     "mg_pop_id": (None, []),
     "mg_disabled_begin": (None, [c_int]),

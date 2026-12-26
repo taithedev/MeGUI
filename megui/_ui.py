@@ -13,20 +13,25 @@ _lib = n.load(_library.find())
 T = TypeVar("T")
 Path = Union[str, "os.PathLike[str]"]
 Level = Literal["info", "success", "warning", "error"]
-Style = Literal["default", "accent", "ghost", "danger"]
+Style = Literal["default", "accent", "ghost", "danger", "glass"]
 Side = Literal["center", "left", "right", "top", "bottom", "below", "float", "outside"]
 Ease = Literal["linear", "in", "out", "in_out", "back", "elastic", "bounce"]
 Series = Literal["line", "area", "bars", "scatter"]
 Motion = Literal["fade", "up", "down", "left", "right", "zoom", "pop"]
 
 _LEVELS = {"info": 0, "success": 1, "warning": 2, "error": 3}
-_STYLES = {"default": 0, "accent": 1, "ghost": 2, "danger": 3}
+_STYLES = {"default": 0, "accent": 1, "ghost": 2, "danger": 3, "glass": 4}
 _SIDEBARS = {"full": 0, "stacked": 1, "icons": 2}
 _SIDES = {"center": 0, "left": 1, "right": 2, "top": 3, "bottom": 4, "below": 5, "float": 6, "outside": 7}
 _EASES = {"linear": 0, "in": 1, "out": 2, "in_out": 3, "back": 4, "elastic": 5, "bounce": 6}
 _MOTIONS = {"fade": 0, "up": 1, "down": 2, "left": 3, "right": 4, "zoom": 5, "pop": 6}
 
 _SERIES = {"line": 0, "area": 1, "bars": 2, "scatter": 3}
+
+_METRICS = {"window_radius": 0, "card_radius": 1, "field_radius": 2, "font_size": 3, "row_height": 4, "padding": 5, "gap": 6, "glass": 7, "glow": 8, "solid": 9, "smoothing": 10, "border_width": 11, "shadow": 12, "popup_radius": 13, "button_radius": 14, "switch_radius": 15, "check_radius": 16, "knob_radius": 17, "knob_size": 18, "track_height": 19, "scrollbar": 20, "header_height": 21, "icon_stroke": 22, "motion_speed": 23, "bounce": 24, "liquid": 25, "glass_blur": 26, "glass_refraction": 27, "glass_dispersion": 28, "glass_highlight": 29, "glass_depth": 30, "glass_light": 31}
+_COLORS = {"background": 0, "background2": 1, "window": 2, "sidebar": 3, "card": 4, "field": 5, "border": 6, "text": 7, "text_dim": 8, "text_faint": 9, "accent": 10, "accent2": 11, "on_accent": 12, "danger": 13, "success": 14, "warning": 15, "shadow": 16}
+_EVENTS = {"hover": 0, "type": 1, "slide": 2, "click": 3, "tab": 4, "on": 5, "off": 6, "open": 7, "close": 8, "info": 9, "success": 10, "warning": 11, "error": 12}
+_WAVES = {"sine": 0, "triangle": 1, "square": 2, "saw": 3, "noise": 4}
 
 _running = False
 _changed = False
@@ -85,15 +90,15 @@ def _maybe(is_open: int, end: Callable[[], None]) -> _Part:
 # ---- app ------------------------------------------------------------------------
 
 
-def run(title: str, width: int, height: int, *, system_frame: bool = False, fixed_size: bool = False, vsync: bool = True, hidden: bool = False, power_save: bool = False, single_window: bool = False, gamepad: bool = True) -> Iterator[int]:
+def run(title: str, width: int, height: int, *, system_frame: bool = False, fixed_size: bool = False, vsync: bool = True, hidden: bool = False, power_save: bool = False, single_window: bool = False, gamepad: bool = True, square: bool = False) -> Iterator[int]:
     """Opens a window. Loop over it and draw one frame each time: ``for frame in ui.run("App", 800, 600):``
 
     ``system_frame`` uses the title bar of the system. ``hidden`` renders off-screen.
     ``power_save`` sleeps while nothing on screen changes. ``single_window`` keeps panels inside the app window.
-    ``gamepad`` lets gamepads move the focus.
+    ``gamepad`` lets gamepads move the focus. ``square`` turns off the round corners.
     """
     flags = 0 if system_frame else n.MG_APP_BORDERLESS | n.MG_APP_TRANSPARENT
-    flags |= (n.MG_APP_FIXED_SIZE if fixed_size else 0) | (0 if vsync else n.MG_APP_NO_VSYNC) | (n.MG_APP_HIDDEN if hidden else 0) | (n.MG_APP_POWER_SAVE if power_save else 0) | (n.MG_APP_SINGLE_WINDOW if single_window else 0) | (0 if gamepad else n.MG_APP_NO_GAMEPAD)
+    flags |= (n.MG_APP_FIXED_SIZE if fixed_size else 0) | (0 if vsync else n.MG_APP_NO_VSYNC) | (n.MG_APP_HIDDEN if hidden else 0) | (n.MG_APP_POWER_SAVE if power_save else 0) | (n.MG_APP_SINGLE_WINDOW if single_window else 0) | (0 if gamepad else n.MG_APP_NO_GAMEPAD) | (n.MG_APP_SQUARE if square else 0)
     _start(lambda: _lib.mg_app_open(_c(title), width, height, flags))
     try:
         frame = 0
@@ -127,6 +132,7 @@ class headless:
     def __init__(self, width: float = 800, height: float = 600):
         self.width, self.height = width, height
         _start(lambda: _lib.mg_embed_init(None))
+        _lib.mg_sound_external(1)  # tests stay silent
 
     def __enter__(self) -> headless:
         return self
@@ -181,9 +187,9 @@ def changed() -> bool:
 # ---- structure --------------------------------------------------------------------
 
 
-def window(title: str, width: float = 0, height: float = 0, *, move: bool = True, resize: bool = True, shadow: bool = True) -> _Part:
+def window(title: str, width: float = 0, height: float = 0, *, move: bool = True, resize: bool = True, shadow: bool = True, glass: bool = False) -> _Part:
     """Fills the app, or floats inside it when you give a size."""
-    flags = (0 if width > 0 else n.MG_WINDOW_FILL) | (0 if move else n.MG_WINDOW_NO_MOVE) | (0 if resize else n.MG_WINDOW_NO_RESIZE) | (0 if shadow else n.MG_WINDOW_NO_SHADOW)
+    flags = (0 if width > 0 else n.MG_WINDOW_FILL) | (0 if move else n.MG_WINDOW_NO_MOVE) | (0 if resize else n.MG_WINDOW_NO_RESIZE) | (0 if shadow else n.MG_WINDOW_NO_SHADOW) | (n.MG_WINDOW_GLASS if glass else 0)
     return _Part(_lib.mg_window_end, _lib.mg_window_begin(_c(title), width, height, flags) != 0)
 
 
@@ -1254,6 +1260,152 @@ def inspector(open: bool = True) -> bool:
 def theme_editor() -> bool:
     """Controls for every color and size of the theme, and a button that copies them as code."""
     return _did(_lib.mg_theme_editor())
+
+
+def customize(**changes: float) -> None:
+    """Changes the theme until the next change: ``ui.customize(accent=0xFF8800FF, card_radius=20)``. See ``styles()`` for the names."""
+    for name, value in changes.items():
+        if name in _METRICS:
+            _lib.mg_theme_metric(_METRICS[name], value)
+        else:
+            _lib.mg_theme_color(_pick(_COLORS, name), int(value))
+
+
+def styled(**changes: float) -> _Part:
+    """Changes the look of only what is inside the block: ``with ui.styled(accent=0xFF8800FF, button_radius=12): ...``"""
+    for name in changes:
+        if name not in _METRICS:
+            _pick(_COLORS, name)
+    for name, value in changes.items():
+        if name in _METRICS:
+            _lib.mg_style_metric(_METRICS[name], value)
+        else:
+            _lib.mg_style_color(_COLORS[name], int(value))
+    return _Part(lambda: _lib.mg_style_pop(len(changes)))
+
+
+def styles() -> dict[str, float]:
+    """Every color (0xRRGGBBAA) and size of the theme now."""
+    return {**{k: _lib.mg_theme_color_get(i) for k, i in _COLORS.items()}, **{k: _lib.mg_theme_metric_get(i) for k, i in _METRICS.items()}}
+
+
+def add_theme(name: str) -> bool:
+    """Keeps the current look as a theme with this name."""
+    return _lib.mg_theme_add(_c(name)) != 0
+
+
+def save_theme(path: Path) -> bool:
+    """Writes the look to a small text file."""
+    return _lib.mg_theme_save(_c(os.fspath(path))) != 0
+
+
+def load_theme(path: Path) -> bool:
+    return _lib.mg_theme_load(_c(os.fspath(path))) != 0
+
+
+def corners(top_left: float, top_right: float, bottom_right: float, bottom_left: float) -> None:
+    """The radii of the next window, card, button or shape."""
+    _lib.mg_corners(top_left, top_right, bottom_right, bottom_left)
+
+
+def glass(id: str, height: float = 0) -> _Part:
+    """A sheet of liquid glass. With a height, its controls stand in one line, like a toolbar."""
+    _lib.mg_glass_begin(_c(id), height)
+    return _Part(_lib.mg_glass_end)
+
+
+def draw_glass(x: float, y: float, width: float, height: float, radius: float, tint: int) -> None:
+    _lib.mg_draw_glass(x, y, width, height, radius, tint)
+
+
+def draw_glass_pair(a: Sequence[float], b: Sequence[float], radius: float, blend: float, tint: int) -> None:
+    """Two shapes (x, y, width, height) that flow together like drops when they are closer than ``blend``."""
+    (p, n1), (q, n2) = _floats(a), _floats(b)
+    if n1 != 4 or n2 != 4:
+        raise ValueError("each shape needs x, y, width and height")
+    _lib.mg_draw_glass_pair(p, q, radius, blend, tint)
+
+
+def draw_rim(x: float, y: float, width: float, height: float, radius: float, strength: float = 1) -> None:
+    """Only the light on the edge of glass."""
+    _lib.mg_draw_rim(x, y, width, height, radius, strength)
+
+
+# ---- sound ------------------------------------------------------------------------
+
+
+def ui_sounds(volume: float) -> None:
+    """The controls play sounds. 0 is off, which is how it starts."""
+    _lib.mg_ui_sounds(volume)
+
+
+def ui_sound(event: str, sound: Optional[str]) -> None:
+    """Another sound for hover, type, slide, click, tab, on, off, open, close, info, success, warning or error. ``""`` is silence, ``None`` the usual one."""
+    _lib.mg_ui_sound(_pick(_EVENTS, event), None if sound is None else _c(sound))
+
+
+def ui_event() -> Optional[str]:
+    """What happened in the last frame, for your own audio engine."""
+    e = _lib.mg_ui_event()
+    return None if e < 0 else builtins.list(_EVENTS)[e]
+
+
+def play(sound: str, volume: float = 1, pitch: float = 1, pan: float = 0, repeat: bool = False) -> int:
+    """Plays a built-in sound or one of your own. ``pan`` is -1 (left) to 1 (right). Returns its number, or 0 if there is no such sound."""
+    return (_lib.mg_sound_loop if repeat else _lib.mg_sound_play)(_c(sound), volume, pitch, pan)
+
+
+def set_sound(number: int, volume: float, pitch: float = 1, pan: float = 0) -> None:
+    _lib.mg_sound_set(number, volume, pitch, pan)
+
+
+def stop_sound(number: int = 0, fade: float = 0) -> None:
+    """Number 0 stops everything."""
+    _lib.mg_sound_stop(number, fade)
+
+
+def is_playing(number: int = 0) -> bool:
+    return _lib.mg_sound_playing(number) != 0
+
+
+def sound_volume(volume: float) -> None:
+    _lib.mg_sound_volume(volume)
+
+
+def load_sound(name: str, wav: Union[Path, bytes]) -> bool:
+    """A WAV file: its path or its bytes."""
+    if isinstance(wav, bytes):
+        return _lib.mg_sound_load_memory(_c(name), wav, len(wav)) != 0
+    return _lib.mg_sound_load(_c(name), _c(os.fspath(wav))) != 0
+
+
+def create_sound(name: str, samples: Iterable[float], channels: int = 1, rate: int = 48000) -> bool:
+    """Samples from -1 to 1. With 2 channels: left, right, left, right."""
+    data, count = _floats(samples)
+    return channels > 0 and _lib.mg_sound_create(_c(name), data, count // channels, channels, rate) != 0
+
+
+def create_tone(name: str, wave: str, from_hz: float, to_hz: float, seconds: float, volume: float = 1) -> bool:
+    """A sine, triangle, square, saw or noise tone that slides from one pitch to another and fades away."""
+    return _lib.mg_sound_tone(_c(name), _pick(_WAVES, wave), from_hz, to_hz, seconds, volume) != 0
+
+
+def sound_level() -> tuple[float, float]:
+    left, right = c_float(), c_float()
+    _lib.mg_sound_level(byref(left), byref(right))
+    return left.value, right.value
+
+
+def sound_spectrum(bands: int = 32) -> builtins.list[float]:
+    """From low to high, each 0 to 1."""
+    data = (c_float * max(1, bands))()
+    _lib.mg_sound_spectrum(data, bands)
+    return builtins.list(data)[:bands]
+
+
+def visualizer(id: str, bands: int = 32, height: float = 64) -> None:
+    """Bars that move with the sound."""
+    _lib.mg_visualizer(_c(id), bands, height)
 
 
 __all__ = [

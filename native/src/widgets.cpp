@@ -39,11 +39,25 @@ void field(const Rect& r, float hv, float on) {
     float fr = M(MG_METRIC_FIELD_RADIUS);
     if (on > 0) shadow(r, fr, 9, fade(T(MG_COL_ACCENT), .3f * on * M(MG_METRIC_GLOW)));
     panel(r, fr, mix(T(MG_COL_FIELD), mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .06f), hv), mix(T(MG_COL_BORDER), T(MG_COL_ACCENT), on));
+    if (liquid()) rim(r, fr, .3f + .3f * hv);
+}
+
+// The part of a switch that moves. With liquid glass it lifts off as a clear drop while it is held or under way.
+void switch_knob(u64 id, const Rect& sw, bool on, bool held, Col c) {
+    const float ks = std::min(M(MG_METRIC_KNOB_SIZE), sw.h), pad = (sw.h - ks) * .5f, lift = anim(id, 3, held ? 1.f : 0.f, 22), wd = ks + 3 * lift;
+    const float t = glide(id, 2, on ? 1.f : 0.f), kr = size_or(MG_METRIC_KNOB_RADIUS, ks * .5f), speed = std::min(1.f, fabsf(st(id).v[2]) * .12f);
+    Rect k{sw.x + pad + clampf(t, -.12f, 1.12f) * (sw.w - 2 * pad - wd) - speed * 2, sw.y + pad, wd + speed * 4, ks};
+    const float drop = liquid() ? std::max(lift, speed) : 0;
+    if (drop > .02f) {
+        rect(k, kr, fade(c, 1 - drop));
+        Rect big = k.inset(-5 * drop);
+        glass(big, kr + 5 * drop, {1, 1, 1, .1f}, drop);
+    } else rect(k, kr, c);
 }
 
 // Track with a filled part and knobs. lo/hi are 0..1.
 static void track(u64 id, const Rect& t, float lo, float hi, bool range, const Hit& h, int hot) {
-    float cy = t.cy(), th = 5;
+    float cy = t.cy(), th = M(MG_METRIC_TRACK_HEIGHT);
     Rect bg{t.x, cy - th / 2, t.w, th};
     rect(bg, th / 2, mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .07f));
     float x0 = t.x + t.w * lo, x1 = t.x + t.w * hi;
@@ -53,11 +67,13 @@ static void track(u64 id, const Rect& t, float lo, float hi, bool range, const H
     if (glow > 0 && f.w > 3) shadow(f, th / 2, 8, fade(T(MG_COL_ACCENT), (.35f + .35f * hv) * glow));
     gradient(f, th / 2, range ? T(MG_COL_ACCENT) : mix(T(MG_COL_ACCENT), T(MG_COL_FIELD), .35f), T(MG_COL_ACCENT2), false);
     auto knob = [&](float x, bool a) {
-        float k = a ? hv : 0, r = 6.5f + k * 1.2f;
+        float k = a ? hv : 0, r = M(MG_METRIC_KNOB_SIZE) * .5f + k * 1.2f, kr = size_or(MG_METRIC_KNOB_RADIUS, r);
         Col c = g->thTo.c[MG_COL_WINDOW].r > .8f ? T(MG_COL_ACCENT) : hex(0xFFFFFFFF);
         if (g->th.square > 0) { rect({x - 4 - k * .5f, cy - 6.5f - k * .7f, 8 + k, 13 + k * 1.4f}, 2.5f, c); return; }
-        shadow({x - r, cy - r + 1, r * 2, r * 2}, r, 4, {0, 0, 0, .35f});
-        circle(x, cy, r, c);
+        const float drop = liquid() && a ? anim(id, 3, h.held ? 1.f : 0.f, 20) : 0;
+        shadow({x - r, cy - r + 1, r * 2, r * 2}, kr, 4, {0, 0, 0, .35f * (1 - drop)});
+        rect({x - r, cy - r, r * 2, r * 2}, kr, fade(c, 1 - drop));
+        if (drop > .02f) glass({x - r - 7 * drop, cy - r - 3 * drop, (r + 7 * drop) * 2, (r + 3 * drop) * 2}, r + 3 * drop, {1, 1, 1, .06f}, drop);
     };
     if (range) knob(x0, hot == 0);
     knob(x1, !range || hot == 1);
@@ -120,6 +136,7 @@ static int slider(const char* label, float* v, float lo, float hi, const char* f
     focus_ring(h, t.inset(1), 6);
     set_last(o.id, o.r, mouse_in(o.r));
     ch |= *v != before;
+    if (*v != before && hi > lo && (int)((before - lo) / (hi - lo) * 24) != (int)((*v - lo) / (hi - lo) * 24)) cue(MG_SOUND_SLIDE);
     persist(o.id, 'f', 1, v, nullptr);
     return ch;
 }
@@ -139,7 +156,7 @@ static void hsv_rgb(float h, float s, float v, float& r, float& gg, float& b) {
 
 bool option(const char* label, bool on, bool multi, int i) {
     u64 id = hash(hash_id(label), std::to_string(i).c_str());
-    Rect r = alloc(0, 29);
+    Rect r = alloc(0, rh(29));
     Hit h = hit(id, r);
     float hv = anim(id, 0, h.hover ? 1.f : 0.f, 26), a = anim(id, 1, on ? 1.f : 0.f);
     if (hv > 0 || a > 0) rect(r, M(MG_METRIC_FIELD_RADIUS) - 1, mix(fade(T(MG_COL_TEXT), .07f * hv), fade(T(MG_COL_ACCENT), .2f), a));
@@ -153,7 +170,7 @@ bool option(const char* label, bool on, bool multi, int i) {
 // Shared by combo and multi_combo: the closed field. Returns whether the list is open.
 static bool combo_field(const char* label, const std::string& value, Row& o, Rect& f) {
     f = o.r;
-    f.h = 34;
+    f.h = rh(34);
     Hit h = hit(o.id, f);
     u64 pid = hash(o.id, "list");
     bool open = popup_is_open(pid);
@@ -172,29 +189,40 @@ static bool combo_field(const char* label, const std::string& value, Row& o, Rec
 
 static int press_button(const char* label, const char* ic, int style) {
     Row o;
-    if (!row(label, 34, o)) return 0;
+    if (!row(label, rh(34), o)) return 0;
     Rect r = o.r;
+    const Radii own = take_corners();
+    Shape use(own);
     if (top().flow == Flow::H) { // size to the label in headers
         float w = text_w(label, label_end(label), fsz(), 0) + (has_icon(ic) ? 48.f : 28.f);
         top().x -= r.w - w;
         r.w = w;
     }
-    r.h = 34;
+    r.h = rh(34);
     Hit h = hit(o.id, r);
-    float hv = anim(o.id, 0, h.hover ? 1.f : 0.f), pr = anim(o.id, 1, h.held ? 1.f : 0.f, 30), fr = M(MG_METRIC_FIELD_RADIUS);
+    float hv = anim(o.id, 0, h.hover ? 1.f : 0.f), pr = glide(o.id, 1, h.held ? 1.f : 0.f, 34), fr = std::min(button_radius(), r.h * .5f);
     Rect b = r.inset(pr * .8f);
     Col fg = T(MG_COL_TEXT);
     if (style == MG_BUTTON_ACCENT) {
         shadow({b.x, b.y + 2, b.w, b.h - 2}, fr, 13, fade(T(MG_COL_ACCENT), (.45f + .3f * hv) * M(MG_METRIC_GLOW)));
         gradient(b, fr, mix(T(MG_COL_ACCENT2), hex(0xFFFFFFFF), hv * .1f), mix(T(MG_COL_ACCENT), T(MG_COL_ACCENT2), hv * .3f), true);
+        if (liquid()) rim(b, fr, .6f);
         fg = T(MG_COL_ON_ACCENT);
+    } else if (style == MG_BUTTON_GLASS) {
+        shadow(b, fr, 10 * M(MG_METRIC_SHADOW), fade(T(MG_COL_SHADOW), .6f), true);
+        glass(b, fr, fade(T(MG_COL_WINDOW).r > .6f ? Col{1, 1, 1, 1} : mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .25f), .14f + .1f * hv));
     } else if (style == MG_BUTTON_DANGER) {
         panel(b, fr, fade(T(MG_COL_DANGER), .14f + .14f * hv), fade(T(MG_COL_DANGER), .45f));
         fg = mix(T(MG_COL_DANGER), T(MG_COL_TEXT), .25f);
     } else if (style == MG_BUTTON_GHOST) {
         rect(b, fr, fade(T(MG_COL_TEXT), .07f * hv));
         fg = mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv);
-    } else field(b, hv, 0);
+    } else {
+        const float old = M(MG_METRIC_FIELD_RADIUS);
+        g->th.m[MG_METRIC_FIELD_RADIUS] = fr;
+        field(b, hv, 0);
+        g->th.m[MG_METRIC_FIELD_RADIUS] = old;
+    }
     float w = text_w(label, label_end(label), fsz(), 0), iw = has_icon(ic) ? 22.f : 0.f;
     float x = b.cx() - std::min(b.w - 16, w + iw) * .5f;
     if (iw > 0) icon(ic, x + 7, b.cy(), 15, fg);
@@ -233,22 +261,22 @@ int mg_button_ex(const char* l, const char* ic, int style) { return press_button
 
 int mg_toggle(const char* label, int* v) {
     Row o;
-    if (!v || !label || !row(label, 28, o, 44)) return 0;
+    if (!v || !label || !row(label, rh(28), o, 44)) return 0;
     if (top().flow == Flow::Cell && label_end(label) == label) o.r.w = std::min(o.r.w, 34.f);
     float f = (float)*v;
     int ch = persist(o.id, 'f', 1, &f, nullptr);
     if (ch) *v = f != 0;
     Rect sw{o.r.r() - 34, o.cy - 9.5f, 34, 19};
-    Hit h = on_gear(o.id, sw.x, o.r.y, 28) ? Hit() : hit(o.id, o.r);
-    if (h.click) { *v = !*v; ch = 1; }
+    Hit h = on_gear(o.id, sw.x, o.r.y, rh(28)) ? Hit() : hit(o.id, o.r);
+    if (h.click) { *v = !*v; ch = 1; cue(*v ? MG_SOUND_ON : MG_SOUND_OFF); }
     float a = anim(o.id, 0, *v ? 1.f : 0.f, 18), hv = anim(o.id, 1, h.hover ? 1.f : 0.f);
     text_fit(o.r.x, o.cy, o.r.w - (st(o.id).gear >= g->frame - 1 ? 72.f : 44.f), fsz(), 0, mix(mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv * .6f), T(MG_COL_TEXT), a), label, label_end(label));
     Col off = mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .1f + .06f * hv);
-    if (a > 0) shadow(sw, 9.5f, 9, fade(T(MG_COL_ACCENT), .5f * a * M(MG_METRIC_GLOW)));
-    gradient(sw, 9.5f, mix(off, T(MG_COL_ACCENT), a), mix(off, T(MG_COL_ACCENT2), a), false);
-    float stretch = h.held ? 3.f : 0.f, kx = sw.x + 3 + a * (15 - stretch);
-    rect({kx, sw.cy() - 6.5f, 13 + stretch, 13}, 6.5f, mix(T(MG_COL_TEXT_DIM), T(MG_COL_ON_ACCENT), a));
-    focus_ring(h, sw, 9.5f);
+    const float sr = std::min(9.5f, size_or(MG_METRIC_SWITCH_RADIUS, 9.5f));
+    if (a > 0) shadow(sw, sr, 9, fade(T(MG_COL_ACCENT), .5f * a * M(MG_METRIC_GLOW)));
+    gradient(sw, sr, mix(off, T(MG_COL_ACCENT), a), mix(off, T(MG_COL_ACCENT2), a), false);
+    switch_knob(o.id, sw, *v != 0, h.held, mix(T(MG_COL_TEXT_DIM), T(MG_COL_ON_ACCENT), a));
+    focus_ring(h, sw, sr);
     set_last(o.id, o.r, h.hover, sw.x);
     f = (float)*v;
     persist(o.id, 'f', 1, &f, nullptr);
@@ -256,19 +284,19 @@ int mg_toggle(const char* label, int* v) {
 }
 int mg_checkbox(const char* label, int* v) {
     Row o;
-    if (!v || !label || !row(label, 28, o, 30)) return 0;
+    if (!v || !label || !row(label, rh(28), o, 30)) return 0;
     if (top().flow == Flow::Cell && label_end(label) == label) o.r.w = std::min(o.r.w, 19.f);
     float f = (float)*v;
     int ch = persist(o.id, 'f', 1, &f, nullptr);
     if (ch) *v = f != 0;
     Rect b{o.r.r() - 19, o.cy - 9.5f, 19, 19};
-    Hit h = on_gear(o.id, b.x, o.r.y, 28) ? Hit() : hit(o.id, o.r);
-    if (h.click) { *v = !*v; ch = 1; }
-    float a = anim(o.id, 0, *v ? 1.f : 0.f, 20), hv = anim(o.id, 1, h.hover ? 1.f : 0.f), rd = std::min(6.f, M(MG_METRIC_FIELD_RADIUS));
+    Hit h = on_gear(o.id, b.x, o.r.y, rh(28)) ? Hit() : hit(o.id, o.r);
+    if (h.click) { *v = !*v; ch = 1; cue(*v ? MG_SOUND_ON : MG_SOUND_OFF); }
+    float a = anim(o.id, 0, *v ? 1.f : 0.f, 20), hv = anim(o.id, 1, h.hover ? 1.f : 0.f), rd = std::min(9.5f, size_or(MG_METRIC_CHECK_RADIUS, std::min(6.f, M(MG_METRIC_FIELD_RADIUS)))), pop = glide(o.id, 2, *v ? 1.f : 0.f, 24);
     text_fit(o.r.x, o.cy, o.r.w - 56, fsz(), 0, mix(mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv * .6f), T(MG_COL_TEXT), a), label, label_end(label));
     if (a > 0) shadow(b, rd, 9, fade(T(MG_COL_ACCENT), .5f * a * M(MG_METRIC_GLOW)));
     panel(b, rd, mix(mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .06f * hv), T(MG_COL_ACCENT), a), mix(fade(T(MG_COL_TEXT), .16f), T(MG_COL_ACCENT2), a));
-    if (a > .02f) icon("check", b.cx(), b.cy(), 9 + 5 * a, fade(T(MG_COL_ON_ACCENT), a));
+    if (a > .02f) icon("check", b.cx(), b.cy(), clampf(9 + 5 * pop, 4, 17), fade(T(MG_COL_ON_ACCENT), a));
     focus_ring(h, b, rd);
     set_last(o.id, o.r, h.hover, b.x);
     f = (float)*v;
@@ -277,7 +305,7 @@ int mg_checkbox(const char* label, int* v) {
 }
 int mg_radio(const char* label, int* cur, int value) {
     Row o;
-    if (!cur || !label || !row(label, 26, o)) return 0;
+    if (!cur || !label || !row(label, rh(26), o)) return 0;
     Hit h = hit(o.id, o.r);
     float f = (float)*cur;
     int ch = persist(o.id, 'f', 1, &f, nullptr);
@@ -288,7 +316,7 @@ int mg_radio(const char* label, int* cur, int value) {
     Rect c{cx - 8.5f, o.cy - 8.5f, 17, 17};
     if (a > 0) shadow(c, 8.5f, 8, fade(T(MG_COL_ACCENT), .45f * a * M(MG_METRIC_GLOW)));
     panel(c, 8.5f, mix(mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .06f * hv), T(MG_COL_ACCENT), a), mix(fade(T(MG_COL_TEXT), .16f), T(MG_COL_ACCENT2), a));
-    if (a > .02f) circle(cx, o.cy, 3.4f * a, T(MG_COL_ON_ACCENT));
+    if (a > .02f) circle(cx, o.cy, 3.4f * clampf(glide(o.id, 2, *cur == value ? 1.f : 0.f, 24), 0, 1.4f), T(MG_COL_ON_ACCENT));
     text_fit(o.r.x + 27, o.cy, o.r.w - 27, fsz(), 0, mix(mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv * .6f), T(MG_COL_TEXT), a), label, label_end(label));
     focus_ring(h, c, 8.5f);
     set_last(o.id, o.r, h.hover);
@@ -388,7 +416,7 @@ int mg_number(const char* label, float* v, float step, float lo, float hi, const
 
 int mg_combo(const char* label, int* cur, const char* const* items, int n) {
     Row o;
-    if (!cur || !items || !label || !row(label, 34, o)) return 0;
+    if (!cur || !items || !label || !row(label, rh(34), o)) return 0;
     float f = (float)*cur;
     int ch = persist(o.id, 'f', 1, &f, nullptr);
     if (ch) *cur = std::max(0, std::min(n - 1, (int)f));
@@ -406,7 +434,7 @@ int mg_combo(const char* label, int* cur, const char* const* items, int n) {
 }
 int mg_multi_combo(const char* label, unsigned* mask, const char* const* items, int n) {
     Row o;
-    if (!mask || !items || !label || !row(label, 34, o)) return 0;
+    if (!mask || !items || !label || !row(label, rh(34), o)) return 0;
     n = std::min(n, 32);
     float f[2] = {(float)(*mask & 0xFFFF), (float)(*mask >> 16)}; // floats hold 24 bits exactly
     int ch = persist(o.id, 'f', 2, f, nullptr);
@@ -427,7 +455,7 @@ int mg_multi_combo(const char* label, unsigned* mask, const char* const* items, 
 }
 int mg_selectable(const char* label, const char* ic, int on) {
     Row o;
-    if (!label || !row(label, 32, o)) return 0;
+    if (!label || !row(label, rh(32), o)) return 0;
     Hit h = hit(o.id, o.r);
     float hv = anim(o.id, 0, h.hover ? 1.f : 0.f, 24), a = anim(o.id, 1, on ? 1.f : 0.f), fr = M(MG_METRIC_FIELD_RADIUS);
     rect(o.r, fr, mix(fade(T(MG_COL_TEXT), .06f * hv), fade(T(MG_COL_ACCENT), .2f), a));

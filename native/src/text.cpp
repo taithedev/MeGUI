@@ -165,6 +165,7 @@ static bool keyboard(TextState& t, std::string& s, int cap, bool multi, unsigned
         t.wantX = keep;
     }
     if (!g->chars.empty() && !(g->mods & 2 && !(g->mods & 4)) && !ro) {
+        cue(MG_SOUND_TYPE);
         snapshot(t, s, g->chars != " " ? 1 : 0);
         insert(t, s, g->chars, cap, multi);
         t.reveal = true;

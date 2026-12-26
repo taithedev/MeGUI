@@ -312,7 +312,7 @@ int mg_submenu_begin(const char* label, const char* ic) {
     if (!g || g->lay.empty() || !label) return 0;
     float fs = fsz(), fr = M(MG_METRIC_FIELD_RADIUS);
     u64 id = widget_id(label);
-    Rect r = alloc(0, 30);
+    Rect r = alloc(0, rh(30));
     bool open = popup_is_open(id);
     Hit h = hit(id, r);
     State& s = st(id);
@@ -641,9 +641,16 @@ int mg_theme_editor(void) {
     static const char* const slots[] = {"Background", "Background 2", "Window", "Sidebar", "Card", "Field", "Border", "Text", "Text, dim", "Text, faint", "Accent", "Accent 2", "On accent", "Danger", "Success", "Warning", "Shadow"};
     static const char* const names[] = {"MG_COL_BACKGROUND", "MG_COL_BACKGROUND2", "MG_COL_WINDOW", "MG_COL_SIDEBAR", "MG_COL_CARD", "MG_COL_FIELD", "MG_COL_BORDER", "MG_COL_TEXT", "MG_COL_TEXT_DIM", "MG_COL_TEXT_FAINT", "MG_COL_ACCENT", "MG_COL_ACCENT2", "MG_COL_ON_ACCENT", "MG_COL_DANGER", "MG_COL_SUCCESS", "MG_COL_WARNING", "MG_COL_SHADOW"};
     static const struct { const char *label, *name; float lo, hi; const char* f; } metrics[] = {
-        {"Window corners", "MG_METRIC_WINDOW_RADIUS", 0, 28, "%.0f"}, {"Card corners", "MG_METRIC_CARD_RADIUS", 0, 24, "%.0f"}, {"Field corners", "MG_METRIC_FIELD_RADIUS", 0, 17, "%.0f"},
+        {"Window corners", "MG_METRIC_WINDOW_RADIUS", 0, 40, "%.0f"}, {"Card corners", "MG_METRIC_CARD_RADIUS", 0, 30, "%.0f"}, {"Field corners", "MG_METRIC_FIELD_RADIUS", 0, 17, "%.0f"},
         {"Font size", "MG_METRIC_FONT_SIZE", 10, 20, "%.1f"}, {"Row height", "MG_METRIC_ROW_HEIGHT", 20, 48, "%.0f"}, {"Padding", "MG_METRIC_PADDING", 4, 30, "%.0f"},
-        {"Gap", "MG_METRIC_GAP", 2, 26, "%.0f"}, {"Glass", "MG_METRIC_GLASS", 0, 1, "%.2f"}, {"Glow", "MG_METRIC_GLOW", 0, 1, "%.2f"}};
+        {"Gap", "MG_METRIC_GAP", 2, 26, "%.0f"}, {"Glass", "MG_METRIC_GLASS", 0, 1, "%.2f"}, {"Glow", "MG_METRIC_GLOW", 0, 1, "%.2f"}, {"Solid selection", "MG_METRIC_SOLID", 0, 1, "%.0f"},
+        {"Corner smoothing", "MG_METRIC_SMOOTHING", 0, 1, "%.2f"}, {"Border width", "MG_METRIC_BORDER_WIDTH", 0, 4, "%.1f"}, {"Shadow", "MG_METRIC_SHADOW", 0, 2, "%.2f"},
+        {"Menu corners", "MG_METRIC_POPUP_RADIUS", -1, 30, "%.0f"}, {"Button corners", "MG_METRIC_BUTTON_RADIUS", -1, 24, "%.0f"}, {"Switch corners", "MG_METRIC_SWITCH_RADIUS", -1, 10, "%.0f"},
+        {"Checkbox corners", "MG_METRIC_CHECK_RADIUS", -1, 10, "%.0f"}, {"Knob corners", "MG_METRIC_KNOB_RADIUS", -1, 10, "%.0f"}, {"Knob size", "MG_METRIC_KNOB_SIZE", 6, 19, "%.0f"},
+        {"Track height", "MG_METRIC_TRACK_HEIGHT", 1, 16, "%.0f"}, {"Scrollbar", "MG_METRIC_SCROLLBAR", 0, 12, "%.0f"}, {"Header height", "MG_METRIC_HEADER_HEIGHT", 36, 90, "%.0f"},
+        {"Icon lines", "MG_METRIC_ICON_STROKE", .8f, 3.5f, "%.1f"}, {"Motion speed", "MG_METRIC_MOTION_SPEED", .1f, 4, "%.2f"}, {"Bounce", "MG_METRIC_BOUNCE", 0, 1, "%.2f"}, {"Liquid glass", "MG_METRIC_LIQUID", 0, 1, "%.0f"},
+        {"Glass blur", "MG_METRIC_GLASS_BLUR", 0, 1, "%.2f"}, {"Glass refraction", "MG_METRIC_GLASS_REFRACTION", 0, 1, "%.2f"}, {"Glass color fringes", "MG_METRIC_GLASS_DISPERSION", 0, 1, "%.2f"},
+        {"Glass highlight", "MG_METRIC_GLASS_HIGHLIGHT", 0, 1, "%.2f"}, {"Glass edge width", "MG_METRIC_GLASS_DEPTH", 2, 60, "%.0f"}, {"Glass light angle", "MG_METRIC_GLASS_LIGHT", -1, 360, "%.0f"}};
     static_assert(sizeof slots / sizeof *slots == MG_COL_COUNT && sizeof metrics / sizeof *metrics == MG_METRIC_COUNT, "one line for each");
     int ch = 0;
     id_push("theme");
@@ -663,7 +670,7 @@ int mg_theme_editor(void) {
     }
     if (mg_button_ex("Copy as code", "copy", MG_BUTTON_ACCENT)) {
         std::string o = std::string("mg_theme(\"") + mg_theme_name(g->themeIndex) + "\");\n";
-        Theme base = theme_make(g->themeIndex);
+        Theme base = g->themeIndex < theme_count() ? theme_make(g->themeIndex) : g->themes[(size_t)(g->themeIndex - theme_count())].second;
         char b[128];
         for (int i = 0; i < MG_COL_COUNT; i++) if (unhex(g->thTo.c[i]) != unhex(base.c[i])) { snprintf(b, sizeof b, "mg_theme_color(%s, 0x%08X);\n", names[i], (unsigned)unhex(g->thTo.c[i])); o += b; }
         for (int i = 0; i < MG_METRIC_COUNT; i++) if (g->thTo.m[i] != base.m[i]) { snprintf(b, sizeof b, "mg_theme_metric(%s, %gf);\n", metrics[i].name, (double)g->thTo.m[i]); o += b; }

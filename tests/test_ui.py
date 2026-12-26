@@ -235,12 +235,69 @@ class Tests(unittest.TestCase):
         self.draw(lambda: ui.text("still fine"), 3)
         self.assertGreater(ui.stats()[1], 5)
 
+    def test_styles_and_glass(self):
+        file = Path(tempfile.gettempdir()) / "megui-py-theme.txt"
+        self.addCleanup(lambda: file.unlink(missing_ok=True))
+
+        def build():
+            ui.customize(accent=0x112233FF, glass_light=45)
+            before = ui.styles()
+            with ui.styled(accent=0xFF8800FF, button_radius=3):
+                self.assertEqual((ui.styles()["accent"], ui.styles()["button_radius"]), (0xFF8800FF, 3))
+                ui.button("Styled", "glass")
+            self.assertEqual(ui.styles(), before)
+            with self.assertRaises(ValueError):
+                ui.styled(accent=1, nonsense=2)
+            self.assertEqual(ui.styles(), before)
+            self.assertTrue(ui.add_theme("mine") and ui.save_theme(file) and ui.theme("liquid"))
+            self.assertEqual(ui.styles()["liquid"], 1)
+            self.assertTrue(ui.load_theme(file))
+            self.assertEqual(ui.styles()["accent"], 0x112233FF)
+            ui.corners(12, 0, 12, 0)
+            with ui.glass("bar", 48):
+                ui.button("In glass")
+            ui.draw_glass(10, 10, 80, 40, 20, 0xFFFFFF20)
+            ui.draw_glass_pair((10, 10, 40, 40), (55, 10, 40, 40), 20, 16, 0)
+            ui.draw_rim(10, 10, 80, 40, 20)
+
+        self.draw(build)
+
+    def test_sounds(self):
+        heard, state = [], {"on": False}
+
+        def sounds():
+            ui.ui_sounds(1)
+            self.assertEqual(ui.play("no such sound"), 0)
+            self.assertTrue(ui.create_sound("mine", [0.5] * 4800) and ui.create_tone("beep", "triangle", 440, 880, 0.1))
+            self.assertFalse(ui.load_sound("bad", b"not a sound") or ui.load_sound("bad", "no such file"))
+            voice = ui.play("mine", pan=-1, repeat=True)
+            self.assertTrue(ui.is_playing(voice))
+            ui.set_sound(voice, 0.5)
+            ui.stop_sound()
+            ui.ui_sound("click", "beep")
+            ui.ui_sound("click", None)
+            self.assertEqual((len(ui.sound_spectrum(16)), len(ui.sound_level())), (16, 2))
+            ui.visualizer("v")
+
+        def build():
+            heard.append(ui.ui_event())
+            item = ui.item("a", 0, 10)
+            state["at"] = (item.x + 20, item.y + item.height + 20)
+            state["on"] = ui.toggle("Toggle", state["on"])
+
+        self.draw(sounds)
+        self.draw(build, 30)
+        self.click(*state["at"], build)
+        self.draw(build)
+        self.assertTrue(state["on"] and "on" in heard, heard)
+
     def test_names(self):
-        self.assertEqual(len(ui.themes()), 10)
+        self.assertEqual(len(ui.themes()), 12)
         self.assertIn("home", ui.icons())
+        self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.5.0")
+        self.assertEqual(ui.__version__, "1.6.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 

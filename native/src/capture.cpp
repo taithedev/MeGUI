@@ -65,7 +65,12 @@ bool save_shot() {
     std::vector<u8> px;
     std::string p;
     p.swap(g->shot);
-    if (!g->rd->read(px, g->fbw, g->fbh) || !save_png(p.c_str(), px, g->fbw, g->fbh, 3)) return false;
+    if (!g->rd->read(px, g->fbw, g->fbh)) return false;
+    // Rounded and see-through windows keep their transparency. The framebuffer holds colors multiplied by it.
+    bool clear = false;
+    if (g->rounded) for (size_t i = 3; i < px.size() && !clear; i += 4) clear = px[i] < 255;
+    if (clear) for (size_t i = 0; i < px.size(); i += 4) if (int a = px[i + 3]) for (int c = 0; c < 3; c++) px[i + c] = (u8)std::min(255, (px[i + c] * 255 + a / 2) / a);
+    if (!save_png(p.c_str(), px, g->fbw, g->fbh, clear ? 4 : 3)) return false;
     // Separate windows become files of their own: name-1.png, name-2.png ...
     size_t dot = p.rfind('.');
     if (dot == std::string::npos || p.find_first_of("/\\", dot) != std::string::npos) dot = p.size();

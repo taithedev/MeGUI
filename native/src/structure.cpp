@@ -46,6 +46,7 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
     g->hasNextPos = false;
     w.flags = flags;
     w.frame = g->frame;
+    w.corners = take_corners();
     g->win = &w;
     g->layer = id;
     g->dl = &w.dl;
@@ -53,7 +54,7 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
 
     const int cursors[] = {0, 3, 3, 0, 4, 0, 5, 0, 4};
     int edge = 0;
-    bool canSize = !(flags & (MG_WINDOW_NO_RESIZE | MG_WINDOW_FILL)) || (fill && g->rounded && !(flags & MG_WINDOW_NO_RESIZE));
+    bool canSize = !(flags & (MG_WINDOW_NO_RESIZE | MG_WINDOW_FILL)) || (fill && g->borderless && !(flags & MG_WINDOW_NO_RESIZE));
     if (canSize && g->hoverLayer == id && g->active == 0) {
         Rect o = w.r;
         if (g->mx > o.r() - 6) edge |= 2;
@@ -94,22 +95,25 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
         }
     }
     bool out = g->outside = w.outside = w.outside && !fill;
-    if (w.open < 1) { w.open += (1.02f - w.open) * (1 - expf(-12 * g->dt)); if (w.open > .99f) w.open = 1; g->animating = true; }
+    if (w.open < 1) { w.open += (1.02f - w.open) * (1 - expf(-14 * motion_dt())); if (w.open > .99f) w.open = 1; g->animating = true; }
     g->alpha = w.open;
     w.body = w.r;
     w.pageNext.clear();
     w.navSeen = false;
     w.inContent = false;
     w.cardIndex = 0;
-    float rd = win_radius(), glass = M(MG_METRIC_GLASS);
-    if (!fill && !out && !(flags & MG_WINDOW_NO_SHADOW)) shadow(w.r, rd, 34, T(MG_COL_SHADOW), true);
+    Shape use(w.corners);
+    const float rd = win_radius();
+    const bool wet = liquid() || flags & MG_WINDOW_GLASS, see = !out && !(fill && g->borderless && g->back.v.empty()); // something is behind it
+    if (!fill && !out && !(flags & MG_WINDOW_NO_SHADOW)) shadow(w.r, rd, 34 * M(MG_METRIC_SHADOW), T(MG_COL_SHADOW), true);
     Col bg = T(MG_COL_WINDOW);
-    if (glass > .01f && !(fill && g->rounded) && !out) {
+    if (wet && see) mg::glass(w.r, rd, fade(bg, liquid() ? 1.f : .5f));
+    else if (M(MG_METRIC_GLASS) > .01f && see) {
         blur_behind();
         blur_rect(w.r, rd, fade(bg, 1.f));
-        border(w.r, rd, 1, T(MG_COL_BORDER));
+        border(w.r, rd, M(MG_METRIC_BORDER_WIDTH), T(MG_COL_BORDER));
     } else {
-        if ((fill && g->rounded) || out) bg.a = std::max(bg.a, .97f); // nothing behind it to blur
+        if ((fill && g->borderless) || out) bg.a = std::max(bg.a, .97f); // nothing behind it to blur
         panel(w.r, rd, bg, fill && !g->rounded ? Col{0, 0, 0, 0} : T(MG_COL_BORDER));
     }
     w.clipDepth = g->clips.size();
@@ -135,10 +139,11 @@ void mg_window_end(void) {
     g->clips.resize(w.clipDepth);
     g->alpha = 1;
     bool fill = (w.flags & MG_WINDOW_FILL) != 0;
+    if (w.open < 1 && !fill && !w.outside) transform(w.dl, 0, w.r.cx(), w.r.cy(), 0, 0, .95f + .05f * w.open, 1, app_rect());
     if (g->hoverLayer == w.id && g->pressed[0] && g->active == 0 && !g->pressClaimed && !(w.flags & MG_WINDOW_NO_MOVE)) {
         g->pressClaimed = true;
         g->focus = 0;
-        if (fill) { if (g->my < 56 || g->mx < w.body.x) g->wantOsMove = true; }
+        if (fill) { if (g->my < M(MG_METRIC_HEADER_HEIGHT) + 2 || g->mx < w.body.x) g->wantOsMove = true; }
         else {
             g->active = w.id; g->activeFrame = g->frame;
             w.dragging = true; w.dragEdge = 0; w.grabX = g->mx; w.grabY = g->my; w.grabRect = w.r;
@@ -169,7 +174,7 @@ void mg_sidebar_begin(int style, float width) {
     g->side = {w.body.x, w.body.y, width, w.body.h};
     float rd = win_radius();
     bool leftmost = w.body.x == w.r.x;
-    rect(g->side, rd, T(MG_COL_SIDEBAR), leftmost ? C_TL | C_BL : 0);
+    { Shape use(w.corners); rect(g->side, rd, T(MG_COL_SIDEBAR), leftmost ? C_TL | C_BL : 0); }
     rect({g->side.r() - 1, g->side.y + 1, 1, g->side.h - 2}, 0, T(MG_COL_BORDER));
     g->clips.push_back(intersect(g->side, g->clips.back()));
     float p = style == MG_SIDEBAR_FULL ? 12.f : 9.f;
@@ -177,13 +182,13 @@ void mg_sidebar_begin(int style, float width) {
     g->sideBottom = false;
     // Sliding highlight behind the selected item.
     if (w.navInit) {
-        float k = g->animOn ? 1 - expf(-20 * g->dt) : 1;
         Rect &a = w.navRect, b = w.navTarget;
-        if (fabsf(a.y - b.y) + fabsf(a.h - b.h) + fabsf(a.x - b.x) + fabsf(a.w - b.w) < .4f) a = b;
-        else { a = {lerpf(a.x, b.x, k), lerpf(a.y, b.y, k), lerpf(a.w, b.w, k), lerpf(a.h, b.h, k)}; g->animating = true; }
+        const float to[4] = {b.x, b.y, b.w, b.h};
+        float* at[4] = {&a.x, &a.y, &a.w, &a.h};
+        for (int i = 0; i < 4; i++) swing(*at[i], w.navV[i], to[i], 24, M(MG_METRIC_BOUNCE), .2f);
         Rect r{w.r.x + a.x, w.r.y + a.y, a.w, a.h};
         float fr = M(MG_METRIC_FIELD_RADIUS);
-        if (g->th.solid > 0) {
+        if (M(MG_METRIC_SOLID) > .5f) {
             if (M(MG_METRIC_GLOW) > 0) shadow(r, fr, 12, fade(T(MG_COL_ACCENT), .25f * M(MG_METRIC_GLOW)));
             rect(r, fr, T(MG_COL_ACCENT));
         } else if (style == MG_SIDEBAR_FULL) {
@@ -193,6 +198,7 @@ void mg_sidebar_begin(int style, float width) {
             shadow({r.cx() - 10, r.y + 8, 20, 20}, 10, 16, fade(T(MG_COL_ACCENT), .55f * M(MG_METRIC_GLOW)));
             panel(r, fr + 2, fade(T(MG_COL_ACCENT), .16f), fade(T(MG_COL_ACCENT), .3f));
         }
+        if (liquid()) rim(r, style == MG_SIDEBAR_FULL ? fr : fr + 2, .5f);
     }
 }
 void mg_sidebar_bottom(void) {
@@ -257,7 +263,7 @@ int mg_nav_item(const char* label, const char* ic, int* cur, int value) {
     Rect r = alloc(0, style == MG_SIDEBAR_FULL ? 33.f : style == MG_SIDEBAR_STACKED ? 58.f : 42.f);
     Hit h = hit(id, r);
     bool ch = false;
-    if (h.click && cur && *cur != value) { *cur = value; ch = true; }
+    if (h.click && cur && *cur != value) { *cur = value; ch = true; cue(MG_SOUND_TAB); }
     bool on = cur && *cur == value;
     if (on) {
         w.navTarget = {r.x - w.r.x, r.y - w.r.y, r.w, r.h};
@@ -267,8 +273,8 @@ int mg_nav_item(const char* label, const char* ic, int* cur, int value) {
     float hv = anim(id, 0, h.hover ? 1.f : 0.f), sel = anim(id, 1, on ? 1.f : 0.f);
     float fr = M(MG_METRIC_FIELD_RADIUS);
     if (hv > 0 && sel < 1) rect(r, fr, fade(T(MG_COL_TEXT), .045f * hv * (1 - sel)));
-    Col idle = mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv * .7f), lit = g->th.solid > 0 ? T(MG_COL_ON_ACCENT) : T(MG_COL_TEXT);
-    Col ci = mix(idle, g->th.solid > 0 ? lit : mix(T(MG_COL_ACCENT2), T(MG_COL_TEXT), .15f), sel), ct = mix(idle, lit, sel);
+    Col idle = mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv * .7f), lit = M(MG_METRIC_SOLID) > .5f ? T(MG_COL_ON_ACCENT) : T(MG_COL_TEXT);
+    Col ci = mix(idle, M(MG_METRIC_SOLID) > .5f ? lit : mix(T(MG_COL_ACCENT2), T(MG_COL_TEXT), .15f), sel), ct = mix(idle, lit, sel);
     if (style == MG_SIDEBAR_FULL) {
         icon(ic, r.x + 20, r.cy(), 16, ci);
         text_fit(r.x + 37, r.cy(), r.w - 42, fs, 0, ct, label, label_end(label));
@@ -312,7 +318,7 @@ int mg_profile(const char* name, const char* detail) {
 void mg_header_begin(void) {
     if (!g || !g->win) return;
     Window& w = *g->win;
-    float hh = 54;
+    float hh = M(MG_METRIC_HEADER_HEIGHT);
     Rect r{w.body.x, w.body.y, w.body.w, hh};
     rect({r.x, r.b() - 1, r.w, 1}, 0, T(MG_COL_BORDER));
     float p = M(MG_METRIC_PADDING) + 2;
@@ -330,8 +336,8 @@ void mg_header_end(void) {
     if (!g || !g->win || top().flow != Flow::H) return;
     if (g->headerRight) g->win->rightW = top().x - top().gap - g->headerX;
     lay_pop();
-    g->win->body.y += 54;
-    g->win->body.h -= 54;
+    g->win->body.y += M(MG_METRIC_HEADER_HEIGHT);
+    g->win->body.h -= M(MG_METRIC_HEADER_HEIGHT);
     body_layout();
 }
 void mg_title(const char* title, const char* sub) {
@@ -359,24 +365,28 @@ int mg_tabs(const char* label, const char* const* items, int n, int* cur) {
     panel(r, fr, fade(T(MG_COL_FIELD), .7f), T(MG_COL_BORDER));
     float x = r.x + 3, sx = 0;
     for (int i = 0; i < *cur; i++) sx += ws[(size_t)i];
-    float ax = anim(id, 0, sx, 20), aw = anim(id, 1, ws[(size_t)*cur], 20);
+    float ax = glide(id, 0, sx, 24), aw = std::max(8.f, glide(id, 1, ws[(size_t)*cur], 24));
+    if (g->animOn) ax = clampf(ax, -2, std::max(0.f, r.w - 4 - aw));
+    const float drop = liquid() ? anim(id, 2, fabsf(ax - sx) > 1.5f ? 1.f : 0.f, 16) : 0; // it travels as a drop of glass
     Rect pill{r.x + 3 + ax, r.y + 3, aw, hgt - 6};
     bool ch = false;
-    if (g->th.solid > 0) rect(pill, fr - 2, T(MG_COL_ACCENT));
+    if (M(MG_METRIC_SOLID) > .5f) rect(pill, fr - 2, T(MG_COL_ACCENT));
     else {
         shadow(pill, fr - 2, 10, fade(T(MG_COL_ACCENT), .35f * M(MG_METRIC_GLOW)));
-        gradient(pill, fr - 2, T(MG_COL_ACCENT2), T(MG_COL_ACCENT), true);
+        gradient(pill, fr - 2, fade(T(MG_COL_ACCENT2), 1 - .5f * drop), fade(T(MG_COL_ACCENT), 1 - .5f * drop), true);
+        if (liquid()) rim(pill, fr - 2, .6f);
     }
     for (int i = 0; i < n; i++) {
         Rect c{x, r.y + 3, ws[(size_t)i], hgt - 6};
         u64 tid = hash(id, std::to_string(i).c_str());
         Hit h = hit(tid, c);
-        if (h.click && *cur != i) { *cur = i; ch = true; }
+        if (h.click && *cur != i) { *cur = i; ch = true; cue(MG_SOUND_TAB); }
         float s = anim(tid, 0, *cur == i ? 1.f : 0.f), hv = anim(tid, 1, h.hover ? 1.f : 0.f);
         text_center(c, fs, 0, mix(mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), hv), T(MG_COL_ON_ACCENT), s), items[i], label_end(items[i]));
         focus_ring(h, c, fr - 2);
         x += ws[(size_t)i];
     }
+    if (drop > .02f) glass(pill.inset(-4 * drop), fr - 2 + 4 * drop, {1, 1, 1, .05f}, drop);
     if (g->win && !g->win->inContent) { g->win->pageNext += "/"; g->win->pageNext.append(items[*cur], label_end(items[*cur])); }
     g->last = {id, r, mouse_in(r), false};
     return ch;
@@ -435,7 +445,7 @@ void mg_content_begin(void) {
     Rect v = w.body;
     if (w.footerFrame >= g->frame - 1) v.h -= w.footerH;
     if (w.page != w.pageNext) { if (!w.page.empty() && g->animOn && g->pageMotion < 0) w.pageAnim = 0; w.page = w.pageNext; w.pageStart = g->time - g->dt; }
-    if (w.pageAnim < 1) { w.pageAnim += (1.02f - w.pageAnim) * (1 - expf(-13 * g->dt)); if (w.pageAnim > .99f) w.pageAnim = 1; g->animating = true; }
+    if (w.pageAnim < 1) { w.pageAnim += (1.02f - w.pageAnim) * (1 - expf(-13 * motion_dt())); if (w.pageAnim > .99f) w.pageAnim = 1; g->animating = true; }
     w.savedAlpha = g->alpha;
     g->alpha *= w.pageAnim;
     id_push(w.page.c_str());
@@ -510,6 +520,7 @@ static void card_head(const char* title, const char* ic, int* enabled, bool isPa
     c.dim = false;
     c.alpha = g->alpha;
     c.id = id;
+    c.corners = take_corners();
     c.match = false;
     if (!g->filter.empty()) {
         std::string a(title ? title : ""), f = g->filter;
@@ -533,15 +544,16 @@ static void card_head(const char* title, const char* ic, int* enabled, bool isPa
             bool onGear = st(id).gear >= g->frame - 1 && gear.has(g->mx, g->my);
             Hit h = onGear ? Hit() : hit(id, hr);
             click = h.click;
-            if (click) *enabled = !*enabled;
+            if (click) { *enabled = !*enabled; cue(*enabled ? MG_SOUND_ON : MG_SOUND_OFF); }
             v = (float)*enabled;
             persist(id, 'f', 1, &v, nullptr);
             float a = anim(id, 0, *enabled ? 1.f : 0.f, 18);
             Col off = mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .1f);
-            if (a > 0) shadow(sw, 9.5f, 9, fade(T(MG_COL_ACCENT), .5f * a * M(MG_METRIC_GLOW)));
-            gradient(sw, 9.5f, mix(off, T(MG_COL_ACCENT), a), mix(off, T(MG_COL_ACCENT2), a), false);
-            circle(sw.x + 9.5f + a * 15, sw.cy(), 6.5f, mix(T(MG_COL_TEXT_DIM), T(MG_COL_ON_ACCENT), a));
-            focus_ring(h, sw, 9.5f);
+            const float sr = std::min(9.5f, size_or(MG_METRIC_SWITCH_RADIUS, 9.5f));
+            if (a > 0) shadow(sw, sr, 9, fade(T(MG_COL_ACCENT), .5f * a * M(MG_METRIC_GLOW)));
+            gradient(sw, sr, mix(off, T(MG_COL_ACCENT), a), mix(off, T(MG_COL_ACCENT2), a), false);
+            switch_knob(id, sw, *enabled != 0, h.held, mix(T(MG_COL_TEXT_DIM), T(MG_COL_ON_ACCENT), a));
+            focus_ring(h, sw, sr);
             it.hover = h.hover;
             it.ctl = sw.x;
             right = sw.x - 8;
@@ -581,6 +593,7 @@ void mg_panel_begin(const char* title, const char* ic, float height) {
 }
 void mg_card_end(void) {
     if (!g || g->cards.empty()) return;
+    if (g->cards.back().glass) { mg_glass_end(); return; }
     Card c = g->cards.back();
     g->cards.pop_back();
     if (c.dim) mg_disabled_end();
@@ -593,7 +606,11 @@ void mg_card_end(void) {
         g->dl->cmds.resize(std::max(c.cmds, (size_t)1));
         return;
     }
-    fill_panel(c.inst, c.r, M(MG_METRIC_CARD_RADIUS), T(MG_COL_CARD), T(MG_COL_BORDER));
+    {
+        Shape use(c.corners);
+        fill_panel(c.inst, c.r, M(MG_METRIC_CARD_RADIUS), T(MG_COL_CARD), T(MG_COL_BORDER));
+        if (liquid()) rim(c.r, M(MG_METRIC_CARD_RADIUS), .32f);
+    }
     alloc(0, c.r.h);
     if (g->win && g->cards.empty() && g->layers.empty() && g->pageMotion >= 0 && g->animOn)
         motion(*g->dl, c.inst, g->pageMotion, clampf((g->time - g->win->pageStart - g->win->cardIndex++ * g->pageStagger) / std::max(.01f, g->pageSeconds), 0, 1), g->clips.back());
@@ -720,7 +737,7 @@ int mg_menu_item(const char* label, const char* ic, const char* shortcut) {
     if (!g || g->lay.empty() || !label) return 0;
     float fs = M(MG_METRIC_FONT_SIZE), fr = M(MG_METRIC_FIELD_RADIUS);
     u64 id = widget_id(label);
-    Rect r = alloc(0, 30);
+    Rect r = alloc(0, rh(30));
     Hit h = hit(id, r);
     float v = anim(id, 0, h.hover ? 1.f : 0.f, 24);
     if (v > 0) rect(r, fr, fade(T(MG_COL_ACCENT), .22f * v));
@@ -733,7 +750,7 @@ int mg_menu_item(const char* label, const char* ic, const char* shortcut) {
     // Resting on another item closes an open submenu.
     State& q = st(id);
     q.a[3] = h.hover ? q.a[3] + g->dt : 0;
-    if (q.a[3] > .22f && g->popups.size() > (size_t)g->popLevel && g->popups[(size_t)g->popLevel]->sub) g->popups.resize((size_t)g->popLevel);
+    if (q.a[3] > .22f && g->popups.size() > (size_t)g->popLevel && g->popups[(size_t)g->popLevel]->sub) popups_cut((size_t)g->popLevel);
     if (h.click) close_menus();
     return h.click;
 }
@@ -776,8 +793,47 @@ void mg_list_end(void) {
     g->lists.pop_back();
 }
 
+void mg_glass_begin(const char* id, float height) {
+    if (!g || g->lay.empty()) return;
+    Layout l = top();
+    Card c;
+    c.items = 0; c.match = c.panel = c.dim = false; c.alpha = g->alpha;
+    c.id = widget_id(id ? id : "glass");
+    c.corners = take_corners();
+    c.glass = height > 0 ? 2 : 1;
+    c.r = {l.x, l.y, l.w, height > 0 ? height : 0};
+    c.cmds = g->dl->cmds.size();
+    c.inst = placeholder(); // its shadow
+    backdrop({l.x, l.y, l.w, height > 0 ? height : 4000});
+    placeholder();
+    g->cards.push_back(c);
+    id_push(id);
+    const float p = M(MG_METRIC_PADDING);
+    if (height > 0) lay_push(Flow::H, {l.x + p, l.y, l.w - 2 * p, height}, 8);
+    else { lay_push(Flow::V, {l.x + p, l.y + p, l.w - 2 * p, 0}, 5); top().bottom = l.bottom - p; }
+}
+void mg_glass_end(void) {
+    if (!g || g->cards.empty() || !g->cards.back().glass) return;
+    Card c = g->cards.back();
+    g->cards.pop_back();
+    if (c.glass == 1) c.r.h = std::max(2 * M(MG_METRIC_PADDING), top().y - top().gap - c.r.y + M(MG_METRIC_PADDING));
+    lay_pop();
+    id_pop();
+    Shape use(c.corners);
+    const float rd = std::min(M(MG_METRIC_CARD_RADIUS) + (c.glass == 2 ? 6.f : 0.f), c.r.h * .5f);
+    auto& v = g->dl->v;
+    const size_t n = v.size();
+    shadow(c.r, rd, 16 * M(MG_METRIC_SHADOW), fade(T(MG_COL_SHADOW), .7f), true);
+    if (v.size() > n) { v[c.inst] = v.back(); v.resize(n); }
+    v[c.inst + 1] = glass_inst(c.r, rd, fade(T(MG_COL_WINDOW), liquid() ? .6f : .3f), 1);
+    alloc(0, c.r.h);
+    g->last = {c.id, c.r, mouse_in(c.r), false};
+    g->last.radius = rd;
+}
+
 void mg_window_effect(const char* e, float op) {
     if (!g || !g->win) return;
+    Shape use(g->win->corners);
     effect(e, g->win->r.inset(1), std::max(0.f, win_radius() - 1), op);
 }
 }

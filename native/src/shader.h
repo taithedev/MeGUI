@@ -1,5 +1,5 @@
 // The shaders, written once in the part of GLSL and HLSL that both share. Each backend adds its own prelude.
-// Used by render_gl.cpp, render_d3d11.cpp and render_d3d12.cpp, and handed out by mg_shader_source for custom renderers.
+// Used by every render_*.cpp, and handed out by mg_shader_source for custom renderers.
 #pragma once
 
 // ---- OpenGL 3.3 ---------------------------------------------------------------------
@@ -21,7 +21,9 @@ void main() {
     vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1);
     int k = int(iP.w + .5);
     float grow = k == 4 ? iP.z * 2. : (k == 1 || k == 10) ? 0. : 1.;
-    vec2 p = iRect.xy - grow + c * (iRect.zw + 2. * grow);
+    vec2 lo = iRect.xy, hi = iRect.xy + iRect.zw;
+    if (k == 20 && iUV.z > 0.) { lo = min(lo, iUV.xy); hi = max(hi, iUV.xy + iUV.zw); grow = 1. + iP.y * .25; }
+    vec2 p = lo - grow + c * (hi - lo + 2. * grow);
     vPos = p;
     vTex = mix(iUV.xy, iUV.zw, c);
     vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners;
@@ -34,12 +36,13 @@ flat in vec4 vRect, vUV, vClip, vC0, vC1, vC2, vP;
 flat in uint vCorners;
 in vec2 vPos, vTex;
 out vec4 oColor;
-uniform sampler2D uAtlas, uTex, uBlur;
+uniform sampler2D uAtlas, uTex, uBlur, uSharp;
 uniform vec2 uView;
 uniform float uTime, uEmit;
 #define ATLAS(p) texture(uAtlas, p).r
 #define IMAGE(p) texture(uTex, p)
 #define BEHIND(p) texture(uBlur, vec2((p).x, uView.y - (p).y) / uView).rgb
+#define SHARP(p) texture(uSharp, vec2((p).x, uView.y - (p).y) / uView).rgb
 #define ATAN2(y, x) atan(y, x)
 #define MOD(x, y) mod(x, y)
 )"
@@ -60,6 +63,80 @@ uniform float uMode, uGain;
 )"
 #define MG_GLSL_POST_MAIN "void main() { oColor = post(vUV); }\n"
 
+// ---- Vulkan --------------------------------------------------------------------------
+// Compiled ahead of time by tools/spirv.cpp into spirv.inc, except for custom effects.
+
+#define MG_VK_VERTEX R"(#version 450
+layout(location=0) in vec4 iRect;
+layout(location=1) in vec4 iUV;
+layout(location=2) in vec4 iClip;
+layout(location=3) in vec4 iC0;
+layout(location=4) in vec4 iC1;
+layout(location=5) in vec4 iC2;
+layout(location=6) in uint iCorners;
+layout(location=7) in vec4 iP;
+layout(push_constant) uniform Frame { vec2 uView; float uTime, uEmit; };
+layout(location=0) flat out vec4 vRect;
+layout(location=1) flat out vec4 vUV;
+layout(location=2) flat out vec4 vClip;
+layout(location=3) flat out vec4 vC0;
+layout(location=4) flat out vec4 vC1;
+layout(location=5) flat out vec4 vC2;
+layout(location=6) flat out vec4 vP;
+layout(location=7) flat out uint vCorners;
+layout(location=8) out vec2 vPos;
+layout(location=9) out vec2 vTex;
+void main() {
+    vec2 c = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1);
+    int k = int(iP.w + .5);
+    float grow = k == 4 ? iP.z * 2. : (k == 1 || k == 10) ? 0. : 1.;
+    vec2 lo = iRect.xy, hi = iRect.xy + iRect.zw;
+    if (k == 20 && iUV.z > 0.) { lo = min(lo, iUV.xy); hi = max(hi, iUV.xy + iUV.zw); grow = 1. + iP.y * .25; }
+    vec2 p = lo - grow + c * (hi - lo + 2. * grow);
+    vPos = p;
+    vTex = mix(iUV.xy, iUV.zw, c);
+    vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners;
+    gl_Position = vec4(p / uView * 2. - 1., 0., 1.);
+}
+)"
+#define MG_VK_PRELUDE R"(#version 450
+layout(location=0) flat in vec4 vRect;
+layout(location=1) flat in vec4 vUV;
+layout(location=2) flat in vec4 vClip;
+layout(location=3) flat in vec4 vC0;
+layout(location=4) flat in vec4 vC1;
+layout(location=5) flat in vec4 vC2;
+layout(location=6) flat in vec4 vP;
+layout(location=7) flat in uint vCorners;
+layout(location=8) in vec2 vPos;
+layout(location=9) in vec2 vTex;
+layout(location=0) out vec4 oColor;
+layout(set=0, binding=0) uniform sampler2D uAtlas;
+layout(set=1, binding=0) uniform sampler2D uTex;
+layout(set=2, binding=0) uniform sampler2D uBlur;
+layout(set=3, binding=0) uniform sampler2D uSharp;
+layout(push_constant) uniform Frame { vec2 uView; float uTime, uEmit; };
+#define ATLAS(p) textureLod(uAtlas, p, 0.).r
+#define IMAGE(p) textureLod(uTex, p, 0.)
+#define BEHIND(p) textureLod(uBlur, (p) / uView, 0.).rgb
+#define SHARP(p) textureLod(uSharp, (p) / uView, 0.).rgb
+#define ATAN2(y, x) atan(y, x)
+#define MOD(x, y) mod(x, y)
+)"
+#define MG_VK_POST_VERTEX R"(#version 450
+layout(location=0) out vec2 vUV;
+void main() { vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2); vUV = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }
+)"
+#define MG_VK_POST_PRELUDE R"(#version 450
+layout(location=0) in vec2 vUV;
+layout(location=0) out vec4 oColor;
+layout(set=0, binding=0) uniform sampler2D uSrc;
+layout(set=1, binding=0) uniform sampler2D uLit;
+layout(push_constant) uniform Post { vec2 uPx, uDir; float uMode, uGain; };
+#define LIT(p) textureLod(uLit, p, 0.).rgb
+#define SRC(p) textureLod(uSrc, p, 0.).rgb
+)"
+
 // ---- Direct3D 11 and 12 ------------------------------------------------------
 
 #define MG_HLSL_TYPES R"(
@@ -76,6 +153,7 @@ cbuffer Frame : register(b0) { float2 uView; float uTime; float uEmit; };
 Texture2D uAtlas : register(t0);
 Texture2D uTex : register(t1);
 Texture2D uBlur : register(t2);
+Texture2D uSharp : register(t3);
 SamplerState sNear : register(s0);
 SamplerState sLinear : register(s1);
 struct In {
@@ -95,6 +173,7 @@ static float2 vPos, vTex;
 #define ATLAS(p) uAtlas.SampleLevel(sNear, p, 0).r
 #define IMAGE(p) uTex.SampleLevel(sLinear, p, 0)
 #define BEHIND(p) uBlur.SampleLevel(sLinear, (p) / uView, 0).rgb
+#define SHARP(p) uSharp.SampleLevel(sLinear, (p) / uView, 0).rgb
 )"
 #define MG_HLSL_MAIN R"(
 V2P vs(In i) {
@@ -102,7 +181,9 @@ V2P vs(In i) {
     float2 c = float2(i.id & 1, i.id >> 1);
     int k = int(i.p.w + .5);
     float grow = k == 4 ? i.p.z * 2. : (k == 1 || k == 10) ? 0. : 1.;
-    float2 p = i.rect.xy - grow + c * (i.rect.zw + 2. * grow);
+    float2 lo = i.rect.xy, hi = i.rect.xy + i.rect.zw;
+    if (k == 20 && i.uv.z > 0.) { lo = min(lo, i.uv.xy); hi = max(hi, i.uv.xy + i.uv.zw); grow = 1. + i.p.y * .25; }
+    float2 p = lo - grow + c * (hi - lo + 2. * grow);
     o.at = p; o.tex = lerp(i.uv.xy, i.uv.zw, c);
     o.rect = i.rect; o.uv = i.uv; o.clip = i.clip; o.c0 = i.c0; o.c1 = i.c1; o.c2 = i.c2; o.corners = i.corners; o.p = i.p;
     o.pos = float4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.);
@@ -137,9 +218,11 @@ float4 ps(V2P i) : SV_Target { return post(i.uv); }
 float box(vec2 q, vec2 hs, float r) { vec2 d = abs(q) - hs + r; return min(max(d.x, d.y), 0.) + length(max(d, vec2(0., 0.))) - r; }
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float l = dot(ba, ba); return length(pa - ba * (l > 0. ? clamp(dot(pa, ba) / l, 0., 1.) : 0.)); }
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+// For whole numbers. Exact on every graphics card: with hash, some compilers get another value for the same corner of two neighboring cells.
+float corner(vec2 p) { uint h = uint(int(p.x)) * 374761393u + uint(int(p.y)) * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16; return float(h & 65535u) / 65536.; }
 float vnoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + vec2(1., 1.)), f.x), f.y);
+    return mix(mix(corner(i), corner(i + vec2(1., 0.)), f.x), mix(corner(i + vec2(0., 1.)), corner(i + vec2(1., 1.)), f.x), f.y);
 }
 float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * vnoise(p); p = p * 2.03 + 17.1; a *= .5; } return v; }
 vec4 pre(vec4 c, float a) { a *= c.a; return vec4(c.rgb * a, a); }
@@ -203,12 +286,76 @@ vec3 nebula(vec2 u, float t) {
     float a = fbm(q + vec2(t * .02, 0.)), b = fbm(q * 1.4 + a * 2.2 + vec2(0., t * .025)), n = fbm(q + b * 1.8);
     vec3 c = mix(BACK, BACK2, clamp(n * 1.3 - .2, 0., 1.)) + (1. - BACK) * ACCENT * (pow(clamp(b, 0., 1.), 3.) * .55 + pow(clamp(n, 0., 1.), 5.) * .8);
     vec2 cell = floor(u * 46.), f = fract(u * 46.) - .5;
-    float s = hash(cell), tw = .6 + .4 * sin(t * (1. + s * 2.) + s * 40.);
+    float s = corner(cell), tw = .6 + .4 * sin(t * (1. + s * 2.) + s * 40.);
     return c + step(.965, s) * tw * exp(-dot(f, f) * 90.) * .9;
 }
 )"
 
 #define MG_SHADER_SHADE R"(
+// The corner is a circle, or with smoothing a curve that bends in slowly, like the ones of macOS.
+float mgBend(vec2 q, vec2 hs, float r) {
+    float s = float((vCorners >> 17) & 127u) / 127.;
+    if (s <= 0. || r <= 0.) return box(q, hs, r);
+    r = min(r * (1. + .45 * s), min(hs.x, hs.y));
+    float n = 2. + 1.6 * s;
+    vec2 d = abs(q) - hs + r, e = max(d, vec2(0., 0.)) / r;
+    return min(max(d.x, d.y), 0.) + pow(pow(e.x, n) + pow(e.y, n), 1. / n) * r - r;
+}
+// The radius of the corner nearest to q. four: 0, or a part of vP.x for each corner.
+float mgCorner(vec2 q, float four) {
+    int at = q.x < 0. ? (q.y < 0. ? 0 : 3) : (q.y < 0. ? 1 : 2);
+    if (((vCorners >> uint(at)) & 1u) == 0u) return 0.;
+    if (four <= 0.) return vP.x;
+    return vP.x * float((int(four + .5) >> (at * 6)) & 63) / 63.;
+}
+// Distance to the edge of one sheet of glass, or of two that flow together.
+float mgPane(vec2 p) {
+    vec2 hs = vRect.zw * .5, q = p - vRect.xy - hs;
+    float d = mgBend(q, hs, mgCorner(q, vP.z));
+    if (vUV.z <= 0.) return d;
+    vec2 ho = vUV.zw * .5;
+    float o = mgBend(p - vUV.xy - ho, ho, min(vP.x, min(ho.x, ho.y))), h = clamp(.5 + .5 * (o - d) / vP.y, 0., 1.);
+    return mix(o, d, h) - vP.y * h * (1. - h);
+}
+vec3 mgFrosted(vec2 p, float amount) {
+    vec3 far = BEHIND(p);
+    if (amount >= .999) return far;
+    float r = amount * 9., w = 1.;
+    vec3 s = SHARP(p);
+    if (r > .2) for (int i = 0; i < 12; i++) {
+        float a = float(i) * 2.399963, l = sqrt((float(i) + .5) / 12.), g = 1. - l * .6;
+        s += SHARP(p + vec2(cos(a), sin(a)) * l * r) * g; w += g;
+    }
+    return mix(s / w, far, smoothstep(.25, 1., amount));
+}
+// Light on the rim: a thin bright seam that faces the light, a weaker one on the other side and a soft glow inward.
+float mgShine(vec2 n, float d, float depth, float angle) {
+    vec2 l = vec2(cos(angle), sin(angle));
+    float f = dot(n, l), seam = clamp(1.4 - abs(d + 1.), 0., 1.), a = max(f, 0.), b = max(-f, 0.);
+    return seam * (.16 + .84 * a * a + .45 * b * b) + exp(d / max(depth * .3, 1.)) * (.2 * a * a + .1 * b * b);
+}
+void mgLiquid(int k) {
+    float d = mgPane(vPos), m = clamp(.5 - d, 0., 1.);
+    if (m <= 0.) discard;
+    float depth = max(vC2.g * 128., 1.);
+    vec2 n = vec2(mgPane(vPos + vec2(.75, 0.)) - mgPane(vPos - vec2(.75, 0.)), mgPane(vPos + vec2(0., .75)) - mgPane(vPos - vec2(0., .75)));
+    float slope = length(n);
+    n /= max(slope, 1e-3);
+    float light = mgShine(n, d, depth, vC2.b * 6.2831853);
+    if (k == 21) { oColor = vec4(1., 1., 1., 1.) * clamp(light, 0., 1.) * m * vC0.a; return; }
+    // A sheet with a round edge: flat in the middle, steeper and steeper outward, so the edge shows what lies further in.
+    float t = 1. - clamp(-d / depth, 0., 1.), lens = (1. - sqrt(max(1. - t * t, 0.))) * vC1.r * depth * 1.6 * smoothstep(.2, 1.2, slope); // where two sides meet there is no slope to bend at
+    vec2 at = vPos - n * lens;
+    float split = lens * vC1.g * .16;
+    vec3 c = mgFrosted(at, vC2.r);
+    if (split > .3) c = vec3(mgFrosted(at + n * split, vC2.r).r, c.g, mgFrosted(at - n * split, vC2.r).b);
+    float grey = dot(c, vec3(.299, .587, .114));
+    c = clamp(mix(vec3(grey, grey, grey), c, 1.25), 0., 1.);
+    c = mix(c, vC0.rgb, vC0.a);
+    c += (1. - c) * light * vC1.b;
+    c += (hash(vPos) - .5) * .008;
+    oColor = vec4(clamp(c, 0., 1.), 1.) * m * vC1.a;
+}
 void shade() {
     if (vPos.x < vClip.x || vPos.y < vClip.y || vPos.x > vClip.z || vPos.y > vClip.w) discard;
     int k = int(vP.w + .5);
@@ -231,9 +378,8 @@ void shade() {
         oColor = pre(mix(vC0, vC1, t), clamp(vPos.y - y + .5, 0., 1.));
         return;
     }
-    uint corner = q.x < 0. ? (q.y < 0. ? 1u : 8u) : (q.y < 0. ? 2u : 4u);
-    float r = (vCorners & corner) != 0u ? vP.x : 0.;
-    float d = box(q, hs, r);
+    if (k == 20 || k == 21) { mgLiquid(k); return; }
+    float d = mgBend(q, hs, mgCorner(q, k == 4 ? vUV.y : (k == 0 || k == 7 || k == 8 || k == 22) ? vP.z : 0.));
     if (k == 4) {
         float s = vP.z, x = clamp(d / (2. * s) * .5 + .5, 0., 1.);
         float a = 1. - x * x * (3. - 2. * x);
@@ -243,6 +389,7 @@ void shade() {
         return;
     }
     float m = clamp(.5 - d, 0., 1.);
+    if (k == 22) { oColor = vec4(m, m, m, m); return; }
     if (m <= 0.) discard;
     vec4 c = vC0;
     if (k == 0) {
