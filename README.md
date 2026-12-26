@@ -43,7 +43,7 @@ To use it in your own Maven project, run `mvn install` here, then add:
 <dependency>
   <groupId>io.github.taithedev</groupId>
   <artifactId>megui</artifactId>
-  <version>1.5.0</version>
+  <version>1.6.0</version>
 </dependency>
 ```
 
@@ -108,10 +108,37 @@ double scale = spring("scale", hovered ? 1.1 : 1);
 **Look**
 
 ```java
-theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light
+theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
 accent(0x22C55EFF);     // 0xRRGGBBAA
-background("aurora");   // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+background("aurora");   // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Glass, sound and styles of your own**
+
+![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
+
+```java
+theme("liquid");                                  // windows, menus, switches and tabs are glass
+button("Glass", Style.GLASS, "sparkles");         // or a single button, with any theme
+glass("player", 56, () -> {                       // a bar of glass
+    if (iconButton("play", "play", "Play")) play("click");
+});
+
+customize(look(Metric.WINDOW_RADIUS, 28));        // the whole app
+styled(List.of(look(ThemeColor.ACCENT, 0xFF7A3DFF), look(Metric.BUTTON_RADIUS, 4)), () -> button("Only this one"));
+corners(22, 4, 22, 4);                            // of the next window, card or button
+button("Leaf");
+saveTheme(Path.of("mine.txt"));                   // and loadTheme reads it back
+
+uiSounds(0.5);                                    // the controls make sounds
+play("success");                                  // 20 are built in
+createTone("beep", Wave.TRIANGLE, 440, 880, 0.1, 1);
+int hum = playLoop("beep", 0.8, 1, -1);           // volume, pitch, left
+stopSound(hum, 0.3);
+visualizer("spectrum", 32, 64);
+```
+
+The glass bends whatever is behind it, so give the app a background. `themeEditor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
 
 **Charts, nodes, commands and undo**
 

@@ -62,10 +62,35 @@ float anim(u64 id, int slot, float target, float speed) {
     float& v = s.a[slot];
     if (!(s.set >> slot & 1) || !g->animOn) { s.set |= 1u << slot; v = target; return v; }
     if (v == target) return v;
-    v += (target - v) * (1 - expf(-speed * g->dt));
+    v += (target - v) * (1 - expf(-speed * motion_dt()));
     if (fabsf(target - v) < .002f * std::max(1.f, fabsf(target))) v = target;
     else g->animating = true;
     return v;
+}
+
+float motion_dt() { return g->dt * M(MG_METRIC_MOTION_SPEED); }
+bool swing(float& v, float& speed, float target, float rate, float bounce, float eps) {
+    if (!g->animOn || !std::isfinite(v)) { v = target; speed = 0; return false; }
+    if (v == target && speed == 0) return false;
+    const float damp = 2 * rate * (1 - .6f * clampf(bounce, 0, 1));
+    for (float left = std::min(motion_dt(), .25f); left > 0; left -= 1.f / 240) {
+        const float h = std::min(left, 1.f / 240);
+        speed += ((target - v) * rate * rate - speed * damp) * h;
+        v += speed * h;
+    }
+    if (fabsf(target - v) < eps && fabsf(speed) < eps * rate) { v = target; speed = 0; return false; }
+    g->animating = true;
+    return true;
+}
+float glide(u64 id, int slot, float target, float speed) {
+    State& s = st(id);
+    if (!(s.set >> slot & 1)) { s.set |= 1u << slot; s.a[slot] = target; s.v[slot] = 0; }
+    swing(s.a[slot], s.v[slot], target, speed, M(MG_METRIC_BOUNCE), .002f * std::max(1.f, fabsf(target)));
+    return s.a[slot];
+}
+void fade_out(const DrawList& d, const Rect& r, float x, float y) {
+    if (!g->animOn || d.v.empty() || g->ghosts.size() > 8) return;
+    g->ghosts.push_back({d, r, 1, x, y});
 }
 
 // ---- interaction -----------------------------------------------------------------
@@ -137,7 +162,13 @@ Hit hit(u64 id, const Rect& r, bool focusable, int button) {
         if (g->focusJump) { g->jump = r; g->hasJump = true; g->focusJump = false; }
         if (h.focus && (take_key(32) || take_key(257))) h.click = true;
     }
-    if (h.hover) g->cursor = 2;
+    if (h.hover) {
+        g->cursor = 2;
+        State& s = st(id);
+        if (focusable && s.over < g->frame - 1) cue(MG_SOUND_HOVER);
+        s.over = g->frame;
+    }
+    if (h.click && focusable) cue(MG_SOUND_CLICK);
     return h;
 }
 void focus_ring(const Hit& h, const Rect& r, float radius) {
@@ -203,13 +234,12 @@ void scroll_begin(u64 id, const Rect& view, float pad, float gap, bool stick) {
     if (stick && s.stick) s.target = mx;
     s.target = clampf(s.target, 0, mx);
     if (!g->animOn || s.dragging) s.pos = s.target;
-    else if (s.pos != s.target) {
-        s.pos += (s.target - s.pos) * (1 - expf(-18 * g->dt));
-        if (fabsf(s.pos - s.target) < .3f) s.pos = s.target; else g->animating = true;
-    }
-    s.pos = clampf(s.pos, 0, mx);
+    else swing(s.pos, s.speed, s.target, 24, 0, .3f);
+    if (s.pos < 0 || s.pos > mx) { s.pos = clampf(s.pos, 0, mx); s.speed = 0; }
+    float none = 0;
+    if (s.over != 0) { if (!g->animOn) s.over = 0; swing(s.over, none, 0, 18, 0, .3f); if (s.over != 0) s.over *= expf(-10 * motion_dt()); }
     clip_push(view);
-    float y0 = view.y + pad - floorf(s.pos * g->scale + .5f) / g->scale;
+    float y0 = view.y + pad - floorf((s.pos + s.over) * g->scale + .5f) / g->scale;
     lay_push(Flow::V, {view.x + pad, y0, std::max(1.f, view.w - 2 * pad), view.h - 2 * pad}, gap);
     g->scrollStack.push_back({id, view, y0, pad, stick});
 }
@@ -228,6 +258,7 @@ void scroll_end() {
         if (over && g->wheel != 0) {
             float t = clampf(s.target - g->wheel * 64, 0, mx);
             if (t != s.target) { s.target = t; g->wheel = 0; g->animating = true; }
+            else if (g->scrollStack.empty() && g->animOn && !f.stick) { s.over = clampf(s.over - g->wheel * 14, -44, 44); g->wheel = 0; g->animating = true; } // the end gives a little
             s.stick = f.stick && s.target >= mx - 2;
         }
         if (g->hasJump && g->jump.y >= f.y0 - 1) {
@@ -248,7 +279,7 @@ void scroll_end() {
             s.target = clampf((g->my - s.grab - track.y) / std::max(1.f, span) * mx, 0, mx);
             s.stick = f.stick && s.target >= mx - 2;
         } else s.dragging = false;
-        float a = anim(bid, 0, h.hover || h.held ? 1.f : over ? .55f : .28f), wd = lerpf(3, 5, a);
+        float a = anim(bid, 0, h.hover || h.held ? 1.f : over ? .55f : .28f), wd = M(MG_METRIC_SCROLLBAR) * lerpf(.6f, 1, a);
         rect({f.view.r() - 3 - wd, track.y + span * clampf(s.pos / mx, 0, 1), wd, th}, wd * .5f, fade(T(MG_COL_TEXT_DIM), .25f + .4f * a));
     } else s.stick = true;
     clip_pop();
@@ -256,8 +287,16 @@ void scroll_end() {
 
 // ---- popups ------------------------------------------------------------------------
 
+void popups_cut(size_t keep) {
+    for (size_t i = keep; i < g->popups.size(); i++) {
+        const Popup& p = *g->popups[i];
+        if (p.ready && !p.outside && p.frame >= g->frame - 1 && p.t > .3f) fade_out(p.dl, p.r, p.px, p.py);
+    }
+    if (g->popups.size() > keep) { if (g->popups[keep]->ready) cue(MG_SOUND_CLOSE); g->popups.resize(keep); }
+}
 void popup_open(u64 id, bool modal) {
-    g->popups.resize((size_t)g->popLevel);
+    popups_cut((size_t)g->popLevel);
+    cue(MG_SOUND_OPEN);
     auto p = std::make_unique<Popup>();
     p->id = id; p->modal = modal; p->opened = p->frame = g->frame;
     g->scrolls.erase(hash(id, "pop"));
@@ -302,10 +341,11 @@ bool popup_begin(u64 id, const Rect& anchor, float width, float maxH, bool side)
         r.y = clampf(r.y, in.y + 8, std::max(in.y + 8, in.b() - 8 - r.h));
     }
     bool sized = p.ready = s.content > 0;
-    if (!g->animOn) p.t = 1;
-    else if (sized && p.t < 1) { p.t += (1.02f - p.t) * (1 - expf(-20 * g->dt)); if (p.t > .99f) p.t = 1; }
+    if (!g->animOn) p.t = p.s = 1;
+    else if (sized) { p.t = p.t < 1 ? p.t + (1.02f - p.t) * (1 - expf(-22 * motion_dt())) : 1; if (p.t > .99f) p.t = 1; swing(p.s, p.sv, 1, 26, M(MG_METRIC_BOUNCE), .001f); }
     if (p.t < 1) g->animating = true;
-    r.y += (1 - p.t) * -6;
+    p.px = p.modal ? r.cx() : clampf(side ? r.x : a.cx(), r.x, r.r());
+    p.py = p.modal ? r.cy() : side ? a.cy() : r.y >= a.b() ? r.y : r.b();
     p.r = r;
     p.frame = g->frame;
     g->layers.push_back({g->layer, g->dl, g->popLevel, g->alpha, true, g->clips.size(), g->lay.size(), g->ids.size(), g->outside, cz, g->block, g->plain});
@@ -323,9 +363,10 @@ bool popup_begin(u64 id, const Rect& anchor, float width, float maxH, bool side)
     // Glass themes have translucent surfaces; popups stay readable by going nearly opaque.
     if (M(MG_METRIC_GLASS) > .01f) bg = mix(base, T(MG_COL_BACKGROUND2), .12f);
     bg.a = 1;
-    float rd = p.modal ? M(MG_METRIC_WINDOW_RADIUS) : M(MG_METRIC_FIELD_RADIUS) + 2;
-    if (!out) shadow(r, rd, p.modal ? 34.f : 20.f, T(MG_COL_SHADOW));
-    panel(r, rd, bg, fade(T(MG_COL_BORDER), 1.4f));
+    float rd = p.modal ? M(MG_METRIC_WINDOW_RADIUS) : size_or(MG_METRIC_POPUP_RADIUS, M(MG_METRIC_FIELD_RADIUS) + 2), sh = M(MG_METRIC_SHADOW);
+    if (!out) shadow(r, rd, (p.modal ? 34.f : 20.f) * sh, T(MG_COL_SHADOW), liquid());
+    if (liquid() && !out) { bg.a = .62f; glass(r, rd, bg); }
+    else panel(r, rd, bg, fade(T(MG_COL_BORDER), 1.4f));
     id_push("popup");
     scroll_begin(hash(id, "pop"), r, pad, p.modal ? 10.f : 2.f, false);
     return true;
@@ -338,6 +379,10 @@ void popup_end() {
     g->layers.pop_back();
     g->clips.resize(l.clips);
     g->disabled.pop_back();
+    if (g->popups.size() > (size_t)l.popups) {
+        Popup& p = *g->popups[(size_t)l.popups];
+        if (p.s != 1 && !p.outside) transform(p.dl, p.modal ? 1 : 0, p.px, p.py, 0, 0, p.s, 1, app_rect()); // a modal's first shape is the dimmed background
+    }
     g->layer = l.layer; g->dl = l.dl; g->popLevel = l.popups; g->alpha = l.alpha; g->outside = l.outside; g->block = l.block; g->plain = l.plain;
     if (l.cz != g->cz) view_zoom(l.cz);
 }
@@ -508,8 +553,9 @@ static void draw_overlay() {
         y -= h * t.t;
         Rect r{g->w - 18 - w + (1 - t.t) * 40, y, w, h};
         g->alpha = t.t;
-        shadow(r, 10, 20, T(MG_COL_SHADOW));
-        panel(r, 10, bg, fade(T(MG_COL_BORDER), 1.4f));
+        const float rd = size_or(MG_METRIC_POPUP_RADIUS, 10);
+        shadow(r, rd, 20 * M(MG_METRIC_SHADOW), T(MG_COL_SHADOW), liquid());
+        if (liquid()) glass(r, rd, fade(bg, .6f)); else panel(r, rd, bg, fade(T(MG_COL_BORDER), 1.4f));
         Col c = level_color(t.level);
         rect({r.x + 12, r.y + 9, 22, 22}, 7, fade(c, .16f));
         icon(t.level == MG_SUCCESS ? "success" : t.level == MG_WARNING ? "warning" : t.level == MG_ERROR ? "error" : "info", r.x + 23, r.y + 20, 14, c);
@@ -633,7 +679,7 @@ void frame_begin(float w, float h, float scale, float dt) {
     c.desc.clear();
     atlas_frame();
 
-    float k = c.animOn ? 1 - expf(-9 * c.dt) : 1;
+    float k = c.animOn ? 1 - expf(-9 * motion_dt()) : 1;
     for (int i = 0; i < MG_COL_COUNT; i++) {
         Col &a = c.th.c[i], b = c.thTo.c[i];
         float d = fabsf(a.r - b.r) + fabsf(a.g - b.g) + fabsf(a.b - b.b) + fabsf(a.a - b.a);
@@ -643,7 +689,7 @@ void frame_begin(float w, float h, float scale, float dt) {
         float &a = c.th.m[i], b = c.thTo.m[i];
         if (fabsf(a - b) < .01f) a = b; else { a = lerpf(a, b, k); c.animating = true; }
     }
-    c.th.solid = c.thTo.solid; c.th.square = c.thTo.square;
+    c.th.square = c.thTo.square;
 
     // Which layer is under the mouse?
     c.hoverLayer = 0;
@@ -661,7 +707,7 @@ void frame_begin(float w, float h, float scale, float dt) {
             if (c.windows[i]->frame == c.frame - 1 && c.windows[i]->r.has(c.mx, c.my) && under(c.windows[i]->outside, c.windows[i]->id)) { c.hoverLayer = c.windows[i]->id; break; }
     if (c.pressed[0] || c.pressed[1]) {
         if (c.popups.size() > keep && c.active == 0) {
-            c.popups.resize(keep);
+            popups_cut(keep);
             // The click that dismisses a popup does nothing else.
             if (!blocked) { c.pressed[0] = c.pressed[1] = false; c.pressClaimed = true; }
         } else if (!blocked)
@@ -678,7 +724,7 @@ void frame_begin(float w, float h, float scale, float dt) {
             c.lastClickX = c.mx; c.lastClickY = c.my;
         }
     }
-    if (!c.popups.empty() && take_key(256)) c.popups.pop_back();
+    if (!c.popups.empty() && take_key(256)) popups_cut(c.popups.size() - 1);
 
     if (!c.keyCapture && !(c.edit.id && c.focus == c.edit.id && c.edit.eatsTab)) {
         bool back = take_key(258, 1), fwd = !back && take_key(258);
@@ -715,6 +761,8 @@ void frame_end() {
     Ctx& c = *g;
     if (!c.inFrame) return;
     c.inFrame = false;
+    mg_style_pop((int)c.styles.size());
+    c.corners.on = false; c.shape = nullptr;
     if (c.cz != 1) view_zoom(1);
     c.block = c.plain = false;
     if (c.active && c.activeFrame < c.frame) c.active = 0;
@@ -722,7 +770,7 @@ void frame_end() {
         for (auto& k : c.keys) if (!k.mods && k.key >= 262 && k.key <= 265) { navigate(k.key); break; }
     if (c.pressed[0] && !c.pressClaimed) { c.focus = 0; c.focusVisible = c.navFocus = false; }
     for (size_t i = 0; i < c.popups.size(); i++)
-        if (c.popups[i]->frame < c.frame || c.popups[i]->opened < 0) { c.popups.resize(i); break; }
+        if (c.popups[i]->frame < c.frame || c.popups[i]->opened < 0) { popups_cut(i); break; }
     if (c.keyCapture && c.capFrame < c.frame) c.keyCapture = false;
     draw_overlay();
     if (c.dragOn) { c.animating = true; if (!c.down[0]) c.dragOn = false; }
@@ -740,6 +788,17 @@ void frame_end() {
     for (auto& p : c.popups) { if (!p->outside) append_list(c.out, p->dl); else if (p->ready) leave(popup_surface(*p), MG_OUTSIDE_POPUP, p->r, p->dl, ""); }
     if (!c.tip.v.empty()) leave(2, MG_OUTSIDE_LABEL, c.tipR, c.tip, "");
     if (!c.tag.v.empty()) leave(4, MG_OUTSIDE_LABEL, c.tagR, c.tag, "");
+    for (auto& w : c.windows) if (w->frame == c.frame - 1 && !w->outside && !(w->flags & MG_WINDOW_FILL) && w->open > .3f) fade_out(w->dl, w->r, w->r.cx(), w->r.cy());
+    for (size_t i = 0; i < c.ghosts.size();) {
+        Ghost& q = c.ghosts[i];
+        q.t -= motion_dt() / .16f;
+        if (q.t <= 0 || !c.animOn) { c.ghosts.erase(c.ghosts.begin() + (long)i); continue; }
+        DrawList d = q.dl;
+        transform(d, 0, q.x, q.y, 0, 0, .95f + .05f * q.t, q.t * q.t, app_rect());
+        append_list(c.out, d);
+        c.animating = true;
+        i++;
+    }
     append_list(c.out, c.every);
     append_list(c.out, c.over);
     c.drawCalls = (int)c.out.cmds.size();
@@ -749,6 +808,9 @@ void frame_end() {
     if (!there) c.mouseSurface = 0;
     if (c.rd) c.rd->render(c.out, c.fbw, c.fbh, c.time);
 
+    sound_frame();
+    c.lastCue = c.cue;
+    c.cue = -1;
     c.idleFrames = c.animating ? 0 : c.idleFrames + 1;
     for (int i = 0; i < 5; i++) c.pressed[i] = c.released[i] = false;
     c.dbl = false;
@@ -768,6 +830,7 @@ bool create(mg_gl_loader loader, bool headless) {
     if (!fonts_init()) { g_error = "The built-in font could not be read"; destroy(); return false; }
     g->th = g->thTo = theme_make(0);
     g->clips.assign(1, {0, 0, 0, 0});
+    sound_quiet(false);
     if (!headless) {
         if (!gl_init(loader, g_error)) { destroy(); return false; }
     }
@@ -776,6 +839,7 @@ bool create(mg_gl_loader loader, bool headless) {
 void destroy() {
     if (!g) return;
     if (g->rd) g->rd->shutdown();
+    sound_close();
     fonts_shutdown();
     views_clear();
     charts_clear();
@@ -790,7 +854,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.5.0"; }
+const char* mg_version(void) { return "1.6.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -804,6 +868,12 @@ int mg_embed_init_d3d12(void* device, void* queue) {
     return 1;
 }
 void mg_d3d12_target(void* list, void* resource, int format) { if (g) d3d12_target(list, resource, format); }
+int mg_embed_init_vulkan(void* instance, void* gpu, void* device, void* queue, void* get, int frames) {
+    if (!create(nullptr, true)) return 0;
+    if (!vulkan_init(instance, gpu, device, queue, get, frames, g_error)) { destroy(); return 0; }
+    return 1;
+}
+void mg_vulkan_target(void* cmd, unsigned long long image, unsigned long long view, int format, int w, int h, int samples) { if (g) vulkan_target(cmd, image, view, format, w, h, samples); }
 static const mg_draw_list* export_list(const DrawList& o, int w, int h) {
     static mg_draw_list d;
     static std::vector<mg_draw_command> cmds;
@@ -862,6 +932,10 @@ const char* mg_shader_source(int which) {
     case MG_SHADER_GLSL_FRAGMENT: return MG_GLSL_PRELUDE MG_SHADER_HELPERS MG_SHADER_NO_EFFECT MG_SHADER_EFFECTS MG_SHADER_SHADE MG_GLSL_MAIN;
     case MG_SHADER_GLSL_POST_VERTEX: return MG_GLSL_POST_VERTEX;
     case MG_SHADER_GLSL_POST_FRAGMENT: return MG_GLSL_POST_PRELUDE MG_SHADER_POST MG_GLSL_POST_MAIN;
+    case MG_SHADER_VULKAN_VERTEX: return MG_VK_VERTEX;
+    case MG_SHADER_VULKAN_FRAGMENT: return MG_VK_PRELUDE MG_SHADER_HELPERS MG_SHADER_NO_EFFECT MG_SHADER_EFFECTS MG_SHADER_SHADE MG_GLSL_MAIN;
+    case MG_SHADER_VULKAN_POST_VERTEX: return MG_VK_POST_VERTEX;
+    case MG_SHADER_VULKAN_POST_FRAGMENT: return MG_VK_POST_PRELUDE MG_SHADER_POST MG_GLSL_POST_MAIN;
     case MG_SHADER_HLSL: return MG_HLSL_PRELUDE MG_SHADER_HELPERS MG_SHADER_NO_EFFECT MG_SHADER_EFFECTS MG_SHADER_SHADE MG_HLSL_MAIN;
     case MG_SHADER_HLSL_POST: return MG_HLSL_POST_PRELUDE MG_SHADER_POST MG_HLSL_POST_MAIN;
     default: return "";
@@ -924,6 +998,7 @@ void mg_mouse(float* x, float* y) { if (x) *x = g ? g->mx : 0; if (y) *y = g ? g
 void mg_tooltip(const char* t) { if (g && t && g->last.hover && g->active == 0) { if (g->tipId != g->last.id) { g->tipId = g->last.id; g->tipTimer = 0; } g->tooltip = t; } }
 void mg_notify(int level, const char* title, const char* text, float secs) {
     if (!g) return;
+    cue(MG_SOUND_INFO + std::max(0, std::min(3, level)));
     if (secs <= 0) secs = 4;
     if (g->toasts.size() >= 6) g->toasts.erase(g->toasts.begin());
     g->toasts.push_back({level, title ? title : "", text ? text : "", secs, secs, 0});

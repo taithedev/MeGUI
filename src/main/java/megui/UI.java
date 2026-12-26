@@ -39,7 +39,16 @@ public final class UI {
     private UI() {}
 
     public enum Level { INFO, SUCCESS, WARNING, ERROR }
-    public enum Style { DEFAULT, ACCENT, GHOST, DANGER }
+    public enum Style { DEFAULT, ACCENT, GHOST, DANGER, GLASS }
+    public enum ThemeColor { BACKGROUND, BACKGROUND2, WINDOW, SIDEBAR, CARD, FIELD, BORDER, TEXT, TEXT_DIM, TEXT_FAINT, ACCENT, ACCENT2, ON_ACCENT, DANGER, SUCCESS, WARNING, SHADOW }
+    /** A size of the theme. See MG_METRIC_ in megui.h for what each one does. */
+    public enum Metric { WINDOW_RADIUS, CARD_RADIUS, FIELD_RADIUS, FONT_SIZE, ROW_HEIGHT, PADDING, GAP, GLASS, GLOW, SOLID, SMOOTHING, BORDER_WIDTH, SHADOW, POPUP_RADIUS, BUTTON_RADIUS, SWITCH_RADIUS, CHECK_RADIUS, KNOB_RADIUS, KNOB_SIZE, TRACK_HEIGHT, SCROLLBAR, HEADER_HEIGHT, ICON_STROKE, MOTION_SPEED, BOUNCE, LIQUID, GLASS_BLUR, GLASS_REFRACTION, GLASS_DISPERSION, GLASS_HIGHLIGHT, GLASS_DEPTH, GLASS_LIGHT }
+    /** What people do in the UI, see {@link #uiSounds}. */
+    public enum SoundEvent { HOVER, TYPE, SLIDE, CLICK, TAB, ON, OFF, OPEN, CLOSE, INFO, SUCCESS, WARNING, ERROR }
+    public enum Wave { SINE, TRIANGLE, SQUARE, SAW, NOISE }
+    /** One change of the look. */
+    public record Look(ThemeColor color, Metric metric, int rgba, double value) {}
+    public record Loudness(double left, double right) {}
     public enum Sidebar { FULL, STACKED, ICONS }
     public enum Side { CENTER, LEFT, RIGHT, TOP, BOTTOM, BELOW, FLOAT, OUTSIDE }
     public enum Ease { LINEAR, IN, OUT, IN_OUT, BACK, ELASTIC, BOUNCE }
@@ -151,6 +160,7 @@ public final class UI {
         /** Panels and floating windows cannot leave the app window. */
         public App singleWindow() { flags |= MG_APP_SINGLE_WINDOW; return this; }
         /** Gamepads do not move the focus. */
+        public App square() { flags |= MG_APP_SQUARE; return this; }
         public App noGamepad() { flags |= MG_APP_NO_GAMEPAD; return this; }
         public void run(Runnable frame) {
             need(frame);
@@ -181,6 +191,7 @@ public final class UI {
             this.width = width;
             this.height = height;
             start(() -> mg_embed_init(MemorySegment.NULL));
+            mg_sound_external(1); // tests stay silent
         }
         public void frame(Runnable build) { frame(1 / 60.0, build); }
         public void frame(double seconds, Runnable build) { need(build); mg_frame_begin(f(width), f(height), 1, f(seconds)); part(build, Native::mg_frame_end); }
@@ -757,4 +768,89 @@ public final class UI {
     public static void drawText(double x, double y, double size, boolean bold, int rgba, Object text) { mg_draw_text(f(x), f(y), f(size), i(bold), rgba, c(text)); }
     public static void drawIcon(double x, double y, double size, int rgba, String icon) { mg_draw_icon(f(x), f(y), f(size), rgba, c(icon)); }
     public static double textWidth(Object text, double size, boolean bold) { return mg_text_width(c(text), f(size), i(bold)); }
+
+    // ---- styles, glass and sound --------------------------------------------------------------
+
+    /** For {@link #styled} and {@link #customize}. */
+    public static Look look(ThemeColor color, int rgba) { return new Look(Objects.requireNonNull(color), null, rgba, 0); }
+    public static Look look(Metric metric, double value) { return new Look(null, Objects.requireNonNull(metric), 0, value); }
+    /** Changes the theme until the next change. */
+    public static void customize(Look... changes) { for (Look l : changes) if (l.metric != null) mg_theme_metric(l.metric.ordinal(), f(l.value)); else mg_theme_color(l.color.ordinal(), l.rgba); }
+    /** Changes the look of only what the function draws: {@code styled(List.of(look(Metric.BUTTON_RADIUS, 12)), () -> button("Round"))}. */
+    public static void styled(List<Look> changes, Runnable build) {
+        need(build);
+        for (Look l : changes) if (l.metric != null) mg_style_metric(l.metric.ordinal(), f(l.value)); else mg_style_color(l.color.ordinal(), l.rgba);
+        part(build, () -> mg_style_pop(changes.size()));
+    }
+    public static double metric(Metric metric) { return mg_theme_metric_get(metric.ordinal()); }
+    public static int themeColor(ThemeColor color) { return mg_theme_color_get(color.ordinal()); }
+    /** Keeps the current look as a theme with this name. */
+    public static boolean addTheme(String name) { return mg_theme_add(c(name)) != 0; }
+    /** Writes the look to a small text file. */
+    public static boolean saveTheme(Path path) { return mg_theme_save(c(path)) != 0; }
+    public static boolean loadTheme(Path path) { return mg_theme_load(c(path)) != 0; }
+    /** The radii of the next window, card, button or shape. */
+    public static void corners(double topLeft, double topRight, double bottomRight, double bottomLeft) { mg_corners(f(topLeft), f(topRight), f(bottomRight), f(bottomLeft)); }
+
+    /** A sheet of liquid glass with its contents below each other. */
+    public static void glass(String id, Runnable build) { glass(id, 0, build); }
+    /** With a height, the controls stand in one line, like a toolbar. */
+    public static void glass(String id, double height, Runnable build) { need(build); mg_glass_begin(c(id), f(height)); part(build, Native::mg_glass_end); }
+    public static void drawGlass(double x, double y, double width, double height, double radius, int tint) { mg_draw_glass(f(x), f(y), f(width), f(height), f(radius), tint); }
+    /** Two shapes (x, y, width, height) that flow together like drops when they are closer than blend. */
+    public static void drawGlassPair(double[] a, double[] b, double radius, double blend, int tint) {
+        if (a.length != 4 || b.length != 4) throw new IllegalArgumentException("each shape needs x, y, width and height");
+        mg_draw_glass_pair(c(a), c(b), f(radius), f(blend), tint);
+    }
+    /** Only the light on the edge of glass. */
+    public static void drawRim(double x, double y, double width, double height, double radius, double strength) { mg_draw_rim(f(x), f(y), f(width), f(height), f(radius), f(strength)); }
+
+    /** The controls play sounds. 0 is off, which is how it starts. */
+    public static void uiSounds(double volume) { mg_ui_sounds(f(volume)); }
+    /** Another sound for something people do. Empty is silence. */
+    public static void uiSound(SoundEvent event, String sound) { mg_ui_sound(event.ordinal(), c(sound)); }
+    /** What happened in the last frame, for your own audio engine. */
+    public static Optional<SoundEvent> uiEvent() { int e = mg_ui_event(); return e < 0 ? Optional.empty() : Optional.of(SoundEvent.values()[e]); }
+    /** Plays a built-in sound or one of your own. Returns its number, or 0 if there is no such sound. */
+    public static int play(String sound) { return play(sound, 1, 1, 0); }
+    /** Pan is -1 (left) to 1 (right). */
+    public static int play(String sound, double volume, double pitch, double pan) { return mg_sound_play(c(sound), f(volume), f(pitch), f(pan)); }
+    public static int playLoop(String sound, double volume, double pitch, double pan) { return mg_sound_loop(c(sound), f(volume), f(pitch), f(pan)); }
+    public static void setSound(int number, double volume, double pitch, double pan) { mg_sound_set(number, f(volume), f(pitch), f(pan)); }
+    /** Number 0 stops everything. */
+    public static void stopSound(int number, double fadeSeconds) { mg_sound_stop(number, f(fadeSeconds)); }
+    /** Number 0 asks about any sound. */
+    public static boolean isPlaying(int number) { return mg_sound_playing(number) != 0; }
+    public static void soundVolume(double volume) { mg_sound_volume(f(volume)); }
+    /** A WAV file. */
+    public static boolean loadSound(String name, Path path) { return mg_sound_load(c(name), c(path)) != 0; }
+    public static boolean loadSound(String name, byte[] wav) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment data = arena.allocate(Math.max(1, wav.length));
+            MemorySegment.copy(wav, 0, data, JAVA_BYTE, 0, wav.length);
+            return mg_sound_load_memory(c(name), data, wav.length) != 0;
+        }
+    }
+    /** Samples from -1 to 1. With 2 channels: left, right, left, right. */
+    public static boolean createSound(String name, float[] samples, int channels, int rate) {
+        if (channels < 1) return false;
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment data = arena.allocate(Math.max(4, samples.length * 4L), 4);
+            MemorySegment.copy(samples, 0, data, JAVA_FLOAT, 0, samples.length);
+            return mg_sound_create(c(name), data, samples.length / channels, channels, rate) != 0;
+        }
+    }
+    /** A tone that slides from one pitch to another and fades away. */
+    public static boolean createTone(String name, Wave wave, double fromHz, double toHz, double seconds, double volume) { return mg_sound_tone(c(name), wave.ordinal(), f(fromHz), f(toHz), f(seconds), f(volume)) != 0; }
+    public static Loudness soundLevel() { mg_sound_level(A, B); return new Loudness(A.get(JAVA_FLOAT, 0), B.get(JAVA_FLOAT, 0)); }
+    /** From low to high, each 0 to 1. */
+    public static float[] soundSpectrum(int bands) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment data = arena.allocate(Math.max(1, bands) * 4L, 4);
+            mg_sound_spectrum(data, bands);
+            return data.asSlice(0, bands * 4L).toArray(JAVA_FLOAT);
+        }
+    }
+    /** Bars that move with the sound. */
+    public static void visualizer(String id, int bands, double height) { mg_visualizer(c(id), bands, f(height)); }
 }

@@ -377,6 +377,190 @@ static IconSys& icons() {
             {"gift", "M4 11H20V20.5H4ZM3 7H21V11H3ZM12 7V20.5M12 7C9 7 7 6 7 4.5S10.5 2.5 12 7C13.5 2.5 17 3 17 4.5S15 7 12 7"},
     {"activity", "M3 12H7L10 4L14 20L17 12H21"},
     {"waves", "M3 8C6 5 9 5 12 8S18 11 21 8M3 16C6 13 9 13 12 16S18 19 21 16"},
+            {"alarm", "M12 6a7 7 0 1 0 0 14a7 7 0 0 0 0-14M12 9.5V13l2.5 1.5M4 6l3-3M20 6l-3-3M7 19l-2 2M17 19l2 2"},
+            {"align-center", "M4 6h16M7 12h10M5 18h14"},
+            {"align-left", "M4 6h16M4 12h10M4 18h14"},
+            {"align-right", "M4 6h16M10 12h10M6 18h14"},
+            {"anchor", "M12 8a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5M12 8v13M5 13H3a9 9 0 0 0 18 0h-2M8.5 11.5h7"},
+            {"aperture", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M14.5 8l5 6.5M9.5 8h8.5M7 12l4.5-8.5M9.5 16L4.5 9.5M14.5 16H6M17 12l-4.5 8.5"},
+            {"archive", "M3 4h18v5H3zM5 9v11h14V9M10 13h4"},
+            {"arrow-down-left", "M17 7L7 17M7 9v8h8"},
+            {"arrow-down-right", "M7 7l10 10M17 9v8H9"},
+            {"arrow-up-left", "M17 17L7 7M7 15V7h8"},
+            {"arrow-up-right", "M7 17L17 7M9 7h8v8"},
+            {"at-sign", "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-4 7.5"},
+            {"award", "M12 3a6 6 0 1 0 0 12a6 6 0 0 0 0-12M8.5 14L7 21l5-3l5 3l-1.5-7"},
+            {"bag", "M5 8h14l1 13H4zM8.5 11V7a3.5 3.5 0 0 1 7 0v4"},
+            {"battery", "M3 8h15v8H3zM21 11v2M6 11v2M9 11v2"},
+            {"battery-full", "M3 8h15v8H3zM21 11v2M6 11v2M9 11v2M12 11v2M15 11v2"},
+            {"battery-low", "M3 8h15v8H3zM21 11v2M6 11v2"},
+            {"bed", "M3 5v14M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-7v6M7 10a1.5 1.5 0 1 0 0 3a1.5 1.5 0 0 0 0-3"},
+            {"bluetooth", "M7 7.5l10 9L12 21V3l5 4.5l-10 9"},
+            {"bold", "M7 4h6.5a4 4 0 0 1 0 8H7zM7 12h7.5a4 4 0 0 1 0 8H7z"},
+            {"book", "M5 4.5A2 2 0 0 1 7 3h12v18H7a2 2 0 0 1-2-2zM5 18.5A2 2 0 0 1 7 17h12"},
+            {"book-open", "M12 6v14M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2c2-1.6 5-2 9-2V4c-4 0-7 .4-9 2"},
+            {"bookmark", "M6 3h12v18l-6-5l-6 5z"},
+            {"box", "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5l8-4.5M12 12v9"},
+            {"brain", "M12 5a3 3 0 0 0-5.5 1A3 3 0 0 0 4 10.5A3.5 3.5 0 0 0 5 16a3.5 3.5 0 0 0 7 2zM12 5a3 3 0 0 1 5.5 1a3 3 0 0 1 2.5 4.5A3.5 3.5 0 0 1 19 16a3.5 3.5 0 0 1-7 2M8 10c1.5 0 2 1 2 2M16 10c-1.5 0-2 1-2 2"},
+            {"briefcase", "M3 8h18v12H3zM9 8V4h6v4M3 13h18"},
+            {"brush", "M20 3L10 13M8.5 13a3.5 3.5 0 0 1 2.8 4c-.5 3-4 4-8.3 3.5c2-1 1.5-2.5 2-4.5a3.5 3.5 0 0 1 3.5-3M20 3l1 1l-9.5 10.5"},
+            {"bug", "M8 9a4 4 0 0 1 8 0v7a4 4 0 0 1-8 0zM9 6L7 3.5M15 6l2-2.5M8 12H4M20 12h-4M8 16l-3.5 2M16 16l3.5 2M8 9L5 7.5M16 9l3-1.5M12 10v9"},
+            {"building", "M5 21V3h14v18M3 21h18M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-5h4v5"},
+            {"bulb", "M9 17a6.5 6.5 0 1 1 6 0v1.5H9zM10 21.5h4M12 17v-4"},
+            {"calculator", "M5 3h14v18H5zM8 6.5h8v3H8zM8.5 13h.1M12 13h.1M15.5 13h.1M8.5 17h.1M12 17h.1M15.5 17h.1"},
+            {"cast", "M3 7V5h18v14h-7M3 11a8 8 0 0 1 8 8M3 15a4 4 0 0 1 4 4M3 19h.1"},
+            {"chat", "M4 4h16v12H10l-5 4v-4H4z"},
+            {"check-circle", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M8 12.5l3 3l5.5-6"},
+            {"check-square", "M4 4h16v16H4zM8 12.5l3 3l5.5-6"},
+            {"chevrons-left", "M12 6l-6 6l6 6M19 6l-6 6l6 6"},
+            {"chevrons-right", "M5 6l6 6l-6 6M12 6l6 6l-6 6"},
+            {"circle", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18"},
+            {"clipboard", "M8 5H5v16h14V5h-3M9 3h6v4H9z"},
+            {"cloud", "M7 19a4.5 4.5 0 0 1-.5-9a6 6 0 0 1 11.5 1.5A3.8 3.8 0 0 1 17 19z"},
+            {"cloud-download", "M7 17a4.5 4.5 0 0 1-.5-9a6 6 0 0 1 11.5 1.5a3.8 3.8 0 0 1 0 7.5M12 12v9M8.5 17.5L12 21l3.5-3.5"},
+            {"cloud-rain", "M7 15a4.5 4.5 0 0 1-.5-9a6 6 0 0 1 11.5 1.5A3.8 3.8 0 0 1 17 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3"},
+            {"cloud-upload", "M7 17a4.5 4.5 0 0 1-.5-9a6 6 0 0 1 11.5 1.5a3.8 3.8 0 0 1 0 7.5M12 21v-9M8.5 15.5L12 12l3.5 3.5"},
+            {"coffee", "M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10.5h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12.5 3v3"},
+            {"columns", "M4 4h16v16H4zM12 4v16"},
+            {"command", "M9 9V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z"},
+            {"compass", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M15.5 8.5L13.5 13.5L8.5 15.5L10.5 10.5z"},
+            {"contrast", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 3v18M12 7.5h6.5M12 12h8.5M12 16.5h6.5"},
+            {"credit-card", "M3 5h18v14H3zM3 10h18M6.5 15h4"},
+            {"crop", "M6 2v16h16M2 6h16v16"},
+            {"crosshair", "M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 2v5M12 17v5M2 12h5M17 12h5"},
+            {"crown", "M4 18L3 7l5 4l4-7l4 7l5-4l-1 11zM5 21h14"},
+            {"cursor", "M5 3l14 8l-6 2l-3 6z"},
+            {"database", "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3s-8-1.3-8-3s3.6-3 8-3M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"},
+            {"disc", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M6 12a6 6 0 0 1 6-6"},
+            {"dollar", "M12 2v20M17 6.5C16 5 14.5 4.5 12 4.5c-3 0-5 1.4-5 3.6c0 5 10.5 2.5 10.5 7.6c0 2.3-2.2 3.8-5.5 3.8c-2.8 0-4.7-.8-5.5-2.5"},
+            {"door", "M6 21V3h12v18M3 21h18M14.5 12h.1"},
+            {"droplet", "M12 3c4 4.5 6.5 7.5 6.5 11a6.5 6.5 0 0 1-13 0C5.5 10.5 8 7.5 12 3"},
+            {"eraser", "M9 20l-5.5-5.5a1.5 1.5 0 0 1 0-2L13 3l7.5 7.5L11 20zM8 8l7.5 7.5M9 20h12"},
+            {"expand", "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M4 4l6 6M20 4l-6 6M20 20l-6-6M4 20l6-6"},
+            {"external-link", "M18 13v7H4V6h7M14 3h7v7M21 3l-10 10"},
+            {"fast-forward", "M4 5l8 7l-8 7zM12 5l8 7l-8 7z"},
+            {"feather", "M20 4c-5-1-10 1-12.5 5C6 11.5 6 14 6 18c4 0 6.5 0 9-1.5C19 14 21 9 20 4M4 20L15 9M9 14h6"},
+            {"file-text", "M6 3h8l5 5v13H6zM14 3v5h5M9 12h7M9 16h5"},
+            {"film", "M4 4h16v16H4zM8 4v16M16 4v16M4 8h4M4 12h16M4 16h4M16 8h4M16 16h4"},
+            {"filter", "M3 5h18l-7 8.5V20l-4-2v-4.5z"},
+            {"fingerprint", "M6 19c1-2 1.5-4 1.5-7a4.5 4.5 0 0 1 9 0c0 3-.3 5.5-1 8M12 12c0 3.5-.6 6-2 9M4 15c.6-5 0-6 1.5-8.5a8 8 0 0 1 14 5.5c0 2 0 3.5-.4 5.5"},
+            {"fire", "M12 3c1 4 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.5 1.5-4 2-5.5c1 .6 1.7 1.5 2 2.5C12 9 12.5 6 12 3"},
+            {"flag", "M5 21V4M5 4h13l-3 4.5l3 4.5H5"},
+            {"flask", "M9 3h6M10 3v6L4.5 18.5A1.8 1.8 0 0 0 6 21h12a1.8 1.8 0 0 0 1.5-2.5L14 9V3M7.5 14.5h9"},
+            {"folder-open", "M3 19V5h6l2 3h8v3M3 19l3-8h16l-3 8z"},
+            {"folder-plus", "M3 5h6l2 3h10v12H3zM12 11v6M9 14h6"},
+            {"frown", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M8.5 16.5a4.5 4.5 0 0 1 7 0M9 9.5h.1M15 9.5h.1"},
+            {"function", "M17 4c-3-1-4.5.3-5 3l-2 10c-.5 2.7-2 4-5 3M7 11h9"},
+            {"git-branch", "M6 3v12M6 15a3 3 0 1 0 0 6a3 3 0 0 0 0-6M18 3a3 3 0 1 0 0 6a3 3 0 0 0 0-6M18 9c0 5-4 6-9.5 7"},
+            {"git-commit", "M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M2 12h6M16 12h6"},
+            {"git-merge", "M6 3a3 3 0 1 0 0 6a3 3 0 0 0 0-6M6 9v12M18 15a3 3 0 1 0 0 6a3 3 0 0 0 0-6M6 9c1 5 4 8 9 8.5"},
+            {"hand", "M7 12V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V5.5a1.5 1.5 0 0 1 3 0V12V8.5a1.5 1.5 0 0 1 3 0V15a6.5 6.5 0 0 1-12 3.5L3.5 14a1.5 1.5 0 0 1 2.3-1.8z"},
+            {"hard-drive", "M5.5 5h13L22 13v6H2v-6zM2 13h20M6 16h.1M9.5 16h.1"},
+            {"hash", "M5 9h15M4 15h15M10 3L8 21M16 3l-2 18"},
+            {"headphones", "M4 18v-5a8 8 0 0 1 16 0v5M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"},
+            {"help", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9.3 9.3a2.8 2.8 0 1 1 4 2.7c-.9.4-1.3 1-1.3 2M12 17h.1"},
+            {"history", "M4 5v5h5M4.5 10A8.5 8.5 0 1 1 3.5 13M12 8v4.5l3 2"},
+            {"hourglass", "M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"},
+            {"inbox", "M3 13l3-8h12l3 8v6H3zM3 13h5l1.5 3h5l1.5-3h5"},
+            {"indent", "M4 5h16M11 10h9M11 14h9M4 19h16M4 9l3.5 3L4 15"},
+            {"infinity", "M12 12c-2-3-3.5-4.5-5.5-4.5a4.5 4.5 0 0 0 0 9c2 0 3.5-1.5 5.5-4.5s3.5-4.5 5.5-4.5a4.5 4.5 0 0 1 0 9c-2 0-3.5-1.5-5.5-4.5"},
+            {"italic", "M10 4h8M6 20h8M14.5 4l-5 16"},
+            {"laptop", "M5 5h14v11H5zM2 19h20"},
+            {"leaf", "M20 4C10 4 5 8 5 14a5.5 5.5 0 0 0 6 5.5C17 19.5 20 14 20 4M4 21c2-5 5-8 10-10"},
+            {"lifebuoy", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7M5.6 5.6l4 4M14.4 14.4l4 4M18.4 5.6l-4 4M9.6 14.4l-4 4"},
+            {"list-check", "M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"},
+            {"list-number", "M10 6h11M10 12h11M10 18h11M4 4l1.5-1V9M3.5 14.5a1.5 1.5 0 0 1 3 .3c0 1.2-3 2.7-3 4.2h3.2"},
+            {"log-in", "M14 3h6v18h-6M3 12h12M11 8l4 4l-4 4"},
+            {"log-out", "M10 3H4v18h6M9 12h12M17 8l4 4l-4 4"},
+            {"map", "M3 6l6-3l6 3l6-3v15l-6 3l-6-3l-6 3zM9 3v15M15 6v15"},
+            {"map-pin", "M12 21c4.5-5 7-8 7-11a7 7 0 0 0-14 0c0 3 2.5 6 7 11M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5"},
+            {"maximize", "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"},
+            {"megaphone", "M4 10v4h3l10 5V5L7 10zM7 14l1.5 6H11l-1.5-5M20 10v4"},
+            {"mic", "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M9 21h6"},
+            {"mic-off", "M9 9v2a3 3 0 0 0 5 2.2M15 11V6a3 3 0 0 0-6-.7M5.5 11a6.5 6.5 0 0 0 10.5 5M18.5 11a6.5 6.5 0 0 1-.5 2.5M12 17.5V21M9 21h6M4 4l16 16"},
+            {"minimize", "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"},
+            {"mouse", "M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6M12 7v4"},
+            {"music", "M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0a3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0a3 3 0 0 1 6 0"},
+            {"navigation", "M12 3l7.5 18L12 17l-7.5 4z"},
+            {"network", "M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4"},
+            {"note", "M4 4h16v10l-6 6H4zM14 20v-6h6"},
+            {"octagon", "M8 3h8l5 5v8l-5 5H8l-5-5V8z"},
+            {"paperclip", "M20 11l-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.7 4.7L9.5 17a1.7 1.7 0 0 1-2.4-2.4L14.5 7"},
+            {"pen", "M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4"},
+            {"percent", "M19 5L5 19M7 4.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5M17 14.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5"},
+            {"phone", "M5 3h4l2 5l-2.5 2a12 12 0 0 0 5.5 5.5L16 13l5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2"},
+            {"pie-chart", "M11 4a8.5 8.5 0 1 0 9 9h-9zM15 3a7 7 0 0 1 6 6h-6z"},
+            {"pin", "M9 3h6l-1 6l4 4v2H6v-2l4-4zM12 15v6"},
+            {"plug", "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"},
+            {"power", "M12 3v9M7 6.5a8 8 0 1 0 10 0"},
+            {"printer", "M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7z"},
+            {"puzzle", "M4 8h4.5a2.2 2.2 0 1 1 4 0H17v4.5a2.2 2.2 0 1 1 0 4V21h-4.5a2.2 2.2 0 1 0-4 0H4z"},
+            {"qr-code", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v2M14 20v-1M17 17h3v3h-2"},
+            {"quote", "M10 7c-4 1-6 4-6 9h5v-5H5M21 7c-4 1-6 4-6 9h5v-5h-4"},
+            {"radio", "M12 10a2 2 0 1 0 0 4a2 2 0 0 0 0-4M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"},
+            {"receipt", "M5 3l2.3 1.5L9.7 3L12 4.5L14.3 3l2.4 1.5L19 3v18l-2.3-1.5L14.3 21L12 19.5L9.7 21l-2.4-1.5L5 21zM8.5 9h7M8.5 13h7"},
+            {"redo", "M20 5v6h-6M20 11a8.5 8.5 0 1 0-1 6"},
+            {"repeat", "M17 2l4 4l-4 4M3 11V6h18M7 22l-4-4l4-4M21 13v5H3"},
+            {"rewind", "M20 5l-8 7l8 7zM12 5l-8 7l8 7z"},
+            {"robot", "M5 8h14v11H5zM12 8V4M12 3.5h.1M9 12.5v1.5M15 12.5v1.5M2 12v4M22 12v4"},
+            {"route", "M6 15a3 3 0 1 0 0 6a3 3 0 0 0 0-6M18 3a3 3 0 1 0 0 6a3 3 0 0 0 0-6M9 18h7a3 3 0 0 0 0-6H8a3 3 0 0 1 0-6h7"},
+            {"rows", "M4 4h16v16H4zM4 12h16"},
+            {"ruler", "M3 15L15 3l6 6L9 21zM7 11l2 2M10 8l3 3M13 5l2 2"},
+            {"scale", "M12 3v18M7 21h10M5 6h14M5 6L2 14a3.2 3.2 0 0 0 6 0zM19 6l-3 8a3.2 3.2 0 0 0 6 0z"},
+            {"scan", "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"},
+            {"scissors", "M6 3a3 3 0 1 0 0 6a3 3 0 0 0 0-6M6 15a3 3 0 1 0 0 6a3 3 0 0 0 0-6M8.5 7.5L20 18M8.5 16.5L20 6"},
+            {"send", "M21 3L3 10l7 4l4 7zM21 3L10 14"},
+            {"server", "M4 4h16v7H4zM4 13h16v7H4zM7.5 7.5h.1M7.5 16.5h.1M11 7.5h5M11 16.5h5"},
+            {"share", "M18 3a3 3 0 1 0 0 6a3 3 0 0 0 0-6M6 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6M18 15a3 3 0 1 0 0 6a3 3 0 0 0 0-6M8.6 10.7l6.8-3.4M8.6 13.3l6.8 3.4"},
+            {"shopping-cart", "M2 4h3l2.5 11h11L21 7H6M9 18.5a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 0 0 0-2.4M17 18.5a1.2 1.2 0 1 0 0 2.4a1.2 1.2 0 0 0 0-2.4"},
+            {"shuffle", "M3 6h4l10 12h4M3 18h4l3-3.5M14 9.5L17 6h4M18 3l3 3l-3 3M18 15l3 3l-3 3"},
+            {"sidebar", "M4 4h16v16H4zM9.5 4v16"},
+            {"skip-back", "M19 5l-10 7l10 7zM5 5v14"},
+            {"skip-forward", "M5 5l10 7l-10 7zM19 5v14"},
+            {"smartphone", "M7 2h10v20H7zM11 18.5h2"},
+            {"smile", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M8 14a4.5 4.5 0 0 0 8 0M9 9.5h.1M15 9.5h.1"},
+            {"sort", "M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"},
+            {"sparkles", "M10 5l1.7 4.8L16.5 11.5l-4.8 1.7L10 18l-1.7-4.8L3.5 11.5l4.8-1.7zM18 3v4M16 5h4M18 16v4M16 18h4"},
+            {"speaker", "M6 3h12v18H6zM12 10.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7M12 6.5h.1"},
+            {"square", "M4 4h16v16H4z"},
+            {"stopwatch", "M12 6a7.5 7.5 0 1 0 0 15a7.5 7.5 0 0 0 0-15M12 13.5L15 10.5M10 2.5h4M12 2.5V6M18.5 6l1.5 1.5"},
+            {"strikethrough", "M4 12h16M17 7c-.8-2-2.5-3-5-3c-3 0-5 1.5-5 4c0 2 1.5 3 4 4M7 17c.8 2 2.5 3 5 3c3 0 5-1.5 5-4c0-1.7-1-3-2.5-4"},
+            {"sunrise", "M12 3v6M8.5 6L12 2.5L15.5 6M2 18h20M6 18a6 6 0 0 1 12 0M4.5 10.5l1.5 1.5M19.5 10.5l-1.5 1.5M8 21.5h8"},
+            {"swap", "M4 8h16M16 4l4 4l-4 4M20 16H4M8 12l-4 4l4 4"},
+            {"switch", "M8 6a6 6 0 0 0 0 12h8a6 6 0 0 0 0-12zM16 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6"},
+            {"table", "M4 4h16v16H4zM4 9.5h16M4 14.5h16M10 9.5V20"},
+            {"tablet", "M5 2h14v20H5zM11 18.5h2"},
+            {"tag", "M3 3h8l10 10l-8 8L3 11zM7.5 7.5h.1"},
+            {"text", "M5 6V4h14v2M12 4v16M9 20h6"},
+            {"thermometer", "M10 13V5a2 2 0 0 1 4 0v8a4.5 4.5 0 1 1-4 0M12 9v8"},
+            {"thumbs-down", "M7 14V4H3v10zM7 5h9.5a2 2 0 0 1 2 1.6l1.3 6A2 2 0 0 1 17.8 15H14l.6 4a1.9 1.9 0 0 1-3.5 1.2L7 14"},
+            {"thumbs-up", "M7 10v10H3V10zM7 19h9.5a2 2 0 0 0 2-1.6l1.3-6A2 2 0 0 0 17.8 9H14l.6-4a1.9 1.9 0 0 0-3.5-1.2L7 10"},
+            {"ticket", "M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v2.5M14 11v2M14 15.5V18"},
+            {"timeline", "M3 6h9M8 12h11M5 18h7M3 3v18"},
+            {"trending-down", "M3 7l6 6l4-4l8 8M15 17h6v-6"},
+            {"trending-up", "M3 17l6-6l4 4l8-8M15 7h6v6"},
+            {"triangle", "M12 4l9.5 16h-19z"},
+            {"trophy", "M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 15v4M8 21h8l-1-2H9z"},
+            {"truck", "M2 5h12v12H2zM14 9h4.5L22 13v4h-8M6.5 15.5a2 2 0 1 0 0 4a2 2 0 0 0 0-4M17.5 15.5a2 2 0 1 0 0 4a2 2 0 0 0 0-4"},
+            {"umbrella", "M12 3a9.5 9.5 0 0 1 9.5 9.5h-19A9.5 9.5 0 0 1 12 3M12 12.5V19a2 2 0 0 1-4 0M12 2v1"},
+            {"underline", "M7 4v7a5 5 0 0 0 10 0V4M5 20h14"},
+            {"undo", "M4 5v6h6M4 11a8.5 8.5 0 1 1 1 6"},
+            {"user-check", "M9 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M2 20c.5-4 3-6 7-6s6.5 2 7 6M15.5 10.5l2 2l4-4.5"},
+            {"user-plus", "M9 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8M2 20c.5-4 3-6 7-6s6.5 2 7 6M19 7v6M16 10h6"},
+            {"video", "M3 6h12v12H3zM15 10.5l6-4v11l-6-4z"},
+            {"video-off", "M8 6h7v7M15 10.5l6-4v11l-3.5-2.3M15 16v2H3V6h1M3 3l18 18"},
+            {"voicemail", "M6.5 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M17.5 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8M6.5 16h11"},
+            {"volume-low", "M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5a4 4 0 0 1 0 5"},
+            {"volume-off", "M4 9.5v5h3.5L12 19V5L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"},
+            {"wallet", "M3 6h15v3M3 6v13h18V9H3M17 14h.1"},
+            {"wand", "M4 20L15 9M17.5 3v4M15.5 5h4M19 12v3M17.5 13.5h3M9 3v3M7.5 4.5h3M13 11l-2-2"},
+            {"watch", "M12 6.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 0 0 0-11M12 9.5V12l1.7 1M9 7l.7-4h4.6l.7 4M9 17l.7 4h4.6l.7-4"},
+            {"wind", "M3 9h11a3 3 0 1 0-3-3M3 13h16a2.5 2.5 0 1 1-2.5 2.5M3 17h8a2 2 0 1 1-2 2"},
+            {"window", "M3 4h18v16H3zM3 8.5h18M6 6.3h.1M8.5 6.3h.1"},
+            {"wrench", "M20.5 6.5a5 5 0 0 1-6.7 6L7 20.5a2.1 2.1 0 0 1-3-3L11.5 10a5 5 0 0 1 6-6.7L14.5 6.3l.5 2.7l2.7.5z"},
+            {"x-circle", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 9l6 6M15 9l-6 6"},
+            {"zoom-in", "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"},
+            {"zoom-out", "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.5 15.5L21 21M7.5 10.5h6"},
         };
         for (auto& b : builtin) { r.byName[b[0]] = (int)r.defs.size(); r.defs.push_back({b[0], b[1], {}, false, 0}); }
         return r;
@@ -485,13 +669,14 @@ void icon(const char* name, float cx, float cy, float size, Col c) {
     IconDef& d = S.defs[(size_t)it->second];
     float px = floorf(size * g->scale + .5f);
     if (px < 1 || px > 512) return;
-    u64 key = (0xFFull << 56) | ((u64)(d.rev & 0xFFFF) << 40) | ((u64)it->second << 16) | (u64)px;
+    const int stroke = (int)(clampf(M(MG_METRIC_ICON_STROKE), .2f, 6) * 10 + .5f);
+    u64 key = (0xFFull << 56) | ((u64)(d.rev & 0x3FF) << 46) | ((u64)stroke << 40) | ((u64)it->second << 16) | (u64)px;
     auto gi = fs->glyphs.find(key);
     if (gi == fs->glyphs.end()) {
         if (!d.parsed) icon_parse(d);
         int n = (int)px + 2, ax, ay;
         if (!atlas_alloc(n, n, ax, ay)) return;
-        float s = px / 24.f, half = std::max(.55f, 1.8f * s * .5f);
+        float s = px / 24.f, half = std::max(.55f, stroke / 10.f * s * .5f);
         for (int yy = 0; yy < n; yy++)
             for (int xx = 0; xx < n; xx++) {
                 float X = xx - .5f, Y = yy - .5f, best = 1e9f;
@@ -529,7 +714,7 @@ static u32 pack_raw(Col c) { float a = g->alpha; g->alpha = 1; u32 v = pack(c); 
 static u32 glow_of(Kind k, Col c) {
     if (g->bloom <= 0 || c.a <= 0) return 0;
     float e = 0;
-    if (g->emit >= 0) e = k == K_BLUR || k == K_SHADOW ? 0.f : g->emit;
+    if (g->emit >= 0) e = k == K_BLUR || k == K_SHADOW || k == K_GLASS || k == K_RIM || k == K_MASK ? 0.f : g->emit;
     else if (k >= K_AURORA && k <= K_CUSTOM) e = 1;
     else if (k == K_RECT || k == K_LINE || k == K_ARC || k == K_GLYPH) {
         auto far = [](Col a, Col b) { return fabsf(a.r - b.r) + fabsf(a.g - b.g) + fabsf(a.b - b.b); };
@@ -563,37 +748,54 @@ static Inst* push_tex(Kind k, const Rect& r, Col c0, unsigned tex, float grow, i
 }
 Inst* push(Kind k, const Rect& r, Col c0) { return push_tex(k, r, c0, 0, 1); }
 
-static void round_only(Inst* i, int corners) { i->corners = (i->corners & ~15u) | (u32)corners; }
-static float rad(const Rect& r, float radius) { return std::max(0.f, std::min(radius, std::min(r.w, r.h) * .5f)) * g->scale; }
+Radii take_corners() { Radii r = g->corners; g->corners.on = false; return r; }
+
+// Radius, four different radii and the continuous curve of a shape.
+static void shape(Inst* i, const Rect& r, float radius, int corners = C_ALL) {
+    const float half = std::max(0.f, std::min(r.w, r.h) * .5f);
+    if (g->shape) {
+        const float most = std::min(half, g->shape->most());
+        u32 part = 0;
+        for (int k = 0; k < 4; k++) part |= (u32)(most > 0 ? std::min(g->shape->v[k], half) / most * 63 + .5f : 0) << k * 6;
+        i->soft = (float)part;
+        radius = most;
+    }
+    radius = std::max(0.f, std::min(radius, half));
+    i->radius = radius * g->scale;
+    // A half circle has to stay one.
+    const u32 smooth = radius < half - .75f ? (u32)(clampf(M(MG_METRIC_SMOOTHING), 0, 1) * 127 + .5f) : 0;
+    i->corners = (i->corners & ~(15u | 127u << 17)) | (u32)corners | smooth << 17;
+}
 
 void rect(const Rect& r, float radius, Col c, int corners) {
     if (c.a <= 0 || r.w <= 0 || r.h <= 0) return;
-    if (Inst* i = push(K_RECT, r, c)) { i->radius = rad(r, radius); round_only(i, corners); }
+    if (Inst* i = push(K_RECT, r, c)) shape(i, r, radius, corners);
 }
 void gradient(const Rect& r, float radius, Col a, Col b, bool vertical, int corners) {
     if (r.w <= 0 || r.h <= 0) return;
     if (Inst* i = push(K_RECT, r, a)) {
-        i->c1 = pack(b); i->radius = rad(r, radius); round_only(i, corners);
+        i->c1 = pack(b); shape(i, r, radius, corners);
         i->uv[vertical ? 1 : 0] = 1;
     }
 }
 void panel(const Rect& r, float radius, Col fill, Col edge, int corners) {
     if (r.w <= 0 || r.h <= 0) return;
     if (Inst* i = push(K_RECT, r, fill)) {
-        i->radius = rad(r, radius); round_only(i, corners); i->c2 = pack(edge);
-        i->border = std::max(1.f, floorf(g->scale));
+        shape(i, r, radius, corners); i->c2 = pack(edge);
+        const float bw = M(MG_METRIC_BORDER_WIDTH);
+        i->border = bw <= 0 ? 0.f : std::max(1.f, floorf(bw * g->scale));
     }
 }
 void border(const Rect& r, float radius, float t, Col c, int corners) {
     if (c.a <= 0 || r.w <= 0 || r.h <= 0) return;
     if (Inst* i = push(K_RECT, r, c)) {
         i->c0 = i->c1 = 0;
-        i->radius = rad(r, radius); round_only(i, corners); i->c2 = pack(c); i->border = t * g->scale;
+        shape(i, r, radius, corners); i->c2 = pack(c); i->border = t * g->scale;
     }
 }
 void shadow(const Rect& r, float radius, float blur, Col c, bool hollow) {
     if (c.a <= 0 || blur <= 0) return;
-    if (Inst* i = push_tex(K_SHADOW, r, c, 0, blur * 2)) { i->radius = rad(r, radius); i->soft = blur * g->scale; i->uv[0] = hollow ? 1.f : 0.f; }
+    if (Inst* i = push_tex(K_SHADOW, r, c, 0, blur * 2)) { shape(i, r, radius); i->uv[1] = i->soft; i->soft = blur * g->scale; i->uv[0] = hollow ? 1.f : 0.f; }
 }
 void line(float x1, float y1, float x2, float y2, float t, Col c) {
     float h = t * .5f;
@@ -611,8 +813,63 @@ void arc(float x, float y, float r, float t, float a0, float a1, Col c0, Col c1)
 }
 void blur_behind() { g->dl->cmds.push_back({(int)g->dl->v.size(), 0, true}); }
 void blur_rect(const Rect& r, float radius, Col tint, int corners) {
-    if (Inst* i = push(K_BLUR, r, tint)) { i->c0 = pack_raw(tint); i->c1 = pack({0, 0, 0, 1}); i->radius = rad(r, radius); round_only(i, corners); }
+    if (Inst* i = push(K_BLUR, r, tint)) { i->c0 = pack_raw(tint); i->c1 = pack({0, 0, 0, 1}); shape(i, r, radius, corners); }
 }
+
+// ---- liquid glass -----------------------------------------------------------------
+
+static float light_angle(const Rect& r) {
+    float a = M(MG_METRIC_GLASS_LIGHT) / 360;
+    if (a < 0) a = g->mx > -FAR_AWAY * .5f ? atan2f(g->my - r.cy(), g->mx - r.cx()) / (2 * PI) + 1 : .65f;
+    return a - floorf(a);
+}
+static void glass_set(Inst* i, const Rect& r, float radius, Col tint, float amount) {
+    i->c0 = pack_raw(tint);
+    i->c1 = pack({clampf(M(MG_METRIC_GLASS_REFRACTION), 0, 1), clampf(M(MG_METRIC_GLASS_DISPERSION), 0, 1), clampf(M(MG_METRIC_GLASS_HIGHLIGHT), 0, 1), amount});
+    i->c2 = pack({clampf(M(MG_METRIC_GLASS_BLUR), 0, 1), clampf(M(MG_METRIC_GLASS_DEPTH) * g->scale / 128, .01f, 1), light_angle(r), 1});
+    shape(i, r, radius);
+}
+Inst glass_inst(const Rect& r, float radius, Col tint, float amount) {
+    size_t n = g->dl->v.size();
+    Inst q;
+    memset(&q, 0, sizeof q);
+    if (Inst* i = push(K_GLASS, r, tint)) { glass_set(i, r, radius, tint, amount); q = *i; g->dl->v.resize(n); }
+    return q;
+}
+// The picture behind is taken again only when something was drawn there since the last time.
+void backdrop(const Rect& r) {
+    DrawList& d = *g->dl;
+    size_t c = d.cmds.size();
+    while (c > 0 && !d.cmds[c - 1].blur) c--;
+    bool fresh = c > 0;
+    const float s = g->scale;
+    for (size_t i = fresh ? (size_t)d.cmds[c - 1].start : 0; fresh && i < d.v.size(); i++) {
+        const Inst& q = d.v[i];
+        const float grow = (int)q.kind == K_SHADOW ? 0.f : 1.f;
+        if (q.rect[0] - grow < r.r() * s && q.rect[0] + q.rect[2] + grow > r.x * s && q.rect[1] - grow < r.b() * s && q.rect[1] + q.rect[3] + grow > r.y * s) fresh = false;
+    }
+    if (!fresh) blur_behind();
+}
+void glass(const Rect& r, float radius, Col tint, float amount, const Rect* with, float blend) {
+    if (r.w <= 0 || r.h <= 0 || amount <= 0) return;
+    Rect all = r;
+    if (with) { all.x = std::min(r.x, with->x); all.y = std::min(r.y, with->y); all.w = std::max(r.r(), with->r()) - all.x; all.h = std::max(r.b(), with->b()) - all.y; }
+    backdrop(all);
+    if (Inst* i = push(K_GLASS, all, tint)) {
+        glass_set(i, r, radius, tint, amount);
+        const float s = g->scale;
+        i->rect[0] = r.x * s; i->rect[1] = r.y * s; i->rect[2] = r.w * s; i->rect[3] = r.h * s;
+        if (with) { i->uv[0] = with->x * s; i->uv[1] = with->y * s; i->uv[2] = with->w * s; i->uv[3] = with->h * s; i->border = std::max(1.f, blend * s); }
+    }
+}
+void rim(const Rect& r, float radius, float strength) {
+    if (strength <= 0 || r.w <= 0 || r.h <= 0) return;
+    if (Inst* i = push(K_RIM, r, {1, 1, 1, clampf(strength, 0, 1)})) {
+        i->c2 = pack({0, clampf(M(MG_METRIC_GLASS_DEPTH) * g->scale / 128, .01f, 1), light_angle(r), 1});
+        shape(i, r, radius);
+    }
+}
+void mask(const Rect& r, float radius) { if (Inst* i = push(K_MASK, r, {1, 1, 1, 1})) shape(i, r, radius); }
 
 void clip_push(const Rect& r) { g->clips.push_back(intersect(r, g->clips.back())); }
 void clip_pop() { if (g->clips.size() > 1) g->clips.pop_back(); }
@@ -639,7 +896,7 @@ void effect(const char* name, const Rect& r, float radius, float op) {
     if (kind) {
         if (Inst* i = push_tex((Kind)kind, r, fade(T(MG_COL_BACKGROUND), op), 0, 1, fx)) {
             i->c1 = pack(fade(T(MG_COL_BACKGROUND2), op)); i->c2 = pack(fade(acc, op));
-            i->radius = rad(r, radius); i->uv[0] = t; i->uv[1] = (g->mx - r.x) / r.h; i->uv[2] = (g->my - r.y) / r.h;
+            shape(i, r, radius); i->soft = 0; i->uv[0] = t; i->uv[1] = (g->mx - r.x) / r.h; i->uv[2] = (g->my - r.y) / r.h;
         }
         return;
     }
@@ -746,15 +1003,22 @@ const char* mg_icon_name(int i) { return i >= 0 && i < mg_icon_count() ? icons()
 void mg_image(unsigned tex, float w, float h) {
     if (!g || g->lay.empty()) return;
     Rect r = alloc(w, h);
-    if (Inst* i = push_tex(K_IMAGE, r, hex(0xFFFFFFFF), tex, 1)) i->radius = rad(r, M(MG_METRIC_FIELD_RADIUS));
+    if (Inst* i = push_tex(K_IMAGE, r, hex(0xFFFFFFFF), tex, 1)) { Radii q = take_corners(); Shape use(q); shape(i, r, M(MG_METRIC_FIELD_RADIUS)); }
 }
-void mg_draw_rect(float x, float y, float w, float h, float r, mg_color_t c) { if (g && g->dl) rect({x, y, w, h}, r, hex(c)); }
-void mg_draw_gradient(float x, float y, float w, float h, float r, mg_color_t a, mg_color_t b, int v) { if (g && g->dl) gradient({x, y, w, h}, r, hex(a), hex(b), v != 0); }
-void mg_draw_border(float x, float y, float w, float h, float r, float t, mg_color_t c) { if (g && g->dl) border({x, y, w, h}, r, t, hex(c)); }
-void mg_draw_shadow(float x, float y, float w, float h, float r, float b, mg_color_t c) { if (g && g->dl) shadow({x, y, w, h}, r, b, hex(c)); }
+void mg_draw_rect(float x, float y, float w, float h, float r, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); rect({x, y, w, h}, r, hex(c)); } }
+void mg_draw_gradient(float x, float y, float w, float h, float r, mg_color_t a, mg_color_t b, int v) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); gradient({x, y, w, h}, r, hex(a), hex(b), v != 0); } }
+void mg_draw_border(float x, float y, float w, float h, float r, float t, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); border({x, y, w, h}, r, t, hex(c)); } }
+void mg_draw_shadow(float x, float y, float w, float h, float r, float b, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); shadow({x, y, w, h}, r, b, hex(c)); } }
 void mg_draw_line(float a, float b, float c, float d, float t, mg_color_t col) { if (g && g->dl) line(a, b, c, d, t, hex(col)); }
 void mg_draw_circle(float x, float y, float r, mg_color_t c) { if (g && g->dl) circle(x, y, r, hex(c)); }
 void mg_draw_text(float x, float y, float s, int b, mg_color_t c, const char* t) { if (g && g->dl) text(x, y + s * .6f, s, b != 0, hex(c), t); }
+void mg_draw_glass(float x, float y, float w, float h, float r, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); glass({x, y, w, h}, r, hex(c)); } }
+void mg_draw_glass_pair(const float* a, const float* b, float r, float blend, mg_color_t c) {
+    if (!g || !g->dl || !a || !b) return;
+    Rect other{b[0], b[1], b[2], b[3]};
+    glass({a[0], a[1], a[2], a[3]}, r, hex(c), 1, &other, blend);
+}
+void mg_draw_rim(float x, float y, float w, float h, float r, float strength) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); rim({x, y, w, h}, r, strength); } }
 float mg_text_width(const char* t, float s, int b) { return g ? text_w(t, nullptr, s, b != 0) : 0; }
 void mg_draw_icon(float x, float y, float s, mg_color_t c, const char* n) { if (g && g->dl) icon(n, x + s * .5f, y + s * .5f, s, hex(c)); }
 }

@@ -215,16 +215,63 @@ public class UiTest {
         check(stats().primitives() > 5, "still draws");
         check(createTexture(new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_ARGB)) >= 0, "texture");
     }
+    static void stylesAndGlass() {
+        try {
+            Path file = Files.createTempFile("megui", ".txt");
+            draw(1, () -> {
+                customize(look(ThemeColor.ACCENT, 0x112233FF), look(Metric.GLASS_LIGHT, 45));
+                double before = metric(Metric.BUTTON_RADIUS);
+                styled(List.of(look(ThemeColor.ACCENT, 0xFF8800FF), look(Metric.BUTTON_RADIUS, 3)), () -> {
+                    check(themeColor(ThemeColor.ACCENT) == 0xFF8800FF && metric(Metric.BUTTON_RADIUS) == 3, "own style");
+                    button("Styled", Style.GLASS);
+                });
+                fails(ArithmeticException.class, () -> styled(List.of(look(Metric.BUTTON_RADIUS, 9)), () -> { throw new ArithmeticException(); }), "error inside a style");
+                check(themeColor(ThemeColor.ACCENT) == 0x112233FF && metric(Metric.BUTTON_RADIUS) == before, "style is taken back");
+                check(addTheme("mine") && saveTheme(file) && theme("liquid") && metric(Metric.LIQUID) == 1 && loadTheme(file) && themeColor(ThemeColor.ACCENT) == 0x112233FF, "theme file");
+                corners(12, 0, 12, 0);
+                glass("bar", 48, () -> button("In glass"));
+                glass("sheet", () -> text("Text"));
+                drawGlass(10, 10, 80, 40, 20, 0xFFFFFF20);
+                drawGlassPair(new double[] {10, 10, 40, 40}, new double[] {55, 10, 40, 40}, 20, 16, 0);
+                drawRim(10, 10, 80, 40, 20, 1);
+            });
+            Files.delete(file);
+        } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+    static void sounds() {
+        draw(1, () -> {
+            uiSounds(1);
+            float[] samples = new float[4800];
+            java.util.Arrays.fill(samples, .5f);
+            same(play("no such sound"), 0, "unknown sound");
+            check(createSound("mine", samples, 1, 48000) && createTone("beep", Wave.TRIANGLE, 440, 880, .1, 1), "making sounds");
+            check(!loadSound("bad", new byte[20]) && !loadSound("bad", Path.of("no such file")), "bad sounds");
+            int voice = playLoop("mine", 1, 1, -1);
+            check(isPlaying(voice), "playing");
+            setSound(voice, .5, 1, 0);
+            stopSound(0, 0);
+            uiSound(SoundEvent.CLICK, "beep");
+            check(soundSpectrum(16).length == 16 && soundLevel().left() >= 0, "spectrum and level");
+            visualizer("v", 32, 64);
+        });
+        on = false;
+        List<SoundEvent> heard = new ArrayList<>();
+        Runnable build = () -> { uiEvent().ifPresent(heard::add); a = item("a", 0, 10); on = toggle("Toggle", on); };
+        draw(30, build);
+        click(a.x() + 20, a.y() + 30, build);
+        draw(1, build);
+        check(on && heard.contains(SoundEvent.ON), "events: " + heard);
+    }
     static void names() {
-        same(themes().size(), 10, "themes");
-        check(icons().contains("home"), "icons");
+        same(themes().size(), 12, "themes");
+        check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.5.0", "version");
+        same(version(), "1.6.0", "version");
     }
 
     public static void main(String[] args) {
-        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::names)) with(test);
+        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::stylesAndGlass, UiTest::sounds, UiTest::names)) with(test);
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

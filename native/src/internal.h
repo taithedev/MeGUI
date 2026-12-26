@@ -20,6 +20,7 @@ using u32 = uint32_t;
 using u64 = uint64_t;
 
 constexpr float PI = 3.14159265358979f;
+constexpr float FAR_AWAY = 1e6f;
 
 inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
@@ -53,7 +54,7 @@ inline Col mix(Col a, Col b, float t) { return {lerpf(a.r, b.r, t), lerpf(a.g, b
 
 // ---- drawing --------------------------------------------------------------
 
-enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE, K_WAVES, K_GRID, K_NEBULA, K_CUSTOM, K_EDGE, K_SHINE };
+enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE, K_WAVES, K_GRID, K_NEBULA, K_CUSTOM, K_EDGE, K_SHINE, K_GLASS, K_RIM, K_MASK };
 enum Corner { C_TL = 1, C_TR = 2, C_BR = 4, C_BL = 8, C_ALL = 15 };
 
 // One instance per primitive, in physical pixels. The whole UI is a single
@@ -62,8 +63,8 @@ struct Inst {
     float rect[4];
     float uv[4];
     float clip[4]; // x0 y0 x1 y1
-    u32 c0, c1, c2, corners; // corners: bits 0-3 which are round, 8-15 how much it glows, 16 too small to block glow
-    float radius, border, soft, kind;
+    u32 c0, c1, c2, corners; // corners: bits 0-3 which are round, 8-15 how much it glows, 16 too small to block glow, 17-23 smoothing
+    float radius, border, soft, kind; // soft: for filled shapes four radii as 6-bit parts of radius, 0 = all the same
 };
 static_assert(sizeof(Inst) == 80, "instance layout is shared with the shader");
 
@@ -108,6 +109,9 @@ bool gl_init(mg_gl_loader loader, std::string& err);
 bool d3d11_init(void* device, void* context, std::string& err);
 bool d3d12_init(void* device, void* queue, std::string& err);
 void d3d12_target(void* list, void* resource, int format);
+unsigned vulkan_shader_hash(); // of the sources spirv.inc was made from
+bool vulkan_init(void* instance, void* gpu, void* device, void* queue, void* get, int frames, std::string& err);
+void vulkan_target(void* cmd, unsigned long long image, unsigned long long view, int format, int w, int h, int samples);
 void gl_clear(float r, float g, float b, float a);
 bool save_shot();
 bool save_png(const char* path, const std::vector<u8>& rgba, int w, int h, int channels);
@@ -122,10 +126,11 @@ bool gl_surface_read(u32 id, std::vector<u8>& rgba, int& w, int& h);
 struct Theme {
     Col c[MG_COL_COUNT];
     float m[MG_METRIC_COUNT];
-    float solid = 0;  // 1 = selected navigation and tabs use a solid accent fill
     float square = 0; // 1 = square slider knobs
 };
 extern const char* const THEME_NAMES[];
+extern const char* const COLOR_NAMES[];
+extern const char* const METRIC_NAMES[];
 int theme_count();
 Theme theme_make(int index);
 
@@ -133,9 +138,11 @@ Theme theme_make(int index);
 
 struct State {
     float a[6] = {0, 0, 0, 0, 0, 0};
+    float v[3] = {0, 0, 0}; // speed of the first three, for glide
     unsigned set = 0;
     int frame = -1;
     int gear = -10;
+    int over = -10; // the last frame the mouse was on it
     int used = 0;
     int dup = 0;
 };
@@ -165,6 +172,9 @@ struct Layout {
 
 struct ColumnSet { int n, cur; float x, y, w, maxY, gap; };
 
+// Four radii instead of one, asked for with mg_corners.
+struct Radii { float v[4] = {0, 0, 0, 0}; bool on = false; float most() const { return std::max(std::max(v[0], v[1]), std::max(v[2], v[3])); } };
+
 struct Window {
     u64 id = 0, owner = 0; // a floating dock panel stays above the window that owns it
     std::string title;
@@ -176,6 +186,8 @@ struct Window {
     float open = 0;
     DrawList dl;
     float footerH = 0; int footerFrame = -10;
+    Radii corners;
+    float navV[4] = {};
     std::string pageNext, page;
     float pageAnim = 1, pageStart = 0; int cardIndex = 0;
     // navigation highlight
@@ -191,7 +203,7 @@ struct Window {
 struct Scroll {
     float pos = 0, target = 0, content = 0, view = 0;
     bool stick = true, dragging = false;
-    float grab = 0;
+    float grab = 0, speed = 0, over = 0; // over: pulled past an end
 };
 struct ScrollFrame { u64 id; Rect view; float y0, pad; bool stick; };
 
@@ -201,10 +213,15 @@ struct Popup {
     bool modal = false;
     int opened = 0, frame = 0;
     bool menu = false, sub = false, outside = false, ready = false;
-    float t = 0;
+    float t = 0, s = .9f, sv = 0, px = 0, py = 0; // fade, size and its speed, the point it grows from
     DrawList dl;
 };
 struct Layer { u64 layer; DrawList* dl; int popups; float alpha; bool inPopup; size_t clips, layouts, ids; bool outside; float cz = 1; bool block = false, plain = false; };
+
+// What just closed keeps its last picture while it fades out.
+struct Ghost { DrawList dl; Rect r; float t, x, y; };
+// One change of the look that is taken back later.
+struct Style { int slot; bool metric; Col c; float m; };
 
 struct Toast { int level; std::string title, text; float left, total, t; };
 
@@ -216,6 +233,8 @@ struct Card {
     int items; bool match, panel, dim;
     float alpha;
     u64 id;
+    Radii corners;
+    int glass = 0; // 1 = below each other, 2 = in one line
 };
 
 struct TextState {
@@ -383,6 +402,11 @@ struct Ctx {
     Atlas atlas;
     Theme th, thTo;
     int themeIndex = 0;
+    std::vector<std::pair<std::string, Theme>> themes; // added by the program
+    std::vector<Style> styles;
+    Radii corners;           // for the next shape or control
+    const Radii* shape = nullptr; // what is drawn now has these radii
+    std::vector<Ghost> ghosts;
     // motion and glow
     std::unordered_map<u64, Tween> tweens;
     std::vector<Group> groups;
@@ -398,7 +422,9 @@ struct Ctx {
     std::string shot;
     int drawCalls = 0, prims = 0;
     // app window actions requested by the UI
-    bool rounded = false; // the app window is borderless with rounded corners
+    bool rounded = false;    // the app window is borderless with rounded corners
+    bool borderless = false;
+    int cue = -1, lastCue = -1; // what the user did in this frame, for sounds
     int wantOsEdge = 0;
     bool wantOsMove = false, wantMinimize = false, wantClose = false;
 };
@@ -427,6 +453,13 @@ void circle(float x, float y, float rad, Col c);
 void arc(float x, float y, float rad, float t, float a0, float a1, Col c0, Col c1);
 void blur_behind();
 void blur_rect(const Rect& r, float radius, Col tint, int corners = C_ALL);
+void glass(const Rect& r, float radius, Col tint, float amount = 1, const Rect* with = nullptr, float blend = 0);
+Inst glass_inst(const Rect& r, float radius, Col tint, float amount);
+void backdrop(const Rect& r); // glass on r needs what is drawn so far
+void rim(const Rect& r, float radius, float strength);
+void mask(const Rect& r, float radius); // cuts away everything outside
+struct Shape { const Radii* old; Shape(const Radii& r) : old(g->shape) { if (r.on) g->shape = &r; } ~Shape() { g->shape = old; } };
+Radii take_corners();
 void icon(const char* name, float cx, float cy, float size, Col c);
 // Text is placed by its vertical center. Returns the advance.
 float text(float x, float cy, float size, int bold, Col c, const char* s, const char* e = nullptr);
@@ -456,6 +489,10 @@ u64 widget_id(const char* label); // unique within the frame
 const char* label_end(const char* label);
 State& st(u64 id);
 float anim(u64 id, int slot, float target, float speed = 16.f);
+float glide(u64 id, int slot, float target, float speed = 26.f); // for parts that move: may swing past the target, slots 0 to 2
+bool swing(float& v, float& speed, float target, float rate, float bounce, float eps); // one step, false when it has arrived
+float motion_dt();
+void fade_out(const DrawList& d, const Rect& r, float x, float y);
 bool mouse_in(const Rect& r);
 void id_push(const char* s);
 void id_pop();
@@ -466,6 +503,8 @@ void view_zoom(float z); // units inside a canvas; 1 = normal
 void close_menus();
 bool take_key(int key, int mods = 0, bool anyMods = false);
 void focus_ring(const Hit& h, const Rect& r, float radius);
+void popups_cut(size_t keep); // closes the others
+inline void cue(int event) { g->cue = std::max(g->cue, event); }
 Layout& top();
 Rect alloc(float w, float h);
 void lay_push(Flow f, const Rect& r, float gap);
@@ -487,7 +526,7 @@ bool glows(const DrawList& d);
 void drag_tag(const char* s, const char* e); // the label that follows the mouse
 void outside_rescale(float k);               // the app moved to a monitor with another scale
 void surface_moved(u32 id, const Rect& r);  // the system moved the window
-constexpr float FAR_AWAY = 1e6f;
+
 inline Rect everywhere() { return {-FAR_AWAY, -FAR_AWAY, 2 * FAR_AWAY, 2 * FAR_AWAY}; }
 bool persist(u64 id, char type, int n, float* f, std::string* s);
 bool filtered(const char* label);
@@ -513,10 +552,21 @@ void extra_clear();
 
 void dock_recover();
 
+// ---- sound.cpp ---------------------------------------------------------------
+
+void sound_quiet(bool on); // never open the system's output: tests and hidden windows
+void sound_frame();
+void sound_close();
+
 // ---- widgets.cpp -------------------------------------------------------------
 
 struct Row { u64 id; Rect r; float cy; std::string desc; };
 inline float fsz() { return M(MG_METRIC_FONT_SIZE); }
+inline float rh(float h) { return std::max(16.f, h + M(MG_METRIC_ROW_HEIGHT) - 30); } // heights are made for rows of 30
+inline float size_or(int slot, float automatic) { return M(slot) < 0 ? automatic : M(slot); }
+inline float button_radius() { return size_or(MG_METRIC_BUTTON_RADIUS, M(MG_METRIC_FIELD_RADIUS)); }
+void switch_knob(u64 id, const Rect& track, bool on, bool held, Col c);
+inline bool liquid() { return M(MG_METRIC_LIQUID) > .5f; }
 Col level_col(int level);
 bool row(const char* label, float h, Row& o, float maxText = 0); // false when the filter hides it
 void set_last(u64 id, const Rect& r, bool hover, float ctl = 0);
