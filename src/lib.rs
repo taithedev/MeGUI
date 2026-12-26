@@ -40,6 +40,15 @@ pub enum SidebarStyle { #[default] Full, Stacked, Icons }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction { SideBySide, Stacked }
 
+/// Where a dock panel goes the first time. `Below` is under the panel before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Dock { #[default] Center, Left, Right, Top, Bottom, Below, Float }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Ease { Linear, In, #[default] Out, InOut, Back, Elastic, Bounce }
+/// How something enters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Motion { #[default] Fade, Up, Down, Left, Right, Zoom, Pop }
+
 /// Options for text fields.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct TextOptions { pub password: bool, pub read_only: bool, pub line_numbers: bool, pub code: bool }
@@ -197,6 +206,16 @@ impl Embedded {
     pub unsafe fn new(loader: GlLoader) -> Result<Self, Error> {
         Ok(Self { _context: Context::open(sys::mg_embed_shutdown, || sys::mg_embed_init(Some(loader)))?, ui: Ui::new() })
     }
+    /// Draws to the render target that is bound to a Direct3D 11 context.
+    ///
+    /// # Safety
+    /// `device` must be a valid `ID3D11Device*` and `context` its immediate `ID3D11DeviceContext*`, used only from this thread.
+    #[cfg(windows)]
+    pub unsafe fn new_d3d11(device: *mut c_void, context: *mut c_void) -> Result<Self, Error> {
+        Ok(Self { _context: Context::open(sys::mg_embed_shutdown, || sys::mg_embed_init_d3d11(device, context))?, ui: Ui::new() })
+    }
+    /// What the last frame drew, for a renderer of your own. Start with [`headless`](Self::headless) and use the shaders from [`shader_source`].
+    pub fn draw_data(&mut self) -> &sys::mg_draw_list { unsafe { &*sys::mg_draw_data() } }
     /// Builds and draws one frame. `seconds` is the time since the last one.
     pub fn frame<R>(&mut self, width: f32, height: f32, scale: f32, seconds: f32, build: impl FnOnce(&Ui) -> R) -> R {
         unsafe { sys::mg_frame_begin(width, height, scale, seconds) };
@@ -215,6 +234,9 @@ impl Embedded {
     pub fn wants_mouse(&self) -> bool { unsafe { sys::mg_wants_mouse() != 0 } }
     pub fn wants_keyboard(&self) -> bool { unsafe { sys::mg_wants_keyboard() != 0 } }
 }
+
+/// The shaders for a renderer of your own, one of the `sys::MG_SHADER_*` constants.
+pub fn shader_source(shader: c_int) -> String { text(unsafe { sys::mg_shader_source(shader) }) }
 
 /// Everything you can put on screen. You get one inside [`run`] and [`Embedded::frame`].
 ///
@@ -446,6 +468,93 @@ impl Ui {
     }
 }
 
+/// Docking, menus, drag and drop and long lists.
+impl Ui {
+    /// An area with [`dock_panel`](Self::dock_panel)s that people drag to rearrange. Height 0 fills the space left.
+    pub fn dock(&self, id: &str, height: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_dock_begin(c(id).as_ptr(), height) };
+        build();
+        unsafe { sys::mg_dock_end() }
+    }
+    /// `side` and `size` only matter the first time. Size 0 is automatic.
+    pub fn dock_panel(&self, title: &str, icon: &str, side: Dock, size: f32, build: impl FnOnce()) {
+        if unsafe { sys::mg_dock_panel_begin(c(title).as_ptr(), c(icon).as_ptr(), std::ptr::null_mut(), side as c_int, size) } != 0 { build(); unsafe { sys::mg_dock_panel_end() } }
+    }
+    /// A panel with a close button.
+    pub fn dock_panel_closable(&self, title: &str, icon: &str, open: &mut bool, side: Dock, size: f32, build: impl FnOnce()) {
+        if flag(open, |v| unsafe { sys::mg_dock_panel_begin(c(title).as_ptr(), c(icon).as_ptr(), v, side as c_int, size) }) { build(); unsafe { sys::mg_dock_panel_end() } }
+    }
+    /// Brings a panel's tab to the front.
+    pub fn dock_show(&self, dock: &str, panel: &str) { unsafe { sys::mg_dock_show(c(dock).as_ptr(), c(panel).as_ptr()) } }
+    /// Goes back to the starting layout.
+    pub fn dock_reset(&self, dock: &str) { unsafe { sys::mg_dock_reset(c(dock).as_ptr()) } }
+    /// A button that opens a menu of [`menu_item`](Self::menu_item)s. Fits in a header.
+    pub fn menu(&self, label: &str, build: impl FnOnce()) {
+        if unsafe { sys::mg_menu_begin(c(label).as_ptr()) } != 0 { build(); unsafe { sys::mg_menu_end() } }
+    }
+    /// `shortcut` is only shown. Use [`shortcut`](Self::shortcut) to react to it.
+    pub fn menu_item(&self, label: &str, icon: &str, shortcut: &str) -> bool { unsafe { sys::mg_menu_item(c(label).as_ptr(), c(icon).as_ptr(), c(shortcut).as_ptr()) != 0 } }
+    /// Lets people drag the previous item. True while they do.
+    pub fn drag_source(&self, kind: &str, payload: i32, label: &str) -> bool { unsafe { sys::mg_drag_source(c(kind).as_ptr(), payload, c(label).as_ptr()) != 0 } }
+    /// Lets the previous item accept a drag of this kind. Returns the payload when something was dropped.
+    pub fn drop_target(&self, kind: &str) -> Option<i32> {
+        let mut payload = 0;
+        (unsafe { sys::mg_drop_target(c(kind).as_ptr(), &mut payload) } != 0).then_some(payload)
+    }
+    /// Calls `row` only for the rows on screen, so a million cost the same as twenty.
+    pub fn list(&self, id: &str, height: f32, count: usize, row_height: f32, mut row: impl FnMut(usize)) {
+        let (mut first, mut last) = (0, 0);
+        unsafe { sys::mg_list_begin(c(id).as_ptr(), height, count.min(c_int::MAX as usize) as c_int, row_height, &mut first, &mut last) };
+        for i in first..last { row(i as usize) }
+        unsafe { sys::mg_list_end() }
+    }
+}
+
+/// Animation and effects.
+impl Ui {
+    /// Follows `target` smoothly. Call it every frame with the same id.
+    pub fn animate(&self, id: &str, target: f32, seconds: f32, ease: Ease) -> f32 { unsafe { sys::mg_animate(c(id).as_ptr(), target, seconds, ease as c_int) } }
+    pub fn animate_color(&self, id: &str, target: u32, seconds: f32, ease: Ease) -> u32 { unsafe { sys::mg_animate_color(c(id).as_ptr(), target, seconds, ease as c_int) } }
+    /// Follows `target` like a spring. Try a stiffness of 200 and a damping of 18.
+    pub fn spring(&self, id: &str, target: f32, stiffness: f32, damping: f32) -> f32 { unsafe { sys::mg_spring(c(id).as_ptr(), target, stiffness, damping) } }
+    pub fn ease(&self, ease: Ease, t: f32) -> f32 { unsafe { sys::mg_ease(ease as c_int, t) } }
+    /// 0 to 1, again and again.
+    pub fn repeat(&self, seconds: f32) -> f32 { unsafe { sys::mg_loop(seconds) } }
+    /// 0 to 1 and back.
+    pub fn pulse(&self, seconds: f32) -> f32 { unsafe { sys::mg_pulse(seconds) } }
+    /// `keys` are pairs of time and value, sorted by time.
+    pub fn keyframes(&self, keys: &[[f32; 2]], time: f32, ease: Ease) -> f32 { unsafe { sys::mg_keyframes(keys.as_ptr().cast(), keys.len() as c_int, time, ease as c_int) } }
+    /// What `build` draws enters like this when it first appears, or appears again.
+    pub fn motion(&self, id: &str, motion: Motion, seconds: f32, delay: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_motion_begin(c(id).as_ptr(), motion as c_int, seconds, delay) };
+        build();
+        unsafe { sys::mg_motion_end() }
+    }
+    pub fn replay(&self, id: &str) { unsafe { sys::mg_motion_replay(c(id).as_ptr()) } }
+    /// Cards enter one after another on every page change. Seconds 0 turns it off.
+    pub fn page_motion(&self, motion: Motion, seconds: f32, stagger: f32) { unsafe { sys::mg_page_motion(motion as c_int, seconds, stagger) } }
+    /// Moves, scales and fades what `build` draws. Clicks still use the unmoved place.
+    pub fn group(&self, x: f32, y: f32, scale: f32, opacity: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_group_begin(x, y, scale, opacity) };
+        build();
+        unsafe { sys::mg_group_end() }
+    }
+    /// Makes accent colors and effects glow. Strength 0 is off and 1 is strong. Radius is 0 to 1.
+    pub fn bloom(&self, strength: f32, radius: f32) { unsafe { sys::mg_bloom(strength, radius) } }
+    /// How much the next `draw_` calls glow, from 0 to 1. `None` is automatic.
+    pub fn emission(&self, amount: Option<f32>) { unsafe { sys::mg_emission(amount.unwrap_or(-1.0)) } }
+    /// On the previous item or card: glow, edge, shine, pulse or ripple.
+    pub fn effect(&self, effect: &str, strength: f32) { unsafe { sys::mg_item_effect(c(effect).as_ptr(), strength) } }
+    /// Plays confetti, sparks or ring once.
+    pub fn burst(&self, kind: &str, x: f32, y: f32) { unsafe { sys::mg_burst(c(kind).as_ptr(), x, y) } }
+    /// shimmer, wave, rainbow, type or gradient. Size 0 is normal.
+    pub fn text_effect(&self, text: &str, effect: &str, size: f32) { unsafe { sys::mg_text_effect(c(text).as_ptr(), c(effect).as_ptr(), size) } }
+    /// Adds a background of your own: `vec3 effect(vec2 uv, float aspect, float time)`. See `mg_effect_register` in megui.h.
+    pub fn register_effect(&self, name: &str, shader: &str) -> Result<(), Error> {
+        if unsafe { sys::mg_effect_register(c(name).as_ptr(), c(shader).as_ptr()) } != 0 { Ok(()) } else { Err(Error(text(unsafe { sys::mg_error() }))) }
+    }
+}
+
 /// Look and utilities.
 impl Ui {
     /// False if there is no theme with this name.
@@ -455,7 +564,7 @@ impl Ui {
     pub fn accent(&self, rgba: u32) { unsafe { sys::mg_accent(rgba, rgba) } }
     pub fn accent_gradient(&self, from: u32, to: u32) { unsafe { sys::mg_accent(from, to) } }
     pub fn zoom(&self, factor: f32) { unsafe { sys::mg_zoom(factor) } }
-    /// none, aurora, silk, eclipse, stars, particles, snow or lights.
+    /// none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name.
     pub fn background(&self, effect: &str) { unsafe { sys::mg_background(c(effect).as_ptr()) } }
     pub fn window_effect(&self, effect: &str, opacity: f32) { unsafe { sys::mg_window_effect(c(effect).as_ptr(), opacity) } }
     pub fn animations(&self, enabled: bool) { unsafe { sys::mg_animations(enabled as c_int) } }

@@ -1,6 +1,6 @@
 // Run it:            cargo run --release --example showcase
 // Render to a file:  cargo run --release --example showcase -- --shot out.png --theme rose --page 1
-use megui::{App, ButtonStyle, Level, TextOptions, Ui, WindowOptions};
+use megui::{App, ButtonStyle, Level, Motion, TextOptions, Ui, WindowOptions};
 
 #[derive(PartialEq, Clone, Copy)]
 enum Page { World, Editor, Build }
@@ -38,6 +38,7 @@ fn world(ui: &Ui, s: &mut State) {
             ui.slider("Seed", &mut s.seed, 0..=9999);
             ui.row(2, || {
                 if ui.button_styled("Build", ButtonStyle::Accent, "play") { ui.notify(Level::Success, "World ready", "Built in 0.4 s."); }
+                ui.effect("shine", 1.0);
                 if ui.button("Shuffle") { s.seed = (s.seed * 7919 + 104_729) % 10_000; }
             });
         });
@@ -99,7 +100,11 @@ fn main() -> Result<(), megui::Error> {
     let mut app = App::new("MeGUI for Rust", 1100, 760).system_frame();
     if shot.is_some() { app = app.hidden(); }
     app.run(|ui| {
-        if frame == 0 { ui.theme(arg("--theme").unwrap_or("rose")); }
+        if frame == 0 {
+            ui.theme(arg("--theme").unwrap_or("rose"));
+            ui.bloom(0.6, 0.6);
+            ui.page_motion(Motion::Up, 0.4, 0.05);
+        }
         if let Some(file) = shot {
             if frame == 60 { ui.screenshot(file); }
             if frame == 61 { ui.quit(); }

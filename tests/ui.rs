@@ -1,5 +1,5 @@
 //! Headless tests for the Rust layer. The core has its own suite on the cpp branch.
-use megui::{Direction, Embedded, Level, TextOptions, Ui, WindowOptions};
+use megui::{Direction, Dock, Ease, Embedded, Motion, Level, TextOptions, Ui, WindowOptions};
 use std::sync::{Mutex, MutexGuard};
 
 /// The core is a singleton, so tests take turns.
@@ -112,6 +112,44 @@ fn one_app_at_a_time_and_panics_clean_up() {
     frame(&mut e, &mut |ui| ui.text("still fine"));
     drop(e);
     assert!(Embedded::headless().is_ok());
+}
+
+#[test]
+fn docking_lists_and_motion() {
+    let (_turn, mut e) = start();
+    let (mut open, mut shown, mut rows, mut value) = (true, 0, 0, 0.0);
+    for target in [1.0, 2.0] {
+        for _ in 0..60 {
+            shown = 0;
+            rows = 0;
+            frame(&mut e, &mut |ui| {
+                ui.bloom(1.0, 0.5);
+                ui.page_motion(Motion::Up, 0.3, 0.05);
+                ui.dock("d", 200.0, || {
+                    ui.dock_panel("A", "cube", Dock::Center, 0.0, || shown += 1);
+                    ui.dock_panel("Behind", "", Dock::Center, 0.0, || panic!("a hidden tab must not build"));
+                    ui.dock_panel_closable("B", "", &mut open, Dock::Left, 0.3, || shown += 1);
+                });
+                ui.list("l", 100.0, 1_000_000, 20.0, |i| { assert_eq!(i, rows); rows += 1; ui.item(&i.to_string(), 0.0, 20.0); });
+                value = ui.animate("v", target, 0.2, Ease::InOut);
+                ui.motion("m", Motion::Zoom, 0.2, 0.0, || ui.group(4.0, 0.0, 0.9, 0.5, || ui.text("x")));
+                ui.button("Go");
+                ui.effect("shine", 1.0);
+                ui.drag_source("t", 1, "x");
+                assert_eq!(ui.drop_target("t"), None);
+                ui.text_effect("Hello", "wave", 0.0);
+                ui.menu("File", || panic!("a closed menu must not build"));
+                assert_eq!(ui.keyframes(&[[0.0, 1.0], [1.0, 3.0]], 0.5, Ease::Linear), 2.0);
+            });
+        }
+        assert_eq!(value, target);
+    }
+    assert!(open);
+    assert_eq!(shown, 2);
+    assert!((5..12).contains(&rows), "{rows}");
+    let d = *e.draw_data();
+    assert!(d.instance_count > 20 && d.instance_size == 80 && d.command_count > 0 && d.bloom == 1.0);
+    assert!(megui::shader_source(megui::sys::MG_SHADER_HLSL).contains("shade"));
 }
 
 #[test]

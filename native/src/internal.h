@@ -51,7 +51,7 @@ inline Col mix(Col a, Col b, float t) { return {lerpf(a.r, b.r, t), lerpf(a.g, b
 
 // ---- drawing --------------------------------------------------------------
 
-enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE };
+enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE, K_WAVES, K_GRID, K_NEBULA, K_CUSTOM, K_EDGE, K_SHINE };
 enum Corner { C_TL = 1, C_TR = 2, C_BR = 4, C_BL = 8, C_ALL = 15 };
 
 // One instance per primitive, in physical pixels. The whole UI is a single
@@ -60,7 +60,7 @@ struct Inst {
     float rect[4];
     float uv[4];
     float clip[4]; // x0 y0 x1 y1
-    u32 c0, c1, c2, corners;
+    u32 c0, c1, c2, corners; // corners: bits 0-3 which are round, 8-15 how much it glows, 16 too small to block glow
     float radius, border, soft, kind;
 };
 static_assert(sizeof(Inst) == 80, "instance layout is shared with the shader");
@@ -69,6 +69,7 @@ struct Cmd {
     int start = 0;
     unsigned tex = 0;
     bool blur = false; // capture and blur what is already drawn before this command
+    int fx = 0;        // custom shader effect, 0 = none
 };
 
 struct DrawList {
@@ -90,14 +91,21 @@ struct Glyph {
     float u = 0, v = 0;                 // atlas position in texels
 };
 
-// Renderer backend. Headless when unset.
+// Renderer backend. Headless when there is none.
+struct Renderer {
+    void (*render)(const DrawList& dl, int fbw, int fbh, float time);
+    void (*shutdown)();
+    bool (*read)(std::vector<u8>& rgba, int w, int h);
+    unsigned (*texture)(const u8* rgba, int w, int h);
+    void (*texture_free)(unsigned t);
+    unsigned (*wrap)(void* native);
+    bool (*effect)(int index, const char* code, std::string& err); // compile a custom shader effect
+};
+// Both set g->rd when they succeed.
 bool gl_init(mg_gl_loader loader, std::string& err);
-void gl_render(const DrawList& dl, int fbw, int fbh, float time);
-void gl_shutdown();
-bool gl_read(std::vector<u8>& rgba, int w, int h);
-unsigned gl_texture(const u8* rgba, int w, int h);
-void gl_texture_free(unsigned t);
+bool d3d11_init(void* device, void* context, std::string& err);
 void gl_clear(float r, float g, float b, float a);
+bool save_shot();
 
 // ---- theme ----------------------------------------------------------------
 
@@ -145,7 +153,7 @@ struct Layout {
 struct ColumnSet { int n, cur; float x, y, w, maxY, gap; };
 
 struct Window {
-    u64 id = 0;
+    u64 id = 0, owner = 0; // a floating dock panel stays above the window that owns it
     std::string title;
     Rect r, body;
     float minW = 320, minH = 200;
@@ -155,7 +163,7 @@ struct Window {
     DrawList dl;
     float footerH = 0; int footerFrame = -10;
     std::string pageNext, page;
-    float pageAnim = 1;
+    float pageAnim = 1, pageStart = 0; int cardIndex = 0;
     // navigation highlight
     Rect navTarget, navRect; bool navSeen = false, navInit = false;
     // drag
@@ -178,6 +186,7 @@ struct Popup {
     Rect r;
     bool modal = false;
     int opened = 0, frame = 0;
+    bool menu = false;
     float t = 0;
     DrawList dl;
 };
@@ -209,9 +218,44 @@ struct Table {
     int sort = -1; bool desc = false;
 };
 
-struct Item { u64 id = 0; Rect r; bool hover = false, right = false; float ctl = 0; bool gear = false; };
+struct Item { u64 id = 0; Rect r; bool hover = false, right = false; float ctl = 0; bool gear = false; float radius = -1; };
 
 struct Hit { bool hover = false, held = false, click = false, focus = false; };
+
+struct DockNode {
+    std::unique_ptr<DockNode> a, b; // both or neither
+    bool vertical = false, center = false, shown = false;
+    float ratio = .5f;
+    int side = 0; // where the panels that made this group asked to go
+    std::vector<std::string> tabs;
+    std::string active;
+    Rect r;
+    std::vector<Rect> slots; // tab positions in this frame
+};
+struct DockFloat { std::unique_ptr<DockNode> node; Rect r; u64 id = 0; };
+struct DockPanel { std::string icon; int frame = -1; bool closable = false; };
+struct Dock {
+    u64 id = 0, owner = 0;
+    Rect r;
+    int frame = -1, last = -1;
+    std::unique_ptr<DockNode> root;
+    std::vector<std::unique_ptr<DockFloat>> floats;
+    std::unordered_map<std::string, DockPanel> panels;
+    std::string label, drag, closing, previous, saved;
+    float grabX = 0, grabY = 0;
+    Rect show; // where a dragged panel would land
+    bool dirty = false;
+};
+struct DockRun { Dock* dock; bool open, floating; Layer saved; };
+
+struct Tween {
+    float from = 0, to = 0, v = 0, start = 0;
+    u32 c0 = 0, c1 = 0, cv = 0;
+    int used = -1;
+    bool fresh = false, gap = false;
+};
+struct Group { DrawList* dl; size_t from; float x, y, s, a; int motion; float t; Rect clip; };
+struct Burst { int kind; float x, y, start; int seed; };
 
 struct Ctx {
     // frame
@@ -219,7 +263,8 @@ struct Ctx {
     float time = 0, dt = 0, fps = 0;
     float w = 0, h = 0, scale = 1, zoom = 1;
     int fbw = 0, fbh = 0;
-    bool gl = false, animOn = true, animating = false, effects = false, inFrame = false;
+    const Renderer* rd = nullptr;
+    bool animOn = true, animating = false, effects = false, inFrame = false;
     int idleFrames = 0;
     // input
     float mx = -1e6f, my = -1e6f, pmx = 0, pmy = 0, wheel = 0, wheelX = 0;
@@ -270,6 +315,12 @@ struct Ctx {
     // splits
     struct Split { u64 id; bool vertical; Rect r; float ratio; int part; };
     std::vector<Split> splits;
+    // docking
+    std::unordered_map<u64, std::unique_ptr<Dock>> dockspaces;
+    std::vector<DockRun> docks;
+    std::vector<std::pair<float, float>> lists; // end position, item height
+    // drag and drop
+    bool dragOn = false; u64 dragFrom = 0; std::string dragType, dragLabel; int dragPayload = 0;
     // table
     struct TableRun { u64 id; int cols; int cell; Rect row; std::vector<float> x, w; int rows; bool visible; bool scroll; bool selected; };
     TableRun table;
@@ -289,6 +340,15 @@ struct Ctx {
     Atlas atlas;
     Theme th, thTo;
     int themeIndex = 0;
+    // motion and glow
+    std::unordered_map<u64, Tween> tweens;
+    std::vector<Group> groups;
+    std::vector<Burst> bursts;
+    std::vector<std::string> customFx;
+    float bloom = 0, bloomRadius = .6f;
+    float emit = -1;      // how much the next primitives glow; below 0 = accent colors glow by themselves
+    bool emitted = false; // something glows this frame
+    int pageMotion = -1; float pageSeconds = 0, pageStagger = 0;
     mg_clipboard_get_fn clipGet = nullptr;
     mg_clipboard_set_fn clipSet = nullptr;
     std::string clip;
@@ -336,6 +396,14 @@ void clip_push(const Rect& r);
 void clip_pop();
 void effect(const char* name, const Rect& r, float radius, float opacity);
 bool has_icon(const char* name);
+u32 pack_color(Col c); // with the current fade applied
+
+// ---- motion.cpp -------------------------------------------------------------
+
+float ease(int easing, float t);
+void transform(DrawList& d, size_t from, float px, float py, float dx, float dy, float scale, float alpha, const Rect& outer);
+void motion(DrawList& d, size_t from, int kind, float t, const Rect& outer);
+void draw_bursts();
 
 // ---- core.cpp ---------------------------------------------------------------
 
@@ -374,6 +442,10 @@ void frame_begin(float w, float h, float scale, float dt);
 void frame_end();
 bool create(mg_gl_loader loader, bool headless);
 void destroy();
+
+// ---- dock.cpp ----------------------------------------------------------------
+
+void dock_recover();
 
 // ---- text.cpp -----------------------------------------------------------------
 
