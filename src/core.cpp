@@ -1,0 +1,736 @@
+// Frame lifecycle, input, identity, layout, scrolling, popups, persistence.
+#include "internal.h"
+
+namespace mg {
+
+Ctx* g = nullptr;
+std::string g_error;
+
+static constexpr u64 POPUP_LAYER = 1000000;
+
+// ---- identity -----------------------------------------------------------------
+
+u64 hash(u64 h, const char* s, const char* e) {
+    for (; e ? s < e : *s != 0; s++) h = (h ^ (u8)*s) * 1099511628211ull;
+    return h ? h : 1;
+}
+u64 hash_id(const char* label) { return hash(g->idHash, label ? label : ""); }
+
+State& st(u64 id) {
+    State& s = g->states[id];
+    s.used = g->frame;
+    return s;
+}
+// Two controls with the same label in the same place get distinct ids by order,
+// so duplicates never fight over state.
+u64 widget_id(const char* label) {
+    if (!label) label = "";
+    u64 h = hash_id(label);
+    State& s = st(h);
+    g->lastLabel = label;
+    g->lastDup = 0;
+    if (s.frame != g->frame) { s.frame = g->frame; s.dup = 0; return h; }
+    g->lastDup = ++s.dup;
+    char b[16];
+    snprintf(b, sizeof b, "#%d", s.dup);
+    h = hash(h, b);
+    st(h).frame = g->frame;
+    return h;
+}
+const char* label_end(const char* s) {
+    if (!s) return s;
+    const char* p = strstr(s, "##");
+    return p ? p : s + strlen(s);
+}
+void id_push(const char* s) {
+    if (!s) s = "";
+    g->ids.push_back({g->curPath.size(), g->idHash});
+    g->curPath += s;
+    g->curPath += '/';
+    g->idHash = hash(hash(g->idHash, s), "/");
+}
+void id_pop() {
+    if (g->ids.empty()) return;
+    g->curPath.resize(g->ids.back().len);
+    g->idHash = g->ids.back().h;
+    g->ids.pop_back();
+}
+
+float anim(u64 id, int slot, float target, float speed) {
+    State& s = st(id);
+    float& v = s.a[slot];
+    if (!(s.set >> slot & 1) || !g->animOn) { s.set |= 1u << slot; v = target; return v; }
+    if (v == target) return v;
+    v += (target - v) * (1 - expf(-speed * g->dt));
+    if (fabsf(target - v) < .002f * std::max(1.f, fabsf(target))) v = target;
+    else g->animating = true;
+    return v;
+}
+
+// ---- interaction -----------------------------------------------------------------
+
+bool disabled() { return !g->disabled.empty() && g->disabled.back(); }
+bool mouse_in(const Rect& r) { return g->layer == g->hoverLayer && r.has(g->mx, g->my) && g->clips.back().has(g->mx, g->my); }
+
+static u64 top_layer() { return g->popups.empty() ? 0 : POPUP_LAYER + g->popups.size() - 1; }
+
+bool take_key(int key, int mods, bool any) {
+    if (g->keyCapture) return false;
+    for (size_t i = 0; i < g->keys.size(); i++)
+        if (g->keys[i].key == key && (any || g->keys[i].mods == mods)) { g->keys.erase(g->keys.begin() + (long)i); return true; }
+    return false;
+}
+
+Hit hit(u64 id, const Rect& r, bool focusable, int button) {
+    Hit h;
+    if (disabled()) return h;
+    bool in = mouse_in(r);
+    if (focusable && (g->popups.empty() || g->layer == top_layer())) g->focusOrder.push_back({id});
+    h.hover = in && (g->active == 0 || g->active == id);
+    if (in && g->active == 0 && g->pressed[button]) {
+        g->active = id;
+        g->pressClaimed = true;
+        g->focusVisible = false;
+        g->focus = focusable ? id : 0;
+    }
+    if (g->active == id) {
+        g->activeFrame = g->frame;
+        h.held = g->down[button];
+        if (!g->down[button]) { h.click = in; g->active = 0; }
+    }
+    if (g->focus == id) {
+        h.focus = g->focusVisible;
+        if (g->focusJump) { g->jump = r; g->hasJump = true; g->focusJump = false; }
+        if (h.focus && (take_key(32) || take_key(257))) h.click = true;
+    }
+    if (h.hover) g->cursor = 2;
+    return h;
+}
+void focus_ring(const Hit& h, const Rect& r, float radius) {
+    if (h.focus) border(r.inset(-2.5f), radius + 2.5f, 1.5f, fade(T(MG_COL_ACCENT2), .9f));
+}
+
+// ---- layout ----------------------------------------------------------------------
+
+Layout& top() { return g->lay.back(); }
+void lay_push(Flow f, const Rect& r, float gap) {
+    Layout l;
+    l.flow = f; l.x = l.x0 = r.x; l.y = l.y0 = r.y; l.w = r.w; l.h = r.h; l.gap = gap; l.bottom = r.b();
+    g->lay.push_back(l);
+}
+void lay_pop() { if (g->lay.size() > 1) g->lay.pop_back(); }
+
+Rect alloc(float w, float h) {
+    Layout& l = top();
+    Rect r;
+    switch (l.flow) {
+    case Flow::V:
+        r = {l.x, l.y, w > 0 ? std::min(w, l.w) : l.w, h};
+        l.y += h + l.gap;
+        break;
+    case Flow::H:
+        if (w <= 0) w = 120;
+        r = {l.x, l.y + (l.h - h) * .5f, w, h};
+        l.x += w + l.gap;
+        break;
+    case Flow::Cells: {
+        float cw = (l.w - l.gap * (l.cols - 1)) / l.cols;
+        r = {l.x0 + l.col * (cw + l.gap), l.y, w > 0 ? std::min(w, cw) : cw, h};
+        l.rowMax = std::max(l.rowMax, h);
+        if (++l.col >= l.cols) { l.col = 0; l.y += l.rowMax + l.gap; l.rowMax = 0; }
+        break;
+    }
+    }
+    return r;
+}
+
+size_t placeholder() {
+    DrawList& d = *g->dl;
+    if (d.cmds.empty()) d.cmds.push_back({(int)d.v.size(), 0, false});
+    d.v.emplace_back();
+    memset(&d.v.back(), 0, sizeof(Inst));
+    return d.v.size() - 1;
+}
+void fill_panel(size_t at, const Rect& r, float radius, Col fill, Col edge) {
+    auto& v = g->dl->v;
+    size_t n = v.size();
+    panel(r, radius, fill, edge);
+    if (v.size() > n) { v[at] = v.back(); v.pop_back(); }
+}
+
+// ---- scrolling --------------------------------------------------------------------
+
+void scroll_begin(u64 id, const Rect& view, float pad, float gap, bool stick) {
+    Scroll& s = g->scrolls[id];
+    float mx = std::max(0.f, s.content - view.h);
+    if (stick && s.stick) s.target = mx;
+    s.target = clampf(s.target, 0, mx);
+    if (!g->animOn || s.dragging) s.pos = s.target;
+    else if (s.pos != s.target) {
+        s.pos += (s.target - s.pos) * (1 - expf(-18 * g->dt));
+        if (fabsf(s.pos - s.target) < .3f) s.pos = s.target; else g->animating = true;
+    }
+    s.pos = clampf(s.pos, 0, mx);
+    clip_push(view);
+    float y0 = view.y + pad - floorf(s.pos * g->scale + .5f) / g->scale;
+    lay_push(Flow::V, {view.x + pad, y0, std::max(1.f, view.w - 2 * pad), view.h - 2 * pad}, gap);
+    g->scrollStack.push_back({id, view, y0, pad, stick});
+}
+void scroll_end() {
+    if (g->scrollStack.empty()) return;
+    ScrollFrame f = g->scrollStack.back();
+    g->scrollStack.pop_back();
+    Layout l = top();
+    lay_pop();
+    Scroll& s = g->scrolls[f.id];
+    s.content = std::max(0.f, l.y - l.gap - f.y0) + 2 * f.pad;
+    s.view = f.view.h;
+    float mx = std::max(0.f, s.content - s.view);
+    if (mx > .5f) {
+        bool over = mouse_in(f.view);
+        if (over && g->wheel != 0) {
+            float t = clampf(s.target - g->wheel * 64, 0, mx);
+            if (t != s.target) { s.target = t; g->wheel = 0; g->animating = true; }
+            s.stick = f.stick && s.target >= mx - 2;
+        }
+        if (g->hasJump && g->jump.y >= f.y0 - 1) {
+            if (g->jump.y < f.view.y + 8) s.target = clampf(s.target - (f.view.y + 8 - g->jump.y), 0, mx);
+            else if (g->jump.b() > f.view.b() - 8) s.target = clampf(s.target + g->jump.b() - f.view.b() + 8, 0, mx);
+            g->hasJump = false;
+        }
+        float th = std::max(24.f, (s.view - 8) * s.view / s.content), span = s.view - 8 - th;
+        u64 bid = hash(f.id, "bar");
+        Rect track{f.view.r() - 9, f.view.y + 4, 9, s.view - 8};
+        Hit h = hit(bid, track, false);
+        if (h.held) {
+            if (!s.dragging) {
+                float ty = track.y + span * (s.pos / mx);
+                s.dragging = true;
+                s.grab = g->my >= ty && g->my < ty + th ? g->my - ty : th * .5f;
+            }
+            s.target = clampf((g->my - s.grab - track.y) / std::max(1.f, span) * mx, 0, mx);
+            s.stick = f.stick && s.target >= mx - 2;
+        } else s.dragging = false;
+        float a = anim(bid, 0, h.hover || h.held ? 1.f : over ? .55f : .28f), wd = lerpf(3, 5, a);
+        rect({f.view.r() - 3 - wd, track.y + span * clampf(s.pos / mx, 0, 1), wd, th}, wd * .5f, fade(T(MG_COL_TEXT_DIM), .25f + .4f * a));
+    } else s.stick = true;
+    clip_pop();
+}
+
+// ---- popups ------------------------------------------------------------------------
+
+void popup_open(u64 id, bool modal) {
+    g->popups.resize((size_t)g->popLevel);
+    auto p = std::make_unique<Popup>();
+    p->id = id; p->modal = modal; p->opened = p->frame = g->frame;
+    g->scrolls.erase(hash(id, "pop"));
+    g->popups.push_back(std::move(p));
+}
+bool popup_is_open(u64 id) { return g->popups.size() > (size_t)g->popLevel && g->popups[(size_t)g->popLevel]->id == id; }
+
+bool popup_begin(u64 id, const Rect& a, float width, float maxH) {
+    if (!popup_is_open(id)) return false;
+    Popup& p = *g->popups[(size_t)g->popLevel];
+    float pad = p.modal ? 18.f : 6.f;
+    Scroll& s = g->scrolls[hash(id, "pop")];
+    float h = std::min(maxH, std::max(20.f, s.content));
+    width = std::min(width, g->w - 16);
+    h = std::min(h, g->h - 16);
+    Rect r{a.x, a.b() + 6, width, h};
+    if (p.modal) r = {(g->w - width) * .5f, (g->h - h) * .5f, width, h};
+    else {
+        if (r.b() > g->h - 8 && a.y - 6 - h > 8) r.y = a.y - 6 - h;
+        r.x = clampf(r.x, 8, std::max(8.f, g->w - 8 - r.w));
+        r.y = clampf(r.y, 8, std::max(8.f, g->h - 8 - r.h));
+    }
+    bool sized = s.content > 0;
+    if (!g->animOn) p.t = 1;
+    else if (sized && p.t < 1) { p.t += (1.02f - p.t) * (1 - expf(-20 * g->dt)); if (p.t > .99f) p.t = 1; }
+    if (p.t < 1) g->animating = true;
+    r.y += (1 - p.t) * -6;
+    p.r = r;
+    p.frame = g->frame;
+    g->layers.push_back({g->layer, g->dl, g->popLevel, g->alpha, true, g->clips.size(), g->lay.size(), g->ids.size()});
+    g->layer = POPUP_LAYER + (u64)g->popLevel;
+    g->popLevel++;
+    g->dl = &p.dl;
+    p.dl.clear();
+    g->alpha = 1;
+    g->disabled.push_back(0);
+    g->clips.push_back({0, 0, g->w, g->h});
+    if (p.modal) rect({0, 0, g->w, g->h}, 0, {0, 0, 0, .5f * p.t});
+    g->alpha = sized ? p.t : 0;
+    Col bg = mix(T(MG_COL_WINDOW), T(MG_COL_FIELD), .35f), base = T(MG_COL_WINDOW);
+    // Glass themes have translucent surfaces; popups stay readable by going nearly opaque.
+    if (M(MG_METRIC_GLASS) > .01f) bg = mix(base, T(MG_COL_BACKGROUND2), .12f);
+    bg.a = 1;
+    float rd = p.modal ? M(MG_METRIC_WINDOW_RADIUS) : M(MG_METRIC_FIELD_RADIUS) + 2;
+    shadow(r, rd, p.modal ? 34.f : 20.f, T(MG_COL_SHADOW));
+    panel(r, rd, bg, fade(T(MG_COL_BORDER), 1.4f));
+    id_push("popup");
+    scroll_begin(hash(id, "pop"), r, pad, p.modal ? 10.f : 2.f, false);
+    return true;
+}
+void popup_end() {
+    if (g->layers.empty()) return;
+    scroll_end();
+    id_pop();
+    Layer l = g->layers.back();
+    g->layers.pop_back();
+    g->clips.resize(l.clips);
+    g->disabled.pop_back();
+    g->layer = l.layer; g->dl = l.dl; g->popLevel = l.popups; g->alpha = l.alpha;
+}
+
+// ---- formatting ----------------------------------------------------------------------
+
+// Formats come from callers in any language, so only one conversion of the right type is accepted.
+static bool fmt_ok(const char* f, const char* types) {
+    int n = 0;
+    for (const char* p = f; *p; p++) {
+        if (*p != '%') continue;
+        if (p[1] == '%') { p++; continue; }
+        p++;
+        while (*p && strchr("+- #0", *p)) p++;
+        int digits = 0;
+        while ((*p >= '0' && *p <= '9') || *p == '.') { p++; if (++digits > 5) return false; }
+        if (!*p || !strchr(types, *p)) return false;
+        n++;
+    }
+    return n == 1;
+}
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+#endif
+std::string fmt_float(const char* f, float v) {
+    char b[128];
+    snprintf(b, sizeof b, f && fmt_ok(f, "fFgGeE") ? f : "%.2f", (double)v);
+    if (!strncmp(b, "-0", 2) && strtof(b, nullptr) == 0) return b + 1;
+    return b;
+}
+std::string fmt_int(const char* f, int v) {
+    char b[128];
+    snprintf(b, sizeof b, f && fmt_ok(f, "di") ? f : "%d", v);
+    return b;
+}
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
+// ---- filter, clipboard, persistence -----------------------------------------------------
+
+static bool contains_ci(const char* s, const std::string& f) {
+    if (!s) return false;
+    std::string a(s, label_end(s)), b = f;
+    auto low = [](std::string& x) { for (char& c : x) if (c >= 'A' && c <= 'Z') c = (char)(c + 32); };
+    low(a); low(b);
+    return a.find(b) != std::string::npos;
+}
+bool filtered(const char* label) {
+    if (!g->filter.empty() && !g->layers.size()) {
+        if (!(g->cards.size() && g->cards.back().match) && !contains_ci(label, g->filter)) { g->desc.clear(); return true; }
+    }
+    if (g->cards.size()) g->cards.back().items++;
+    return false;
+}
+const char* clipboard_get() {
+    if (g->clipGet) { const char* s = g->clipGet(); return s ? s : ""; }
+    return g->clip.c_str();
+}
+void clipboard_set(const std::string& s) { g->clip = s; if (g->clipSet) g->clipSet(s.c_str()); }
+
+// Call right after widget_id. Applies a loaded value once, then keeps the latest one.
+bool persist(u64 id, char type, int n, float* f, std::string* s) {
+    bool changed = false;
+    if (!g->pending.empty()) {
+        std::string path = g->curPath + g->lastLabel;
+        if (g->lastDup) path += "#" + std::to_string(g->lastDup);
+        auto it = g->pending.find(path);
+        if (it != g->pending.end()) {
+            if (it->second.type == type && (type == 's' || it->second.n == n)) {
+                if (type == 's') { changed = *s != it->second.s; *s = it->second.s; }
+                else for (int i = 0; i < n; i++) { if (f[i] != it->second.f[i]) changed = true; f[i] = it->second.f[i]; }
+            }
+            g->pending.erase(it);
+        }
+    }
+    Saved& v = g->saved[id];
+    if (v.path.empty()) {
+        v.path = g->curPath + g->lastLabel;
+        if (g->lastDup) v.path += "#" + std::to_string(g->lastDup);
+        v.v.type = type; v.v.n = n;
+    }
+    if (type == 's') { if (v.v.s != *s) v.v.s = *s; }
+    else for (int i = 0; i < n && i < 4; i++) v.v.f[i] = f[i];
+    return changed;
+}
+
+static std::string esc(const std::string& s) {
+    std::string o;
+    for (char c : s) { if (c == '\\') o += "\\\\"; else if (c == '\n') o += "\\n"; else if (c == '\t') o += "\\t"; else if (c == '\r') o += "\\r"; else o += c; }
+    return o;
+}
+static std::string unesc(const std::string& s) {
+    std::string o;
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] != '\\' || i + 1 >= s.size()) { o += s[i]; continue; }
+        char c = s[++i];
+        o += c == 'n' ? '\n' : c == 't' ? '\t' : c == 'r' ? '\r' : c;
+    }
+    return o;
+}
+static FILE* open_file(const char* p, const char* m) {
+#if defined(_WIN32)
+    FILE* f = nullptr;
+    return p && !fopen_s(&f, p, m) ? f : nullptr;
+#else
+    return p ? fopen(p, m) : nullptr;
+#endif
+}
+
+// ---- toasts and tooltip --------------------------------------------------------------------
+
+static Col level_color(int l) { return l == MG_SUCCESS ? T(MG_COL_SUCCESS) : l == MG_WARNING ? T(MG_COL_WARNING) : l == MG_ERROR ? T(MG_COL_DANGER) : T(MG_COL_ACCENT2); }
+
+static void draw_overlay() {
+    g->dl = &g->over;
+    g->alpha = 1;
+    g->clips.assign(1, {0, 0, g->w, g->h});
+    float y = g->h - 18, fs = M(MG_METRIC_FONT_SIZE);
+    Col bg = mix(T(MG_COL_WINDOW), T(MG_COL_FIELD), .5f);
+    bg.a = 1;
+    for (size_t i = g->toasts.size(); i-- > 0;) {
+        Toast& t = g->toasts[i];
+        t.left -= g->dt;
+        float want = t.left > 0 ? 1.f : 0.f;
+        t.t += (want - t.t) * (g->animOn ? 1 - expf(-12 * g->dt) : 1);
+        g->animating = true;
+        if (t.left <= 0 && t.t < .02f) { g->toasts.erase(g->toasts.begin() + (long)i); continue; }
+        float w = std::min(310.f, g->w - 36);
+        auto lines = t.text.empty() ? std::vector<std::pair<const char*, const char*>>{} : wrap(t.text.c_str(), w - 62, fs - 1, 0);
+        float h = 40 + lines.size() * (fs + 3.5f);
+        y -= h * t.t;
+        Rect r{g->w - 18 - w + (1 - t.t) * 40, y, w, h};
+        g->alpha = t.t;
+        shadow(r, 10, 20, T(MG_COL_SHADOW));
+        panel(r, 10, bg, fade(T(MG_COL_BORDER), 1.4f));
+        Col c = level_color(t.level);
+        rect({r.x + 12, r.y + 9, 22, 22}, 7, fade(c, .16f));
+        icon(t.level == MG_SUCCESS ? "success" : t.level == MG_WARNING ? "warning" : t.level == MG_ERROR ? "error" : "info", r.x + 23, r.y + 20, 14, c);
+        text_fit(r.x + 44, r.y + 20, w - 60, fs, 1, T(MG_COL_TEXT), t.title.c_str());
+        for (size_t k = 0; k < lines.size(); k++) text(r.x + 44, r.y + 38 + k * (fs + 3.5f), fs - 1, 0, T(MG_COL_TEXT_DIM), lines[k].first, lines[k].second);
+        float f = clampf(t.left / t.total, 0, 1);
+        rect({r.x + 12, r.b() - 3, (w - 24) * f, 1.5f}, .75f, fade(c, .7f));
+        g->alpha = 1;
+        y -= 10 * t.t;
+    }
+    if (!g->tooltip.empty()) {
+        g->tipTimer += g->dt;
+        g->animating = true;
+        float a = clampf((g->tipTimer - .35f) * 8, 0, 1);
+        if (a > 0) {
+            auto lines = wrap(g->tooltip.c_str(), 260, fs - 1, 0);
+            float w = 0;
+            for (auto& l : lines) w = std::max(w, text_w(l.first, l.second, fs - 1, 0));
+            Rect r{g->mx + 14, g->my + 18, w + 18, lines.size() * (fs + 4) + 11};
+            r.x = clampf(r.x, 6, std::max(6.f, g->w - r.w - 6));
+            if (r.b() > g->h - 6) r.y = g->my - r.h - 8;
+            g->alpha = a;
+            shadow(r, 7, 12, T(MG_COL_SHADOW));
+            panel(r, 7, bg, fade(T(MG_COL_BORDER), 1.5f));
+            for (size_t k = 0; k < lines.size(); k++) text(r.x + 9, r.y + 5.5f + (k + .5f) * (fs + 4), fs - 1, 0, T(MG_COL_TEXT), lines[k].first, lines[k].second);
+            g->alpha = 1;
+        }
+    } else g->tipTimer = 0;
+}
+
+// ---- frame -----------------------------------------------------------------------------------
+
+static void append(DrawList& out, const DrawList& d) {
+    int base = (int)out.v.size();
+    out.v.insert(out.v.end(), d.v.begin(), d.v.end());
+    for (Cmd c : d.cmds) {
+        c.start += base;
+        if (!out.cmds.empty() && !c.blur) {
+            Cmd& p = out.cmds.back();
+            if (!c.tex || !p.tex || c.tex == p.tex) { if (c.tex) p.tex = c.tex; continue; }
+        }
+        out.cmds.push_back(c);
+    }
+}
+
+void frame_begin(float w, float h, float scale, float dt) {
+    Ctx& c = *g;
+    c.zoom = clampf(c.zoom, .4f, 4);
+    c.fbw = (int)(w * scale + .5f); c.fbh = (int)(h * scale + .5f);
+    c.scale = scale * c.zoom;
+    c.w = w / c.zoom; c.h = h / c.zoom;
+    c.dt = clampf(dt, 0, .1f);
+    c.time += c.dt;
+    if (dt > 0) c.fps = c.fps <= 0 ? 1 / dt : lerpf(c.fps, 1 / dt, .06f);
+    c.frame++;
+    c.inFrame = true;
+    c.animating = false;
+    c.effects = false;
+    c.cursor = 0;
+    c.hasJump = false;
+    c.focusJump = false;
+    c.pressClaimed = false;
+    c.tooltip.clear();
+    c.desc.clear();
+    atlas_frame();
+
+    float k = c.animOn ? 1 - expf(-9 * c.dt) : 1;
+    for (int i = 0; i < MG_COL_COUNT; i++) {
+        Col &a = c.th.c[i], b = c.thTo.c[i];
+        float d = fabsf(a.r - b.r) + fabsf(a.g - b.g) + fabsf(a.b - b.b) + fabsf(a.a - b.a);
+        if (d < .004f) a = b; else { a = mix(a, b, k); c.animating = true; }
+    }
+    for (int i = 0; i < MG_METRIC_COUNT; i++) {
+        float &a = c.th.m[i], b = c.thTo.m[i];
+        if (fabsf(a - b) < .01f) a = b; else { a = lerpf(a, b, k); c.animating = true; }
+    }
+    c.th.solid = c.thTo.solid; c.th.square = c.thTo.square;
+
+    // Which layer is under the mouse?
+    c.hoverLayer = 0;
+    bool blocked = false;
+    size_t keep = 0;
+    for (size_t i = c.popups.size(); i-- > 0;) {
+        Popup& p = *c.popups[i];
+        if (p.r.has(c.mx, c.my)) { c.hoverLayer = POPUP_LAYER + i; blocked = true; keep = i + 1; break; }
+        if (p.modal) { blocked = true; keep = i + 1; break; }
+    }
+    if (!blocked)
+        for (size_t i = c.windows.size(); i-- > 0;)
+            if (c.windows[i]->frame == c.frame - 1 && c.windows[i]->r.has(c.mx, c.my)) { c.hoverLayer = c.windows[i]->id; break; }
+    if (c.pressed[0] || c.pressed[1]) {
+        if (c.popups.size() > keep && c.active == 0) {
+            c.popups.resize(keep);
+            // The click that dismisses a popup does nothing else.
+            if (!blocked) { c.pressed[0] = c.pressed[1] = false; c.pressClaimed = true; }
+        } else if (!blocked)
+            for (size_t i = 0; i < c.windows.size(); i++)
+                if (c.windows[i]->id == c.hoverLayer && !(c.windows[i]->flags & MG_WINDOW_FILL)) {
+                    std::rotate(c.windows.begin() + (long)i, c.windows.begin() + (long)i + 1, c.windows.end());
+                    break;
+                }
+        if (c.pressed[0]) {
+            c.dbl = c.time - c.lastClick < .35f && fabsf(c.mx - c.lastClickX) + fabsf(c.my - c.lastClickY) < 6;
+            c.lastClick = c.dbl ? -10 : c.time;
+            c.lastClickX = c.mx; c.lastClickY = c.my;
+        }
+    }
+    if (!c.popups.empty() && take_key(256)) c.popups.pop_back();
+
+    if (!c.keyCapture && !(c.edit.id && c.focus == c.edit.id && c.edit.eatsTab)) {
+        bool back = take_key(258, 1), fwd = !back && take_key(258);
+        if ((back || fwd) && !c.focusOrder.empty()) {
+            int n = (int)c.focusOrder.size(), at = -1;
+            for (int i = 0; i < n; i++) if (c.focusOrder[(size_t)i].id == c.focus) { at = i; break; }
+            at = at < 0 ? (back ? n - 1 : 0) : (at + (back ? n - 1 : 1)) % n;
+            c.focus = c.focusOrder[(size_t)at].id;
+            c.focusVisible = c.focusJump = true;
+        }
+    }
+    c.focusOrder.clear();
+
+    c.back.clear(); c.over.clear(); c.out.clear();
+    c.dl = &c.back;
+    c.layer = 0;
+    c.alpha = 1;
+    c.popLevel = 0;
+    c.clips.assign(1, {0, 0, c.w, c.h});
+    c.lay.clear();
+    lay_push(Flow::V, {16, 16, c.w - 32, c.h - 32}, M(MG_METRIC_GAP));
+    c.ids.clear(); c.curPath.clear(); c.idHash = 14695981039346656037ull;
+    c.cards.clear(); c.columns.clear(); c.scrollStack.clear(); c.layers.clear(); c.disabled.clear(); c.splits.clear();
+    c.win = nullptr;
+    c.treeDepth = 0;
+    c.last = Item();
+}
+
+void frame_end() {
+    Ctx& c = *g;
+    if (!c.inFrame) return;
+    c.inFrame = false;
+    if (c.active && c.activeFrame < c.frame) c.active = 0;
+    if (c.pressed[0] && !c.pressClaimed) { c.focus = 0; c.focusVisible = false; }
+    for (size_t i = 0; i < c.popups.size(); i++)
+        if (c.popups[i]->frame < c.frame || c.popups[i]->opened < 0) { c.popups.resize(i); break; }
+    if (c.keyCapture && c.capFrame < c.frame) c.keyCapture = false;
+    draw_overlay();
+    append(c.out, c.back);
+    for (auto& w : c.windows) if (w->frame == c.frame) append(c.out, w->dl);
+    for (auto& p : c.popups) append(c.out, p->dl);
+    append(c.out, c.over);
+    c.drawCalls = (int)c.out.cmds.size();
+    c.prims = (int)c.out.v.size();
+    if (c.gl) gl_render(c.out, c.fbw, c.fbh, c.time);
+
+    c.idleFrames = c.animating ? 0 : c.idleFrames + 1;
+    for (int i = 0; i < 5; i++) c.pressed[i] = c.released[i] = false;
+    c.dbl = false;
+    c.wheel = c.wheelX = 0;
+    c.keys.clear();
+    c.chars.clear();
+    c.pmx = c.mx; c.pmy = c.my;
+    if (c.frame % 900 == 0)
+        for (auto it = c.states.begin(); it != c.states.end();) it = it->second.used < c.frame - 3600 ? c.states.erase(it) : std::next(it);
+}
+
+bool create(mg_gl_loader loader, bool headless) {
+    if (g) { g_error = "MeGUI is already running"; return false; }
+    g = new Ctx;
+    if (!fonts_init()) { g_error = "The built-in font could not be read"; destroy(); return false; }
+    g->th = g->thTo = theme_make(0);
+    g->clips.assign(1, {0, 0, 0, 0});
+    if (!headless) {
+        if (!gl_init(loader, g_error)) { destroy(); return false; }
+        g->gl = true;
+    }
+    return true;
+}
+void destroy() {
+    if (!g) return;
+    if (g->gl) gl_shutdown();
+    fonts_shutdown();
+    delete g;
+    g = nullptr;
+}
+
+} // namespace mg
+
+using namespace mg;
+extern "C" {
+
+const char* mg_error(void) { return g_error.c_str(); }
+const char* mg_version(void) { return "1.0.0"; }
+
+int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
+void mg_embed_shutdown(void) { destroy(); }
+void mg_frame_begin(float w, float h, float scale, float dt) { if (g) frame_begin(w, h, scale > 0 ? scale : 1, dt); }
+void mg_frame_end(void) { if (g) frame_end(); }
+
+void mg_input_mouse(float x, float y) { if (g) { g->mx = x / g->zoom; g->my = y / g->zoom; g->idleFrames = 0; } }
+void mg_input_button(int b, int down) {
+    if (!g || b < 0 || b > 4) return;
+    if (down) g->pressed[b] = true; else if (g->down[b]) g->released[b] = true;
+    g->down[b] = down != 0;
+    g->idleFrames = 0;
+}
+void mg_input_scroll(float x, float y) { if (g) { g->wheelX += x; g->wheel += y; g->idleFrames = 0; } }
+void mg_input_key(int key, int down, int mods) {
+    if (!g) return;
+    mods &= 15;
+    // Some platforms report modifiers as they were before the event.
+    if (key >= 340 && key <= 347) { int bit = 1 << ((key - 340) % 4); mods = down ? mods | bit : mods & ~bit; }
+    g->mods = mods;
+    if (down) g->keys.push_back({key, mods});
+    g->idleFrames = 0;
+}
+void mg_input_char(unsigned cp) {
+    if (!g || cp < 32 || cp == 127 || cp > 0x10FFFF) return;
+    std::string& s = g->chars;
+    if (cp < 0x80) s += (char)cp;
+    else if (cp < 0x800) { s += (char)(0xC0 | cp >> 6); s += (char)(0x80 | (cp & 63)); }
+    else if (cp < 0x10000) { s += (char)(0xE0 | cp >> 12); s += (char)(0x80 | ((cp >> 6) & 63)); s += (char)(0x80 | (cp & 63)); }
+    else { s += (char)(0xF0 | cp >> 18); s += (char)(0x80 | ((cp >> 12) & 63)); s += (char)(0x80 | ((cp >> 6) & 63)); s += (char)(0x80 | (cp & 63)); }
+    g->idleFrames = 0;
+}
+int mg_wants_mouse(void) { return g && (g->hoverLayer || g->active || !g->popups.empty()); }
+int mg_wants_keyboard(void) { return g && (g->keyCapture || !g->popups.empty() || (g->edit.id && g->focus == g->edit.id)); }
+void mg_clipboard_hooks(mg_clipboard_get_fn get, mg_clipboard_set_fn set) { if (g) { g->clipGet = get; g->clipSet = set; } }
+
+void mg_push_id(const char* s) { if (g) id_push(s); }
+void mg_pop_id(void) { if (g) id_pop(); }
+void mg_disabled_begin(int d) { if (!g) return; bool was = disabled(); g->disabled.push_back(d || was); if (d && !was) g->alpha *= .42f; }
+void mg_disabled_end(void) {
+    if (!g || g->disabled.empty()) return;
+    bool d = g->disabled.back();
+    g->disabled.pop_back();
+    if (d && !disabled()) g->alpha /= .42f;
+}
+void mg_filter(const char* s) { if (g) g->filter = s ? s : ""; }
+int mg_item_hovered(void) { return g && g->last.hover; }
+int mg_item_right_clicked(void) { return g && g->last.right; }
+int mg_shortcut(int key, int mods) { return g && take_key(key, mods); }
+float mg_time(void) { return g ? g->time : 0; }
+float mg_fps(void) { return g ? g->fps : 0; }
+int mg_stat_draw_calls(void) { return g ? g->drawCalls : 0; }
+int mg_stat_primitives(void) { return g ? g->prims : 0; }
+void mg_zoom(float f) { if (g) { float z = clampf(f, .4f, 4); g->mx *= g->zoom / z; g->my *= g->zoom / z; g->zoom = z; } }
+void mg_animations(int e) { if (g) g->animOn = e != 0; }
+void mg_mouse(float* x, float* y) { if (x) *x = g ? g->mx : 0; if (y) *y = g ? g->my : 0; }
+void mg_tooltip(const char* t) { if (g && t && g->last.hover && g->active == 0) { if (g->tipId != g->last.id) { g->tipId = g->last.id; g->tipTimer = 0; } g->tooltip = t; } }
+void mg_notify(int level, const char* title, const char* text, float secs) {
+    if (!g) return;
+    if (secs <= 0) secs = 4;
+    if (g->toasts.size() >= 6) g->toasts.erase(g->toasts.begin());
+    g->toasts.push_back({level, title ? title : "", text ? text : "", secs, secs, 0});
+}
+void mg_background(const char* e) {
+    if (!g) return;
+    DrawList* d = g->dl; g->dl = &g->back;
+    if (e && (!strcmp(e, "stars") || !strcmp(e, "particles") || !strcmp(e, "snow") || !strcmp(e, "lights") || !strcmp(e, "none")))
+        gradient({0, 0, g->w, g->h}, 0, mix(T(MG_COL_BACKGROUND), T(MG_COL_BACKGROUND2), .25f), T(MG_COL_BACKGROUND), true);
+    effect(e, {0, 0, g->w, g->h}, 0, 1);
+    g->dl = d;
+}
+unsigned mg_texture_create(const unsigned char* p, int w, int h) { return g && g->gl && p && w > 0 && h > 0 ? gl_texture(p, w, h) : 0; }
+void mg_texture_destroy(unsigned t) { if (g && g->gl && t) gl_texture_free(t); }
+
+int mg_state_save(const char* path) {
+    if (!g) return 0;
+    FILE* f = open_file(path, "wb");
+    if (!f) return 0;
+    std::vector<std::pair<std::string, const Value*>> all;
+    for (auto& kv : g->saved) all.push_back({kv.second.path, &kv.second.v});
+    for (auto& kv : g->pending) all.push_back({kv.first, &kv.second}); // loaded but not shown yet
+    std::sort(all.begin(), all.end(), [](auto& a, auto& b) { return a.first < b.first; });
+    fputs("megui-state 1\n", f);
+    for (auto& kv : all) {
+        const Value& v = *kv.second;
+        fprintf(f, "%s\t%c", esc(kv.first).c_str(), v.type);
+        if (v.type == 's') fprintf(f, "\t%s", esc(v.s).c_str());
+        else for (int i = 0; i < v.n && i < 4; i++) fprintf(f, "\t%.9g", (double)v.f[i]);
+        fputc('\n', f);
+    }
+    bool ok = !ferror(f);
+    return (fclose(f) == 0 && ok) ? 1 : 0;
+}
+int mg_state_load(const char* path) {
+    if (!g) return 0;
+    FILE* f = open_file(path, "rb");
+    if (!f) return 0;
+    std::string all;
+    char buf[4096];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof buf, f)) > 0) all.append(buf, n);
+    fclose(f);
+    if (all.compare(0, 14, "megui-state 1\n") != 0) return 0;
+    size_t p = 14;
+    while (p < all.size()) {
+        size_t e = all.find('\n', p);
+        if (e == std::string::npos) e = all.size();
+        std::vector<std::string> parts;
+        size_t q = p;
+        while (true) {
+            size_t t = all.find('\t', q);
+            if (t == std::string::npos || t >= e) { parts.push_back(all.substr(q, e - q)); break; }
+            parts.push_back(all.substr(q, t - q));
+            q = t + 1;
+        }
+        p = e + 1;
+        if (parts.size() < 3 || parts[1].size() != 1) continue;
+        Value v;
+        v.type = parts[1][0];
+        if (v.type == 's') v.s = unesc(parts[2]);
+        else if (v.type == 'f') for (size_t i = 2; i < parts.size() && v.n < 4; i++) v.f[v.n++] = strtof(parts[i].c_str(), nullptr);
+        else continue;
+        g->pending[unesc(parts[0])] = v;
+    }
+    return 1;
+}
+}

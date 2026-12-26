@@ -1,0 +1,18 @@
+#!/bin/sh
+# Renders every image in docs/previews. Usage: tools/previews.sh <folder with the example programs>
+b="$1"; o="$(dirname "$0")/../docs/previews"; s="$b/megui_showcase"
+"$s" --shot "$o/ocean.png" --theme ocean &
+"$s" --shot "$o/violet.png" --theme violet --layout 1 --back lights --effect snow &
+"$s" --shot "$o/rose.png" --theme rose --page 1 --back silk &
+"$s" --shot "$o/frost.png" --theme frost --page 1 --back silk &
+wait
+"$s" --shot "$o/crimson.png" --theme crimson --layout 2 --page 3 --back silk --effect particles --click 600,300 &
+"$s" --shot "$o/eclipse.png" --theme eclipse --back stars --effect eclipse &
+"$s" --shot "$o/emerald.png" --theme emerald --page 2 --back particles --size 1100x790 &
+"$s" --shot "$o/light.png" --theme light --click 820,187 &
+wait
+"$s" --shot "$o/color.png" --theme violet --click 605,406 &
+"$s" --shot "$o/loader.png" --theme lunar --loader 2.8 --size 760x480 &
+"$s" --shot "$o/updates.png" --theme ocean --loader 0.6 --back silk --size 760x480 &
+"$b/megui_editor" --shot "$o/editor.png" &
+wait
