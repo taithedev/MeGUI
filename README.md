@@ -43,7 +43,7 @@ To use it in your own Maven project, run `mvn install` here, then add:
 <dependency>
   <groupId>io.github.taithedev</groupId>
   <artifactId>megui</artifactId>
-  <version>1.1.0</version>
+  <version>1.2.0</version>
 </dependency>
 ```
 
@@ -77,7 +77,7 @@ if (button("Delete")) openModal("delete");
 modal("delete", "Delete this file?", () -> { if (button("Cancel")) closePopup(); });
 ```
 
-**Docking.** People drag the tabs to move, split or float the panels:
+**Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 
 ```java
 dock("workspace", () -> {
@@ -128,7 +128,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - Call MeGUI from one thread.
 - If your class has a method with the same name, such as `run`, write `megui.UI.run(...)`.
 - `headless(width, height)` runs the UI without a window, for tests. See `src/test/java/UiTest.java`.
-- Panels cannot leave the app window: separate OS windows are not available.
+- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. Drop it inside the app to bring it back. A panel with `Side.OUTSIDE` starts as one, and `app(...).singleWindow()` turns this off. On Wayland everything stays inside.
 
 ## License
 

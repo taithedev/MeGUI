@@ -1,10 +1,14 @@
 import static megui.UI.*;
 
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import megui.Native;
 
 /** Headless tests for the Java layer. The core has its own suite on the cpp branch. */
 public class UiTest {
@@ -119,6 +123,20 @@ public class UiTest {
         check(open && rows.get(0) == 0 && rows.size() >= 5 && rows.size() < 12, "rows: " + rows);
         same(keyframes(0.5, Ease.LINEAR, 0, 1, 1, 3), 2.0, "keyframes");
     }
+    static void separateWindows() {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment desk = arena.allocate(16, 4), out = arena.allocate(64, 8);
+            desk.setAtIndex(ValueLayout.JAVA_FLOAT, 2, 1920);
+            desk.setAtIndex(ValueLayout.JAVA_FLOAT, 3, 1080);
+            for (int i = 0; i < 5; i++) {
+                Native.mg_outside_frame(100, 50, desk, 1);
+                draw(1, () -> dock("d", 200, () -> dockPanel("Side", "", Side.OUTSIDE, 0, () -> text("x"))));
+            }
+            same(Native.mg_outside_count(), 1, "a separate window");
+            same(Native.mg_outside_get(0, out), 1, "its place");
+            check(out.get(ValueLayout.JAVA_FLOAT, 8) >= 900, "beside the app");
+        }
+    }
     static void state() {
         on = true;
         name = "line \ud83d\ude42";
@@ -147,11 +165,11 @@ public class UiTest {
         check(icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.1.0", "version");
+        same(version(), "1.2.0", "version");
     }
 
     public static void main(String[] args) {
-        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::state, UiTest::mistakes, UiTest::names)) with(test);
+        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::mistakes, UiTest::names)) with(test);
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

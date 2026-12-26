@@ -37,7 +37,7 @@ public final class UI {
     public enum Level { INFO, SUCCESS, WARNING, ERROR }
     public enum Style { DEFAULT, ACCENT, GHOST, DANGER }
     public enum Sidebar { FULL, STACKED, ICONS }
-    public enum Side { CENTER, LEFT, RIGHT, TOP, BOTTOM, BELOW, FLOAT }
+    public enum Side { CENTER, LEFT, RIGHT, TOP, BOTTOM, BELOW, FLOAT, OUTSIDE }
     public enum Ease { LINEAR, IN, OUT, IN_OUT, BACK, ELASTIC, BOUNCE }
     public enum Motion { FADE, UP, DOWN, LEFT, RIGHT, ZOOM, POP }
     public record Range(double low, double high) {}
@@ -136,6 +136,8 @@ public final class UI {
         public App hidden() { flags |= MG_APP_HIDDEN; return this; }
         /** Sleeps while nothing on screen changes. */
         public App powerSave() { flags |= MG_APP_POWER_SAVE; return this; }
+        /** Panels and floating windows cannot leave the app window. */
+        public App singleWindow() { flags |= MG_APP_SINGLE_WINDOW; return this; }
         public void run(Runnable frame) {
             need(frame);
             start(() -> mg_app_open(c(title), width, height, flags));

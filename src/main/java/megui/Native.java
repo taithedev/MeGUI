@@ -16,6 +16,7 @@ public final class Native {
     public static final int MG_APP_NO_VSYNC = 8;
     public static final int MG_APP_HIDDEN = 16;
     public static final int MG_APP_POWER_SAVE = 32;
+    public static final int MG_APP_SINGLE_WINDOW = 64;
     public static final int MG_WINDOW_FILL = 1;
     public static final int MG_WINDOW_NO_MOVE = 2;
     public static final int MG_WINDOW_NO_RESIZE = 4;
@@ -42,6 +43,7 @@ public final class Native {
     public static final int MG_DOCK_BOTTOM = 4;
     public static final int MG_DOCK_BELOW = 5;
     public static final int MG_DOCK_FLOAT = 6;
+    public static final int MG_DOCK_OUTSIDE = 7;
     public static final int MG_EASE_LINEAR = 0;
     public static final int MG_EASE_IN = 1;
     public static final int MG_EASE_OUT = 2;
@@ -94,6 +96,9 @@ public final class Native {
     public static final int MG_SHADER_GLSL_POST_FRAGMENT = 3;
     public static final int MG_SHADER_HLSL = 4;
     public static final int MG_SHADER_HLSL_POST = 5;
+    public static final int MG_OUTSIDE_WINDOW = 0;
+    public static final int MG_OUTSIDE_POPUP = 1;
+    public static final int MG_OUTSIDE_LABEL = 2;
 
     private static final SymbolLookup LIBRARY = Loader.load();
     private static MethodHandle find(String name, FunctionDescriptor type) {
@@ -214,6 +219,41 @@ public final class Native {
     private static final MethodHandle mg_shader_source_ = find("mg_shader_source", FunctionDescriptor.of(ADDRESS, JAVA_INT));
     public static MemorySegment mg_shader_source(int shader) {
         try { return (MemorySegment) mg_shader_source_.invokeExact(shader); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_outside_frame_ = find("mg_outside_frame", FunctionDescriptor.ofVoid(JAVA_FLOAT, JAVA_FLOAT, ADDRESS, JAVA_INT));
+    public static void mg_outside_frame(float app_x, float app_y, MemorySegment monitors, int count) {
+        try { mg_outside_frame_.invokeExact(app_x, app_y, monitors, count); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_outside_count_ = find("mg_outside_count", FunctionDescriptor.of(JAVA_INT));
+    public static int mg_outside_count() {
+        try { return (int) mg_outside_count_.invokeExact(); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_outside_get_ = find("mg_outside_get", FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS));
+    public static int mg_outside_get(int index, MemorySegment window) {
+        try { return (int) mg_outside_get_.invokeExact(index, window); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_outside_render_ = find("mg_outside_render", FunctionDescriptor.ofVoid(JAVA_INT));
+    public static void mg_outside_render(int index) {
+        try { mg_outside_render_.invokeExact(index); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_outside_draw_data_ = find("mg_outside_draw_data", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+    public static MemorySegment mg_outside_draw_data(int index) {
+        try { return (MemorySegment) mg_outside_draw_data_.invokeExact(index); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_outside_mouse_ = find("mg_outside_mouse", FunctionDescriptor.ofVoid(JAVA_INT));
+    public static void mg_outside_mouse(int id) {
+        try { mg_outside_mouse_.invokeExact(id); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_outside_close_ = find("mg_outside_close", FunctionDescriptor.ofVoid(JAVA_INT));
+    public static void mg_outside_close(int id) {
+        try { mg_outside_close_.invokeExact(id); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_window_position_ = find("mg_window_position", FunctionDescriptor.ofVoid(JAVA_FLOAT, JAVA_FLOAT));
