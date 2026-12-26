@@ -563,7 +563,7 @@ int main(int argc, char** argv) {
         frame([] { mg_dock_panel_end(); mg_dock_end(); mg_dock_panel_begin("x", nullptr, nullptr, 9, 9); mg_group_end(); mg_motion_end(); mg_list_end(); mg_menu_end(); mg_item_effect(nullptr, 1); mg_text_effect(nullptr, nullptr, 0); mg_drop_target("x", nullptr); mg_burst(nullptr, 0, 0); mg_effect_register("", nullptr); });
         settle([] { mg_window_begin("W", 400, 400, 0); mg_dock_begin(nullptr, 0); if (mg_dock_panel_begin("P", nullptr, nullptr, 99, -5)) mg_card_begin("C", ""); mg_group_begin(1, 1, -1, 5); mg_list_begin("l", 0, -5, 0, nullptr, nullptr); mg_window_end(); }, 5);
         settle([] { mg_window_begin("W", 400, 400, 0); mg_dock_begin("f", 0); mg_dock_panel_begin("F", nullptr, nullptr, MG_DOCK_FLOAT, 0); mg_dock_panel_begin("F", nullptr, nullptr, 0, 0); mg_window_end(); }, 5);
-        int o = 0; CHECK(!mg_embed_init_d3d11(nullptr, nullptr) && g); (void)o;
+        CHECK(!mg_embed_init_d3d11(nullptr, nullptr) && g); CHECK(!mg_embed_init_d3d12(nullptr, nullptr) && g); mg_d3d12_target(nullptr, nullptr, 0);
     });
     for (unsigned pinned : {0u, (unsigned)(MG_WINDOW_NO_MOVE | MG_WINDOW_NO_RESIZE)}) test(pinned ? "random input, fixed window" : "random input, free window", [pinned] {
         unsigned seed = 12345;

@@ -37,7 +37,7 @@ FetchContent_MakeAvailable(megui)
 target_link_libraries(your_app PRIVATE megui)
 ```
 
-You need CMake 3.16, a C++17 compiler and OpenGL 3.3 or Direct3D 11. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
+You need CMake 3.16, a C++17 compiler and OpenGL 3.3, Direct3D 11 or Direct3D 12. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
 
 To try the examples:
 
@@ -46,7 +46,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette) and, on Windows, `megui_direct3d11`.
+This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette) and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
 
 ## What you get
 
@@ -93,10 +93,10 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | Settings search | `filter("text")` hides what does not match | Helper type, applied by hand |
 | Docking | Tabs, splits, floating windows | Yes, in the docking branch |
 | Panels as separate desktop windows | Yes, with tabs and splits | Yes, in the docking branch |
-| Renderers included | OpenGL 3.3 and Direct3D 11. Others through `mg_draw_data` and the supplied shaders | Many, including Vulkan, Metal and DirectX 12 |
+| Renderers included | OpenGL 3.3, Direct3D 11 and Direct3D 12. Others through `mg_draw_data` and the supplied shaders | Many, including Vulkan, Metal and DirectX 12 |
 | Track record | New | Used in production for over ten years |
 
-Choose Dear ImGui if you need a ready-made Vulkan, Metal or DirectX 12 renderer.
+Choose Dear ImGui if you need a ready-made Vulkan or Metal renderer.
 
 ## Common tasks
 
@@ -278,13 +278,27 @@ mg_frame_end();               // draws, then restores your OpenGL state
 
 Build with `-DMEGUI_APP=OFF` to leave GLFW out.
 
-**Direct3D 11, or a renderer of your own**
+**Direct3D 11 and 12, or a renderer of your own**
 
 ```cpp
 mg_embed_init_d3d11(device, context);   // then use mg_frame_begin and mg_frame_end as above
 ```
 
-[`examples/direct3d11.cpp`](examples/direct3d11.cpp) is a complete Win32 program. For Vulkan, Metal or an engine, call `mg_embed_init(NULL)`, draw what `mg_draw_data()` returns, and start from the GLSL or HLSL in `mg_shader_source()`. `include/megui.h` describes the format.
+Direct3D 12 also needs your command list and the resource to draw to, which must be in the render target state:
+
+```cpp
+mg_embed_init_d3d12(device, command_queue);
+
+// every frame
+mg_d3d12_target(command_list, back_buffer, 0);   // 0 = the format of the resource
+mg_frame_begin(width, height, scale, seconds);
+/* your UI */
+mg_frame_end();                                  // records into command_list
+```
+
+Submit the list before the next `mg_frame_begin`. MeGUI brings its own descriptor heaps and keeps what the GPU still uses alive, for any number of frames in flight.
+
+[`examples/direct3d11.cpp`](examples/direct3d11.cpp) and [`examples/direct3d12.cpp`](examples/direct3d12.cpp) are complete Win32 programs. For Vulkan, Metal or an engine, call `mg_embed_init(NULL)`, draw what `mg_draw_data()` returns, and start from the GLSL or HLSL in `mg_shader_source()`. `include/megui.h` describes the format.
 
 Panels can leave your program too. You create the desktop windows, MeGUI says where they go and draws them:
 
@@ -294,11 +308,11 @@ mg_outside_frame(app_x, app_y, monitors, monitor_count);  // before mg_frame_beg
 mg_outside w;
 for (int i = 0; mg_outside_get(i, &w); i++) {
     bind_target(window_for(w.id, w.x, w.y, w.width, w.height));
-    mg_outside_render(i);
+    mg_outside_render(i);   // Direct3D 12: call mg_d3d12_target for this window first
 }
 ```
 
-The Direct3D example does this in about 90 lines of Win32.
+Both Direct3D examples do this in about 90 lines of Win32.
 
 ## Good to know
 
