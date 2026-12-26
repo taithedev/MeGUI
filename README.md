@@ -37,7 +37,7 @@ FetchContent_MakeAvailable(megui)
 target_link_libraries(your_app PRIVATE megui)
 ```
 
-You need CMake 3.16, a C++17 compiler and OpenGL 3.3, Direct3D 11 or Direct3D 12. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
+You need CMake 3.16, a C++17 compiler and OpenGL 3.3, Vulkan 1.0, Direct3D 11 or Direct3D 12. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
 
 To try the examples:
 
@@ -46,12 +46,14 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette) and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
+This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
 
 ## What you get
 
 | | |
 |---|---|
+| ![Liquid glass](docs/previews/liquid.png) `liquid`, glass that bends what is behind it. Drops flow together | ![Styles](docs/previews/styles.png) `liquid light`, corners and styles of your own |
+| ![Icons](docs/previews/icons.png) 264 icons | ![Sounds](docs/previews/sounds.png) Built-in sounds and a visualizer |
 | ![Nodes](docs/previews/nodes.png) Node editor with controls inside the nodes | ![Timeline](docs/previews/timeline.png) Timeline, curves, knobs and vectors |
 | ![Charts](docs/previews/charts.png) Charts you pan and zoom, donut, heatmap | ![Table](docs/previews/table.png) Tables with controls. Columns resize, reorder and hide |
 | ![Command palette](docs/previews/palette.png) Command palette on Ctrl+K | ![Notes](docs/previews/notes.png) Markdown, dates, suggestions, vertical sliders |
@@ -71,7 +73,9 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
 - **Motion:** 7 easing curves, springs, keyframes, entrance transitions, staggered page changes
 - **Effects:** bloom, 13 animated backgrounds, your own shader backgrounds, button and text effects, confetti
-- **Look:** 10 themes that cross-fade, one-line accent colors, 70+ vector icons, plus any 24x24 SVG path you register
+- **Liquid glass:** refraction, blur, color fringes, light on the rim, drops that merge. For the whole app or a single button
+- **Sound:** 20 built-in sounds, WAV files, your own samples and tones, pitch, pan, loops, a spectrum, optional sounds for every control
+- **Look:** 12 themes that cross-fade, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 264 vector icons, plus any 24x24 SVG path you register
 
 ## How it differs from Dear ImGui
 
@@ -85,6 +89,10 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | Gamepad | Yes | Yes |
 | Tools for developers | Inspector and theme editor | Metrics and debugger, style editor. More detailed |
 | Animation | Easing, springs, keyframes, transitions | Not included |
+| Liquid glass | Built in | Not included |
+| Sound | Built in, with sounds for the controls | Not included |
+| Icons | 264, drawn as vectors | Through an icon font you add |
+| Style changes for a few controls | `styled({...}, [&] { ... })` | `PushStyleColor`, `PushStyleVar`. The same idea |
 | Bloom and backgrounds | Built in, plus your own shaders | Not included |
 | Page layout | Sidebar, header, cards and columns built in | You position these yourself |
 | Rounded shapes and shadows | Drawn per pixel in the shader, sharp at any zoom | Triangles, no built-in soft shadows |
@@ -93,22 +101,68 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | Settings search | `filter("text")` hides what does not match | Helper type, applied by hand |
 | Docking | Tabs, splits, floating windows | Yes, in the docking branch |
 | Panels as separate desktop windows | Yes, with tabs and splits | Yes, in the docking branch |
-| Renderers included | OpenGL 3.3, Direct3D 11 and Direct3D 12. Others through `mg_draw_data` and the supplied shaders | Many, including Vulkan, Metal and DirectX 12 |
+| Renderers included | OpenGL 3.3, Vulkan, Direct3D 11 and Direct3D 12. Others through `mg_draw_data` and the supplied shaders | Many, including Vulkan, Metal and DirectX 12 |
 | Track record | New | Used in production for over ten years |
 
-Choose Dear ImGui if you need a ready-made Vulkan or Metal renderer.
+Choose Dear ImGui if you need a ready-made Metal renderer or its long track record.
 
 ## Common tasks
 
 **Look**
 
 ```cpp
-ui::theme("violet");          // ocean violet rose frost crimson eclipse lunar emerald graphite light
+ui::theme("violet");          // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
 ui::accent(0x22C55EFF);       // 0xRRGGBBAA
-ui::background("aurora");     // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+ui::background("aurora");     // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ui::window_effect("snow");    // inside the current window
 mg_zoom(1.25f);
 ```
+
+**Corners and styles of your own**
+
+```cpp
+ui::theme({{MG_METRIC_WINDOW_RADIUS, 28}, {MG_METRIC_BUTTON_RADIUS, 6}});     // for the whole app
+ui::styled({{MG_COL_ACCENT, 0xFF7A3DFFu}, {MG_METRIC_KNOB_SIZE, 24}}, [&] {   // only what is inside
+    ui::slider("Warm", level, 0, 1);
+});
+ui::corners(22, 4, 22, 4);                                                    // of the next window, card or button
+ui::button("Leaf", ui::Button::Accent);
+mg_theme_add("mine");                                                         // now ui::theme("mine") works
+ui::save_theme("mine.txt");                                                   // and load_theme reads it back
+```
+
+`MG_COL_*` and `MG_METRIC_*` in [`megui.h`](include/megui.h) list every color and size, from the scrollbar to how much moving parts bounce. `ui::theme_editor()` shows them all as controls. A borderless window has real rounded corners that follow `MG_METRIC_WINDOW_RADIUS`; 0 makes them square.
+
+**Liquid glass**
+
+```cpp
+ui::theme("liquid");                                       // windows, menus, switches and tabs are glass
+ui::theme({{MG_METRIC_GLASS_BLUR, 0.2f}, {MG_METRIC_GLASS_REFRACTION, 0.9f}});
+
+ui::button("Glass", ui::Button::Glass, "sparkles");        // or a single piece, with any theme
+ui::glass("player", 56, [&] {                              // a bar of glass
+    if (ui::icon_button("play", "play")) ui::play("click");
+});
+mg_draw_glass_pair(first, second, 40, 48, 0xFFFFFF10);     // two shapes that flow together
+```
+
+The glass bends whatever is behind it, also your own scene when MeGUI is embedded. It needs something to bend, so give the app a background.
+
+**Sound**
+
+```cpp
+ui::ui_sounds(0.5f);                                  // the controls make sounds. Off until you call this
+ui::play("success");                                  // hover type tick click tab on off open close info success warning
+                                                      // error pop drop whoosh chime glass camera alarm
+ui::load_sound("engine", "engine.wav");               // once
+int engine = ui::play_loop("engine", 0.8f, 1.2f, -1); // volume, pitch, left
+ui::stop(engine, 0.3f);                               // fades out
+mg_sound_tone("beep", MG_WAVE_TRIANGLE, 440, 880, 0.1f, 0.5f);
+ui::ui_sound(MG_SOUND_CLICK, "beep");                 // clicks use your sound now
+ui::visualizer("spectrum");
+```
+
+Do you have an audio engine already? `mg_ui_event()` tells you what people did, and `mg_sound_external(1)` with `mg_sound_mix` hands you the mixed sound. The sound output has been tested on Windows. On macOS and Linux (ALSA) it is new.
 
 **Bloom and effects**
 
@@ -138,7 +192,7 @@ vec3 effect(vec2 uv, float aspect, float time) {
     return mix(BACK, ACCENT, n * uv.y);
 }
 )");
-ui::background("ember");   // the same code runs on OpenGL and Direct3D
+ui::background("ember");   // the same code runs on OpenGL, Vulkan and Direct3D
 ```
 
 **Docking**
@@ -278,7 +332,7 @@ mg_frame_end();               // draws, then restores your OpenGL state
 
 Build with `-DMEGUI_APP=OFF` to leave GLFW out.
 
-**Direct3D 11 and 12, or a renderer of your own**
+**Vulkan, Direct3D 11 and 12, or a renderer of your own**
 
 ```cpp
 mg_embed_init_d3d11(device, context);   // then use mg_frame_begin and mg_frame_end as above
@@ -298,7 +352,21 @@ mg_frame_end();                                  // records into command_list
 
 Submit the list before the next `mg_frame_begin`. MeGUI brings its own descriptor heaps and keeps what the GPU still uses alive, for any number of frames in flight.
 
-[`examples/direct3d11.cpp`](examples/direct3d11.cpp) and [`examples/direct3d12.cpp`](examples/direct3d12.cpp) are complete Win32 programs. For Vulkan, Metal or an engine, call `mg_embed_init(NULL)`, draw what `mg_draw_data()` returns, and start from the GLSL or HLSL in `mg_shader_source()`. `include/megui.h` describes the format.
+Vulkan works the same way. Give it a command buffer that is recording, outside a render pass:
+
+```cpp
+mg_embed_init_vulkan(instance, physical_device, device, queue, (void*)vkGetInstanceProcAddr, frames_in_flight);
+
+// every frame
+mg_vulkan_target(command_buffer, (unsigned long long)image, (unsigned long long)view, format, width, height, 1);
+mg_frame_begin(width, height, scale, seconds);
+/* your UI */
+mg_frame_end();                                  // records into command_buffer
+```
+
+The image needs the usages `COLOR_ATTACHMENT` and `TRANSFER_SRC`, and stays in the layout `COLOR_ATTACHMENT_OPTIMAL`. MeGUI needs no Vulkan SDK. Only effects of your own need the shaderc library, which is part of the SDK.
+
+[`examples/vulkan.cpp`](examples/vulkan.cpp) uses GLFW. [`examples/direct3d11.cpp`](examples/direct3d11.cpp) and [`examples/direct3d12.cpp`](examples/direct3d12.cpp) are complete Win32 programs. For Metal or an engine, call `mg_embed_init(NULL)`, draw what `mg_draw_data()` returns, and start from the GLSL or HLSL in `mg_shader_source()`. `include/megui.h` describes the format.
 
 Panels can leave your program too. You create the desktop windows, MeGUI says where they go and draws them:
 
@@ -308,7 +376,7 @@ mg_outside_frame(app_x, app_y, monitors, monitor_count);  // before mg_frame_beg
 mg_outside w;
 for (int i = 0; mg_outside_get(i, &w); i++) {
     bind_target(window_for(w.id, w.x, w.y, w.width, w.height));
-    mg_outside_render(i);   // Direct3D 12: call mg_d3d12_target for this window first
+    mg_outside_render(i);   // Direct3D 12 and Vulkan: set the target of this window first
 }
 ```
 

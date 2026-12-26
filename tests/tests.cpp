@@ -34,6 +34,11 @@ static void test(const char* name, const std::function<void()>& f) {
 }
 
 int main(int argc, char** argv) {
+    if (argc > 1 && !strcmp(argv[1], "--exit")) { // leaves while the sound output is open, without closing anything
+        if (!mg_embed_init(nullptr)) return 1;
+        mg_sound_volume(0);
+        return mg_sound_loop("chime", 1, 1, 0) ? 0 : 1;
+    }
     if (argc > 1) only = argv[1];
     setvbuf(stdout, nullptr, _IONBF, 0);
     test("toggle and checkbox", [] {
@@ -897,6 +902,85 @@ int main(int argc, char** argv) {
         }
         CHECK(n >= 2 && n <= 12 && a <= b && a >= 0 && b <= 9.01f && now >= 0 && now <= 9 && M_ >= 1 && M_ <= 12 && D >= 1 && D <= 31 && z >= .25f && z <= 4 && kn >= 0 && kn <= 1);
         for (int i = 1; i < n; i++) CHECK(p[i * 2] >= p[i * 2 - 2]);
+    });
+    test("vulkan shaders are up to date", [] {
+        unsigned h = 2166136261u;
+        for (int s : {MG_SHADER_VULKAN_VERTEX, MG_SHADER_VULKAN_FRAGMENT, MG_SHADER_VULKAN_POST_VERTEX, MG_SHADER_VULKAN_POST_FRAGMENT}) for (const char* p = mg_shader_source(s); *p; p++) if (*p != '\r') h = (h ^ (unsigned char)*p) * 16777619u;
+        CHECK(h == vulkan_shader_hash()); // if not, run tools/spirv.cpp again
+    });
+    test("own styles", [] {
+        Rect r; int t = 0; unsigned c0 = 0, c1 = 0; float m0 = 0, m1 = 0;
+        Ui ui = page([&] {
+            c0 = mg_theme_color_get(MG_COL_ACCENT); m0 = mg_theme_metric_get(MG_METRIC_BUTTON_RADIUS);
+            mg_style_color(MG_COL_ACCENT, 0x102030FF); mg_style_metric(MG_METRIC_BUTTON_RADIUS, 12); c1 = mg_theme_color_get(MG_COL_ACCENT); m1 = mg_theme_metric_get(MG_METRIC_BUTTON_RADIUS);
+            mg_button("Styled"); r = g->last.r; mg_style_metric(MG_METRIC_GAP, 3); /* never popped */ mg_toggle("T", &t); });
+        settle(ui);
+        CHECK(c1 == 0x102030FF && c0 != c1 && m1 == 12 && m0 != 12);
+        CHECK(g->styles.empty() && mg_theme_metric_get(MG_METRIC_GAP) != 3 && r.h > 20);
+        mg_style_pop(50);
+        const float h0 = r.h, row = mg_theme_metric_get(MG_METRIC_ROW_HEIGHT);
+        mg_theme_metric(MG_METRIC_ROW_HEIGHT, row + 10); settle(ui, 150); CHECK(fabsf(r.h - h0 - 10) < .01f); mg_theme_metric(MG_METRIC_ROW_HEIGHT, row);
+        mg_theme_metric(MG_METRIC_CARD_RADIUS, 21); CHECK(mg_theme_add("Mine"));
+        CHECK(mg_theme("graphite") && mg_theme_metric_get(MG_METRIC_CARD_RADIUS) != 21);
+        CHECK(mg_theme("Mine") && mg_theme_metric_get(MG_METRIC_CARD_RADIUS) == 21);
+        CHECK(mg_theme_save("own.theme")); mg_theme("graphite"); CHECK(mg_theme_load("own.theme") && mg_theme_metric_get(MG_METRIC_CARD_RADIUS) == 21);
+        CHECK(!mg_theme_load("missing.theme")); remove("own.theme"); mg_theme("graphite");
+        settle([&] { ui(); mg_corners(1, 2, 3, 4); }, 3); CHECK(!g->corners.on);
+    });
+    test("liquid glass", [] {
+        int page_ = 0, on = 1, tab = 0; float v = .5f; const char* tabs[] = {"A", "B"};
+        for (const char* th : {"liquid", "liquid light"}) {
+            CHECK(mg_theme(th));
+            Ui ui = [&] {
+                mg_background("aurora"); mg_window_begin("W", 700, 500, 0); mg_sidebar_begin(0, 0); mg_nav_item("One", "home", &page_, 0); mg_nav_item("Two", "zap", &page_, 1); mg_sidebar_end();
+                mg_content_begin(); mg_tabs("t", tabs, 2, &tab); mg_card_begin("C", ""); mg_toggle("On", &on); mg_slider_float("V", &v, 0, 1, ""); mg_card_end();
+                mg_glass_begin("bar", 48); mg_button_ex("Go", "play", MG_BUTTON_GLASS); mg_glass_end(); mg_glass_begin("free", 0); mg_text("Hello"); mg_glass_end(); mg_content_end(); mg_window_end();
+                float a[4] = {10, 10, 60, 60}, b[4] = {60, 20, 80, 40}; mg_draw_glass_pair(a, b, 20, 30, 0xFFFFFF20); mg_draw_glass(200, 10, 50, 50, 20, 0xFFFFFF20); mg_draw_rim(300, 10, 50, 50, 20, 1); };
+            settle(ui, 60);
+            int glasses = 0, blurs = 0, rims = 0;
+            for (auto& o : g->out.v) { const int k = (int)(o.kind + .5f); glasses += k == K_GLASS; rims += k == K_RIM; for (float f : o.rect) CHECK(std::isfinite(f)); }
+            for (auto& c : g->out.cmds) blurs += c.blur;
+            CHECK(glasses >= 6 && rims >= 2 && blurs >= 2 && g->cards.empty());
+        }
+        settle([&] { mg_window_begin("W", 300, 300, 0); mg_content_begin(); mg_glass_end(); mg_glass_begin("x", 0); mg_card_end(); mg_content_end(); mg_window_end(); }, 3); // unbalanced calls
+        mg_theme("graphite");
+    });
+    test("sounds", [] {
+        std::vector<float> out(9600 * 2);
+        auto loud = [&] { float p = 0; for (float x : out) { p = std::max(p, fabsf(x)); if (!std::isfinite(x)) return -1.f; } return p; };
+        for (int i = 0; i < MG_SOUND_EVENT_COUNT; i++) { mg_sound_stop(0, 0); mg_sound_mix(out.data(), 9600, 48000); CHECK(mg_sound_play(mg_sound_event_name(i), 1, 1, 0) > 0); mg_sound_mix(out.data(), 9600, 48000); const float p = loud(); CHECK(p > .03f && p <= 1); }
+        for (const char* n : {"pop", "drop", "whoosh", "chime", "glass", "camera", "alarm"}) CHECK(mg_sound_play(n, 1, 1, 0) > 0);
+        mg_sound_mix(out.data(), 9600, 44100); CHECK(loud() <= 1);
+        CHECK(!mg_sound_play("no such sound", 1, 1, 0) && strstr(mg_error(), "no such sound"));
+        mg_sound_stop(0, 0); mg_sound_mix(out.data(), 9600, 48000); CHECK(!mg_sound_playing(0)); mg_sound_mix(out.data(), 9600, 48000); CHECK(loud() == 0);
+        std::vector<float> tone(4800); for (size_t i = 0; i < tone.size(); i++) tone[i] = .5f * sinf((float)i * 2 * PI * 1000 / 48000); // 100 whole waves
+        CHECK(mg_sound_create("tone", tone.data(), 4800, 1, 48000));
+        int v = mg_sound_loop("tone", 1, 1, -1); mg_sound_mix(out.data(), 9600, 48000);
+        float l = 0, r = 0; for (size_t i = 0; i < 9600; i++) { l = std::max(l, fabsf(out[i * 2])); r = std::max(r, fabsf(out[i * 2 + 1])); }
+        CHECK(l > .6f && r < .001f && mg_sound_playing(v));
+        for (int i = 0; i < 15; i++) mg_sound_mix(out.data(), 9600, 48000);
+        float a, b; mg_sound_level(&a, &b); CHECK(a > .5f && b < .01f);
+        float bands[32]; mg_sound_spectrum(bands, 32); int top = 0; for (int i = 0; i < 32; i++) if (bands[i] > bands[top]) top = i;
+        const float hz = 40 * powf(400, (top + .5f) / 32); CHECK(hz > 750 && hz < 1300);
+        for (float s : {NAN, INFINITY, -5.f, 1e30f}) mg_sound_set(v, s, s, s);
+        mg_sound_mix(out.data(), 9600, 48000); CHECK(loud() >= 0 && loud() <= 1);
+        mg_sound_stop(v, .01f); mg_sound_mix(out.data(), 9600, 48000); CHECK(!mg_sound_playing(v));
+        // WAV: 16 bit stereo, an odd chunk before the data, and every way to cut it short
+        std::vector<unsigned char> w; auto p32 = [&](unsigned x) { for (int i = 0; i < 4; i++) w.push_back((unsigned char)(x >> (8 * i))); }; auto p16 = [&](unsigned x) { w.push_back((unsigned char)x); w.push_back((unsigned char)(x >> 8)); }; auto str = [&](const char* s) { w.insert(w.end(), s, s + 4); };
+        str("RIFF"); p32(0); str("WAVE"); str("LIST"); p32(3); w.insert(w.end(), 4, 0); str("fmt "); p32(16); p16(1); p16(2); p32(44100); p32(176400); p16(4); p16(16); str("data"); p32(400); for (int i = 0; i < 100; i++) { p16(16384); p16(0xC000); }
+        CHECK(mg_sound_load_memory("w", w.data(), (int)w.size())); mg_sound_play("w", 1, 1, 0); mg_sound_mix(out.data(), 9600, 44100); CHECK(fabsf(out[100] - .5f) < .01f && fabsf(out[101] + .5f) < .01f);
+        for (size_t n = 0; n < w.size(); n++) { std::vector<unsigned char> cut(w.begin(), w.begin() + (long)n); mg_sound_load_memory("cut", cut.data(), (int)n); }
+        std::mt19937 rng(5); for (int i = 0; i < 3000; i++) { auto q = w; for (int k = 0; k < 4; k++) q[rng() % 64] = (unsigned char)rng(); if (mg_sound_load_memory("odd", q.data(), (int)q.size())) { mg_sound_play("odd", 1, 1, 0); mg_sound_mix(out.data(), 64, 48000); CHECK(loud() >= 0); } }
+        CHECK(!mg_sound_load("x", "missing.wav")); CHECK(mg_sound_tone("own", MG_WAVE_SAW, 200, 800, .1f, .5f)); CHECK(!mg_sound_tone("bad", 0, 1, 1, NAN, 1));
+        for (int i = 0; i < 300; i++) mg_sound_loop("own", 1, 1, 0);
+        mg_sound_stop(0, 0); mg_sound_mix(out.data(), 9600, 48000);
+        // the controls say what happened
+        int t = 0; Rect r2; Ui ui = page([&] { mg_toggle("S", &t); r2 = g->last.r; mg_visualizer("vis", 24, 50); });
+        settle(ui); mg_ui_sounds(1); mg_input_mouse(r2.r() - 10, r2.cy()); frame(ui); int hovered = 0; for (int i = 0; i < 4; i++) { frame(ui); hovered |= mg_ui_event() == MG_SOUND_HOVER; }
+        mg_input_button(0, 1); frame(ui); mg_input_button(0, 0); int seen = -1; for (int i = 0; i < 3; i++) { frame(ui); if (mg_ui_event() >= 0) seen = mg_ui_event(); }
+        CHECK(t == 1 && seen == MG_SOUND_ON && mg_sound_playing(0)); (void)hovered;
+        mg_sound_stop(0, 0); mg_sound_mix(out.data(), 9600, 48000); mg_ui_sound(MG_SOUND_OFF, ""); press(ui, r2.r() - 10, r2.cy()); CHECK(t == 0 && !mg_sound_playing(0));
+        mg_notify(3, "Hi", "", 1); frame(ui); CHECK(mg_ui_event() == MG_SOUND_ERROR); mg_ui_sounds(0); mg_ui_sound(MG_SOUND_OFF, nullptr);
     });
     printf("\n%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;

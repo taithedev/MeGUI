@@ -56,8 +56,8 @@ template <class T> void upload(ID3D11Buffer* b, const T& v) {
 void viewport(int w, int h) { D3D11_VIEWPORT v{0, 0, (float)w, (float)h, 0, 1}; ctx->RSSetViewports(1, &v); }
 
 void post(const Target& src, ID3D11ShaderResourceView* lit, ID3D11RenderTargetView* dst, int w, int h, float mode, float dx, float dy, float gain) {
-    ID3D11ShaderResourceView* none[2] = {};
-    ctx->PSSetShaderResources(0, 2, none);
+    ID3D11ShaderResourceView* none[4] = {};
+    ctx->PSSetShaderResources(0, 4, none);
     ctx->OMSetRenderTargets(1, &dst, nullptr);
     ID3D11ShaderResourceView* in[2] = {src.srv, lit};
     ctx->PSSetShaderResources(0, 2, in);
@@ -105,8 +105,8 @@ void do_blur(ID3D11RenderTargetView* target, int w, int h) {
         post(blur[2], nullptr, blur[1].rtv, qw, qh, 1, 0, 1, 1);
         post(blur[1], nullptr, blur[2].rtv, qw, qh, 1, 1.7f, 0, 1);
         post(blur[2], nullptr, blur[1].rtv, qw, qh, 1, 0, 1.7f, 1);
-        ID3D11ShaderResourceView* none[2] = {};
-        ctx->PSSetShaderResources(0, 2, none);
+        ID3D11ShaderResourceView* none[4] = {};
+        ctx->PSSetShaderResources(0, 4, none);
         ctx->OMSetBlendState(blendOver, nullptr, ~0u);
     }
     drop(tex);
@@ -115,16 +115,16 @@ void do_blur(ID3D11RenderTargetView* target, int w, int h) {
 }
 void draw_all(const DrawList& dl, ID3D11RenderTargetView* target, int w, int h, float time, float emit) {
     begin_main(w, h, time, emit);
-    ID3D11ShaderResourceView* behind = emit > 0 ? nullptr : blur[1].srv;
+    ID3D11ShaderResourceView *behind = emit > 0 ? nullptr : blur[1].srv, *sharp = emit > 0 ? nullptr : blur[0].srv;
     for (size_t i = 0; i < dl.cmds.size(); i++) {
         const Cmd& c = dl.cmds[i];
         int end = i + 1 < dl.cmds.size() ? dl.cmds[i + 1].start : (int)dl.v.size();
         if (end <= c.start) continue;
-        if (c.blur && emit <= 0) { do_blur(target, w, h); begin_main(w, h, time, emit); behind = blur[1].srv; }
+        if (c.blur && emit <= 0) { do_blur(target, w, h); begin_main(w, h, time, emit); behind = blur[1].srv; sharp = blur[0].srv; }
         ID3D11PixelShader* p = c.fx > 0 && (size_t)c.fx <= custom.size() && custom[(size_t)c.fx - 1] ? custom[(size_t)c.fx - 1] : ps;
-        ID3D11ShaderResourceView* in[3] = {atlasView, c.tex && c.tex <= textures.size() ? textures[c.tex - 1] : nullptr, behind};
+        ID3D11ShaderResourceView* in[4] = {atlasView, c.tex && c.tex <= textures.size() ? textures[c.tex - 1] : nullptr, behind, sharp};
         ctx->PSSetShader(p, nullptr, 0);
-        ctx->PSSetShaderResources(0, 3, in);
+        ctx->PSSetShaderResources(0, 4, in);
         ctx->DrawInstanced(4, (UINT)(end - c.start), 0, (UINT)c.start);
     }
 }
@@ -132,9 +132,9 @@ void do_bloom(const DrawList& dl, ID3D11RenderTargetView* target, int w, int h, 
     int n = 0, bw = std::max(1, w / 2), bh = std::max(1, h / 2);
     for (; n < BLOOM && std::min(bw, bh) >= 4; n++, bw /= 2, bh /= 2) if (!ensure(bloom[n], bw, bh, DXGI_FORMAT_R16G16B16A16_FLOAT)) return;
     if (n < 2) return;
-    ID3D11ShaderResourceView* none[3] = {};
+    ID3D11ShaderResourceView* none[4] = {};
     const float zero[4] = {};
-    ctx->PSSetShaderResources(0, 3, none);
+    ctx->PSSetShaderResources(0, 4, none);
     ctx->OMSetRenderTargets(1, &bloom[0].rtv, nullptr);
     ctx->ClearRenderTargetView(bloom[0].rtv, zero);
     viewport(bloom[0].w, bloom[0].h);
@@ -152,24 +152,24 @@ void do_bloom(const DrawList& dl, ID3D11RenderTargetView* target, int w, int h, 
 struct Saved {
     ID3D11VertexShader* v = nullptr; ID3D11PixelShader* p = nullptr; ID3D11GeometryShader* gs = nullptr; ID3D11HullShader* hs = nullptr; ID3D11DomainShader* ds = nullptr;
     ID3D11InputLayout* il = nullptr; ID3D11Buffer *vb = nullptr, *vc = nullptr, *pc = nullptr; UINT stride = 0, offset = 0; D3D11_PRIMITIVE_TOPOLOGY topo;
-    ID3D11ShaderResourceView* sr[3] = {}; ID3D11SamplerState* sa[2] = {}; ID3D11RasterizerState* rs = nullptr;
+    ID3D11ShaderResourceView* sr[4] = {}; ID3D11SamplerState* sa[2] = {}; ID3D11RasterizerState* rs = nullptr;
     ID3D11BlendState* bs = nullptr; float bf[4]; UINT mask = 0, ref = 0; ID3D11DepthStencilState* dss = nullptr;
     ID3D11RenderTargetView* rt[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {}; ID3D11DepthStencilView* dsv = nullptr;
     UINT vps = D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE; D3D11_VIEWPORT vp[D3D11_VIEWPORT_AND_SCISSORRECT_OBJECT_COUNT_PER_PIPELINE];
     Saved() {
         ctx->VSGetShader(&v, nullptr, nullptr); ctx->PSGetShader(&p, nullptr, nullptr); ctx->GSGetShader(&gs, nullptr, nullptr); ctx->HSGetShader(&hs, nullptr, nullptr); ctx->DSGetShader(&ds, nullptr, nullptr);
         ctx->IAGetInputLayout(&il); ctx->IAGetVertexBuffers(0, 1, &vb, &stride, &offset); ctx->IAGetPrimitiveTopology(&topo);
-        ctx->VSGetConstantBuffers(0, 1, &vc); ctx->PSGetConstantBuffers(0, 1, &pc); ctx->PSGetShaderResources(0, 3, sr); ctx->PSGetSamplers(0, 2, sa);
+        ctx->VSGetConstantBuffers(0, 1, &vc); ctx->PSGetConstantBuffers(0, 1, &pc); ctx->PSGetShaderResources(0, 4, sr); ctx->PSGetSamplers(0, 2, sa);
         ctx->RSGetState(&rs); ctx->RSGetViewports(&vps, vp); ctx->OMGetBlendState(&bs, bf, &mask); ctx->OMGetDepthStencilState(&dss, &ref);
         ctx->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rt, &dsv);
     }
     ~Saved() {
-        ID3D11ShaderResourceView* none[3] = {};
-        ctx->PSSetShaderResources(0, 3, none);
+        ID3D11ShaderResourceView* none[4] = {};
+        ctx->PSSetShaderResources(0, 4, none);
         ctx->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, rt, dsv);
         ctx->VSSetShader(v, nullptr, 0); ctx->PSSetShader(p, nullptr, 0); ctx->GSSetShader(gs, nullptr, 0); ctx->HSSetShader(hs, nullptr, 0); ctx->DSSetShader(ds, nullptr, 0);
         ctx->IASetInputLayout(il); ctx->IASetVertexBuffers(0, 1, &vb, &stride, &offset); ctx->IASetPrimitiveTopology(topo);
-        ctx->VSSetConstantBuffers(0, 1, &vc); ctx->PSSetConstantBuffers(0, 1, &pc); ctx->PSSetShaderResources(0, 3, sr); ctx->PSSetSamplers(0, 2, sa);
+        ctx->VSSetConstantBuffers(0, 1, &vc); ctx->PSSetConstantBuffers(0, 1, &pc); ctx->PSSetShaderResources(0, 4, sr); ctx->PSSetSamplers(0, 2, sa);
         ctx->RSSetState(rs); ctx->RSSetViewports(vps, vps ? vp : nullptr); ctx->OMSetBlendState(bs, bf, mask); ctx->OMSetDepthStencilState(dss, ref);
         drop(v); drop(p); drop(gs); drop(hs); drop(ds); drop(il); drop(vb); drop(vc); drop(pc); drop(rs); drop(bs); drop(dss); drop(dsv);
         for (auto& x : sr) drop(x);

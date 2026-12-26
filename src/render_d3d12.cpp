@@ -244,18 +244,19 @@ void do_blur(const Surface12& target, int w, int h) {
 }
 void draw_all(const DrawList& dl, const D3D12_VERTEX_BUFFER_VIEW& vb, const Surface12& target, int w, int h, float time, float emit) {
     begin_main(vb, w, h, time, emit);
-    UINT behind = emit <= 0 && blur[1].tex && blur[1].state == D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE ? blur[1].srv : nothing;
+    UINT behind = emit <= 0 && blur[1].tex && blur[1].state == D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE ? blur[1].srv : nothing, sharp = behind != nothing ? blur[0].srv : nothing;
     ID3D12PipelineState* last = nullptr;
     for (size_t i = 0; i < dl.cmds.size(); i++) {
         const Cmd& c = dl.cmds[i];
         int end = i + 1 < dl.cmds.size() ? dl.cmds[i + 1].start : (int)dl.v.size();
         if (end <= c.start) continue;
-        if (c.blur && emit <= 0) { do_blur(target, w, h); begin_main(vb, w, h, time, emit); behind = blur[1].tex ? blur[1].srv : nothing; last = nullptr; }
+        if (c.blur && emit <= 0) { do_blur(target, w, h); begin_main(vb, w, h, time, emit); behind = blur[1].tex ? blur[1].srv : nothing; sharp = blur[1].tex ? blur[0].srv : nothing; last = nullptr; }
         ID3D12PipelineState* p = pipeline(c.fx > 0 && (size_t)c.fx <= custom.size() && custom[(size_t)c.fx - 1] ? c.fx : 0, target.f, target.samples);
         if (!p) continue;
         if (p != last) list->SetPipelineState(last = p);
         list->SetGraphicsRootDescriptorTable(2, views.gpu(c.tex && c.tex <= textures.size() ? textures[c.tex - 1].srv : nothing));
         list->SetGraphicsRootDescriptorTable(3, views.gpu(behind));
+        list->SetGraphicsRootDescriptorTable(4, views.gpu(sharp));
         list->DrawInstanced(4, (UINT)(end - c.start), 0, (UINT)c.start);
     }
 }
@@ -403,10 +404,10 @@ const Renderer DX = {dx_render, dx_shutdown, dx_read, dx_texture, dx_texture_fre
 
 // Constants, then one table for each texture.
 ID3D12RootSignature* root(PFN_D3D12_SERIALIZE_ROOT_SIGNATURE serialize, bool post) {
-    D3D12_DESCRIPTOR_RANGE range[3]{};
-    D3D12_ROOT_PARAMETER p[4]{};
+    D3D12_DESCRIPTOR_RANGE range[4]{};
+    D3D12_ROOT_PARAMETER p[5]{};
     p[0].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS; p[0].Constants.Num32BitValues = post ? sizeof(PostData) / 4 : sizeof(FrameData) / 4;
-    for (UINT i = 0; i < 3; i++) {
+    for (UINT i = 0; i < 4; i++) {
         range[i].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV; range[i].NumDescriptors = 1; range[i].BaseShaderRegister = i;
         p[i + 1].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE; p[i + 1].DescriptorTable = {1, &range[i]}; p[i + 1].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
     }
@@ -416,7 +417,7 @@ ID3D12RootSignature* root(PFN_D3D12_SERIALIZE_ROOT_SIGNATURE serialize, bool pos
         s[i].AddressU = s[i].AddressV = s[i].AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP; s[i].ComparisonFunc = D3D12_COMPARISON_FUNC_NEVER; s[i].MaxLOD = D3D12_FLOAT32_MAX;
         s[i].ShaderRegister = i; s[i].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
     }
-    const D3D12_ROOT_SIGNATURE_DESC d{post ? 3u : 4u, p, post ? 1u : 2u, s, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
+    const D3D12_ROOT_SIGNATURE_DESC d{post ? 3u : 5u, p, post ? 1u : 2u, s, D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT};
     ID3DBlob *b = nullptr, *log = nullptr;
     ID3D12RootSignature* r = nullptr;
     if (SUCCEEDED(serialize(&d, D3D_ROOT_SIGNATURE_VERSION_1, &b, &log))) dev->CreateRootSignature(0, b->GetBufferPointer(), b->GetBufferSize(), __uuidof(ID3D12RootSignature), (void**)&r);

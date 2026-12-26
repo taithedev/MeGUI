@@ -92,6 +92,7 @@ bool build_main(Prog& p, const char* effect, std::string& err) {
     gl.Uniform1i(gl.GetUniformLocation(p.id, "uAtlas"), 0);
     gl.Uniform1i(gl.GetUniformLocation(p.id, "uTex"), 1);
     gl.Uniform1i(gl.GetUniformLocation(p.id, "uBlur"), 2);
+    gl.Uniform1i(gl.GetUniformLocation(p.id, "uSharp"), 3);
     gl.UseProgram((GLuint)last);
     return true;
 }
@@ -169,6 +170,8 @@ void do_blur(GLuint target, int w, int h) {
     post(blur[1], blur[2].fbo, qw, qh, 1, 1.7f, 0, 1);
     post(blur[2], blur[1].fbo, qw, qh, 1, 0, 1.7f, 1);
     gl.BindTexture(TEX2D, blur[1].tex);
+    gl.ActiveTexture(TEX0 + 3);
+    gl.BindTexture(TEX2D, blur[0].tex);
     gl.BindFramebuffer(FBO, target);
     gl.Viewport(0, 0, w, h);
     gl.Enable(BLEND);
@@ -267,14 +270,14 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
     // Remember the host program's state.
     float oClear[4];
     gl.GetFloatv(0x0C22, oClear);
-    GLint oProg, oVao, oBuf, oDraw, oRead, oAct, oView[4], oTex[3], oUnpack, oRow, oBlend[4], oEq;
+    GLint oProg, oVao, oBuf, oDraw, oRead, oAct, oView[4], oTex[4], oUnpack, oRow, oBlend[4], oEq;
     gl.GetIntegerv(0x8B8D, &oProg); gl.GetIntegerv(0x85B5, &oVao); gl.GetIntegerv(0x8894, &oBuf); gl.GetIntegerv(0x8CA6, &oDraw); gl.GetIntegerv(0x8CAA, &oRead);
     gl.GetIntegerv(0x84E0, &oAct); gl.GetIntegerv(0x0BA2, oView); gl.GetIntegerv(0x0CF5, &oUnpack); gl.GetIntegerv(0x0CF2, &oRow); gl.GetIntegerv(0x8009, &oEq);
     gl.GetIntegerv(0x80C9, &oBlend[0]); gl.GetIntegerv(0x80C8, &oBlend[1]); gl.GetIntegerv(0x80CB, &oBlend[2]); gl.GetIntegerv(0x80CA, &oBlend[3]);
     const GLenum caps[] = {BLEND, SCISSOR, DEPTH, CULL, STENCIL, SRGB};
     GLboolean oCap[6];
     for (int i = 0; i < 6; i++) { oCap[i] = gl.IsEnabled(caps[i]); gl.Disable(caps[i]); }
-    for (int i = 0; i < 3; i++) { gl.ActiveTexture(TEX0 + (GLenum)i); gl.GetIntegerv(0x8069, &oTex[i]); }
+    for (int i = 0; i < 4; i++) { gl.ActiveTexture(TEX0 + (GLenum)i); gl.GetIntegerv(0x8069, &oTex[i]); }
 
     Atlas& a = g->atlas;
     gl.ActiveTexture(TEX0);
@@ -296,7 +299,22 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
     draw_all(dl, (GLuint)oDraw, w, h, time, 0);
     if (g->bloom > 0 && glows(dl)) do_bloom(dl, (GLuint)oDraw, w, h, time, g->bloom, lerpf(.35f, 1.1f, g->bloomRadius));
 
-    for (int i = 0; i < 3; i++) { gl.ActiveTexture(TEX0 + (GLenum)i); gl.BindTexture(TEX2D, (GLuint)oTex[i]); }
+    if (g->rounded && &dl == &g->out) { // the corners of a borderless window
+        DrawList cut, *old = g->dl;
+        g->dl = &cut;
+        g->alpha = 1;
+        g->clips.assign(1, app_rect());
+        Radii own;
+        for (auto& q : g->windows) if (q->frame == g->frame && q->flags & MG_WINDOW_FILL) own = q->corners;
+        Shape use(own);
+        mask(app_rect(), M(MG_METRIC_WINDOW_RADIUS));
+        g->dl = old;
+        gl.BlendFuncSeparate(0, 0x0302, 0, 0x0302);
+        gl.BufferData(ARRAY, (ptrdiff_t)(cut.v.size() * sizeof(Inst)), cut.v.data(), 0x88E0);
+        draw_all(cut, (GLuint)oDraw, g->fbw, h, time, 0);
+    }
+
+    for (int i = 0; i < 4; i++) { gl.ActiveTexture(TEX0 + (GLenum)i); gl.BindTexture(TEX2D, (GLuint)oTex[i]); }
     gl.ActiveTexture((GLenum)oAct);
     for (int i = 0; i < 6; i++) if (oCap[i]) gl.Enable(caps[i]); else gl.Disable(caps[i]);
     gl.BlendEquation((GLenum)oEq);

@@ -29,4 +29,9 @@ wait
 "$b/megui_studio" --shot "$o/notes.png" 4 light &
 "$b/megui_studio" --shot "$o/palette.png" 2 rose 0 0 0 "o" &
 wait
+"$b/megui_liquid" --shot "$o/liquid.png" 0 liquid aurora &
+"$b/megui_liquid" --shot "$o/sounds.png" 1 liquid nebula &
+"$b/megui_liquid" --shot "$o/icons.png" 2 liquid silk &
+"$b/megui_liquid" --shot "$o/styles.png" 3 "liquid light" aurora &
+wait
 # windows.png: "megui_editor --shot app.png --windows" writes app.png and app-1.png, put together on a background by hand.
