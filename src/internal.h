@@ -236,7 +236,7 @@ struct Ctx {
     struct IdSave { size_t len; u64 h; };
     std::vector<IdSave> ids;
     u64 idHash = 14695981039346656037ull;
-    const char* lastLabel = ""; int lastDup = 0;
+    std::string lastLabel; int lastDup = 0; // a copy of the label: bindings pass temporary strings
     std::unordered_map<u64, State> states;
     std::unordered_map<u64, Scroll> scrolls;
     std::unordered_map<u64, Table> tables;
@@ -268,7 +268,7 @@ struct Ctx {
     int sideStyle = 0; Rect side; float sideBottomY = 0; bool sideBottom = false;
     float headerX = 0; bool headerRight = false;
     // splits
-    struct Split { u64 id; bool vertical; Rect r; float* ratio; int part; };
+    struct Split { u64 id; bool vertical; Rect r; float ratio; int part; };
     std::vector<Split> splits;
     // table
     struct TableRun { u64 id; int cols; int cell; Rect row; std::vector<float> x, w; int rows; bool visible; bool scroll; bool selected; };

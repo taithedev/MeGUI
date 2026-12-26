@@ -224,6 +224,14 @@ int main() {
         remove(path);
         CHECK(!mg_state_load("does/not/exist"));
     });
+    test("nothing keeps the caller's pointers", [] {
+        float left = 0, right = 0;
+        settle(page([&] {
+            { float r = .5f; mg_split_begin("s", 0, &r, 200); r = -1e9f; }
+            mg_button("L"); left = g->last.r.r(); mg_split_next(); mg_button("R"); right = g->last.r.x; mg_split_end();
+        }));
+        CHECK(right > left && right < 600);
+    });
     test("tables and logs skip hidden rows", [] {
         const char* heads[] = {"A", "B"}; int col = -1, desc = 0; Rect r;
         Ui ui = page([&] { mg_table_begin("t", heads, 2, 200); mg_table_sort(&col, &desc); for (int i = 0; i < 20000; i++) { mg_table_row(0); mg_table_cell("cell"); mg_table_cell("x"); } mg_table_end(); mg_log_begin("l", 100); for (int i = 0; i < 20000; i++) mg_log_line(0, "", "line"); mg_log_end(); });
