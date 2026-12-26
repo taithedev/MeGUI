@@ -5,8 +5,10 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import megui.Native;
 
@@ -154,6 +156,56 @@ public class UiTest {
         draw(1, build);
         check(on && name.equals("line \ud83d\ude42"), "restored: " + name);
     }
+    static int ran;
+    static View view = new View();
+    static Set<Integer> chosen = Set.of(1);
+    static NodeState box = new NodeState(5, 6, false);
+    static void tools() {
+        on = false;
+        List<Point> points = List.of(new Point(0, 0), new Point(1, 1));
+        LocalDate day = LocalDate.of(2026, 12, 31);
+        double[] v3 = {1, 2, 3};
+        Runnable build = () -> {
+            undoKeys();
+            on = toggle("On", on);
+            a = item("under", 0, 1);
+            chart("c", 120, () -> { axisX("Day"); series(Series.AREA, "A", 1, 4, 2); seriesColor(0xFF0000FF); seriesXY(Series.SCATTER, "B", new double[] {0, 2}, new double[] {3, 1}); });
+            donut("d", Map.of("X", 1, "Y", 2), 100);
+            heatmap("h", new double[][] {{0, 1}, {2, 3}}, 40);
+            table("t", List.of("A", "B"), 0, sort -> { for (int i = 0; i < 3; i++) { chosen = multiSelect("t", tableRow(chosen.contains(i)), i, chosen, 3); cell("x"); cellControl(() -> same(knob("##k", 0.5, 0, 1, "%.2f"), 0.5, "knob")); } });
+            check(nodes("n", 200, () -> {
+                box = node(1, "One", "cube", box.x(), box.y(), 150, () -> nodeOutput(10, "Out"));
+                check(!nodeLink(1, 10, 20) && !nodeSelected(1), "node link");
+            }).isEmpty(), "nothing connected");
+            view = canvas("v", 100, view, () -> { canvasItem(10, 10, 80); text("x"); canvasPoint(1, 1); canvasMouse(); });
+            same(curve("Curve", points, 80), points, "curve");
+            same(timeline("tl", 1, 10, 100, () -> { track("T", ""); same(clip("C", new Range(1, 3), 0), new Range(1, 3), "clip"); same(trackKey("k", 2), 2.0, "key"); }), 1.0, "timeline");
+            check(vector("V", v3, 0.1, "%.1f") == v3, "vector");
+            sliderVertical("S", 0.5, 0, 1, 100, "%.1f");
+            same(date("D", day), day, "date");
+            same(inputSuggest("City", "Rome", "", List.of("Rome", "Oslo")), "Rome", "inputSuggest");
+            check(markdown("# Hi\n[a](b)").isEmpty(), "no link clicked");
+            themeEditor();
+        };
+        draw(5, build);
+        click(a.x() + a.width() - 15, a.y() - 24, build);
+        check(on && canUndo() && undo(), "undo has a step");
+        draw(1, build);
+        check(!on && canRedo(), "undo reaches the control");
+        same(box, new NodeState(5, 6, false), "node");
+        same(view, new View(), "view");
+        same(chosen, Set.of(1), "multiSelect");
+        check(Math.abs(curveAt(points, 0.5) - 0.5) < 0.01, "curveAt");
+        Runnable commands = () -> screen.frame(() -> { palette("", () -> { if (command("Alpha")) ran++; if (command("Beta")) ran += 10; }); open = inspector(true); });
+        openPalette();
+        for (int i = 0; i < 3; i++) commands.run();
+        screen.type("bet");
+        commands.run();
+        screen.key(257, true, 0);
+        for (int i = 0; i < 3; i++) commands.run();
+        same(ran, 10, "command palette");
+        check(open, "inspector");
+    }
     static void mistakes() {
         fails(IllegalStateException.class, () -> headless(1, 1), "second screen");
         fails(NullPointerException.class, () -> draw(1, () -> card("C", null)), "no function");
@@ -168,11 +220,11 @@ public class UiTest {
         check(icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.3.0", "version");
+        same(version(), "1.4.0", "version");
     }
 
     public static void main(String[] args) {
-        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::mistakes, UiTest::names)) with(test);
+        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::names)) with(test);
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

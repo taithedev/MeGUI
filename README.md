@@ -43,7 +43,7 @@ To use it in your own Maven project, run `mvn install` here, then add:
 <dependency>
   <groupId>io.github.taithedev</groupId>
   <artifactId>megui</artifactId>
-  <version>1.3.0</version>
+  <version>1.4.0</version>
 </dependency>
 ```
 
@@ -113,6 +113,35 @@ accent(0x22C55EFF);     // 0xRRGGBBAA
 background("aurora");   // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
 
+**Charts, nodes, commands and undo**
+
+![Node editor](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png)
+
+```java
+undoKeys();                                              // Ctrl+Z and Ctrl+Y for every control
+palette("Type a command", () -> {                        // opens with Ctrl+K
+    if (command("Save", "save", "Ctrl+S")) save();
+});
+
+chart("sales", 220, () -> {                              // drag to pan, wheel to zoom
+    axisX("Day");
+    series(Series.AREA, "Visits", visits);               // LINE, AREA, BARS, SCATTER
+});
+
+nodes("graph", 0, () -> {
+    for (Box n : boxes) {
+        n.at = node(n.id, n.name, "layers", n.at.x(), n.at.y(), 190, () -> {   // x, y, deleted
+            nodeInput(n.id * 10, "In");
+            n.amount = slider("Amount", n.amount, 0, 1);  // any control
+            nodeOutput(n.id * 10 + 1, "Out");
+        });
+    }
+    for (int i = 0; i < links.size(); i++) nodeLink(i, links.get(i).from(), links.get(i).to());
+}).ifPresent(links::add);
+```
+
+Also new: `canvas`, `curve`, `timeline`, `donut`, `heatmap`, `cellControl`, `multiSelect`, `date`, `knob`, `vector`, `inputSuggest`, `submenu`, `markdown`, `inspector` and `themeEditor`.
+
 **Save and restore every control**
 
 ```java
@@ -124,6 +153,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 
 ## Good to know
 
+- Keyboard and gamepad: Tab, the arrow keys or the D-pad move, Space, Enter or A activate, Esc or B goes back. `app(...).noGamepad()` turns the gamepad off.
 - For the lowest latency or a small program without a Java runtime, use [Rust](https://github.com/taithedev/MeGUI/tree/rust) or [C++](https://github.com/taithedev/MeGUI/tree/cpp), the recommended languages.
 - Call MeGUI from one thread.
 - If your class has a method with the same name, such as `run`, write `megui.UI.run(...)`.

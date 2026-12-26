@@ -7,10 +7,14 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -47,6 +51,14 @@ public final class UI {
     public record Sort(int column, boolean descending) {}
     public record Item(double x, double y, double width, double height, boolean hovered, boolean held, boolean clicked, boolean rightClicked) {}
     public record Point(double x, double y) {}
+    /** How the numbers of a chart are drawn. */
+    public enum Series { LINE, AREA, BARS, SCATTER }
+    /** What part of a canvas is visible: the point in its top left corner, and the zoom. */
+    public record View(double x, double y, double zoom) { public View() { this(0, 0, 1); } }
+    /** The pins people connected. */
+    public record Link(int from, int to) {}
+    /** Where a node is now, and whether the user deleted it. */
+    public record NodeState(double x, double y, boolean deleted) {}
     public record Stats(int drawCalls, int primitives) {}
 
     // Arguments live in this ring for the length of one call, which avoids an allocation for each string.
@@ -138,6 +150,8 @@ public final class UI {
         public App powerSave() { flags |= MG_APP_POWER_SAVE; return this; }
         /** Panels and floating windows cannot leave the app window. */
         public App singleWindow() { flags |= MG_APP_SINGLE_WINDOW; return this; }
+        /** Gamepads do not move the focus. */
+        public App noGamepad() { flags |= MG_APP_NO_GAMEPAD; return this; }
         public void run(Runnable frame) {
             need(frame);
             start(() -> mg_app_open(c(title), width, height, flags));
@@ -177,6 +191,8 @@ public final class UI {
         /** GLFW key codes. Mods: 1 Shift, 2 Ctrl, 4 Alt, 8 Super. */
         public void key(int key, boolean down, int mods) { mg_input_key(key, i(down), mods); }
         public void type(String text) { text.codePoints().forEach(Native::mg_input_char); }
+        /** The {@code Native.MG_PAD_*} buttons that are down, and the left stick. */
+        public void gamepad(int buttons, double x, double y) { mg_input_gamepad(buttons, f(x), f(y)); }
         @Override public void close() { if (running) { running = false; mg_embed_shutdown(); } }
     }
     /** Closes the app after this frame. */
@@ -452,6 +468,186 @@ public final class UI {
         if (mg_item_right_clicked() != 0) openPopup(id);
         popup(id, 190, build);
     }
+
+    // ---- number fields, dates, suggestions -----------------------------------------------------------------------
+
+    /** 1 to 4 numbers, such as a position. Drag sideways, or click to type. */
+    public static double[] vector(String label, double[] values, double step, String format) {
+        MemorySegment v = c(values);
+        if (!did(mg_vector(c(label), v, Math.min(values.length, 4), f(step), c(format)))) return values;
+        double[] now = values.clone();
+        for (int k = 0; k < Math.min(now.length, 4); k++) if (v.get(JAVA_FLOAT, k * 4L) != f(values[k])) now[k] = v.get(JAVA_FLOAT, k * 4L);
+        return now;
+    }
+    public static double knob(String label, double value, double min, double max, String format) { return real(value, v -> mg_knob(c(label), v, f(min), f(max), c(format))); }
+    public static double sliderVertical(String label, double value, double min, double max, double height, String format) { return real(value, v -> mg_slider_vertical(c(label), v, f(min), f(max), f(height), c(format))); }
+    public static LocalDate date(String label, LocalDate value) {
+        MemorySegment y = room(4), m = room(4), d = room(4);
+        y.set(JAVA_INT, 0, value.getYear());
+        m.set(JAVA_INT, 0, value.getMonthValue());
+        d.set(JAVA_INT, 0, value.getDayOfMonth());
+        return did(mg_date(c(label), y, m, d)) ? LocalDate.of(y.get(JAVA_INT, 0), m.get(JAVA_INT, 0), d.get(JAVA_INT, 0)) : value;
+    }
+    /** A text field that offers matching items while people type. */
+    public static String inputSuggest(String label, String text, String hint, List<String> items) { return edit(text, 4096, n -> mg_input_suggest(c(label), editor, n, c(hint), c(items), items.size())); }
+
+    // ---- charts, and tables with controls ------------------------------------------------------------------------
+
+    public static void chart(String id, double height, Runnable build) { chart(id, height, false, true, build); }
+    /** Axes, a legend and a tooltip around the {@link #series} the function adds. Drag to pan, wheel to zoom (with Ctrl on pages that scroll), double-click to fit. */
+    public static void chart(String id, double height, boolean fixed, boolean legend, Runnable build) {
+        need(build);
+        mg_chart_begin(c(id), f(height), (fixed ? MG_CHART_FIXED : 0) | (legend ? 0 : MG_CHART_NO_LEGEND));
+        part(build, Native::mg_chart_end);
+    }
+    public static void axisX(String label) { axisX(label, 0, 0, ""); }
+    /** Equal min and max fit the data. An empty format is automatic. */
+    public static void axisX(String label, double min, double max, String format) { mg_chart_axis(0, c(label), f(min), f(max), c(format)); }
+    public static void axisY(String label) { axisY(label, 0, 0, ""); }
+    public static void axisY(String label, double min, double max, String format) { mg_chart_axis(1, c(label), f(min), f(max), c(format)); }
+    /** The values are at x = 0, 1, 2 and so on. */
+    public static void series(Series kind, String name, double... y) { mg_chart_series(kind.ordinal(), c(name), MemorySegment.NULL, c(y), y.length); }
+    public static void seriesXY(Series kind, String name, double[] x, double[] y) { mg_chart_series(kind.ordinal(), c(name), c(x), c(y), Math.min(x.length, y.length)); }
+    /** For the next series. */
+    public static void seriesColor(int rgba) { mg_chart_color(rgba); }
+    /** Use a {@link java.util.LinkedHashMap} to choose the order. */
+    public static void donut(String id, Map<String, ? extends Number> parts, double height) {
+        mg_donut(c(id), c(List.copyOf(parts.keySet())), c(parts.values().stream().mapToDouble(Number::doubleValue).toArray()), parts.size(), f(height));
+    }
+    public static void heatmap(String id, double[][] rows, double height) { heatmap(id, rows, height, 0, 0); }
+    /** Rows with the same length. Equal min and max fit the data. */
+    public static void heatmap(String id, double[][] rows, double height, double min, double max) {
+        int across = rows.length > 0 ? rows[0].length : 0;
+        double[] all = new double[rows.length * across];
+        for (int r = 0; r < rows.length; r++) {
+            if (rows[r].length != across) throw new IllegalArgumentException("every row needs the same length");
+            System.arraycopy(rows[r], 0, all, r * across, across);
+        }
+        mg_heatmap(c(id), c(all), rows.length, across, f(min), f(max), f(height));
+    }
+    /** A table cell with a control in it. */
+    public static void cellControl(Runnable build) { need(build); if (mg_table_cell_begin() != 0) part(build, Native::mg_table_cell_end); }
+    /** For the rows that follow. */
+    public static void tableRowHeight(double height) { mg_table_row_height(f(height)); }
+
+    private static final Map<String, Double> asked = new HashMap<>();
+    /** Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item: {@code chosen = multiSelect("files", tableRow(chosen.contains(i)), i, chosen, files.size());} */
+    public static Set<Integer> multiSelect(String id, boolean clicked, int index, Set<Integer> selected, int count) {
+        double now = mg_time();
+        if (!clicked && Objects.equals(asked.get(id), now)) return selected; // once a frame is enough for Ctrl+A
+        asked.put(id, now);
+        MemorySegment flags = room(count).fill((byte) 0);
+        for (int k : selected) if (k >= 0 && k < count) flags.set(JAVA_BYTE, k, (byte) 1);
+        if (!did(mg_multi_select(c(id), i(clicked), index, flags, count))) return selected;
+        Set<Integer> next = new LinkedHashSet<>();
+        for (int k = 0; k < count; k++) if (flags.get(JAVA_BYTE, k) != 0) next.add(k);
+        return next;
+    }
+
+    // ---- canvas, nodes, curves, timeline ----------------------------------------------------------------------------
+
+    /** An endless area people pan and zoom. Any control works inside, see {@link #canvasItem}. Returns the new view. Height 0 fills the space left. */
+    public static View canvas(String id, double height, View view, Runnable build) {
+        need(build);
+        MemorySegment v = Arena.ofAuto().allocate(12, 4); // the core writes to it at the end
+        v.set(JAVA_FLOAT, 0, f(view.x));
+        v.set(JAVA_FLOAT, 4, f(view.y));
+        v.set(JAVA_FLOAT, 8, f(view.zoom));
+        mg_canvas_begin(c(id), f(height), v, v.asSlice(4), v.asSlice(8));
+        part(build, Native::mg_canvas_end);
+        return new View(v.get(JAVA_FLOAT, 0), v.get(JAVA_FLOAT, 4), v.get(JAVA_FLOAT, 8));
+    }
+    /** Places what follows on the canvas. */
+    public static void canvasItem(double x, double y, double width) { mg_canvas_item(f(x), f(y), f(width)); }
+    /** Turns a canvas position into one for the draw functions. */
+    public static Point canvasPoint(double x, double y) { mg_canvas_point(f(x), f(y), A, B); return new Point(A.get(JAVA_FLOAT, 0), B.get(JAVA_FLOAT, 0)); }
+    public static Point canvasMouse() { mg_canvas_mouse(A, B); return new Point(A.get(JAVA_FLOAT, 0), B.get(JAVA_FLOAT, 0)); }
+    /** A node editor: add each {@link #node}, then each {@link #nodeLink}. Has the pins the user connected. */
+    public static Optional<Link> nodes(String id, double height, Runnable build) {
+        need(build);
+        boolean[] made = {false};
+        mg_nodes_begin(c(id), f(height));
+        part(build, () -> made[0] = mg_nodes_end(A, B) != 0);
+        return made[0] ? Optional.of(new Link(A.get(JAVA_INT, 0), B.get(JAVA_INT, 0))) : Optional.empty();
+    }
+    /** Pins and any controls. */
+    public static NodeState node(int node, String title, String icon, double x, double y, double width, Runnable build) {
+        need(build);
+        A.set(JAVA_FLOAT, 0, f(x));
+        B.set(JAVA_FLOAT, 0, f(y));
+        mg_node_begin(node, c(title), c(icon), A, B, f(width));
+        float nx = A.get(JAVA_FLOAT, 0), ny = B.get(JAVA_FLOAT, 0);
+        boolean[] gone = {false};
+        part(build, () -> gone[0] = mg_node_end() != 0);
+        return new NodeState(nx == f(x) ? x : nx, ny == f(y) ? y : ny, gone[0]);
+    }
+    public static void nodeInput(int pin, String label) { nodeInput(pin, label, 0); }
+    /** Color 0 is the accent. */
+    public static void nodeInput(int pin, String label, int rgba) { mg_node_input(pin, c(label), rgba); }
+    public static void nodeOutput(int pin, String label) { nodeOutput(pin, label, 0); }
+    public static void nodeOutput(int pin, String label, int rgba) { mg_node_output(pin, c(label), rgba); }
+    /** True when the user removed it: remove it from your list. */
+    public static boolean nodeLink(int link, int from, int to) { return mg_node_link(link, from, to) != 0; }
+    public static boolean nodeSelected(int node) { return mg_node_selected(node) != 0; }
+    /** Right after {@link #nodes}: shows every node. */
+    public static void nodesFit() { mg_nodes_fit(); }
+    private static MemorySegment points(List<Point> points, int room) {
+        MemorySegment v = room(room * 8L);
+        for (int k = 0; k < points.size(); k++) { v.set(JAVA_FLOAT, k * 8L, f(points.get(k).x)); v.set(JAVA_FLOAT, k * 8L + 4, f(points.get(k).y)); }
+        return v;
+    }
+    /** Points from 0 to 1, sorted by x. Double-click adds one, right-click removes one. */
+    public static List<Point> curve(String label, List<Point> points, double height) {
+        int room = Math.max(32, points.size() + 1);
+        MemorySegment v = points(points, room);
+        A.set(JAVA_INT, 0, points.size());
+        if (!did(mg_curve(c(label), v, A, room, f(height)))) return points;
+        List<Point> now = new ArrayList<>();
+        for (int k = 0; k < A.get(JAVA_INT, 0); k++) now.add(new Point(v.get(JAVA_FLOAT, k * 8L), v.get(JAVA_FLOAT, k * 8L + 4)));
+        return now;
+    }
+    public static double curveAt(List<Point> points, double x) { return mg_curve_at(points(points, points.size()), points.size(), f(x)); }
+    /** Times are seconds. Add {@link #track}, {@link #clip} and {@link #trackKey}. Returns the new time. */
+    public static double timeline(String id, double time, double length, double height, Runnable build) {
+        need(build);
+        double now = real(time, v -> mg_timeline_begin(c(id), v, f(length), f(height)));
+        part(build, Native::mg_timeline_end);
+        return now;
+    }
+    public static void track(String label, String icon) { mg_timeline_track(c(label), c(icon)); }
+    /** Low is the start and high is the end. Color 0 is the accent. */
+    public static Range clip(String label, Range time, int rgba) {
+        A.set(JAVA_FLOAT, 0, f(time.low));
+        B.set(JAVA_FLOAT, 0, f(time.high));
+        return did(mg_timeline_clip(c(label), A, B, rgba)) ? new Range(A.get(JAVA_FLOAT, 0), B.get(JAVA_FLOAT, 0)) : time;
+    }
+    public static double trackKey(String id, double time) { return real(time, v -> mg_timeline_key(c(id), v)); }
+
+    // ---- commands, undo, Markdown, developer tools ----------------------------------------------------------------------
+
+    /** A menu inside a menu or popup. */
+    public static void submenu(String label, String icon, Runnable build) { need(build); if (mg_submenu_begin(c(label), c(icon)) != 0) part(build, Native::mg_submenu_end); }
+    public static boolean menuCheck(String label, boolean value) { return menuCheck(label, value, ""); }
+    public static boolean menuCheck(String label, boolean value, String shortcut) { return whole(i(value), v -> mg_menu_check(c(label), v, c(shortcut))) != 0; }
+    /** A searchable list of everything your app can do. Ctrl+K opens it. Call it every frame, outside windows, and add a {@link #command} for each entry. */
+    public static void palette(String hint, Runnable build) { need(build); if (mg_palette_begin(c(hint)) != 0) part(build, Native::mg_palette_end); }
+    public static boolean command(String label) { return command(label, "", ""); }
+    /** True when it was chosen: run it. */
+    public static boolean command(String label, String icon, String shortcut) { return mg_palette_item(c(label), c(icon), c(shortcut)) != 0; }
+    public static void openPalette() { mg_palette_open(); }
+    /** Takes back the last drag, click or stretch of typing. The control then reports a change. False if there was nothing to undo. */
+    public static boolean undo() { return mg_undo() != 0; }
+    public static boolean redo() { return mg_redo() != 0; }
+    public static boolean canUndo() { return mg_can_undo() != 0; }
+    public static boolean canRedo() { return mg_can_redo() != 0; }
+    /** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z for every control. Call it every frame. */
+    public static void undoKeys() { mg_undo_keys(); }
+    /** Has the address of a link that was clicked. */
+    public static Optional<String> markdown(Object text) { MemorySegment link = mg_markdown(c(text)); return link.address() == 0 ? Optional.empty() : Optional.of(text(link)); }
+    /** A window with speed, shapes and a picker for controls. Call it outside other windows. Returns whether it is still open. */
+    public static boolean inspector(boolean open) { A.set(JAVA_INT, 0, i(open)); mg_inspector(A); return A.get(JAVA_INT, 0) != 0; }
+    /** Controls for every color and size of the theme, and a button that copies them as code. */
+    public static boolean themeEditor() { return did(mg_theme_editor()); }
 
     // ---- animation and effects ---------------------------------------------------------------------------------
 
