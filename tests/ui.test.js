@@ -1,0 +1,123 @@
+// Headless tests for the JavaScript layer: npm test. The core has its own suite on the cpp branch.
+import assert from "node:assert/strict";
+import { readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, test } from "node:test";
+import * as ui from "../index.js";
+
+let screen;
+beforeEach(() => { screen = ui.headless(); });
+afterEach(() => screen.close());
+const draw = (build, frames = 1) => { for (let i = 0; i < frames; i++) screen.frame(() => ui.window("W", 500, 560, () => ui.content(build))); };
+const click = (x, y, build) => { screen.mouse(x, y); draw(build); screen.mouseButton(0, true); draw(build); screen.mouseButton(0, false); draw(build); };
+
+test("controls write back", () => {
+  const other = { any: "value" };
+  let on = false, text = "h\u00e9llo \u20ac", page = "home", changes = 0, a, b, c;
+  const build = () => {
+    a = ui.item("a", 0, 10);
+    on = ui.toggle("Toggle", on);
+    if (ui.changed()) changes++;
+    b = ui.item("b", 0, 10);
+    text = ui.input("Text", text);
+    c = ui.item("c", 0, 10);
+    page = ui.radio("Other", page, other);
+  };
+  draw(build, 30);
+  const at = [a, b, c];
+  click(at[0].x + 20, at[0].y + 30, build);
+  click(at[1].x + at[1].width - 20, at[1].y + 52, build);
+  screen.type("\u00fc!");
+  draw(build);
+  click(at[2].x + 20, at[2].y + 30, build);
+  assert.deepEqual([on, changes, text], [true, 1, "h\u00e9llo \u20ac\u00fc!"]);
+  assert.equal(page, other);
+});
+
+test("drawing changes nothing", () => {
+  const tint = [0.1, 0.2, 0.3, 0.4], chosen = ["a", "c"];
+  draw(() => {
+    assert.equal(ui.slider("S", 0.1, 0, 1), 0.1);
+    assert.equal(ui.sliderInt("I", 7, 0, 10, "%s%n"), 7);
+    assert.equal(ui.number("N", 0.7), 0.7);
+    assert.deepEqual(ui.range("R", 0.1, 5, 0, 9), [0.1, 5]);
+    assert.equal(ui.combo("C", 1, ["a", "b"]), 1);
+    assert.equal(ui.combo("Empty", 9, []), 9);
+    assert.equal(ui.multiCombo("M", chosen, ["a", "b", "c"]), chosen);
+    assert.equal(ui.color("Color", tint), tint);
+    assert.equal(ui.keybind("K", 70), 70);
+    assert.equal(ui.textArea("area", "a\nb", 60, { code: true }), "a\nb");
+    ui.plotLine("p", []);
+    ui.plotBars("b", new Uint8Array([1, 2, 3]));
+    ui.stat("Stat", 12, "", "info", [1, 2, 3]);
+    assert.equal(ui.split("sp", 0.3, () => ui.text("l"), () => ui.text("r"), { height: 80 }), 0.3);
+    assert.equal(ui.tree("Tree", "", undefined, 1, (x) => x), undefined);
+    ui.table("t", ["A", "B"], (column, descending) => { assert.deepEqual([column, descending], [undefined, false]); ui.tableRow(); ui.cell(1); ui.cell("ok", "success"); });
+    const never = () => assert.fail("a closed part must not build");
+    ui.popup("never", 100, never); ui.modal("m", "M", never); ui.menu("File", never); ui.settings(never); ui.contextMenu("c", never);
+  }, 10);
+  assert.ok(ui.stats().primitives > 50);
+});
+
+test("docking, long lists and motion", () => {
+  let value = 0, open = true, shown = [], rows = [];
+  for (const target of [1, 2]) {
+    draw(() => {
+      shown = []; rows = [];
+      ui.bloom(1);
+      ui.dock("d", 200, () => {
+        for (const name of ["A", "Behind"]) assert.equal(ui.dockPanel(name, "", () => shown.push(name)), true);
+        open = ui.dockPanel("B", "", { side: "left", size: 0.3, open }, () => shown.push("B"));
+      });
+      ui.list("l", 100, 1_000_000, 20, (i) => { rows.push(i); ui.item(String(i), 0, 20); });
+      value = ui.animate("v", target, 0.2, "inOut");
+      ui.motion("m", "zoom", () => ui.group(4, 0, 0.9, 0.5, () => ui.text("x")));
+      ui.button("Go");
+      ui.effect("shine");
+      ui.dragSource("t", 1, "x");
+      assert.equal(ui.dropTarget("t"), undefined);
+      ui.textEffect("Hello", "wave");
+    }, 60);
+    assert.equal(value, target);
+  }
+  assert.deepEqual([shown, open, rows[0]], [["A", "B"], true, 0]);
+  assert.ok(rows.length >= 5 && rows.length < 12, `${rows.length} rows`);
+  assert.equal(ui.keyframes([[0, 1], [1, 3]], 0.5, "linear"), 2);
+});
+
+test("state comes back", () => {
+  const file = join(tmpdir(), `megui-\u00fc-${process.pid}.state`);
+  let on = true, name = "line \u{1f642}";
+  const build = () => { on = ui.toggle("On", on); name = ui.input("Name", name); };
+  draw(build);
+  assert.ok(ui.saveState(file));
+  [on, name] = [false, ""];
+  assert.ok(ui.loadState(file));
+  rmSync(file);
+  draw(build);
+  assert.deepEqual([on, name], [true, "line \u{1f642}"]);
+});
+
+test("mistakes are errors, and the UI keeps working", () => {
+  assert.throws(() => ui.headless(), /already running/);
+  assert.throws(() => draw(() => ui.button("B", "loud")), /accent/);
+  assert.throws(() => draw(() => ui.card("C", "icon")), /function/);
+  assert.throws(() => draw(() => ui.text(Symbol("x"))), TypeError);
+  assert.throws(() => draw(() => ui.tabs("t", 0, "abc")), /wrong type/);
+  assert.throws(() => ui.createTexture(new Uint8Array(3), 2, 2), RangeError);
+  assert.throws(() => draw(() => ui.card("C", () => ui.list("l", 50, 5, 10, () => { throw new Error("on purpose"); }))), /on purpose/);
+  assert.throws(() => ui.native.mg_toggle("x", new Float32Array(1)), /wrong type/);
+  draw(() => ui.sliderInt("Huge", 1e300, 0, 5), 3);
+  assert.ok(ui.stats().primitives > 5);
+});
+
+test("names and types", () => {
+  assert.equal(ui.themes().length, 10);
+  assert.ok(ui.icons().includes("home"));
+  assert.ok(ui.theme("violet") && !ui.theme("nope"));
+  assert.equal(ui.keyName(70), "F");
+  assert.equal(ui.version, JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
+  const types = new Set([...readFileSync(new URL("../index.d.ts", import.meta.url), "utf8").matchAll(/export (?:function|const) (\w+)/g)].map((m) => m[1]));
+  assert.deepEqual([...types].sort(), Object.keys(ui).sort());
+});

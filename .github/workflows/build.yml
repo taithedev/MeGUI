@@ -1,0 +1,29 @@
+name: build
+on:
+  push:
+    branches: [javascript]
+  pull_request:
+    branches: [javascript]
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [18, 24]
+        exclude:
+          - { os: macos-latest, node: 18 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xorg-dev libwayland-dev libxkbcommon-dev
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+      - run: npm test
+      - if: runner.os == 'Linux' && matrix.node == 24
+        run: npx --yes -p typescript@5 -p @types/node@24 tsc --noEmit --strict --target es2022 --module nodenext tests/types.ts

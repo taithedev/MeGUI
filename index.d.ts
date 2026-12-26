@@ -1,0 +1,257 @@
+/** Colors are 0xRRGGBBAA. Icons are names, listed by `icons()`. */
+export type Level = "info" | "success" | "warning" | "error";
+export type ButtonStyle = "default" | "accent" | "ghost" | "danger";
+export type Side = "center" | "left" | "right" | "top" | "bottom" | "below" | "float";
+export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "elastic" | "bounce";
+export type Motion = "fade" | "up" | "down" | "left" | "right" | "zoom" | "pop";
+export type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
+export interface WindowOptions { move?: boolean; resize?: boolean; shadow?: boolean }
+export interface DockOptions { side?: Side; size?: number; open?: boolean }
+export interface AppOptions {
+  /** Uses the title bar of the system. */
+  systemFrame?: boolean;
+  fixedSize?: boolean;
+  vsync?: boolean;
+  /** Renders off-screen. */
+  hidden?: boolean;
+  /** Sleeps while nothing on screen changes. */
+  powerSave?: boolean;
+}
+export interface Item { x: number; y: number; width: number; height: number; hovered: boolean; held: boolean; clicked: boolean; rightClicked: boolean }
+export interface Screen {
+  frame(build: () => void, seconds?: number): void;
+  mouse(x: number, y: number): void;
+  /** 0 is left, 1 is right, 2 is middle. */
+  mouseButton(button: number, down: boolean): void;
+  scroll(x: number, y: number): void;
+  /** GLFW key codes. Mods: 1 Shift, 2 Ctrl, 4 Alt, 8 Super. */
+  key(key: number, down: boolean, mods?: number): void;
+  type(text: string): void;
+  close(): void;
+}
+/** The C API, one to one. See native/include/megui.h. */
+export const native: Record<string, (...args: any[]) => any>;
+export const version: string;
+
+/** Opens a window and calls the function for every frame. The promise ends when the window closes. Timers, fetch and other events keep working. */
+export function open(title: string, width: number, height: number, frame: () => void): Promise<void>;
+export function open(title: string, width: number, height: number, options: AppOptions, frame: () => void): Promise<void>;
+/** Closes the app after this frame. */
+export function quit(): void;
+/** Whether the last control was changed or clicked. */
+export function changed(): boolean;
+/** Runs the UI without a window, for tests. */
+export function headless(width?: number, height?: number): Screen;
+
+/** Fills the app, or floats inside it when you give a size. */
+export function window(title: string, build: () => void): void;
+export function window(title: string, width: number, height: number, build: () => void): void;
+export function window(title: string, width: number, height: number, options: WindowOptions, build: () => void): void;
+/** Where the next floating window first appears. */
+export function windowPosition(x: number, y: number): void;
+/** Minimize and close buttons. True when close was clicked. */
+export function windowControls(): boolean;
+export function sidebar(build: () => void): void;
+export function sidebar(style: "full" | "stacked" | "icons", build: () => void): void;
+export function sidebar(style: "full" | "stacked" | "icons", width: number, build: () => void): void;
+/** Pins what follows to the bottom of the sidebar. */
+export function sidebarBottom(): void;
+export function brand(title: string, subtitle?: string, icon?: string): void;
+export function navGroup(label: string): void;
+/** A navigation entry: `page = ui.nav("Home", "home", page, "home")`. Values can be anything you can compare with ===. */
+export function nav<T>(label: string, icon: string, current: T, value: T): T;
+export function profile(name: string, detail?: string): boolean;
+export function header(build: () => void): void;
+/** Aligns what follows in the header to the right. */
+export function headerRight(): void;
+export function title(title: string, subtitle?: string): void;
+export function tabs(id: string, current: number, items: readonly string[]): number;
+export function iconButton(id: string, icon: string, tooltip?: string): boolean;
+export function footer(left: string, right?: string): void;
+/** The scrolling page area. */
+export function content(build: () => void): void;
+/** Call `nextColumn` between columns. */
+export function columns(count: number, build: () => void): void;
+export function nextColumn(): void;
+/** The next items share one line equally. */
+export function row(count: number, build: () => void): void;
+export function card(title: string, build: () => void): void;
+export function card(title: string, icon: string, build: () => void): void;
+/** A card with a switch in its header. Its controls dim while it is off. */
+export function cardToggle(title: string, icon: string, enabled: boolean, build: () => void): boolean;
+/** A card with a fixed height that scrolls. Height 0 fills the space left. */
+export function panel(title: string, icon: string, height: number, build: () => void): void;
+export function scroll(id: string, height: number, build: () => void): void;
+/** Two panes with a divider. Returns the new ratio. */
+export function split(id: string, ratio: number, first: () => void, second: () => void, options?: { stacked?: boolean; height?: number }): number;
+
+/** An area with panels that people drag to rearrange. Height 0 fills the space left. */
+export function dock(id: string, build: () => void): void;
+export function dock(id: string, height: number, build: () => void): void;
+/** Side and size only matter the first time. Give `open` to show a close button. Returns whether it is still open. */
+export function dockPanel(title: string, icon: string, build: () => void): boolean;
+export function dockPanel(title: string, icon: string, options: DockOptions, build: () => void): boolean;
+/** Brings a panel's tab to the front. */
+export function dockShow(dock: string, panel: string): void;
+/** Goes back to the starting layout. */
+export function dockReset(dock: string): void;
+/** A button that opens a menu. Fits in a header. */
+export function menu(label: string, build: () => void): void;
+/** The shortcut is only shown. Use `shortcut` to react to it. */
+export function menuItem(label: string, icon?: string, shortcut?: string): boolean;
+/** Lets people drag the previous item. True while they do. */
+export function dragSource(type: string, payload: number, label?: string): boolean;
+/** Lets the previous item accept a drag of this type. Returns the payload when something was dropped. */
+export function dropTarget(type: string): number | undefined;
+/** Calls the function only for the rows on screen, so a million cost the same as twenty. */
+export function list(id: string, height: number, count: number, rowHeight: number, build: (index: number) => void): void;
+
+export function button(label: string, style?: ButtonStyle, icon?: string): boolean;
+export function toggle(label: string, value: boolean): boolean;
+export function checkbox(label: string, value: boolean): boolean;
+export function radio<T>(label: string, current: T, value: T): T;
+/** `format` is a C format with one number, such as `"%.0f%%"`. */
+export function slider(label: string, value: number, min: number, max: number, format?: string): number;
+export function sliderInt(label: string, value: number, min: number, max: number, format?: string): number;
+/** `[near, far] = ui.range("Distance", near, far, 0, 100)` */
+export function range(label: string, low: number, high: number, min: number, max: number, format?: string): [low: number, high: number];
+export function number(label: string, value: number, step?: number, min?: number, max?: number, format?: string): number;
+export function combo(label: string, current: number, items: readonly string[]): number;
+/** Any of up to 32 items, as a list of their names. */
+export function multiCombo(label: string, chosen: readonly string[], items: readonly string[]): string[];
+/** A key code, or -(button + 1) for a mouse button. 0 is none. */
+export function keybind(label: string, key: number): number;
+/** Red, green, blue and alpha from 0 to 1. */
+export function color(label: string, rgba: Rgba): Rgba;
+export function selectable(label: string, selected: boolean, icon?: string): boolean;
+export function search(id: string, text: string, hint?: string): string;
+export function input(label: string, text: string, hint?: string, options?: { password?: boolean; readOnly?: boolean }): string;
+/** Several lines of text. Height 0 fills the space left. */
+export function textArea(id: string, text: string, height?: number, options?: { readOnly?: boolean; lineNumbers?: boolean; code?: boolean }): string;
+
+export function text(text: string | number, rgba?: number): void;
+export function muted(text: string | number): void;
+export function heading(text: string | number): void;
+export function badge(label: string, value: string | number, level?: Level): void;
+export function separator(): void;
+export function space(height: number): void;
+/** Small text under the next toggle, checkbox or slider. */
+export function describe(text: string): void;
+/** Tooltip for the previous item. */
+export function tooltip(text: string): void;
+export function progress(label: string, fraction: number): void;
+export function spinner(size?: number): void;
+export function notify(level: Level, title: string, text?: string, seconds?: number): void;
+/** A loading screen over the whole window. No fraction means the progress is unknown. */
+export function loading(title: string, status?: string, fraction?: number): void;
+
+/** A tree branch. The function gets the selected value and returns it. */
+export function tree<T>(label: string, icon: string, selected: T, value: T, build: (selected: T) => T): T;
+export function leaf<T>(label: string, icon: string, selected: T, value: T): T;
+/** The function gets the column the user sorted by. Sort your data, then add rows. */
+export function table(id: string, headers: readonly string[], build: (column: number | undefined, descending: boolean) => void): void;
+export function table(id: string, headers: readonly string[], height: number, build: (column: number | undefined, descending: boolean) => void): void;
+/** Starts a row. True when it was clicked. */
+export function tableRow(selected?: boolean): boolean;
+/** With a level it is a badge. */
+export function cell(text: string | number, level?: Level): void;
+/** Add lines with `logLine`. */
+export function log(id: string, height: number, build: () => void): void;
+export function logLine(level: Level, time: string, text: string | number): void;
+export function stat(label: string, value: string | number, change?: string, level?: Level, history?: ArrayLike<number>): void;
+/** Equal min and max fit the data. */
+export function plotLine(id: string, values: ArrayLike<number>, height?: number, min?: number, max?: number): void;
+export function plotBars(id: string, values: ArrayLike<number>, height?: number, min?: number, max?: number): void;
+export function gauge(label: string, value: string | number, fraction: number): void;
+
+/** A gear on the previous toggle, checkbox or card that opens more options. */
+export function settings(build: () => void): void;
+export function openPopup(id: string): void;
+export function popup(id: string, width: number, build: () => void): void;
+export function openModal(id: string): void;
+export function modal(id: string, title: string, build: () => void): void;
+export function modal(id: string, title: string, width: number, build: () => void): void;
+/** Closes the popup or modal this is called in. */
+export function closePopup(): void;
+/** A right-click menu for the previous item. */
+export function contextMenu(id: string, build: () => void): void;
+
+/** Follows the target smoothly. Call it every frame with the same id. */
+export function animate(id: string, target: number, seconds?: number, easing?: Ease): number;
+export function animateColor(id: string, target: number, seconds?: number, easing?: Ease): number;
+export function spring(id: string, target: number, stiffness?: number, damping?: number): number;
+export function ease(easing: Ease, t: number): number;
+/** 0 to 1, again and again. */
+export function loop(seconds: number): number;
+/** 0 to 1 and back. */
+export function pulse(seconds: number): number;
+/** Pairs of time and value, sorted by time. */
+export function keyframes(keys: readonly (readonly [time: number, value: number])[], time: number, easing?: Ease): number;
+/** What the function draws enters like this when it first appears, or appears again. */
+export function motion(id: string, kind: Motion, build: () => void): void;
+export function motion(id: string, kind: Motion, seconds: number, build: () => void): void;
+export function motion(id: string, kind: Motion, seconds: number, delay: number, build: () => void): void;
+export function replay(id: string): void;
+/** Cards enter one after another on every page change. Seconds 0 turns it off. */
+export function pageMotion(kind: Motion, seconds?: number, stagger?: number): void;
+/** Moves, scales and fades what the function draws. Clicks still use the unmoved place. */
+export function group(x: number, y: number, scale: number, opacity: number, build: () => void): void;
+export function animations(enabled: boolean): void;
+/** Makes accent colors and effects glow. 0 is off and 1 is strong. */
+export function bloom(strength: number, radius?: number): void;
+/** How much the next draw calls glow, from 0 to 1. Nothing is automatic. */
+export function emission(amount?: number): void;
+/** On the previous item or card. */
+export function effect(name: "glow" | "edge" | "shine" | "pulse" | "ripple", strength?: number): void;
+/** Plays once, at the mouse if you give no place. */
+export function burst(kind: "confetti" | "sparks" | "ring", x?: number, y?: number): void;
+export function textEffect(text: string, effect: "shimmer" | "wave" | "rainbow" | "type" | "gradient", size?: number): void;
+/** Adds a background of your own: `vec3 effect(vec2 uv, float aspect, float time)`. See mg_effect_register in megui.h. */
+export function registerEffect(name: string, shader: string): void;
+
+/** False if there is no theme with this name. */
+export function theme(name: string): boolean;
+export function themes(): string[];
+export function icons(): string[];
+export function accent(rgba: number, gradientEnd?: number): void;
+export function zoom(factor: number): void;
+/** none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name. */
+export function background(effect: string): void;
+export function windowEffect(effect: string, opacity?: number): void;
+export function disabled(disabled: boolean, build: () => void): void;
+/** Keeps the state of equal labels apart, for example in a loop. */
+export function id(id: string | number, build: () => void): void;
+/** Hides controls whose label does not contain the text. Empty turns it off. */
+export function filter(text?: string): void;
+export function itemHovered(): boolean;
+/** True on the frame it is pressed: `ui.shortcut("S", { ctrl: true })` */
+export function shortcut(key: number | string, mods?: { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean }): boolean;
+export function keyName(key: number): string;
+export function time(): number;
+export function fps(): number;
+export function stats(): { drawCalls: number; primitives: number };
+/** Saves the value of every control except passwords. */
+export function saveState(path: string): boolean;
+/** Each control takes its value the next time it is shown. */
+export function loadState(path: string): boolean;
+/** Writes this frame to a PNG file. */
+export function screenshot(path: string): boolean;
+export function font(regular: string, bold?: string): boolean;
+/** Used for characters the main font lacks. */
+export function fontFallback(path: string): boolean;
+/** 24x24 SVG path data, drawn as a stroke. */
+export function registerIcon(name: string, svgPath: string): void;
+/** Needs 4 bytes for each pixel. */
+export function createTexture(rgba: Uint8Array, width: number, height: number): number;
+export function destroyTexture(texture: number): void;
+/** Width 0 fills the space. */
+export function image(texture: number, width?: number, height?: number): void;
+/** Reserves space for a widget you draw yourself. Width 0 fills the space. */
+export function item(id: string, width?: number, height?: number): Item;
+export function mouse(): { x: number; y: number };
+export function drawRect(x: number, y: number, width: number, height: number, radius: number, rgba: number): void;
+export function drawLine(x1: number, y1: number, x2: number, y2: number, thickness: number, rgba: number): void;
+export function drawCircle(x: number, y: number, radius: number, rgba: number): void;
+export function drawText(x: number, y: number, size: number, rgba: number, text: string | number, bold?: boolean): void;
+export function drawIcon(x: number, y: number, size: number, rgba: number, icon: string): void;
+export function textWidth(text: string | number, size: number, bold?: boolean): number;
