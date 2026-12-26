@@ -220,7 +220,7 @@ public class UiTest {
         check(icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.4.0", "version");
+        same(version(), "1.5.0", "version");
     }
 
     public static void main(String[] args) {

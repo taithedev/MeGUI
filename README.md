@@ -43,7 +43,7 @@ To use it in your own Maven project, run `mvn install` here, then add:
 <dependency>
   <groupId>io.github.taithedev</groupId>
   <artifactId>megui</artifactId>
-  <version>1.4.0</version>
+  <version>1.5.0</version>
 </dependency>
 ```
 

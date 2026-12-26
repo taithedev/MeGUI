@@ -1,5 +1,5 @@
 // The shaders, written once in the part of GLSL and HLSL that both share. Each backend adds its own prelude.
-// Used by render_gl.cpp and render_d3d11.cpp, and handed out by mg_shader_source for custom renderers.
+// Used by render_gl.cpp, render_d3d11.cpp and render_d3d12.cpp, and handed out by mg_shader_source for custom renderers.
 #pragma once
 
 // ---- OpenGL 3.3 ---------------------------------------------------------------------
@@ -60,7 +60,7 @@ uniform float uMode, uGain;
 )"
 #define MG_GLSL_POST_MAIN "void main() { oColor = post(vUV); }\n"
 
-// ---- Direct3D 11 (shader model 4) ------------------------------------------------------
+// ---- Direct3D 11 and 12 ------------------------------------------------------
 
 #define MG_HLSL_TYPES R"(
 #define vec2 float2

@@ -171,6 +171,16 @@ public final class Native {
         try { return (int) mg_embed_init_d3d11_.invokeExact(device, context); } catch (Throwable error) { throw failed(error); }
     }
 
+    private static final MethodHandle mg_embed_init_d3d12_ = find("mg_embed_init_d3d12", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+    public static int mg_embed_init_d3d12(MemorySegment device, MemorySegment queue) {
+        try { return (int) mg_embed_init_d3d12_.invokeExact(device, queue); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_d3d12_target_ = find("mg_d3d12_target", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT));
+    public static void mg_d3d12_target(MemorySegment list, MemorySegment resource, int format) {
+        try { mg_d3d12_target_.invokeExact(list, resource, format); } catch (Throwable error) { throw failed(error); }
+    }
+
     private static final MethodHandle mg_embed_shutdown_ = find("mg_embed_shutdown", FunctionDescriptor.ofVoid());
     public static void mg_embed_shutdown() {
         try { mg_embed_shutdown_.invokeExact(); } catch (Throwable error) { throw failed(error); }
