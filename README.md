@@ -138,7 +138,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - Call MeGUI from one thread.
 - `ui.headless()` runs the UI without a window, for tests. See `tests/test_ui.py`.
 - Slider formats use C style, such as `"%.0f%%"`.
-- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. Drop it inside the app to bring it back. A panel with `side="outside"` starts as one, and `ui.run(..., single_window=True)` turns this off. On Wayland everything stays inside.
+- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. It can hold tabs and splits, just like the app. Drop it inside the app to bring it back. A panel with `side="outside"` starts as one, `side="below"` after it puts the next panel under it in the same window, and `ui.run(..., single_window=True)` turns this off. On Wayland everything stays inside.
 
 ## License
 

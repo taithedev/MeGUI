@@ -122,12 +122,16 @@ class Tests(unittest.TestCase):
         desk = (c_float * 4)(0, 0, 1920, 1080)
         for _ in range(5):
             lib.mg_outside_frame(100, 50, desk, 1)
-            with self.screen.frame(), ui.window("W", 500, 560), ui.dock("d", 200), ui.dock_panel("Side", side="outside") as visible:
-                if visible:
-                    ui.text("x")
+            with self.screen.frame(), ui.window("W", 500, 560), ui.dock("d", 200):
+                with ui.dock_panel("Side", side="outside") as visible:
+                    if visible:
+                        ui.text("x")
+                with ui.dock_panel("More", side="below", size=0.4) as visible:
+                    if visible:
+                        ui.text("y")
         out = n.mg_outside()
         self.assertEqual((lib.mg_outside_count(), lib.mg_outside_get(0, byref(out))), (1, 1))
-        self.assertEqual((out.title, out.kind, out.pixel_width), (b"Side", n.MG_OUTSIDE_WINDOW, int(out.width)))
+        self.assertEqual((out.title, out.kind, out.pixel_width), (b"Side, More", n.MG_OUTSIDE_WINDOW, int(out.width)))
 
     def test_state(self):
         s = {"on": True, "name": "line \U0001f642"}
@@ -162,7 +166,7 @@ class Tests(unittest.TestCase):
         self.assertIn("home", ui.icons())
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.2.0")
+        self.assertEqual(ui.__version__, "1.3.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 
