@@ -44,7 +44,8 @@ enum mg_app_flags {
     MG_APP_NO_VSYNC    = 8,
     MG_APP_HIDDEN      = 16, /* off-screen rendering */
     MG_APP_POWER_SAVE  = 32, /* sleep while nothing moves */
-    MG_APP_SINGLE_WINDOW = 64 /* panels and floating windows cannot leave the app window */
+    MG_APP_SINGLE_WINDOW = 64, /* panels and floating windows cannot leave the app window */
+    MG_APP_NO_GAMEPAD  = 128 /* gamepads do not move the focus */
 };
 
 enum mg_window_flags {
@@ -76,6 +77,12 @@ enum mg_dock_side {
     MG_DOCK_FLOAT = 6,
     MG_DOCK_OUTSIDE = 7 /* a separate window next to the app. MG_DOCK_BELOW after it adds to that window */
 };
+enum mg_chart_kind { MG_CHART_LINE = 0, MG_CHART_AREA = 1, MG_CHART_BARS = 2, MG_CHART_SCATTER = 3 };
+enum mg_chart_flags {
+    MG_CHART_FIXED     = 1, /* no panning or zooming */
+    MG_CHART_NO_LEGEND = 2
+};
+enum mg_pad_button { MG_PAD_ACCEPT = 1, MG_PAD_BACK = 2, MG_PAD_UP = 4, MG_PAD_DOWN = 8, MG_PAD_LEFT = 16, MG_PAD_RIGHT = 32, MG_PAD_NEXT = 64, MG_PAD_PREVIOUS = 128 };
 enum mg_easing { MG_EASE_LINEAR = 0, MG_EASE_IN = 1, MG_EASE_OUT = 2, MG_EASE_IN_OUT = 3, MG_EASE_BACK = 4, MG_EASE_ELASTIC = 5, MG_EASE_BOUNCE = 6 };
 enum mg_motion_kind { MG_MOTION_FADE = 0, MG_MOTION_UP = 1, MG_MOTION_DOWN = 2, MG_MOTION_LEFT = 3, MG_MOTION_RIGHT = 4, MG_MOTION_ZOOM = 5, MG_MOTION_POP = 6 };
 
@@ -119,6 +126,7 @@ MG_API void mg_input_button(int button, int down); /* 0 left, 1 right, 2 middle,
 MG_API void mg_input_scroll(float dx, float dy);
 MG_API void mg_input_key(int key, int down, int mods); /* GLFW key codes; mods: 1 shift, 2 ctrl, 4 alt, 8 super */
 MG_API void mg_input_char(unsigned codepoint);
+MG_API void mg_input_gamepad(unsigned buttons, float x, float y); /* every frame: mg_pad_button bits that are down, and the left stick. mg_app_open does this for you */
 MG_API int  mg_wants_mouse(void);
 MG_API int  mg_wants_keyboard(void);
 typedef const char* (*mg_clipboard_get_fn)(void);
@@ -230,9 +238,14 @@ MG_API int  mg_slider_float(const char* label, float* value, float min, float ma
 MG_API int  mg_slider_int(const char* label, int* value, int min, int max, const char* format);
 MG_API int  mg_range(const char* label, float* low, float* high, float min, float max, const char* format);
 MG_API int  mg_number(const char* label, float* value, float step, float min, float max, const char* format);
+MG_API int  mg_vector(const char* label, float* values, int count, float step, const char* format); /* 1 to 4 numbers: drag sideways, or click to type */
+MG_API int  mg_knob(const char* label, float* value, float min, float max, const char* format);
+MG_API int  mg_slider_vertical(const char* label, float* value, float min, float max, float height, const char* format);
+MG_API int  mg_date(const char* label, int* year, int* month, int* day);
 MG_API int  mg_combo(const char* label, int* current, const char* const* items, int count);
 MG_API int  mg_multi_combo(const char* label, unsigned* mask, const char* const* items, int count); /* up to 32 */
 MG_API int  mg_input_text(const char* label, char* buffer, int capacity, const char* hint, unsigned flags);
+MG_API int  mg_input_suggest(const char* label, char* buffer, int capacity, const char* hint, const char* const* items, int count); /* offers matching items while typing */
 MG_API int  mg_text_area(const char* id, char* buffer, int capacity, float height, unsigned flags);
 MG_API int  mg_keybind(const char* label, int* key); /* key code, or -(button + 1) for mouse buttons; 0 = none */
 MG_API int  mg_color(const char* label, float* rgba);
@@ -244,6 +257,7 @@ MG_API void mg_text(const char* text); /* wraps */
 MG_API void mg_text_muted(const char* text);
 MG_API void mg_text_colored(const char* text, mg_color_t color);
 MG_API void mg_heading(const char* text);
+MG_API const char* mg_markdown(const char* text); /* headings, lists, code, quotes, **bold**, [links](address). Returns the address that was clicked, or NULL */
 MG_API void mg_badge(const char* label, const char* value, int level);
 MG_API void mg_separator(void);
 MG_API void mg_space(float height);
@@ -259,12 +273,18 @@ MG_API void mg_loading(const char* title, const char* status, float fraction); /
 MG_API int  mg_tree_begin(const char* label, const char* icon, int* selected, int value); /* 1 = open: call mg_tree_end */
 MG_API void mg_tree_end(void);
 MG_API int  mg_tree_leaf(const char* label, const char* icon, int* selected, int value);
+/* People can sort, resize, move and hide the columns (right-click a header). mg_state_save keeps that. */
 MG_API int  mg_table_begin(const char* id, const char* const* headers, int columns, float height); /* 1 = sort changed */
 MG_API void mg_table_sort(int* column, int* descending); /* column is -1 when unsorted */
 MG_API int  mg_table_row(int selected); /* 1 = clicked */
 MG_API void mg_table_cell(const char* text);
 MG_API void mg_table_cell_badge(const char* text, int level);
+MG_API int  mg_table_cell_begin(void); /* a cell with a control in it. 1 = visible: add the control, then call mg_table_cell_end */
+MG_API void mg_table_cell_end(void);
+MG_API void mg_table_row_height(float height); /* for the rows that follow */
 MG_API void mg_table_end(void);
+/* Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item: clicked = what the row returned. 1 = selection changed */
+MG_API int  mg_multi_select(const char* id, int clicked, int index, unsigned char* selected, int count);
 MG_API void mg_log_begin(const char* id, float height); /* follows new lines until scrolled up */
 MG_API void mg_log_line(int level, const char* time, const char* text);
 MG_API void mg_log_end(void);
@@ -272,6 +292,40 @@ MG_API void mg_stat(const char* label, const char* value, const char* change, in
 MG_API void mg_plot_line(const char* id, const float* values, int count, float min, float max, float height);
 MG_API void mg_plot_bars(const char* id, const float* values, int count, float min, float max, float height);
 MG_API void mg_gauge(const char* label, const char* value, float fraction);
+/* Charts with axes, a legend and a tooltip. Drag to pan, wheel to zoom (with Ctrl on pages that scroll), double-click to fit. */
+MG_API void mg_chart_begin(const char* id, float height, unsigned flags);
+MG_API void mg_chart_axis(int axis, const char* label, float min, float max, const char* format); /* 0 = x, 1 = y. min = max: fit the data */
+MG_API void mg_chart_color(mg_color_t color); /* for the next series */
+MG_API void mg_chart_series(int kind, const char* name, const float* x, const float* y, int count); /* x NULL = 0, 1, 2 ... */
+MG_API void mg_chart_end(void);
+MG_API void mg_donut(const char* id, const char* const* names, const float* values, int count, float height);
+MG_API void mg_heatmap(const char* id, const float* values, int rows, int columns, float min, float max, float height); /* row by row */
+/* ---- canvas, nodes, curves, timeline --------------------------------------------- */
+/* An endless area people pan and zoom. Any control works inside, sharp at every zoom. x, y: the canvas point in the top left corner. */
+MG_API void mg_canvas_begin(const char* id, float height, float* x, float* y, float* zoom); /* height 0 = fill */
+MG_API void mg_canvas_item(float x, float y, float width); /* what follows goes here */
+MG_API void mg_canvas_point(float x, float y, float* draw_x, float* draw_y); /* for mg_draw_* inside a canvas */
+MG_API void mg_canvas_mouse(float* x, float* y); /* in canvas units */
+MG_API void mg_canvas_end(void);
+/* Node editor. Your numbers identify nodes, pins and links. Wheel zooms, the middle button or Alt+drag pans, Delete removes, Home shows all. */
+MG_API void mg_nodes_begin(const char* id, float height);
+MG_API void mg_node_begin(int node, const char* title, const char* icon, float* x, float* y, float width); /* then pins and any controls */
+MG_API void mg_node_input(int pin, const char* label, mg_color_t color); /* color 0 = accent */
+MG_API void mg_node_output(int pin, const char* label, mg_color_t color);
+MG_API int  mg_node_end(void); /* 1 = the user deleted this node: remove it from your list */
+MG_API int  mg_node_link(int link, int from_pin, int to_pin); /* after the nodes. 1 = the user removed this link */
+MG_API int  mg_nodes_end(int* from_pin, int* to_pin); /* 1 = the user connected these two: add a link */
+MG_API int  mg_node_selected(int node);
+MG_API void mg_nodes_fit(void); /* right after mg_nodes_end: show every node */
+/* points: x, y pairs from 0 to 1, sorted by x. Double-click adds one, right-click removes one. */
+MG_API int  mg_curve(const char* label, float* points, int* count, int capacity, float height);
+MG_API float mg_curve_at(const float* points, int count, float x);
+/* Times are seconds. Drag the ruler to move the time, wheel on it to zoom, hold Shift to snap. */
+MG_API int  mg_timeline_begin(const char* id, float* time, float length, float height); /* 1 = the user moved the time. Always call mg_timeline_end */
+MG_API void mg_timeline_track(const char* label, const char* icon); /* clips and keys that follow go on this track */
+MG_API int  mg_timeline_clip(const char* label, float* start, float* end, mg_color_t color);
+MG_API int  mg_timeline_key(const char* id, float* time);
+MG_API void mg_timeline_end(void);
 
 /* ---- popups ------------------------------------------------------------------ */
 
@@ -288,6 +342,14 @@ MG_API void mg_modal_end(void);
 MG_API int  mg_menu_begin(const char* label); /* a button that opens a menu, for headers; 1 = open: call mg_menu_end */
 MG_API int  mg_menu_item(const char* label, const char* icon, const char* shortcut); /* shortcut is only shown, see mg_shortcut */
 MG_API void mg_menu_end(void);
+MG_API int  mg_menu_check(const char* label, int* value, const char* shortcut); /* an item with a check mark */
+MG_API int  mg_submenu_begin(const char* label, const char* icon); /* inside a menu or popup; 1 = open: call mg_submenu_end */
+MG_API void mg_submenu_end(void);
+/* Command palette: a searchable list of everything your app can do. Ctrl+K opens it. */
+MG_API void mg_palette_open(void);
+MG_API int  mg_palette_begin(const char* hint); /* every frame, outside windows; 1 = add your items, then call mg_palette_end */
+MG_API int  mg_palette_item(const char* label, const char* icon, const char* shortcut); /* 1 = run it */
+MG_API void mg_palette_end(void);
 
 /* ---- drag and drop, long lists ------------------------------------------------- */
 
@@ -354,6 +416,15 @@ MG_API float mg_time(void);
 MG_API float mg_fps(void);
 MG_API int  mg_stat_draw_calls(void);
 MG_API int  mg_stat_primitives(void);
+/* Undo for every control. It goes back one drag, click or stretch of typing at a time, and the control reports a change. */
+MG_API int  mg_undo(void); /* 1 = there was something to undo */
+MG_API int  mg_redo(void);
+MG_API int  mg_can_undo(void);
+MG_API int  mg_can_redo(void);
+MG_API void mg_undo_keys(void); /* every frame: Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z */
+/* For developers */
+MG_API void mg_inspector(int* open); /* a window with speed, shapes and a picker for controls. Outside other windows; open may be NULL */
+MG_API int  mg_theme_editor(void); /* controls for every color and size of the theme, and a button that copies them as code */
 /* All file paths are UTF-8. */
 MG_API int  mg_state_save(const char* path); /* every control's value, keyed by its place in the UI */
 MG_API int  mg_state_load(const char* path); /* a control takes its value the next time it is shown */

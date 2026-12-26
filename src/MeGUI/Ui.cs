@@ -20,10 +20,19 @@ public enum AppFlags
     PowerSave = Native.AppPowerSave,
     /// <summary>Panels and floating windows cannot leave the app window.</summary>
     SingleWindow = Native.AppSingleWindow,
+    /// <summary>Gamepads do not move the focus.</summary>
+    NoGamepad = Native.AppNoGamepad,
 }
 
 [Flags]
 public enum WindowFlags { None = 0, Fill = 1, NoMove = 2, NoResize = 4, NoShadow = 8 }
+/// <summary>How the numbers of a chart are drawn.</summary>
+public enum Series { Line, Area, Bars, Scatter }
+[Flags]
+public enum ChartFlags { None = 0, /// <summary>No panning or zooming.</summary>
+    Fixed = 1, NoLegend = 2 }
+/// <summary>What part of a canvas is visible: the point in its top left corner, and the zoom.</summary>
+public struct CanvasView { public float X, Y, Zoom; public CanvasView() => Zoom = 1; }
 public enum SidebarStyle { Full, Stacked, Icons }
 public enum ButtonStyle { Default, Accent, Ghost, Danger }
 public enum Level { Info, Success, Warning, Error }
@@ -42,7 +51,7 @@ public enum Mods { None = 0, Shift = 1, Ctrl = 2, Alt = 4, Super = 8 }
 /// <summary>A part of the page. Dispose it, normally with <c>using</c>, to close that part.</summary>
 public readonly struct Scope : IDisposable
 {
-    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group }
+    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group, Chart, Cell, Submenu, Palette }
     private readonly Kind _kind;
     /// <summary>False when a popup, tree branch or similar part is closed. Skip its contents then.</summary>
     public bool Open { get; }
@@ -69,6 +78,10 @@ public readonly struct Scope : IDisposable
             case Kind.Dock: Native.mg_dock_end(); break;
             case Kind.Motion: Native.mg_motion_end(); break;
             case Kind.Group: Native.mg_group_end(); break;
+            case Kind.Chart: Native.mg_chart_end(); break;
+            case Kind.Cell when Open: Native.mg_table_cell_end(); break;
+            case Kind.Submenu when Open: Native.mg_submenu_end(); break;
+            case Kind.Palette when Open: Native.mg_palette_end(); break;
             case Kind.DockPanel when Open: Native.mg_dock_panel_end(); break;
             case Kind.Menu when Open: Native.mg_menu_end(); break;
             case Kind.Tree when Open: Native.mg_tree_end(); break;
@@ -292,6 +305,140 @@ public static unsafe class Ui
         try { for (int i = first; i < last; i++) row(i); }
         finally { Native.mg_list_end(); }
     }
+
+    // ---- number fields, dates, suggestions ------------------------------------------------------------
+
+    /// <summary>1 to 4 numbers, such as a position. Drag sideways, or click to type.</summary>
+    public static bool Vector(string label, Span<float> values, float step = .1f, string format = "%.2f") { fixed (float* p = values) return Native.mg_vector(label, p, Math.Min(values.Length, 4), step, format) != 0; }
+    public static bool Vector(string label, ref Vector2 value, float step = .1f, string format = "%.2f") { fixed (Vector2* p = &value) return Native.mg_vector(label, (float*)p, 2, step, format) != 0; }
+    public static bool Vector(string label, ref Vector3 value, float step = .1f, string format = "%.2f") { fixed (Vector3* p = &value) return Native.mg_vector(label, (float*)p, 3, step, format) != 0; }
+    public static bool Vector(string label, ref Vector4 value, float step = .1f, string format = "%.2f") { fixed (Vector4* p = &value) return Native.mg_vector(label, (float*)p, 4, step, format) != 0; }
+    public static bool Knob(string label, ref float value, float min, float max, string format = "%.2f") { fixed (float* p = &value) return Native.mg_knob(label, p, min, max, format) != 0; }
+    public static bool SliderVertical(string label, ref float value, float min, float max, float height = 160, string format = "%.2f") { fixed (float* p = &value) return Native.mg_slider_vertical(label, p, min, max, height, format) != 0; }
+    public static bool Date(string label, ref DateOnly value)
+    {
+        int y = value.Year, m = value.Month, d = value.Day;
+        if (Native.mg_date(label, &y, &m, &d) == 0) return false;
+        value = new DateOnly(y, m, d);
+        return true;
+    }
+    /// <summary>A text field that offers matching items while people type.</summary>
+    public static bool InputSuggest(string label, ref string text, string hint, params string[] items) => Edit(ref text, 4096, (b, n) => Native.mg_input_suggest(label, (byte*)b, n, hint, items, items.Length));
+
+    // ---- charts, and tables with controls ---------------------------------------------------------------
+
+    /// <summary>Axes, a legend and a tooltip around the series that follow. Drag to pan, wheel to zoom (with Ctrl on pages that scroll), double-click to fit.</summary>
+    public static Scope Chart(string id, float height = 220, ChartFlags flags = ChartFlags.None) { Native.mg_chart_begin(id, height, (uint)flags); return new(Scope.Kind.Chart); }
+    /// <summary>Equal min and max fit the data. An empty format is automatic.</summary>
+    public static void AxisX(string label, float min = 0, float max = 0, string format = "") => Native.mg_chart_axis(0, label, min, max, format);
+    public static void AxisY(string label, float min = 0, float max = 0, string format = "") => Native.mg_chart_axis(1, label, min, max, format);
+    /// <summary>The values are at x = 0, 1, 2 and so on.</summary>
+    /// <param name="rgba">0 picks a color.</param>
+    public static void Plot(Series kind, string name, ReadOnlySpan<float> y, uint rgba = 0) { if (rgba != 0) Native.mg_chart_color(rgba); fixed (float* p = y) Native.mg_chart_series((int)kind, name, null, p, y.Length); }
+    public static void Plot(Series kind, string name, ReadOnlySpan<float> x, ReadOnlySpan<float> y, uint rgba = 0) { if (rgba != 0) Native.mg_chart_color(rgba); fixed (float* a = x, b = y) Native.mg_chart_series((int)kind, name, a, b, Math.Min(x.Length, y.Length)); }
+    public static void Donut(string id, float height, params (string Name, float Value)[] parts) { fixed (float* p = Array.ConvertAll(parts, q => q.Value)) Native.mg_donut(id, Array.ConvertAll(parts, q => q.Name), p, parts.Length, height); }
+    /// <param name="values">Row by row.</param>
+    public static void Heatmap(string id, ReadOnlySpan<float> values, int columns, float height = 0, float min = 0, float max = 0) { fixed (float* p = values) Native.mg_heatmap(id, p, columns > 0 ? values.Length / columns : 0, columns, min, max, height); }
+    /// <summary>A table cell with a control in it. Check <see cref="Scope.Open"/> before adding the control.</summary>
+    public static Scope CellControl() => new(Scope.Kind.Cell, Native.mg_table_cell_begin() != 0);
+    /// <summary>For the rows that follow.</summary>
+    public static void TableRowHeight(float height) => Native.mg_table_row_height(height);
+    /// <summary>Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item; <paramref name="clicked"/> is what the row returned.</summary>
+    public static bool MultiSelect(string id, bool clicked, int index, Span<bool> selected) { fixed (bool* p = selected) return Native.mg_multi_select(id, clicked ? 1 : 0, index, (byte*)p, selected.Length) != 0; }
+
+    // ---- canvas, nodes, curves, timeline ------------------------------------------------------------------
+
+    /// <summary>An endless area people pan and zoom. Any control works inside, see <see cref="CanvasItem"/>. Height 0 fills the space left.</summary>
+    public static void Canvas(string id, float height, ref CanvasView view, Action build)
+    {
+        CanvasView v = view;
+        Native.mg_canvas_begin(id, height, &v.X, &v.Y, &v.Zoom);
+        try { build(); }
+        finally { Native.mg_canvas_end(); }
+        view = v;
+    }
+    /// <summary>Places what follows on the canvas.</summary>
+    public static void CanvasItem(float x, float y, float width) => Native.mg_canvas_item(x, y, width);
+    /// <summary>Turns a canvas position into one for the Native.mg_draw_ functions.</summary>
+    public static Vector2 CanvasPoint(float x, float y) { Vector2 p; Native.mg_canvas_point(x, y, &p.X, &p.Y); return p; }
+    public static Vector2 CanvasMouse() { Vector2 p; Native.mg_canvas_mouse(&p.X, &p.Y); return p; }
+    /// <summary>A node editor: add each <see cref="Node"/>, then each <see cref="NodeLink"/>. True when the user connected two pins.</summary>
+    public static bool Nodes(string id, float height, Action build, out int from, out int to)
+    {
+        int a = 0, b = 0, made = 0;
+        Native.mg_nodes_begin(id, height);
+        try { build(); }
+        finally { made = Native.mg_nodes_end(&a, &b); }
+        from = a; to = b;
+        return made != 0;
+    }
+    /// <summary>Pins and any controls. True when the user deleted it: remove it from your list.</summary>
+    public static bool Node(int node, string title, string icon, ref Vector2 position, float width, Action build)
+    {
+        fixed (Vector2* p = &position) Native.mg_node_begin(node, title, icon, &p->X, &p->Y, width);
+        bool gone = false;
+        try { build(); }
+        finally { gone = Native.mg_node_end() != 0; }
+        return gone;
+    }
+    /// <param name="rgba">0 is the accent.</param>
+    public static void NodeInput(int pin, string label, uint rgba = 0) => Native.mg_node_input(pin, label, rgba);
+    public static void NodeOutput(int pin, string label, uint rgba = 0) => Native.mg_node_output(pin, label, rgba);
+    /// <summary>True when the user removed it: remove it from your list.</summary>
+    public static bool NodeLink(int link, int from, int to) => Native.mg_node_link(link, from, to) != 0;
+    public static bool NodeSelected(int node) => Native.mg_node_selected(node) != 0;
+    /// <summary>Right after <see cref="Nodes"/>: shows every node.</summary>
+    public static void NodesFit() => Native.mg_nodes_fit();
+    /// <summary>Points from 0 to 1, sorted by X. Double-click adds one, right-click removes one.</summary>
+    public static bool Curve(string label, List<Vector2> points, float height = 150)
+    {
+        int n = points.Count, room = Math.Max(32, n + 1);
+        var buffer = new Vector2[room];
+        points.CopyTo(buffer);
+        int changed;
+        fixed (Vector2* p = buffer) changed = Native.mg_curve(label, (float*)p, &n, room, height);
+        if (changed == 0) return false;
+        points.Clear();
+        points.AddRange(buffer.AsSpan(0, n));
+        return true;
+    }
+    public static float CurveAt(List<Vector2> points, float x) { fixed (Vector2* p = CollectionsMarshal.AsSpan(points)) return Native.mg_curve_at((float*)p, points.Count, x); }
+    /// <summary>Length is in seconds. Add tracks with clips and keys. True when the user moved the time.</summary>
+    public static bool Timeline(string id, ref float time, float length, float height, Action build)
+    {
+        int changed;
+        fixed (float* p = &time) changed = Native.mg_timeline_begin(id, p, length, height);
+        try { build(); }
+        finally { Native.mg_timeline_end(); }
+        return changed != 0;
+    }
+    public static void Track(string label, string icon = "") => Native.mg_timeline_track(label, icon);
+    public static bool Clip(string label, ref float start, ref float end, uint rgba = 0) { fixed (float* a = &start, b = &end) return Native.mg_timeline_clip(label, a, b, rgba) != 0; }
+    public static bool TrackKey(string id, ref float time) { fixed (float* p = &time) return Native.mg_timeline_key(id, p) != 0; }
+
+    // ---- commands, undo, Markdown, developer tools ------------------------------------------------------------
+
+    /// <summary>A menu inside a menu or popup.</summary>
+    public static Scope Submenu(string label, string icon = "") => new(Scope.Kind.Submenu, Native.mg_submenu_begin(label, icon) != 0);
+    public static bool MenuCheck(string label, ref bool value, string shortcut = "") { int v = value ? 1 : 0; bool r = Native.mg_menu_check(label, &v, shortcut) != 0; value = v != 0; return r; }
+    /// <summary>A searchable list of everything your app can do. Ctrl+K opens it. Use it every frame, outside windows, and add commands while it is open.</summary>
+    public static Scope Palette(string hint = "") => new(Scope.Kind.Palette, Native.mg_palette_begin(hint) != 0);
+    /// <summary>True when it was chosen: run it.</summary>
+    public static bool Command(string label, string icon = "", string shortcut = "") => Native.mg_palette_item(label, icon, shortcut) != 0;
+    public static void OpenPalette() => Native.mg_palette_open();
+    /// <summary>Takes back the last drag, click or stretch of typing. The control then reports a change. False if there was nothing to undo.</summary>
+    public static bool Undo() => Native.mg_undo() != 0;
+    public static bool Redo() => Native.mg_redo() != 0;
+    public static bool CanUndo => Native.mg_can_undo() != 0;
+    public static bool CanRedo => Native.mg_can_redo() != 0;
+    /// <summary>Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z for every control. Call it every frame.</summary>
+    public static void UndoKeys() => Native.mg_undo_keys();
+    /// <summary>Returns the address of a link that was clicked, or null.</summary>
+    public static string? Markdown(string text) => Marshal.PtrToStringUTF8(Native.mg_markdown(text));
+    /// <summary>A window with speed, shapes and a picker for controls. Call it outside other windows.</summary>
+    public static void Inspector(ref bool open) { int v = open ? 1 : 0; Native.mg_inspector(&v); open = v != 0; }
+    /// <summary>Controls for every color and size of the theme, and a button that copies them as code.</summary>
+    public static bool ThemeEditor() => Native.mg_theme_editor() != 0;
 
     // ---- animation and effects -----------------------------------------------------------------------
 

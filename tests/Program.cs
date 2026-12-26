@@ -6,7 +6,7 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.3.0", "version");
+Check(Ui.Version == "1.4.0", "version");
 Check(Ui.Themes.Count == 10 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 70 && Ui.Icons.Contains("home"), "icon names");
 
@@ -102,6 +102,37 @@ unsafe
     Outside o = default;
     Check(Native.mg_outside_count() == 1 && Native.mg_outside_get(0, &o) == 1, "a separate window");
     Check(o.X == 916 && o.PixelWidth == (int)o.Width && System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)o.Title) == "Side, More", "its place and title");
+}
+{
+    var at = new System.Numerics.Vector2(5, 6); var points = new List<System.Numerics.Vector2> { new(0, 0), new(1, 1) }; var view = new CanvasView(); var day = new DateOnly(2026, 12, 31); var v3 = new System.Numerics.Vector3(1, 2, 3);
+    float time = 1, a = 1, b = 3, k = 2, knob = .5f; bool on2 = false, look = true; string city = "Rome"; var chosen = new bool[3]; int ran = 0; System.Numerics.Vector4 under = default;
+    void Tools()
+    {
+        Native.mg_frame_begin(800, 600, 1, 1 / 60f);
+        using (Ui.Window("Tools", 600, 560)) using (Ui.Content())
+        {
+            Ui.Toggle("On", ref on2); Ui.Item("under", 0, 1, out under);
+            using (Ui.Chart("c", 120)) { Ui.AxisX("Day"); Ui.Plot(Series.Area, "A", [1, 4, 2]); Ui.Plot(Series.Scatter, "B", [0, 2], [3, 1], 0xFF0000FF); }
+            Ui.Donut("d", 100, ("X", 1), ("Y", 2)); Ui.Heatmap("h", [0, 1, 2, 3], 2, 40);
+            using (Ui.Table("t", 0, "A", "B")) for (int i = 0; i < 3; i++) { Ui.MultiSelect("t", Ui.TableRow(chosen[i]), i, chosen); Ui.Cell("x"); using var c = Ui.CellControl(); if (c) Ui.Knob("##k", ref knob, 0, 1); }
+            bool made = Ui.Nodes("n", 200, () => { Check(!Ui.Node(1, "One", "cube", ref at, 150, () => Ui.NodeOutput(10, "Out")), "not deleted"); Check(!Ui.NodeLink(1, 10, 20), "not removed"); }, out _, out _); Check(!made, "nothing connected");
+            Ui.Canvas("v", 100, ref view, () => { Ui.CanvasItem(10, 10, 80); Ui.Text("x"); Ui.CanvasPoint(1, 1); Ui.CanvasMouse(); });
+            Ui.Curve("Curve", points, 80); Ui.Timeline("tl", ref time, 10, 100, () => { Ui.Track("T"); Ui.Clip("C", ref a, ref b); Ui.TrackKey("k", ref k); });
+            Ui.Vector("V", ref v3); Ui.SliderVertical("S", ref knob, 0, 1, 100); Ui.Date("D", ref day); Ui.InputSuggest("City", ref city, "", "Rome", "Oslo");
+            Check(Ui.Markdown("# Hi\n[a](b)") is null, "no link clicked"); Ui.ThemeEditor();
+        }
+        using (var p = Ui.Palette()) if (p) { if (Ui.Command("Alpha")) ran++; if (Ui.Command("Beta")) ran += 10; }
+        Ui.Inspector(ref look);
+        Native.mg_frame_end();
+    }
+    look = false;
+    for (int i = 0; i < 5; i++) Tools();
+    Native.mg_input_mouse(under.X + under.Z - 15, under.Y - 24); Tools(); Native.mg_input_button(0, 1); Tools(); Native.mg_input_button(0, 0); Tools();
+    Check(on2 && Ui.CanUndo && Ui.Undo(), "undo has a step"); Tools(); Check(!on2 && Ui.CanRedo, "undo reaches the control");
+    Check(at.X == 5 && points.Count == 2 && day.Day == 31 && time == 1 && a == 1 && b == 3 && v3.Z == 3 && view.Zoom == 1 && Math.Abs(Ui.CurveAt(points, .5f) - .5f) < .01f, "nothing changes on its own");
+    Ui.OpenPalette(); for (int i = 0; i < 3; i++) Tools();
+    foreach (char c in "bet") Native.mg_input_char(c); Tools(); Native.mg_input_key(257, 1, 0); for (int i = 0; i < 3; i++) Tools();
+    Check(ran == 10, "command palette");
 }
 Native.mg_embed_shutdown();
 Console.WriteLine($"{checks} checks, {failed} failed");

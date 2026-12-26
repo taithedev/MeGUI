@@ -114,6 +114,37 @@ float scale = Ui.Spring("scale", hovered ? 1.1f : 1);
 
 There are also menus (`Ui.Menu`), drag and drop (`Ui.DragSource`, `Ui.DropTarget`), lists that only draw visible rows (`Ui.List`) and shader backgrounds of your own (`Ui.RegisterEffect`).
 
+**Charts, nodes, commands and undo**
+
+![Node editor](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png)
+
+```csharp
+Ui.UndoKeys();                                           // Ctrl+Z and Ctrl+Y for every control
+using (var p = Ui.Palette("Type a command"))             // opens with Ctrl+K
+    if (p && Ui.Command("Save", "save", "Ctrl+S")) Save();
+
+using (Ui.Chart("sales"))                                // drag to pan, wheel to zoom
+{
+    Ui.AxisX("Day");
+    Ui.Plot(Series.Area, "Visits", visits);              // Line, Area, Bars, Scatter
+}
+
+bool made = Ui.Nodes("graph", 0, () =>
+{
+    foreach (var n in nodes)
+        n.Deleted = Ui.Node(n.Id, n.Name, "layers", ref n.Position, 190, () =>
+        {
+            Ui.NodeInput(n.Id * 10, "In");
+            Ui.Slider("Amount", ref n.Amount, 0, 1);     // any control
+            Ui.NodeOutput(n.Id * 10 + 1, "Out");
+        });
+    foreach (var l in links) Ui.NodeLink(l.Id, l.From, l.To);
+}, out int from, out int to);
+if (made) links.Add(new Link(from, to));
+```
+
+Also new: `Canvas`, `Curve`, `Timeline`, `Donut`, `Heatmap`, `CellControl`, `MultiSelect`, `Date`, `Knob`, `Vector`, `InputSuggest`, `Submenu`, `Markdown`, `Inspector` and `ThemeEditor`.
+
 **Save and restore every control**
 
 ```csharp
@@ -125,6 +156,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 
 ## Good to know
 
+- Keyboard and gamepad: Tab, the arrow keys or the D-pad move, Space, Enter or A activate, Esc or B goes back. `AppFlags.NoGamepad` turns the gamepad off.
 - Controls work on local variables and fields. C# does not allow `ref` on a property, so copy it to a local first.
 - Call MeGUI from one thread.
 - `Native` exposes the whole C API one to one. `tools/bindgen.mjs` generates it from `native/include/megui.h`.
