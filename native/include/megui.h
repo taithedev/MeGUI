@@ -74,7 +74,7 @@ enum mg_dock_side {
     MG_DOCK_CENTER = 0, MG_DOCK_LEFT = 1, MG_DOCK_RIGHT = 2, MG_DOCK_TOP = 3, MG_DOCK_BOTTOM = 4,
     MG_DOCK_BELOW = 5, /* under the panel before it */
     MG_DOCK_FLOAT = 6,
-    MG_DOCK_OUTSIDE = 7 /* a separate window next to the app */
+    MG_DOCK_OUTSIDE = 7 /* a separate window next to the app. MG_DOCK_BELOW after it adds to that window */
 };
 enum mg_easing { MG_EASE_LINEAR = 0, MG_EASE_IN = 1, MG_EASE_OUT = 2, MG_EASE_IN_OUT = 3, MG_EASE_BACK = 4, MG_EASE_ELASTIC = 5, MG_EASE_BOUNCE = 6 };
 enum mg_motion_kind { MG_MOTION_FADE = 0, MG_MOTION_UP = 1, MG_MOTION_DOWN = 2, MG_MOTION_LEFT = 3, MG_MOTION_RIGHT = 4, MG_MOTION_ZOOM = 5, MG_MOTION_POP = 6 };
@@ -163,7 +163,7 @@ MG_API int  mg_outside_get(int index, mg_outside* window);
 MG_API void mg_outside_render(int index); /* into the bound framebuffer or render target */
 MG_API const mg_draw_list* mg_outside_draw_data(int index); /* or draw it yourself */
 MG_API void mg_outside_mouse(unsigned id); /* the separate window the mouse is in, 0 = the app window */
-MG_API void mg_outside_close(unsigned id); /* its close button: closes the panel, or brings it back into the app */
+MG_API void mg_outside_close(unsigned id); /* its close button: closes the panels it shows, or brings it back into the app */
 
 /* ---- windows and page structure ------------------------------------------ */
 
