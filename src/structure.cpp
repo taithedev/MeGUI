@@ -36,8 +36,9 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
         w.r = {(g->w - width) * .5f, (g->h - height) * .5f, width, height};
         if (g->hasNextPos) { w.r.x = g->nextX; w.r.y = g->nextY; }
         w.open = g->animOn ? 0.f : 1.f;
+        w.pageStart = g->time - g->dt;
         w.minW = std::min(320.f, width); w.minH = std::min(180.f, height);
-    } else if (w.frame < g->frame - 1) w.open = g->animOn ? 0.f : 1.f;
+    } else if (w.frame < g->frame - 1) { w.open = g->animOn ? 0.f : 1.f; w.pageStart = g->time - g->dt; }
     g->hasNextPos = false;
     w.flags = flags;
     w.frame = g->frame;
@@ -85,6 +86,7 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
     w.pageNext.clear();
     w.navSeen = false;
     w.inContent = false;
+    w.cardIndex = 0;
     float rd = win_radius(), glass = M(MG_METRIC_GLASS);
     if (!fill && !(flags & MG_WINDOW_NO_SHADOW)) shadow(w.r, rd, 34, T(MG_COL_SHADOW), true);
     Col bg = T(MG_COL_WINDOW);
@@ -111,6 +113,7 @@ void mg_window_end(void) {
     Window& w = *g->win;
     // Recover from missing *_end calls instead of corrupting the frame.
     while (!g->layers.empty()) popup_end();
+    dock_recover();
     while (!g->scrollStack.empty()) scroll_end();
     g->cards.clear(); g->columns.clear(); g->splits.clear(); g->disabled.clear();
     while (g->ids.size() > w.idDepth) id_pop();
@@ -416,7 +419,7 @@ void mg_content_begin(void) {
     w.inContent = true;
     Rect v = w.body;
     if (w.footerFrame >= g->frame - 1) v.h -= w.footerH;
-    if (w.page != w.pageNext) { if (!w.page.empty() && g->animOn) w.pageAnim = 0; w.page = w.pageNext; }
+    if (w.page != w.pageNext) { if (!w.page.empty() && g->animOn && g->pageMotion < 0) w.pageAnim = 0; w.page = w.pageNext; w.pageStart = g->time - g->dt; }
     if (w.pageAnim < 1) { w.pageAnim += (1.02f - w.pageAnim) * (1 - expf(-13 * g->dt)); if (w.pageAnim > .99f) w.pageAnim = 1; g->animating = true; }
     w.savedAlpha = g->alpha;
     g->alpha *= w.pageAnim;
@@ -575,6 +578,11 @@ void mg_card_end(void) {
     }
     fill_panel(c.inst, c.r, M(MG_METRIC_CARD_RADIUS), T(MG_COL_CARD), T(MG_COL_BORDER));
     alloc(0, c.r.h);
+    if (g->win && g->cards.empty() && g->layers.empty() && g->pageMotion >= 0 && g->animOn)
+        motion(*g->dl, c.inst, g->pageMotion, clampf((g->time - g->win->pageStart - g->win->cardIndex++ * g->pageStagger) / std::max(.01f, g->pageSeconds), 0, 1), g->clips.back());
+    g->last = {c.id, c.r, mouse_in(c.r), false};
+    g->last.right = g->last.hover && g->pressed[1];
+    g->last.radius = M(MG_METRIC_CARD_RADIUS);
 }
 void mg_panel_end(void) { mg_card_end(); }
 
@@ -670,6 +678,82 @@ int mg_modal_begin(const char* id, const char* title, float width) {
     return 1;
 }
 void mg_modal_end(void) { if (g) popup_end(); }
+
+// ---- menus, drag and drop, long lists ---------------------------------------------------------
+
+int mg_menu_begin(const char* label) {
+    if (!g || g->lay.empty() || !label) return 0;
+    float fs = M(MG_METRIC_FONT_SIZE), fr = M(MG_METRIC_FIELD_RADIUS);
+    u64 id = widget_id(label);
+    Rect r = alloc(text_w(label, label_end(label), fs, 0) + 20, 30);
+    bool open = popup_is_open(id);
+    Hit h = hit(id, r);
+    // With one menu open, pointing at its neighbor switches to it.
+    bool other = !open && g->popLevel == 0 && g->popups.size() == 1 && g->popups[0]->menu;
+    if (h.click || (other && h.hover)) { popup_open(id, false); g->popups.back()->menu = true; open = true; }
+    float v = anim(id, 0, open || h.hover ? 1.f : 0.f);
+    if (v > 0) rect(r, fr, fade(T(MG_COL_TEXT), .08f * v));
+    text_center(r, fs, 0, mix(T(MG_COL_TEXT_DIM), T(MG_COL_TEXT), v), label, label_end(label));
+    focus_ring(h, r, fr);
+    g->last = {id, r, h.hover, false};
+    return popup_begin(id, r, 220, 480);
+}
+void mg_menu_end(void) { if (g) popup_end(); }
+int mg_menu_item(const char* label, const char* ic, const char* shortcut) {
+    if (!g || g->lay.empty() || !label) return 0;
+    float fs = M(MG_METRIC_FONT_SIZE), fr = M(MG_METRIC_FIELD_RADIUS);
+    u64 id = widget_id(label);
+    Rect r = alloc(0, 30);
+    Hit h = hit(id, r);
+    float v = anim(id, 0, h.hover ? 1.f : 0.f, 24);
+    if (v > 0) rect(r, fr, fade(T(MG_COL_ACCENT), .22f * v));
+    icon(ic, r.x + 16, r.cy(), 14, mix(T(MG_COL_TEXT_DIM), T(MG_COL_ACCENT2), v));
+    float sw = shortcut && *shortcut ? text_w(shortcut, nullptr, fs - 2, 0) + 10 : 0;
+    if (sw > 0) text(r.r() - sw, r.cy(), fs - 2, 0, T(MG_COL_TEXT_FAINT), shortcut);
+    text_fit(r.x + 32, r.cy(), r.w - 40 - sw, fs, 0, T(MG_COL_TEXT), label, label_end(label));
+    focus_ring(h, r, fr);
+    g->last = {id, r, h.hover, h.hover && g->pressed[1]};
+    if (h.click) mg_popup_close();
+    return h.click;
+}
+
+int mg_drag_source(const char* type, int payload, const char* label) {
+    if (!g || !type || !g->last.id) return 0;
+    if (g->dragOn) return g->dragFrom == g->last.id;
+    if (g->active != g->last.id || !g->down[0] || fabsf(g->mx - g->lastClickX) + fabsf(g->my - g->lastClickY) < 7) return 0;
+    g->dragOn = true; g->dragFrom = g->last.id; g->dragType = type; g->dragPayload = payload; g->dragLabel = label ? label : "";
+    return 1;
+}
+int mg_drop_target(const char* type, int* payload) {
+    if (!g || !type || !g->dragOn || !g->last.id || g->dragFrom == g->last.id || g->dragType != type || !mouse_in(g->last.r)) return 0;
+    float rd = g->last.radius >= 0 ? g->last.radius : M(MG_METRIC_FIELD_RADIUS);
+    panel(g->last.r, rd, fade(T(MG_COL_ACCENT), .12f), T(MG_COL_ACCENT));
+    if (g->down[0]) return 0;
+    if (payload) *payload = g->dragPayload;
+    return 1;
+}
+
+void mg_list_begin(const char* id, float height, int count, float itemHeight, int* first, int* last) {
+    if (first) *first = 0;
+    if (last) *last = 0;
+    if (!g || g->lay.empty()) return;
+    mg_scroll_begin(id, height);
+    count = std::max(0, count);
+    itemHeight = std::max(4.f, itemHeight);
+    Layout& l = top();
+    l.gap = 0;
+    const ScrollFrame& f = g->scrollStack.back();
+    int a = std::max(0, std::min(count, (int)((f.view.y - f.y0) / itemHeight))), b = std::max(a, std::min(count, a + (int)(f.view.h / itemHeight) + 2));
+    if (first) *first = a;
+    if (last) *last = b;
+    g->lists.push_back({f.y0 + count * itemHeight, itemHeight});
+    l.y = f.y0 + a * itemHeight;
+}
+void mg_list_end(void) {
+    if (!g || g->lists.empty()) return;
+    if (!g->scrollStack.empty()) { top().y = g->lists.back().first; scroll_end(); }
+    g->lists.pop_back();
+}
 
 void mg_window_effect(const char* e, float op) {
     if (!g || !g->win) return;

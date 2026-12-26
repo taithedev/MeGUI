@@ -33,7 +33,7 @@ FetchContent_MakeAvailable(megui)
 target_link_libraries(your_app PRIVATE megui)
 ```
 
-You need CMake 3.16, a C++17 compiler and OpenGL 3.3. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
+You need CMake 3.16, a C++17 compiler and OpenGL 3.3 or Direct3D 11. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
 
 To try the examples:
 
@@ -42,7 +42,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_showcase` (every control and theme) and `megui_editor` (a game-editor layout).
+This builds `megui_hello`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking) and, on Windows, `megui_direct3d11`.
 
 ## What you get
 
@@ -51,31 +51,37 @@ This builds `megui_hello`, `megui_showcase` (every control and theme) and `megui
 | ![Violet](docs/previews/violet.png) `violet`, stacked sidebar, `snow` and `lights` | ![Frost](docs/previews/frost.png) `frost`, glass that blurs what is behind it |
 | ![Crimson](docs/previews/crimson.png) `crimson`, code editor and log | ![Eclipse](docs/previews/eclipse.png) `eclipse` window effect |
 | ![Rose](docs/previews/rose.png) `rose`, every input control | ![Emerald](docs/previews/emerald.png) `emerald`, dashboard |
-| ![Editor](docs/previews/editor.png) `graphite`, resizable panes | ![Light](docs/previews/light.png) `light` |
+| ![Editor](docs/previews/editor.png) `graphite`, a game editor | ![Light](docs/previews/light.png) `light` |
+| ![Motion](docs/previews/motion.png) `violet`, animation, bloom and the `waves` background | ![Docking](docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
+| ![Grid](docs/previews/grid.png) `ocean` with the `grid` background | ![Burst](docs/previews/burst.png) Button effects and a confetti burst |
 | ![Color picker](docs/previews/color.png) Color picker | ![Loader](docs/previews/loader.png) Loading screen, theme `lunar` |
 
-- **Structure:** windows, three sidebar styles, header, tabs, search, footer, scrolling content, columns, cards, panels, split panes
-- **Controls:** toggle, checkbox, radio, slider, range, number, combo, multi-select, text input, password, code editor, key binding, color picker, buttons
-- **Data:** line and bar charts, gauges, stat tiles, sortable tables, trees, logs
+- **Structure:** windows, docking, three sidebar styles, header, menus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
+- **Controls:** toggle, checkbox, radio, slider, range, number, combo, multi-select, text input, password, code editor, key binding, color picker, buttons, drag and drop
+- **Data:** line and bar charts, gauges, stat tiles, sortable tables, trees, logs, lists with a million rows
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
-- **Look:** 10 themes that cross-fade, one-line accent colors, 7 animated effects, 70+ vector icons, plus any 24x24 SVG path you register
+- **Motion:** 7 easing curves, springs, keyframes, entrance transitions, staggered page changes
+- **Effects:** bloom, 13 animated backgrounds, your own shader backgrounds, button and text effects, confetti
+- **Look:** 10 themes that cross-fade, one-line accent colors, 70+ vector icons, plus any 24x24 SVG path you register
 
 ## How it differs from Dear ImGui
 
 | | MeGUI | Dear ImGui |
 |---|---|---|
 | Default look | Themes, icons, shadows, glass and animation built in | A plain debug look that you style yourself |
+| Animation | Easing, springs, keyframes, transitions | Not included |
+| Bloom and backgrounds | Built in, plus your own shaders | Not included |
 | Page layout | Sidebar, header, cards and columns built in | You position these yourself |
 | Rounded shapes and shadows | Drawn per pixel in the shader, sharp at any zoom | Triangles, no built-in soft shadows |
 | Two controls with one label | Just works | Needs `##id` |
-| Saving values | `save_state` and `load_state` cover every control | Window layout only, values are up to you |
+| Saving values | `save_state` and `load_state` cover every control and the dock layout | Window layout only, values are up to you |
 | Settings search | `filter("text")` hides what does not match | Helper type, applied by hand |
-| Languages | C++, C#, Rust and Lua from this project | C++, with community bindings |
-| Docking and separate OS windows | **Not available.** Split panes only | Yes, in the docking branch |
-| Rendering backends | OpenGL 3.3 only | Many, including DirectX, Vulkan and Metal |
+| Docking | Tabs, splits, floating panels | Yes, in the docking branch |
+| Panels in separate OS windows | **Not available** | Yes, in the docking branch |
+| Renderers included | OpenGL 3.3 and Direct3D 11. Others through `mg_draw_data` and the supplied shaders | Many, including Vulkan, Metal and DirectX 12 |
 | Track record | New | Used in production for over ten years |
 
-If you need docking, DirectX or Vulkan, choose Dear ImGui.
+Choose Dear ImGui if you need panels in separate OS windows or a ready-made Vulkan, Metal or DirectX 12 renderer.
 
 ## Common tasks
 
@@ -84,10 +90,53 @@ If you need docking, DirectX or Vulkan, choose Dear ImGui.
 ```cpp
 ui::theme("violet");          // ocean violet rose frost crimson eclipse lunar emerald graphite light
 ui::accent(0x22C55EFF);       // 0xRRGGBBAA
-ui::background("aurora");     // aurora silk eclipse stars particles snow lights
+ui::background("aurora");     // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ui::window_effect("snow");    // inside the current window
 mg_zoom(1.25f);
 ```
+
+**Bloom and effects**
+
+```cpp
+ui::bloom(0.7f);                               // accent colors glow, text stays sharp
+if (ui::button("Buy", ui::Button::Accent)) ui::burst("confetti");  // confetti sparks ring
+ui::effect("shine");                           // on the previous item: glow edge shine pulse ripple
+ui::text_effect("New season", "shimmer", 22);  // shimmer wave rainbow type gradient
+```
+
+**Animation**
+
+```cpp
+float w = ui::animate("width", open ? 240 : 60, 0.3f, ui::Ease::InOut);  // follows its target
+float s = ui::spring("scale", hovered ? 1.1f : 1.0f);
+ui::motion("intro", ui::Motion::Up, [&] { welcome(); });                 // enters when it first appears
+ui::page_motion(ui::Motion::Up);                                         // cards enter one by one on page changes
+mg_animations(0);                                                        // reduced motion: jump to the end
+```
+
+**Your own shader background**
+
+```cpp
+ui::register_effect("ember", R"(
+vec3 effect(vec2 uv, float aspect, float time) {
+    float n = fbm(uv * 3. + vec2(0., time * .3));
+    return mix(BACK, ACCENT, n * uv.y);
+}
+)");
+ui::background("ember");   // the same code runs on OpenGL and Direct3D
+```
+
+**Docking**
+
+```cpp
+ui::dock("workspace", [&] {
+    ui::dock_panel("Viewport", "camera", ui::Dock::Center, 0, viewport);
+    ui::dock_panel("Scene", "layers", ui::Dock::Left, 0.2f, scene);
+    ui::dock_panel("Console", "terminal", console_open, ui::Dock::Bottom, 0.25f, console);  // with a close button
+});
+```
+
+Drag a tab onto a button to dock it, onto a tab strip to join it, or anywhere else to float it.
 
 **A page with navigation**
 
@@ -144,6 +193,14 @@ mg_frame_end();               // draws, then restores your OpenGL state
 ```
 
 Build with `-DMEGUI_APP=OFF` to leave GLFW out.
+
+**Direct3D 11, or a renderer of your own**
+
+```cpp
+mg_embed_init_d3d11(device, context);   // then use mg_frame_begin and mg_frame_end as above
+```
+
+[`examples/direct3d11.cpp`](examples/direct3d11.cpp) is a complete Win32 program. For Vulkan, Metal or an engine, call `mg_embed_init(NULL)`, draw what `mg_draw_data()` returns, and start from the GLSL or HLSL in `mg_shader_source()`. `include/megui.h` describes the format.
 
 ## Good to know
 

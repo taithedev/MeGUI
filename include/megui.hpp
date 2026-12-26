@@ -32,6 +32,8 @@ namespace megui {
 enum class Button { Default, Accent, Ghost, Danger };
 enum class Level { Info, Success, Warning, Error };
 enum class Sidebar { Full, Stacked, Icons };
+enum class Ease { Linear, In, Out, InOut, Back, Elastic, Bounce };
+enum class Motion { Fade, Up, Down, Left, Right, Zoom, Pop };
 
 // Accepts {"a", "b"}, std::vector<std::string> and std::vector<const char*>.
 class Items {
@@ -94,6 +96,20 @@ template <class F> void scroll(const char* id, float height, F&& f) { mg_scroll_
 template <class A, class B> void split(const char* id, bool vertical, float& ratio, float height, A&& a, B&& b) {
     mg_split_begin(id, vertical, &ratio, height); a(); mg_split_next(); b(); mg_split_end();
 }
+
+// ---- docking ------------------------------------------------------------------------
+
+enum class Dock { Center, Left, Right, Top, Bottom, Below, Float };
+template <class F> void dock(const char* id, float height, F&& f) { mg_dock_begin(id, height); f(); mg_dock_end(); }
+template <class F> void dock(const char* id, F&& f) { dock(id, 0, f); }
+// A panel people can drag to another place. side and size only matter the first time.
+template <class F> void dock_panel(const char* title, const char* icon, Dock side, float size, F&& f) { if (mg_dock_panel_begin(title, icon, nullptr, (int)side, size)) { f(); mg_dock_panel_end(); } }
+template <class F> void dock_panel(const char* title, const char* icon, bool& open, Dock side, float size, F&& f) {
+    int o = open; bool draw = mg_dock_panel_begin(title, icon, &o, (int)side, size) != 0; open = o != 0;
+    if (draw) { f(); mg_dock_panel_end(); }
+}
+inline void dock_show(const char* id, const char* title) { mg_dock_show(id, title); }
+inline void dock_reset(const char* id) { mg_dock_reset(id); }
 
 // ---- controls --------------------------------------------------------------------
 
@@ -173,6 +189,41 @@ inline void close_popup() { mg_popup_close(); }
 template <class F> void modal(const char* id, const char* title, float width, F&& f) { if (mg_modal_begin(id, title, width)) { f(); mg_modal_end(); } }
 inline void open_modal(const char* id) { mg_modal_open(id); }
 template <class F> void context_menu(const char* id, F&& f) { if (mg_item_right_clicked()) mg_popup_open(id); popup(id, 190, f); } // for the previous item
+
+template <class F> void menu(const char* label, F&& f) { if (mg_menu_begin(label)) { f(); mg_menu_end(); } }
+inline bool menu_item(const char* label, const char* icon = "", const char* shortcut = "") { return mg_menu_item(label, icon, shortcut) != 0; }
+inline bool drag_source(const char* type, int payload, const char* label) { return mg_drag_source(type, payload, label) != 0; }
+inline bool drop_target(const char* type, int& payload) { return mg_drop_target(type, &payload) != 0; }
+// Only the visible items are drawn, so a million rows cost the same as twenty. f(index)
+template <class F> void list(const char* id, float height, int count, float item_height, F&& f) {
+    int a, b; mg_list_begin(id, height, count, item_height, &a, &b);
+    for (int i = a; i < b; i++) f(i);
+    mg_list_end();
+}
+
+// ---- animation and effects -----------------------------------------------------------------------
+
+// Follows the target smoothly. Call it every frame with the same id.
+inline float animate(const char* id, float target, float seconds = .25f, Ease e = Ease::Out) { return mg_animate(id, target, seconds, (int)e); }
+inline mg_color_t animate_color(const char* id, mg_color_t target, float seconds = .25f, Ease e = Ease::Out) { return mg_animate_color(id, target, seconds, (int)e); }
+inline float spring(const char* id, float target, float stiffness = 200, float damping = 18) { return mg_spring(id, target, stiffness, damping); }
+inline float ease(Ease e, float t) { return mg_ease((int)e, t); }
+inline float loop(float seconds) { return mg_loop(seconds); }
+inline float pulse(float seconds) { return mg_pulse(seconds); }
+struct Key { float time, value; };
+inline float keyframes(std::initializer_list<Key> keys, float time, Ease e = Ease::InOut) { return mg_keyframes(&keys.begin()->time, (int)keys.size(), time, (int)e); }
+// Everything drawn by f() enters like this when it first appears, or when it appears again.
+template <class F> void motion(const char* id, Motion m, float seconds, float delay, F&& f) { mg_motion_begin(id, (int)m, seconds, delay); f(); mg_motion_end(); }
+template <class F> void motion(const char* id, Motion m, F&& f) { motion(id, m, .35f, 0, f); }
+inline void replay(const char* id) { mg_motion_replay(id); }
+inline void page_motion(Motion m, float seconds = .4f, float stagger = .05f) { mg_page_motion((int)m, seconds, stagger); }
+template <class F> void group(float x, float y, float scale, float opacity, F&& f) { mg_group_begin(x, y, scale, opacity); f(); mg_group_end(); }
+inline void bloom(float strength, float radius = .6f) { mg_bloom(strength, radius); }
+inline void effect(const char* name, float strength = 1) { mg_item_effect(name, strength); } // on the previous item or card
+inline void burst(const char* kind, float x, float y) { mg_burst(kind, x, y); }
+inline void burst(const char* kind) { float x, y; mg_mouse(&x, &y); mg_burst(kind, x, y); }
+inline void text_effect(const char* s, const char* effect, float size = 0) { mg_text_effect(s, effect, size); }
+inline bool register_effect(const char* name, const char* shader) { return mg_effect_register(name, shader) != 0; }
 
 // ---- look and utilities ------------------------------------------------------------------------
 

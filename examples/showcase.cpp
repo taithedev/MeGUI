@@ -38,8 +38,17 @@ static std::string find, script =
 static std::vector<std::string> output = {"MeGUI showcase ready"};
 static int page = 0, tab = 0, layout = 0, theme_index = 0, back = 0;
 static float load_time = -1;
-static const std::vector<const char*> backs = {"aurora", "silk", "eclipse", "stars", "particles", "snow", "lights", "none"};
+static const std::vector<const char*> backs = {"aurora", "silk", "eclipse", "waves", "grid", "nebula", "stars", "particles", "fireflies", "snow", "rain", "confetti", "lights", "ember", "none"};
 static const char* fx = "none";
+static float bloom = .7f, bloom_radius = .6f;
+
+// A background of your own takes a few lines of shader code.
+static const char* const ember = R"(
+vec3 effect(vec2 uv, float aspect, float time) {
+    float n = fbm(vec2(uv.x * 3., uv.y * 3. + time * .35)), heat = clamp(uv.y * 1.35 - .45 + (n - .5) * 1.1, 0., 1.);
+    return mix(BACK, ACCENT, heat * heat * .55) + ACCENT * exp(-14. * distance(uv, MOUSE)) * .35;
+}
+)";
 
 static void page_visuals() {
     ui::columns(2, [] {
@@ -154,6 +163,47 @@ static void page_scripts() {
         [] { ui::text_area("code", script, 0, MG_TEXT_CODE | MG_TEXT_LINE_NUMBERS); },
         [] { ui::log("output", 0, [] { for (auto& l : output) ui::log_line(ui::Level::Info, "12:04:31", l.c_str()); }); });
 }
+static void page_motion() {
+    ui::columns(2, [] {
+        ui::card("Bloom", "sun", [] {
+            ui::slider("Strength", bloom, 0, 2);
+            ui::slider("Spread", bloom_radius, 0, 1);
+            ui::muted("Only accent colors and effects glow. Text stays sharp.");
+        });
+        ui::card("Button effects", "zap", [] {
+            ui::row(2, [] { ui::button("Glow"); ui::effect("glow"); ui::button("Edge"); ui::effect("edge"); });
+            ui::row(2, [] { ui::button("Shine", ui::Button::Accent); ui::effect("shine"); ui::button("Pulse"); ui::effect("pulse"); });
+            ui::row(3, [] {
+                if (ui::button("Confetti")) ui::burst("confetti");
+                ui::effect("ripple");
+                if (ui::button("Sparks")) ui::burst("sparks");
+                ui::effect("ripple");
+                if (ui::button("Ring")) ui::burst("ring");
+                ui::effect("ripple");
+            });
+        });
+        ui::next_column();
+        ui::card("Easing", "activity", [] {
+            static bool right = false;
+            if (mg_time() - std::floor(mg_time() / 3.2f) * 3.2f > 1.6f != right) right = !right;
+            const char* names[] = {"Linear", "In", "Out", "In-out", "Back", "Elastic", "Bounce", "Spring"};
+            for (int i = 0; i < 8; i++) {
+                float r[4], to = right ? 1.f : 0.f;
+                mg_item(names[i], 0, 19, r);
+                float k = i < 7 ? ui::animate(names[i], to, 1.1f, (ui::Ease)i) : ui::spring(names[i], to, 90, 9), x0 = r[0] + 74, w = r[2] - 96;
+                mg_draw_text(r[0], r[1] + 2, 12.5f, 0, mg_theme_color_get(MG_COL_TEXT_DIM), names[i]);
+                mg_draw_rect(x0, r[1] + 8, w, 3, 1.5f, mg_theme_color_get(MG_COL_FIELD));
+                mg_draw_circle(x0 + w * k, r[1] + 9.5f, 5.5f, mg_theme_color_get(MG_COL_ACCENT2));
+            }
+        });
+        ui::card("Text effects", "edit", [] {
+            ui::text_effect("Shimmering headline", "shimmer", 19);
+            ui::text_effect("Riding the wave", "wave", 16);
+            ui::text_effect("Every color at once", "rainbow", 16);
+            ui::text_effect("Typed one letter at a time", "type", 16);
+        });
+    });
+}
 static void page_theme() {
     ui::columns(2, [] {
         ui::card("Theme", "palette", [] {
@@ -184,6 +234,7 @@ static void page_theme() {
 }
 
 static void frame() {
+    ui::bloom(bloom, bloom_radius);
     ui::background(backs[(size_t)back]);
     if (load_time >= 0) {
         load_time += 1.f / 60;
@@ -205,12 +256,13 @@ static void frame() {
             ui::nav("Dashboard", "chart", page, 2);
             ui::nav("Scripts", "code", page, 3);
             ui::nav("Themes", "palette", page, 4);
+            ui::nav("Motion", "zap", page, 5);
             ui::sidebar_bottom();
             ui::profile("taithedev", "Pro plan");
         });
         ui::header([] {
-            const char* names[] = {"Visuals", "Controls", "Dashboard", "Scripts", "Themes"};
-            const char* subs[] = {"Camera, world and overlays", "Every input control", "Live overview", "Edit and run", "Make it yours"};
+            const char* names[] = {"Visuals", "Controls", "Dashboard", "Scripts", "Themes", "Motion"};
+            const char* subs[] = {"Camera, world and overlays", "Every input control", "Live overview", "Edit and run", "Make it yours", "Animation, glow and effects"};
             if (page == 0) ui::tabs("section", tab, {"Player", "Vehicles", "World"});
             else ui::title(names[page], subs[page]);
             ui::header_right();
@@ -227,6 +279,7 @@ static void frame() {
             case 1: page_controls(); break;
             case 2: page_dashboard(); break;
             case 3: page_scripts(); break;
+            case 5: page_motion(); break;
             default: page_theme();
             }
         });
@@ -255,11 +308,14 @@ int main(int argc, char** argv) {
         else if (k == "--toast") toast = std::atoi(v) != 0;
         else if (k == "--loader") load_time = (float)std::atof(v);
         else if (k == "--find") find = v;
+        else if (k == "--bloom") bloom = (float)std::atof(v);
         else if (k == "--size") std::sscanf(v, "%dx%d", &w, &h);
         else if (k == "--back") { for (size_t j = 0; j < backs.size(); j++) if (!std::strcmp(backs[j], v)) back = (int)j; }
     }
     if (!mg_app_open("MeGUI showcase", w, h, shot ? MG_APP_HIDDEN : 0)) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
     ui::theme(theme);
+    ui::page_motion(ui::Motion::Up);
+    if (!ui::register_effect("ember", ember)) std::fprintf(stderr, "%s\n", mg_error());
     for (int i = 0; i < mg_theme_count(); i++) if (!std::strcmp(mg_theme_name(i), theme)) theme_index = i;
     float hold = load_time;
     for (int n = 0; mg_app_begin(); n++) {

@@ -259,6 +259,130 @@ int main() {
         float nan[3] = {NAN, INFINITY, 1};
         settle(page([&] { mg_plot_line("p", nan, 3, 0, 0, 0); mg_plot_bars("b", nan, 3, 0, 0, 0); mg_plot_line("one", nan + 2, 1, 0, 0, 0); }), 3);
     });
+    test("animation values", [] {
+        for (int e = 0; e < 7; e++) { CHECK(fabsf(mg_ease(e, 0)) < 1e-4f); CHECK(fabsf(mg_ease(e, 1) - 1) < 1e-4f); CHECK(std::isfinite(mg_ease(e, .3f)) && std::isfinite(mg_ease(e, NAN))); }
+        float v = 0, s = 0, goal = 10; mg_color_t c = 0, want = 0x000000FF;
+        Ui ui = page([&] { v = mg_animate("v", goal, .5f, MG_EASE_IN_OUT); s = mg_spring("s", goal, 200, 18); c = mg_animate_color("c", want, .5f, MG_EASE_LINEAR); });
+        frame(ui); CHECK(v == 10 && s == 10 && c == 0x000000FF); // the first value is shown at once
+        goal = 20; want = 0xFFFFFFFF; settle(ui, 15); CHECK(v > 12 && v < 18 && s > 12); CHECK((c >> 24) > 90 && (c >> 24) < 170);
+        settle(ui, 200); CHECK(v == 20 && s == 20 && c == 0xFFFFFFFF);
+        goal = 0; frame(ui, 5); settle(ui, 3); CHECK(std::isfinite(s)); // a long stall must not blow the spring up
+        goal = 5; mg_animations(0); frame(ui); CHECK(v == 5 && s == 5 && mg_loop(1) == 0); mg_animations(1);
+        const float keys[] = {0, 1, 1, 3, 2, 3};
+        CHECK(mg_keyframes(keys, 3, -1, 0) == 1 && fabsf(mg_keyframes(keys, 3, .5f, 0) - 2) < 1e-4f && mg_keyframes(keys, 3, 9, 0) == 3 && mg_keyframes(nullptr, 0, 0, 0) == 0);
+    });
+    test("transitions move what is drawn, not where it is clicked", [] {
+        int a = 0; Rect r; float y = 0; bool on = true;
+        Ui ui = page([&] { if (!on) return; mg_motion_begin("m", MG_MOTION_UP, .5f, 0); size_t n = g->dl->v.size(); mg_toggle("A", &a); r = g->last.r; mg_motion_end(); y = g->dl->v[n].rect[1]; });
+        frame(ui); float early = y; settle(ui, 60); CHECK(early > y + 5);
+        on = false; settle(ui, 3); on = true; frame(ui); CHECK(y < early + 1 && y > early - 12); // plays again after it was hidden
+        press(ui, r.cx(), r.cy()); CHECK(a == 1);
+        size_t before = 0, after = 0;
+        frame(page([&] { mg_group_begin(0, 0, 1, 0); before = g->dl->v.size(); mg_draw_rect(300, 300, 5, 5, 0, 0xFFFFFFFF); mg_group_end(); after = g->dl->v.size(); CHECK(after == before + 1 && (g->dl->v.back().c0 >> 24) == 0); }));
+        mg_page_motion(MG_MOTION_ZOOM, .4f, .1f); settle(page([&] { mg_card_begin("One", ""); mg_toggle("A", &a); mg_card_end(); mg_card_begin("Two", ""); mg_card_end(); }), 40);
+    });
+    test("glow marks accent colors only", [] {
+        int t = 1;
+        Ui ui = page([&] { mg_toggle("T", &t); mg_draw_rect(0, 0, 500, 500, 0, 0x808080FF); });
+        auto lit = [&] { settle(ui, 40); int n = 0; for (auto& q : g->out.v) n += (q.corners >> 8 & 255) > 0; return n; };
+        CHECK(lit() == 0); mg_bloom(1, .5f); int on = lit(); CHECK(on > 0 && on < 12 && g->emitted);
+        t = 0; CHECK(lit() < on);
+        settle(page([] { mg_emission(1); mg_draw_circle(300, 300, 5, 0x112233FF); CHECK((g->dl->v.back().corners >> 8 & 255) == 255); mg_emission(-1); mg_draw_circle(300, 300, 5, 0x112233FF); CHECK((g->dl->v.back().corners >> 8 & 255) == 0); }), 2);
+    });
+    test("every effect draws", [] {
+        const char* all[] = {"aurora", "silk", "eclipse", "waves", "grid", "nebula", "stars", "particles", "fireflies", "snow", "rain", "confetti", "lights"};
+        for (const char* n : all) { frame([&] { mg_background(n); }); size_t c = 0; for (auto& q : g->out.v) c += q.rect[2] > 0; CHECK(c > 0); }
+        CHECK(mg_effect_register("mine", "vec3 effect(vec2 uv, float a, float t) { return BACK; }") && mg_effect_register("mine", "x") && mg_effect_register("other", "y"));
+        frame([] { mg_background("mine"); mg_background("other"); }); CHECK(g->out.cmds.size() == 2 && g->out.cmds[1].fx == 2);
+        for (const char* n : {"glow", "edge", "shine", "pulse", "ripple", "nope"}) settle(page([&] { mg_button("B"); mg_item_effect(n, 1); }), 3);
+        for (const char* n : {"shimmer", "wave", "rainbow", "type", "gradient", "nope"}) settle(page([&] { mg_text_effect("Text \xC3\xB6 \xFF", n, 0); mg_text_effect("", n, 0); }), 5);
+        for (const char* n : {"confetti", "sparks", "ring", "nope"}) for (int i = 0; i < 9; i++) mg_burst(n, 100, 100);
+        frame([] {}); CHECK(g->bursts.size() == 12); settle([] {}, 200); CHECK(g->bursts.empty());
+    });
+    test("docking: tabs, splits, floats and closing", [] {
+        int open = 1, clicks[4] = {}; Rect at[4], dock; const char* names[] = {"Alpha", "Beta", "Gamma", "Delta"}; int visible = 0;
+        Ui ui = [&] {
+            mg_window_begin("Host", 800, 640, MG_WINDOW_FILL);
+            visible = 0;
+            mg_dock_begin("d", 0); dock = g->docks.back().dock->r;
+            const int side[] = {MG_DOCK_CENTER, MG_DOCK_LEFT, MG_DOCK_RIGHT, MG_DOCK_CENTER};
+            for (int i = 0; i < 4; i++) if (mg_dock_panel_begin(names[i], "cube", i == 2 ? &open : nullptr, side[i], 0)) { visible |= 1 << i; mg_toggle("On", &clicks[i]); at[i] = g->last.r; mg_dock_panel_end(); }
+            mg_dock_end(); mg_window_end();
+        };
+        settle(ui);
+        CHECK(visible == 7); CHECK(at[1].x < at[0].x && at[0].x < at[2].x);
+        Dock& d = *g->dockspaces.begin()->second;
+        auto tab = [&](const char* t) { Rect r; std::function<void(DockNode&)> f = [&](DockNode& n) { if (n.a) { f(*n.a); f(*n.b); return; } size_t k = 0; for (auto& q : n.tabs) { if (k >= n.slots.size()) break; if (q == t) r = n.slots[k]; k++; } }; f(*d.root); for (auto& q : d.floats) f(*q->node); return r; };
+        auto drag = [&](const char* t, float x, float y) { Rect r = tab(t); mg_input_mouse(r.x + 14, r.cy()); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse(x, y); settle(ui, 4); mg_input_button(0, 0); settle(ui, 4); };
+        for (int i = 0; i < 3; i++) { press(ui, at[i].cx(), at[i].cy()); CHECK(clicks[i] == 1); }
+        Rect r = tab("Delta"); press(ui, r.cx(), r.cy()); settle(ui, 3); CHECK(visible == 14); // switched tab
+        press(ui, at[3].cx(), at[3].cy()); CHECK(clicks[3] == 1);
+        Rect c = d.root->a->a ? d.root->a->b->r : d.root->a->r; (void)c;
+        drag("Beta", at[2].cx(), tab("Gamma").cy()); CHECK(tab("Beta").y == tab("Gamma").y && tab("Beta").x > tab("Gamma").x); // joined as a tab
+        drag("Beta", 300, 600); CHECK(d.floats.size() == 1 && visible & 2); // dropped on nothing: floats
+        press(ui, at[1].cx(), at[1].cy()); CHECK(clicks[1] == 0);
+        CHECK(g->windows.back()->id == d.floats[0]->id);
+        press(ui, dock.x + 60, dock.y + 200); settle(ui, 2); CHECK(g->windows.back()->owner != 0); // stays above its host
+        mg_dock_show("d", "Alpha"); settle(ui, 3); CHECK(visible & 1);
+        std::string save = d.saved; CHECK(save.find('{') != std::string::npos);
+        CHECK(mg_state_save("megui_dock.state")); mg_dock_reset("d"); settle(ui, 4); CHECK(d.floats.empty() && visible == 7);
+        CHECK(mg_state_load("megui_dock.state")); settle(ui, 4); CHECK(d.saved == save && d.floats.size() == 1); remove("megui_dock.state");
+        r = tab("Gamma"); press(ui, r.r() - 12, r.cy()); settle(ui, 3); CHECK(open == 0 && !(visible & 4)); open = 1; settle(ui, 3); CHECK(visible & 4);
+        mg_input_mouse(tab("Alpha").x + 14, tab("Alpha").cy()); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse(400, 400); settle(ui, 3); CHECK(!d.drag.empty()); key(ui, 256); CHECK(d.drag.empty()); mg_input_button(0, 0); frame(ui); // Esc cancels
+    });
+    test("docking survives damaged layouts and random dragging", [] {
+        const char* names[] = {"A", "B", "C|[(", "D", "E"}; int open[5] = {1, 1, 1, 1, 1}, v = 0;
+        Ui ui = [&] { mg_window_begin("Host", 700, 600, 0); mg_dock_begin("d", 0); for (int i = 0; i < 5; i++) if (mg_dock_panel_begin(names[i], "", &open[i], i, 0)) { mg_toggle("t", &v); mg_dock_panel_end(); } mg_dock_end(); mg_window_end(); };
+        settle(ui, 5); Dock& d = *g->dockspaces.begin()->second; std::string good = d.saved;
+        unsigned seed = 7; auto rnd = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 8) % (unsigned)n); };
+        for (int i = 0; i < 1500; i++) {
+            std::string s = good; for (int k = rnd(4); k >= 0; k--) { size_t p = (size_t)rnd((int)s.size()); if (rnd(2)) s[p] = "()[]{}|,%hvcn0123456789.-e"[rnd(26)]; else s.erase(p, 1 + (size_t)rnd(6)); if (s.empty()) s = "x"; }
+            FILE* f = fopen("megui_bad.state", "wb"); fprintf(f, "megui-state 1\nHost/d\ts\t%s\n", s.c_str()); fclose(f); mg_state_load("megui_bad.state"); settle(ui, 2);
+            int centers = 0, tabs = 0; std::function<void(DockNode&)> count = [&](DockNode& n) { if (n.a) { count(*n.a); count(*n.b); } else { centers += n.center; tabs += (int)n.tabs.size(); } }; count(*d.root); if (centers != 1) { CHECK(!"one center"); break; }
+        }
+        remove("megui_bad.state");
+        for (int i = 0; i < 12000; i++) {
+            if (rnd(3)) mg_input_mouse((float)rnd(900), (float)rnd(700));
+            if (rnd(6) == 0) { std::vector<Rect> all; std::function<void(DockNode&)> f = [&](DockNode& n) { if (n.a) { f(*n.a); f(*n.b); } else for (auto& s : n.slots) all.push_back(s); }; f(*d.root); for (auto& q : d.floats) f(*q->node); if (!all.empty()) { Rect r = all[(size_t)rnd((int)all.size())]; mg_input_mouse(r.x + 8, r.cy()); frame(ui); mg_input_button(0, 1); } }
+            if (rnd(5) == 0) mg_input_button(0, 0);
+            if (rnd(200) == 0) mg_input_key(256, 1, 0);
+            if (rnd(40) == 0) open[rnd(5)] = 1;
+            frame(ui);
+            for (auto& q : g->out.v) if (!std::isfinite(q.rect[0]) || !std::isfinite(q.rect[2])) { CHECK(!"non-finite geometry"); return; }
+        }
+        std::vector<std::string> all; std::function<void(DockNode&)> f = [&](DockNode& n) { if (n.a) { CHECK(n.b != nullptr); f(*n.a); f(*n.b); } else for (auto& t : n.tabs) all.push_back(t); }; f(*d.root); for (auto& q : d.floats) f(*q->node);
+        std::sort(all.begin(), all.end()); CHECK(std::unique(all.begin(), all.end()) == all.end()); for (auto& n : names) CHECK(std::count(all.begin(), all.end(), n) == 1); // nothing lost, nothing doubled
+    });
+    test("menus, drag and drop, long lists", [] {
+        int picked = 0, got = -1, drops = 0, first = 0, last = 0; Rect file, view, src, dst;
+        Ui ui = page([&] {
+            mg_row_begin(2); if (mg_menu_begin("File")) { if (mg_menu_item("Open", "folder", "Ctrl+O")) picked = 1; mg_menu_end(); } file = g->last.r;
+            if (mg_menu_begin("View")) { if (mg_menu_item("Grid", "", nullptr)) picked = 2; mg_menu_end(); } view = g->last.r; mg_row_end();
+            mg_button("Source"); src = g->last.r; mg_drag_source("thing", 42, "Thing"); mg_button("Target"); dst = g->last.r; drops += mg_drop_target("thing", &got); mg_drop_target("other", &got);
+            mg_list_begin("l", 100, 1000000, 20, &first, &last); for (int i = first; i < last; i++) { char b[16]; snprintf(b, 16, "%d", i); mg_item(b, 0, 20, nullptr); } mg_list_end();
+        });
+        settle(ui); CHECK(first == 0 && last >= 5 && last < 12);
+        mg_input_mouse(300, 330); for (int i = 0; i < 5; i++) { mg_input_scroll(0, -100); frame(ui); } settle(ui, 90); CHECK(first > 1000 && last - first < 12);
+        press(ui, 200, g->windows[0]->r.y + 28); settle(ui, 12); CHECK(g->popups.size() == 1 && g->popups[0]->menu);
+        Rect p = g->popups[0]->r; press(ui, p.cx(), p.y + 6 + 15); settle(ui, 3); CHECK(picked == 1 && g->popups.empty());
+        mg_input_mouse(src.cx(), src.cy()); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse(dst.cx(), dst.cy()); settle(ui, 3); CHECK(g->dragOn && !drops); mg_input_button(0, 0); frame(ui); CHECK(drops == 1 && got == 42); frame(ui); CHECK(!g->dragOn && drops == 1);
+    });
+    test("draw data for custom renderers", [] {
+        mg_bloom(1, .5f);
+        settle(page([] { mg_text("Hello"); mg_progress("P", .5f); }), 3);
+        const mg_draw_list* d = mg_draw_data(); int n = 0;
+        for (int i = 0; i < d->command_count; i++) { CHECK(d->commands[i].first == n); n += d->commands[i].count; }
+        CHECK(n == d->instance_count && n > 10 && d->instance_size == 80 && d->atlas_rows > 0 && d->width == 900 && d->bloom == 1);
+        CHECK(mg_draw_data()->atlas_rows == 0); // reported once
+        for (int i = 0; i < 6; i++) CHECK(strlen(mg_shader_source(i)) > 100);
+        CHECK(!*mg_shader_source(99));
+    });
+    test("new calls survive misuse", [] {
+        frame([] { mg_dock_panel_end(); mg_dock_end(); mg_dock_panel_begin("x", nullptr, nullptr, 9, 9); mg_group_end(); mg_motion_end(); mg_list_end(); mg_menu_end(); mg_item_effect(nullptr, 1); mg_text_effect(nullptr, nullptr, 0); mg_drop_target("x", nullptr); mg_burst(nullptr, 0, 0); mg_effect_register("", nullptr); });
+        settle([] { mg_window_begin("W", 400, 400, 0); mg_dock_begin(nullptr, 0); if (mg_dock_panel_begin("P", nullptr, nullptr, 99, -5)) mg_card_begin("C", ""); mg_group_begin(1, 1, -1, 5); mg_list_begin("l", 0, -5, 0, nullptr, nullptr); mg_window_end(); }, 5);
+        settle([] { mg_window_begin("W", 400, 400, 0); mg_dock_begin("f", 0); mg_dock_panel_begin("F", nullptr, nullptr, MG_DOCK_FLOAT, 0); mg_dock_panel_begin("F", nullptr, nullptr, 0, 0); mg_window_end(); }, 5);
+        int o = 0; CHECK(!mg_embed_init_d3d11(nullptr, nullptr) && g); (void)o;
+    });
     for (unsigned pinned : {0u, (unsigned)(MG_WINDOW_NO_MOVE | MG_WINDOW_NO_RESIZE)}) test(pinned ? "random input, fixed window" : "random input, free window", [pinned] {
         unsigned seed = 12345;
         auto rnd = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 8) % (unsigned)n); };

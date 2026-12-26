@@ -1,13 +1,14 @@
-// A game-editor layout: scene tree, viewport, inspector and console in resizable panes.
+// A game-editor layout. Drag any tab to rearrange, split or float it; the layout is saved with the state.
 #include <megui.hpp>
 #include <cmath>
 #include <cstdlib>
 namespace ui = megui;
 
 static int selected = 3;
-static float left = .22f, right = .72f, low = .68f, pos[3] = {0, 4.5f, -12}, rough = .35f, metal = .8f, tint[4] = {.36f, .56f, .97f, 1};
+static float pos[3] = {0, 4.5f, -12}, rough = .35f, metal = .8f, tint[4] = {.36f, .56f, .97f, 1};
 static bool visible = true, cast = true, playing = false;
 static int body = 1;
+static bool console_open = true;
 
 static void viewport() {
     float r[4];
@@ -37,17 +38,34 @@ static void frame() {
     ui::window("Editor", [] {
         ui::header([] {
             ui::brand("Forge", "", "cube");
+            ui::menu("File", [] {
+                ui::menu_item("New scene", "plus", "Ctrl+N");
+                ui::menu_item("Open", "folder", "Ctrl+O");
+                ui::menu_item("Save", "save", "Ctrl+S");
+                ui::separator();
+                if (ui::menu_item("Exit", "x")) ui::quit();
+            });
+            ui::menu("View", [] {
+                if (ui::menu_item("Reset layout", "grid")) { ui::dock_reset("workspace"); console_open = true; }
+                if (ui::menu_item(console_open ? "Hide console" : "Show console", "terminal")) console_open = !console_open;
+            });
             ui::space(8);
             static int mode = 0;
             ui::tabs("mode", mode, {"Move", "Rotate", "Scale"});
             ui::header_right();
             if (ui::icon_button("play", playing ? "pause" : "play", playing ? "Pause" : "Play")) playing = !playing;
+            if (ui::icon_button("layout", "grid", "Reset the layout")) { ui::dock_reset("workspace"); console_open = true; }
             ui::icon_button("save", "save", "Save scene");
             ui::icon_button("settings", "settings", "Project settings");
         });
         ui::content([] {
-            ui::split("left", false, left, 0, [] {
-                ui::panel("Scene", "layers", 0, [] {
+            ui::dock("workspace", [] {
+                ui::dock_panel("Viewport", "camera", ui::Dock::Center, 0, viewport);
+                ui::dock_panel("Shader", "code", ui::Dock::Center, 0, [] {
+                    static std::string code = "// Runs once per pixel\nfloat4 main(float2 uv) {\n    float glow = 1 - length(uv - 0.5);\n    return float4(glow, glow * 0.6, 1, 1);\n}\n";
+                    ui::text_area("code", code, 0, MG_TEXT_CODE | MG_TEXT_LINE_NUMBERS);
+                });
+                ui::dock_panel("Scene", "layers", ui::Dock::Left, .2f, [] {
                     ui::tree("World", "globe", selected, 0, [] {
                         ui::leaf("Sun", "sun", selected, 1);
                         ui::leaf("Main camera", "camera", selected, 2);
@@ -59,32 +77,34 @@ static void frame() {
                         ui::tree("Characters", "users", selected, 11, [] { ui::leaf("Player", "user", selected, 6); ui::leaf("Guide", "user", selected, 7); });
                     });
                 });
-            }, [] {
-                ui::split("right", false, right, 0, [] {
-                    ui::split("low", true, low, 0, viewport, [] {
-                        ui::log("console", 0, [] {
-                            ui::log_line(ui::Level::Info, "09:14:02", "Scene loaded in 182 ms");
-                            ui::log_line(ui::Level::Success, "09:14:02", "Compiled 24 shaders");
-                            ui::log_line(ui::Level::Warning, "09:14:05", "Texture 'crate_normal' has no mipmaps");
-                            ui::log_line(ui::Level::Info, "09:14:09", "Autosave complete");
-                            ui::log_line(ui::Level::Error, "09:14:11", "Missing script on 'Lamp post'");
-                        });
-                    });
-                }, [] {
-                    ui::panel("Inspector", "sliders", 0, [] {
-                        static std::string name = "Crate";
-                        ui::input("Name", name);
-                        ui::toggle("Visible", visible);
-                        ui::separator();
-                        ui::number("Position X", pos[0], .5f, -999, 999, "%.1f");
-                        ui::number("Position Y", pos[1], .5f, -999, 999, "%.1f");
-                        ui::number("Position Z", pos[2], .5f, -999, 999, "%.1f");
-                        ui::separator();
-                        ui::color("Tint", tint);
-                        ui::slider("Roughness", rough, 0, 1);
-                        ui::slider("Metallic", metal, 0, 1);
-                        ui::combo("Body", body, {"Static", "Dynamic", "Kinematic"});
-                        ui::checkbox("Cast shadows", cast);
+                ui::dock_panel("Stats", "activity", ui::Dock::Below, .34f, [] {
+                    static std::vector<float> ms;
+                    if (ms.empty()) for (int i = 0; i < 60; i++) ms.push_back(6.2f + std::sin(i * .4f) + .6f * std::sin(i * 1.7f));
+                    ui::badge("Frame time", "6.4 ms", ui::Level::Success);
+                    ui::plot_line("ms", ms, 0, 0, 90);
+                });
+                ui::dock_panel("Inspector", "sliders", ui::Dock::Right, .25f, [] {
+                    static std::string name = "Crate";
+                    ui::input("Name", name);
+                    ui::toggle("Visible", visible);
+                    ui::separator();
+                    ui::number("Position X", pos[0], .5f, -999, 999, "%.1f");
+                    ui::number("Position Y", pos[1], .5f, -999, 999, "%.1f");
+                    ui::number("Position Z", pos[2], .5f, -999, 999, "%.1f");
+                    ui::separator();
+                    ui::color("Tint", tint);
+                    ui::slider("Roughness", rough, 0, 1);
+                    ui::slider("Metallic", metal, 0, 1);
+                    ui::combo("Body", body, {"Static", "Dynamic", "Kinematic"});
+                    ui::checkbox("Cast shadows", cast);
+                });
+                ui::dock_panel("Console", "terminal", console_open, ui::Dock::Bottom, .24f, [] {
+                    ui::log("console", 0, [] {
+                        ui::log_line(ui::Level::Info, "09:14:02", "Scene loaded in 182 ms");
+                        ui::log_line(ui::Level::Success, "09:14:02", "Compiled 24 shaders");
+                        ui::log_line(ui::Level::Warning, "09:14:05", "Texture 'crate_normal' has no mipmaps");
+                        ui::log_line(ui::Level::Info, "09:14:09", "Autosave complete");
+                        ui::log_line(ui::Level::Error, "09:14:11", "Missing script on 'Lamp post'");
                     });
                 });
             });
@@ -95,13 +115,18 @@ static void frame() {
 
 int main(int argc, char** argv) {
     const char* shot = argc > 2 && !std::strcmp(argv[1], "--shot") ? argv[2] : nullptr;
+    bool drag = argc > 3 && !std::strcmp(argv[3], "--drag"); // show a panel being moved
     if (!mg_app_open("Forge editor", 1200, 760, shot ? MG_APP_HIDDEN : 0)) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
     ui::theme("graphite");
+    ui::bloom(.5f);
     for (int n = 0; mg_app_begin(); n++) {
-        if (shot && n == 40) mg_screenshot(shot);
+        if (shot && n == 60) mg_screenshot(shot);
+        if (drag && n == 20) mg_input_mouse(960, 82);
+        if (drag && n == 22) mg_input_button(0, 1);
+        if (drag && n > 24) mg_input_mouse(581.f, 326.f);
         frame();
         mg_app_end();
-        if (shot && n == 40) break;
+        if (shot && n == 60) break;
     }
     mg_app_close();
     return 0;

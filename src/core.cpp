@@ -1,5 +1,6 @@
 // Frame lifecycle, input, identity, layout, scrolling, popups, persistence.
 #include "internal.h"
+#include "shader.h"
 
 namespace mg {
 
@@ -397,6 +398,15 @@ static void draw_overlay() {
     g->dl = &g->over;
     g->alpha = 1;
     g->clips.assign(1, {0, 0, g->w, g->h});
+    draw_bursts();
+    if (g->dragOn && !g->dragLabel.empty()) {
+        float fz = M(MG_METRIC_FONT_SIZE);
+        Rect r{g->mx + 12, g->my + 10, text_w(g->dragLabel.c_str(), nullptr, fz, 0) + 24, 28};
+        Col bg2 = T(MG_COL_WINDOW); bg2.a = .97f;
+        shadow(r, 8, 14, T(MG_COL_SHADOW));
+        panel(r, 8, bg2, T(MG_COL_ACCENT));
+        text(r.x + 12, r.cy(), fz, 0, T(MG_COL_TEXT), g->dragLabel.c_str());
+    }
     float y = g->h - 18, fs = M(MG_METRIC_FONT_SIZE);
     Col bg = mix(T(MG_COL_WINDOW), T(MG_COL_FIELD), .5f);
     bg.a = 1;
@@ -454,7 +464,7 @@ static void append(DrawList& out, const DrawList& d) {
         c.start += base;
         if (!out.cmds.empty() && !c.blur) {
             Cmd& p = out.cmds.back();
-            if (!c.tex || !p.tex || c.tex == p.tex) { if (c.tex) p.tex = c.tex; continue; }
+            if ((!c.tex || !p.tex || c.tex == p.tex) && (!c.fx || !p.fx || c.fx == p.fx)) { if (c.tex) p.tex = c.tex; if (c.fx) p.fx = c.fx; continue; }
         }
         out.cmds.push_back(c);
     }
@@ -473,6 +483,9 @@ void frame_begin(float w, float h, float scale, float dt) {
     c.inFrame = true;
     c.animating = false;
     c.effects = false;
+    c.emitted = false;
+    c.emit = -1;
+    c.groups.clear();
     c.cursor = 0;
     c.hasJump = false;
     c.focusJump = false;
@@ -514,6 +527,8 @@ void frame_begin(float w, float h, float scale, float dt) {
             for (size_t i = 0; i < c.windows.size(); i++)
                 if (c.windows[i]->id == c.hoverLayer && !(c.windows[i]->flags & MG_WINDOW_FILL)) {
                     std::rotate(c.windows.begin() + (long)i, c.windows.begin() + (long)i + 1, c.windows.end());
+                    // Floating dock panels stay above the window they belong to.
+                    std::stable_partition(c.windows.begin(), c.windows.end(), [&](const std::unique_ptr<Window>& w) { return !w->owner || w->owner != c.hoverLayer; });
                     break;
                 }
         if (c.pressed[0]) {
@@ -545,7 +560,7 @@ void frame_begin(float w, float h, float scale, float dt) {
     c.lay.clear();
     lay_push(Flow::V, {16, 16, c.w - 32, c.h - 32}, M(MG_METRIC_GAP));
     c.ids.clear(); c.curPath.clear(); c.idHash = 14695981039346656037ull;
-    c.cards.clear(); c.columns.clear(); c.scrollStack.clear(); c.layers.clear(); c.disabled.clear(); c.splits.clear();
+    c.cards.clear(); c.columns.clear(); c.scrollStack.clear(); c.layers.clear(); c.disabled.clear(); c.splits.clear(); c.docks.clear(); c.lists.clear();
     c.win = nullptr;
     c.treeDepth = 0;
     c.last = Item();
@@ -561,13 +576,14 @@ void frame_end() {
         if (c.popups[i]->frame < c.frame || c.popups[i]->opened < 0) { c.popups.resize(i); break; }
     if (c.keyCapture && c.capFrame < c.frame) c.keyCapture = false;
     draw_overlay();
+    if (c.dragOn) { c.animating = true; if (!c.down[0]) c.dragOn = false; }
     append(c.out, c.back);
     for (auto& w : c.windows) if (w->frame == c.frame) append(c.out, w->dl);
     for (auto& p : c.popups) append(c.out, p->dl);
     append(c.out, c.over);
     c.drawCalls = (int)c.out.cmds.size();
     c.prims = (int)c.out.v.size();
-    if (c.gl) gl_render(c.out, c.fbw, c.fbh, c.time);
+    if (c.rd) c.rd->render(c.out, c.fbw, c.fbh, c.time);
 
     c.idleFrames = c.animating ? 0 : c.idleFrames + 1;
     for (int i = 0; i < 5; i++) c.pressed[i] = c.released[i] = false;
@@ -576,6 +592,8 @@ void frame_end() {
     c.keys.clear();
     c.chars.clear();
     c.pmx = c.mx; c.pmy = c.my;
+    if (c.frame % 900 == 0)
+        for (auto it = c.tweens.begin(); it != c.tweens.end();) it = it->second.used < c.frame - 3600 ? c.tweens.erase(it) : std::next(it);
     if (c.frame % 900 == 0)
         for (auto it = c.states.begin(); it != c.states.end();) it = it->second.used < c.frame - 3600 ? c.states.erase(it) : std::next(it);
 }
@@ -588,13 +606,12 @@ bool create(mg_gl_loader loader, bool headless) {
     g->clips.assign(1, {0, 0, 0, 0});
     if (!headless) {
         if (!gl_init(loader, g_error)) { destroy(); return false; }
-        g->gl = true;
     }
     return true;
 }
 void destroy() {
     if (!g) return;
-    if (g->gl) gl_shutdown();
+    if (g->rd) g->rd->shutdown();
     fonts_shutdown();
     delete g;
     g = nullptr;
@@ -606,9 +623,41 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.0.0"; }
+const char* mg_version(void) { return "1.1.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
+int mg_embed_init_d3d11(void* device, void* context) {
+    if (!create(nullptr, true)) return 0;
+    if (!d3d11_init(device, context, g_error)) { destroy(); return 0; }
+    return 1;
+}
+const mg_draw_list* mg_draw_data(void) {
+    static mg_draw_list d;
+    static std::vector<mg_draw_command> cmds;
+    if (!g) return nullptr;
+    const DrawList& o = g->out;
+    cmds.clear();
+    for (size_t i = 0; i < o.cmds.size(); i++) {
+        int end = i + 1 < o.cmds.size() ? o.cmds[i + 1].start : (int)o.v.size();
+        if (end > o.cmds[i].start) cmds.push_back({o.cmds[i].start, end - o.cmds[i].start, o.cmds[i].tex, o.cmds[i].blur, o.cmds[i].fx});
+    }
+    Atlas& a = g->atlas;
+    int rows = std::max(0, a.dirty1 - a.dirty0);
+    d = {o.v.data(), (int)o.v.size(), (int)sizeof(Inst), cmds.data(), (int)cmds.size(), a.px.data(), Atlas::SIZE, rows ? a.dirty0 : 0, rows, g->fbw, g->fbh, g->time, g->emitted ? g->bloom : 0, g->bloomRadius};
+    if (!g->rd) { a.dirty0 = Atlas::SIZE; a.dirty1 = 0; }
+    return &d;
+}
+const char* mg_shader_source(int which) {
+    switch (which) {
+    case MG_SHADER_GLSL_VERTEX: return MG_GLSL_VERTEX;
+    case MG_SHADER_GLSL_FRAGMENT: return MG_GLSL_PRELUDE MG_SHADER_HELPERS MG_SHADER_NO_EFFECT MG_SHADER_EFFECTS MG_SHADER_SHADE MG_GLSL_MAIN;
+    case MG_SHADER_GLSL_POST_VERTEX: return MG_GLSL_POST_VERTEX;
+    case MG_SHADER_GLSL_POST_FRAGMENT: return MG_GLSL_POST_PRELUDE MG_SHADER_POST MG_GLSL_POST_MAIN;
+    case MG_SHADER_HLSL: return MG_HLSL_PRELUDE MG_SHADER_HELPERS MG_SHADER_NO_EFFECT MG_SHADER_EFFECTS MG_SHADER_SHADE MG_HLSL_MAIN;
+    case MG_SHADER_HLSL_POST: return MG_HLSL_POST_PRELUDE MG_SHADER_POST MG_HLSL_POST_MAIN;
+    default: return "";
+    }
+}
 void mg_embed_shutdown(void) { destroy(); }
 void mg_frame_begin(float w, float h, float scale, float dt) { if (g) frame_begin(w, h, scale > 0 ? scale : 1, dt); }
 void mg_frame_end(void) { if (g) frame_end(); }
@@ -673,13 +722,14 @@ void mg_notify(int level, const char* title, const char* text, float secs) {
 void mg_background(const char* e) {
     if (!g) return;
     DrawList* d = g->dl; g->dl = &g->back;
-    if (e && (!strcmp(e, "stars") || !strcmp(e, "particles") || !strcmp(e, "snow") || !strcmp(e, "lights") || !strcmp(e, "none")))
+    if (e && (!strcmp(e, "stars") || !strcmp(e, "particles") || !strcmp(e, "snow") || !strcmp(e, "lights") || !strcmp(e, "rain") || !strcmp(e, "fireflies") || !strcmp(e, "confetti") || !strcmp(e, "none")))
         gradient({0, 0, g->w, g->h}, 0, mix(T(MG_COL_BACKGROUND), T(MG_COL_BACKGROUND2), .25f), T(MG_COL_BACKGROUND), true);
     effect(e, {0, 0, g->w, g->h}, 0, 1);
     g->dl = d;
 }
-unsigned mg_texture_create(const unsigned char* p, int w, int h) { return g && g->gl && p && w > 0 && h > 0 ? gl_texture(p, w, h) : 0; }
-void mg_texture_destroy(unsigned t) { if (g && g->gl && t) gl_texture_free(t); }
+unsigned mg_texture_create(const unsigned char* p, int w, int h) { return g && g->rd && p && w > 0 && h > 0 ? g->rd->texture(p, w, h) : 0; }
+unsigned mg_texture_wrap(void* native) { return g && g->rd && native ? g->rd->wrap(native) : 0; }
+void mg_texture_destroy(unsigned t) { if (g && g->rd && t) g->rd->texture_free(t); }
 
 int mg_state_save(const char* path) {
     if (!g) return 0;

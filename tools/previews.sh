@@ -16,3 +16,8 @@ wait
 "$s" --shot "$o/updates.png" --theme ocean --loader 0.6 --back silk --size 760x480 &
 "$b/megui_editor" --shot "$o/editor.png" &
 wait
+"$b/megui_editor" --shot "$o/docking.png" --drag &
+"$s" --shot "$o/motion.png" --theme violet --page 5 --back waves --frames 100 &
+"$s" --shot "$o/grid.png" --theme ocean --page 2 --back grid &
+"$s" --shot "$o/burst.png" --theme ocean --page 5 --back grid --click 337,455 --frames 62 &
+wait
