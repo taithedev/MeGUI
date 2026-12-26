@@ -790,7 +790,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.4.0"; }
+const char* mg_version(void) { return "1.5.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -798,6 +798,12 @@ int mg_embed_init_d3d11(void* device, void* context) {
     if (!d3d11_init(device, context, g_error)) { destroy(); return 0; }
     return 1;
 }
+int mg_embed_init_d3d12(void* device, void* queue) {
+    if (!create(nullptr, true)) return 0;
+    if (!d3d12_init(device, queue, g_error)) { destroy(); return 0; }
+    return 1;
+}
+void mg_d3d12_target(void* list, void* resource, int format) { if (g) d3d12_target(list, resource, format); }
 static const mg_draw_list* export_list(const DrawList& o, int w, int h) {
     static mg_draw_list d;
     static std::vector<mg_draw_command> cmds;

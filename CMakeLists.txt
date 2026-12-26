@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(MeGUI_Lua VERSION 1.4.0 LANGUAGES C CXX)
+project(MeGUI_Lua VERSION 1.5.0 LANGUAGES C CXX)
 if(POLICY CMP0135)
   cmake_policy(SET CMP0135 NEW)
 endif()

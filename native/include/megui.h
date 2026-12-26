@@ -113,11 +113,17 @@ MG_API void* mg_app_handle(void); /* GLFWwindow* */
 MG_API const char* mg_error(void);
 MG_API const char* mg_version(void);
 
-/* ---- embed: use MeGUI inside your own OpenGL 3.3+ or Direct3D 11 program ---- */
+/* ---- embed: use MeGUI inside your own OpenGL 3.3+, Direct3D 11 or Direct3D 12 program ---- */
 
 typedef void* (*mg_gl_loader)(const char* name);
 MG_API int  mg_embed_init(mg_gl_loader loader); /* NULL = headless: for tests, or to draw it yourself with mg_draw_data */
 MG_API int  mg_embed_init_d3d11(void* device, void* context); /* ID3D11Device and ID3D11DeviceContext; draws to the bound render target */
+/* ID3D12Device and the direct ID3D12CommandQueue you submit to. Every frame, before mg_frame_end and before each mg_outside_render, call
+ * mg_d3d12_target with an open ID3D12GraphicsCommandList and the ID3D12Resource to draw to, in the RENDER_TARGET state. It stays in that state.
+ * Submit the list to the queue before the next mg_frame_begin and before mg_embed_shutdown, which waits for the GPU.
+ * Afterwards set your own descriptor heaps, root signature, pipeline, targets and viewport again. */
+MG_API int  mg_embed_init_d3d12(void* device, void* queue);
+MG_API void mg_d3d12_target(void* list, void* resource, int format); /* DXGI_FORMAT of the view, such as an _SRGB one. 0 = the format of the resource */
 MG_API void mg_embed_shutdown(void);
 MG_API void mg_frame_begin(float width, float height, float scale, float dt);
 MG_API void mg_frame_end(void);
@@ -440,7 +446,7 @@ MG_API int  mg_icon_count(void);
 MG_API const char* mg_icon_name(int index);
 MG_API unsigned mg_texture_create(const unsigned char* rgba, int width, int height);
 MG_API void mg_texture_destroy(unsigned texture);
-MG_API unsigned mg_texture_wrap(void* native); /* your own GL texture name, or ID3D11ShaderResourceView* */
+MG_API unsigned mg_texture_wrap(void* native); /* your own GL texture name, ID3D11ShaderResourceView*, or ID3D12Resource* in the PIXEL_SHADER_RESOURCE state */
 MG_API void mg_image(unsigned texture, float width, float height); /* width 0 = fill */
 
 /* ---- custom widgets ------------------------------------------------------------------ */
