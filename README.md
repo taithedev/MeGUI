@@ -1,0 +1,127 @@
+# MeGUI for Lua
+
+A modern immediate-mode GUI. You write plain code each frame, and it looks finished without styling work.
+
+![Game settings page](docs/previews/game.png)
+
+```lua
+local ui = require "megui"
+
+local enabled, volume = true, 0.6
+
+ui.run("Hello MeGUI", 460, 380, function()
+  ui.window("Hello", function()
+    ui.content(function()
+      enabled = ui.card_toggle("Sound", "volume", enabled, function()
+        volume = ui.slider("Volume", volume, 0, 1)
+      end)
+    end)
+  end)
+end)
+```
+
+Controls hand back the new value, so you assign it to your variable.
+
+This branch is for desktop Lua. For Roblox, use the [`luau` branch](https://github.com/taithedev/MeGUI/tree/luau).
+
+## Start
+
+**Windows x64:** nothing to install. `bin/megui.exe` has Lua 5.4 and MeGUI built in:
+
+```sh
+git clone -b lua https://github.com/taithedev/MeGUI
+cd MeGUI
+bin/megui.exe examples/hello.lua
+```
+
+**Linux and macOS:** build the same program with CMake 3.16 and a C++17 compiler. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
+
+```sh
+cmake -S . -B build
+cmake --build build --parallel
+build/megui examples/hello.lua
+```
+
+**In your own Lua** (5.1 to 5.4 or LuaJIT), build the module and put it on your `package.cpath`:
+
+```sh
+cmake -S . -B build -DMEGUI_LUA_RUNNER=OFF -DMEGUI_LUA_MODULE=ON
+cmake --build build --config Release
+# result: build/module/megui.so or megui.dll
+```
+
+On Windows, add `-DLUA_INCLUDE_DIR=...` and `-DLUA_LIBRARIES=...` for your Lua.
+
+You need OpenGL 3.3.
+
+## What it looks like
+
+| | |
+|---|---|
+| ![Mods page](docs/previews/mods.png) | ![Script editor](docs/previews/scripts.png) |
+
+## Common tasks
+
+**Navigation.** The value can be anything you can compare:
+
+```lua
+ui.sidebar(function()
+  ui.brand("NOVA", "v1.0", "planet")
+  page = ui.nav("Home", "home", page, "home")
+  page = ui.nav("Settings", "settings", page, "settings")
+end)
+```
+
+**Lists** start at 1:
+
+```lua
+quality = ui.combo("Quality", quality, { "Low", "Medium", "High" })
+```
+
+**Tables are updated in place** by the color picker and the multi-select:
+
+```lua
+ui.color("Tint", tint)                                -- { r, g, b, a }
+ui.multi_combo("Overlays", overlays, { "FPS", "Ping" }) -- overlays.FPS == true
+```
+
+**Popups, dialogs and extra options.** The function only runs while they are open:
+
+```lua
+on = ui.toggle("Custom view", on)
+ui.settings(function() offset = ui.slider("Offset", offset, 0, 4) end)
+
+if ui.button("Delete") then ui.open_modal("delete") end
+ui.modal("delete", "Delete this file?", function()
+  if ui.button("Cancel") then ui.close_popup() end
+end)
+```
+
+**Look**
+
+```lua
+ui.theme("violet")        -- ocean violet rose frost crimson eclipse lunar emerald graphite light
+ui.accent(0x22C55EFF)     -- 0xRRGGBBAA
+ui.background("aurora")   -- aurora silk eclipse stars particles snow lights
+```
+
+**Save and restore every control**
+
+```lua
+ui.save_state("settings.state")
+ui.load_state("settings.state")
+```
+
+A control takes its saved value the next time it is shown. Passwords are never saved.
+
+## Good to know
+
+- Autocomplete: add the `library` folder to `Lua.workspace.library` in the Lua language server.
+- An error in your code closes the window and shows the file and line.
+- `ui.test` runs the UI without a window, for tests. See `tests/tests.lua`.
+- Slider formats use C style, such as `"%.0f%%"`.
+- Docking and separate OS windows are not available.
+
+## License
+
+MIT. The Inter font is under the SIL Open Font License, stb_truetype is public domain, and Lua is MIT.

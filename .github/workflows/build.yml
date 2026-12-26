@@ -1,0 +1,38 @@
+name: build
+on:
+  push:
+    branches: [lua]
+  pull_request:
+    branches: [lua]
+jobs:
+  runner:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xorg-dev libwayland-dev libxkbcommon-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure
+  module:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { lua: lua5.1, package: "lua5.1 liblua5.1-dev", include: /usr/include/lua5.1 }
+          - { lua: lua5.3, package: "lua5.3 liblua5.3-dev", include: /usr/include/lua5.3 }
+          - { lua: lua5.4, package: "lua5.4 liblua5.4-dev", include: /usr/include/lua5.4 }
+          - { lua: luajit, package: "luajit libluajit-5.1-dev", include: /usr/include/luajit-2.1 }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y xorg-dev libwayland-dev libxkbcommon-dev ${{ matrix.package }}
+      - run: cmake -S . -B build -DMEGUI_LUA_RUNNER=OFF -DMEGUI_LUA_MODULE=ON -DLUA_INCLUDE_DIR=${{ matrix.include }}
+      - run: cmake --build build --parallel
+      - run: ${{ matrix.lua }} tests/tests.lua library/megui.lua
+        env:
+          LUA_CPATH: build/module/?.so

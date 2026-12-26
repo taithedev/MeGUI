@@ -1,0 +1,498 @@
+// MeGUI for Lua. Works with Lua 5.1 to 5.4 and LuaJIT.
+//
+// Lua errors use longjmp, so no function here may own a C++ object that needs a destructor.
+#include "megui.h"
+#include <cstring>
+extern "C" {
+#include <lauxlib.h>
+#include <lua.h>
+#include <lualib.h>
+}
+#if LUA_VERSION_NUM < 502
+#define lua_rawlen lua_objlen
+static void luaL_setfuncs(lua_State* L, const luaL_Reg* l, int) { for (; l->name; l++) { lua_pushcfunction(L, l->func); lua_setfield(L, -2, l->name); } }
+#endif
+#if defined(_WIN32)
+#define EXPORT extern "C" __declspec(dllexport)
+#else
+#define EXPORT extern "C" __attribute__((visibility("default")))
+#endif
+
+namespace {
+bool running = false; // the core has one global context
+
+const char* str(lua_State* L, int i) { return luaL_checkstring(L, i); }
+const char* opt(lua_State* L, int i, const char* d = "") { return luaL_optstring(L, i, d); }
+float num(lua_State* L, int i) { return (float)luaL_checknumber(L, i); }
+float optnum(lua_State* L, int i, double d) { return (float)luaL_optnumber(L, i, d); }
+int integer(lua_State* L, int i) { return (int)luaL_checknumber(L, i); }
+unsigned color(lua_State* L, int i) { return (unsigned)(long long)luaL_checknumber(L, i); }
+int boolean(lua_State* L, bool b) { lua_pushboolean(L, b); return 1; }
+const char* const LEVELS[] = {"info", "success", "warning", "error", nullptr};
+int level(lua_State* L, int i, const char* d = "info") { return luaL_checkoption(L, i, d, LEVELS); }
+
+// Runs the function at i, then closes the part, also when the function fails.
+int body(lua_State* L, int i, void (*end)(), int args = 0) {
+    if (!lua_isfunction(L, i)) { end(); return luaL_argerror(L, i, "function expected"); }
+    lua_pushvalue(L, i);
+    if (args) lua_insert(L, -1 - args);
+    int bad = lua_pcall(L, args, 0, 0);
+    end();
+    return bad ? lua_error(L) : 0;
+}
+// Lets title, icon and the function be given as (title, fn) or (title, icon, fn).
+int find_function(lua_State* L, int from) {
+    for (int i = from; i <= lua_gettop(L); i++) if (lua_isfunction(L, i)) return i;
+    return luaL_argerror(L, from, "function expected");
+}
+const char* before(lua_State* L, int i, int fn) { return i < fn ? opt(L, i) : ""; }
+float before_num(lua_State* L, int i, int fn, float d) { return i < fn ? optnum(L, i, d) : d; }
+
+// Copies a list of strings to memory owned by Lua. The strings stay alive through the list.
+const char** list(lua_State* L, int i, int* n) {
+    luaL_checktype(L, i, LUA_TTABLE);
+    *n = (int)lua_rawlen(L, i);
+    auto items = (const char**)lua_newuserdata(L, sizeof(char*) * (size_t)(*n + 1));
+    for (int k = 0; k < *n; k++) {
+        lua_rawgeti(L, i, k + 1);
+        if (lua_type(L, -1) != LUA_TSTRING) luaL_error(L, "item %d must be a string", k + 1);
+        items[k] = lua_tostring(L, -1);
+        lua_pop(L, 1);
+    }
+    return items;
+}
+const float* floats(lua_State* L, int i, int* n) {
+    if (lua_isnoneornil(L, i)) { *n = 0; return nullptr; }
+    luaL_checktype(L, i, LUA_TTABLE);
+    *n = (int)lua_rawlen(L, i);
+    auto v = (float*)lua_newuserdata(L, sizeof(float) * (size_t)(*n + 1));
+    for (int k = 0; k < *n; k++) { lua_rawgeti(L, i, k + 1); v[k] = (float)lua_tonumber(L, -1); lua_pop(L, 1); }
+    return v;
+}
+char* buffer(lua_State* L, int i, size_t room, int* cap) {
+    size_t n = 0;
+    const char* s = lua_isnoneornil(L, i) ? "" : luaL_checklstring(L, i, &n);
+    n = strlen(s); // the core stops at a zero byte
+    auto b = (char*)lua_newuserdata(L, n + room);
+    memset(b, 0, n + room);
+    memcpy(b, s, n);
+    *cap = (int)(n + room);
+    return b;
+}
+
+// ---- app ----------------------------------------------------------------------
+
+bool option(lua_State* L, int t, const char* name) {
+    if (!lua_istable(L, t)) return false;
+    lua_getfield(L, t, name);
+    bool v = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    return v;
+}
+int traceback(lua_State* L) {
+    if (!lua_isstring(L, 1)) return 1;
+    lua_getglobal(L, "debug");
+    if (!lua_istable(L, -1)) return lua_settop(L, 1), 1;
+    lua_getfield(L, -1, "traceback");
+    lua_pushvalue(L, 1);
+    lua_pushinteger(L, 2);
+    lua_call(L, 2, 1);
+    return 1;
+}
+#ifndef MEGUI_LUA_NO_APP
+int run(lua_State* L) {
+    const char* title = str(L, 1);
+    int w = integer(L, 2), h = integer(L, 3), fn = find_function(L, 4);
+    if (running) return luaL_error(L, "MeGUI is already running");
+    unsigned flags = option(L, 4, "system_frame") ? 0u : unsigned(MG_APP_BORDERLESS | MG_APP_TRANSPARENT);
+    if (option(L, 4, "fixed_size")) flags |= MG_APP_FIXED_SIZE;
+    if (option(L, 4, "no_vsync")) flags |= MG_APP_NO_VSYNC;
+    if (option(L, 4, "hidden")) flags |= MG_APP_HIDDEN;
+    if (option(L, 4, "power_save")) flags |= MG_APP_POWER_SAVE;
+    if (!mg_app_open(title, w, h, flags)) return luaL_error(L, "MeGUI: %s", mg_error());
+    running = true;
+    int bad = 0;
+    while (!bad && mg_app_begin()) {
+        lua_pushcfunction(L, traceback);
+        lua_pushvalue(L, fn);
+        bad = lua_pcall(L, 0, 0, -2);
+        mg_app_end();
+        if (!bad) lua_pop(L, 1);
+    }
+    mg_app_close();
+    running = false;
+    return bad ? lua_error(L) : 0;
+}
+int quit(lua_State*) { mg_app_quit(); return 0; }
+#endif
+
+// ---- structure -------------------------------------------------------------------
+
+int window(lua_State* L) {
+    const char* title = str(L, 1);
+    int fn = find_function(L, 2);
+    float w = before_num(L, 2, fn, 0), h = before_num(L, 3, fn, 0);
+    unsigned flags = w > 0 ? 0u : unsigned(MG_WINDOW_FILL);
+    if (fn > 4) {
+        if (option(L, 4, "no_move")) flags |= MG_WINDOW_NO_MOVE;
+        if (option(L, 4, "no_resize")) flags |= MG_WINDOW_NO_RESIZE;
+        if (option(L, 4, "no_shadow")) flags |= MG_WINDOW_NO_SHADOW;
+    }
+    if (!mg_window_begin(title, w, h, flags)) { mg_window_end(); return 0; }
+    return body(L, fn, mg_window_end);
+}
+int window_position(lua_State* L) { mg_window_position(num(L, 1), num(L, 2)); return 0; }
+int window_controls(lua_State* L) { return boolean(L, mg_window_controls()); }
+int sidebar(lua_State* L) {
+    static const char* const STYLES[] = {"full", "stacked", "icons", nullptr};
+    int fn = find_function(L, 1), style = fn > 1 ? luaL_checkoption(L, 1, "full", STYLES) : 0;
+    mg_sidebar_begin(style, before_num(L, 2, fn, 0));
+    return body(L, fn, mg_sidebar_end);
+}
+int sidebar_bottom(lua_State*) { mg_sidebar_bottom(); return 0; }
+int brand(lua_State* L) { mg_brand(str(L, 1), opt(L, 2), opt(L, 3)); return 0; }
+int nav_group(lua_State* L) { mg_nav_group(str(L, 1)); return 0; }
+// (label, icon, current, value) -> current, clicked
+int choose(lua_State* L, int (*f)(const char*, const char*, int*, int)) {
+    const char *label = str(L, 1), *icon = opt(L, 2);
+    luaL_checkany(L, 4);
+    int cur = lua_rawequal(L, 3, 4), was = cur;
+    int r = f(label, icon, &cur, 1);
+    lua_pushvalue(L, !was && cur ? 4 : 3);
+    lua_pushboolean(L, r);
+    return 2;
+}
+int nav(lua_State* L) { return choose(L, mg_nav_item); }
+int leaf(lua_State* L) { return choose(L, mg_tree_leaf); }
+int radio(lua_State* L) {
+    const char* label = str(L, 1);
+    luaL_checkany(L, 3);
+    int cur = lua_rawequal(L, 2, 3), was = cur, r = mg_radio(label, &cur, 1);
+    lua_pushvalue(L, !was && cur ? 3 : 2);
+    lua_pushboolean(L, r);
+    return 2;
+}
+// (label, icon, selected, value, fn(selected) -> selected) -> selected
+int tree(lua_State* L) {
+    const char *label = str(L, 1), *icon = opt(L, 2);
+    luaL_checktype(L, 5, LUA_TFUNCTION);
+    lua_settop(L, 5);
+    int cur = lua_rawequal(L, 3, 4), was = cur, open = mg_tree_begin(label, icon, &cur, 1);
+    lua_pushvalue(L, !was && cur ? 4 : 3);
+    if (!open) return 1;
+    lua_pushvalue(L, 5);
+    lua_pushvalue(L, 6);
+    int bad = lua_pcall(L, 1, 1, 0);
+    mg_tree_end();
+    if (bad) return lua_error(L);
+    if (lua_isnil(L, -1)) lua_pop(L, 1);
+    return 1;
+}
+int profile(lua_State* L) { return boolean(L, mg_profile(str(L, 1), opt(L, 2))); }
+int header(lua_State* L) { mg_header_begin(); return body(L, 1, mg_header_end); }
+int header_right(lua_State*) { mg_header_right(); return 0; }
+int title(lua_State* L) { mg_title(str(L, 1), opt(L, 2)); return 0; }
+int icon_button(lua_State* L) { return boolean(L, mg_icon_button(str(L, 1), str(L, 2), opt(L, 3))); }
+int footer(lua_State* L) { mg_footer(str(L, 1), opt(L, 2)); return 0; }
+int content(lua_State* L) { mg_content_begin(); return body(L, 1, mg_content_end); }
+int columns(lua_State* L) { mg_columns_begin(integer(L, 1)); return body(L, 2, mg_columns_end); }
+int next_column(lua_State*) { mg_column_next(); return 0; }
+int row(lua_State* L) { mg_row_begin(integer(L, 1)); return body(L, 2, mg_row_end); }
+int card(lua_State* L) { int fn = find_function(L, 2); mg_card_begin(str(L, 1), before(L, 2, fn)); return body(L, fn, mg_card_end); }
+int card_toggle(lua_State* L) {
+    const char *t = str(L, 1), *icon = opt(L, 2);
+    luaL_checktype(L, 4, LUA_TFUNCTION);
+    int v = lua_toboolean(L, 3);
+    mg_card_toggle_begin(t, icon, &v);
+    body(L, 4, mg_card_end);
+    return boolean(L, v != 0);
+}
+int panel(lua_State* L) { int fn = find_function(L, 2); mg_panel_begin(str(L, 1), before(L, 2, fn), before_num(L, 3, fn, 0)); return body(L, fn, mg_panel_end); }
+int scroll(lua_State* L) { int fn = find_function(L, 2); mg_scroll_begin(str(L, 1), before_num(L, 2, fn, 0)); return body(L, fn, mg_scroll_end); }
+// (id, direction, ratio, first, second [, height]) -> ratio
+int split(lua_State* L) {
+    static const char* const DIRS[] = {"side", "stacked", nullptr};
+    const char* id = str(L, 1);
+    int dir = luaL_checkoption(L, 2, "side", DIRS);
+    float ratio = num(L, 3), height = optnum(L, 6, 0);
+    luaL_checktype(L, 4, LUA_TFUNCTION);
+    luaL_checktype(L, 5, LUA_TFUNCTION);
+    mg_split_begin(id, dir, &ratio, height);
+    lua_pushvalue(L, 4);
+    int bad = lua_pcall(L, 0, 0, 0);
+    mg_split_next();
+    if (!bad) { lua_pushvalue(L, 5); bad = lua_pcall(L, 0, 0, 0); }
+    mg_split_end();
+    if (bad) return lua_error(L);
+    lua_pushnumber(L, ratio);
+    return 1;
+}
+
+// ---- controls ------------------------------------------------------------------------
+
+int button(lua_State* L) {
+    static const char* const STYLES[] = {"default", "accent", "ghost", "danger", nullptr};
+    return boolean(L, mg_button_ex(str(L, 1), opt(L, 3), luaL_checkoption(L, 2, "default", STYLES)));
+}
+int two_state(lua_State* L, int (*f)(const char*, int*)) {
+    int v = lua_toboolean(L, 2), r = f(str(L, 1), &v);
+    lua_pushboolean(L, v);
+    lua_pushboolean(L, r);
+    return 2;
+}
+int toggle(lua_State* L) { return two_state(L, mg_toggle); }
+int checkbox(lua_State* L) { return two_state(L, mg_checkbox); }
+int number_result(lua_State* L, double v, int r) { lua_pushnumber(L, v); lua_pushboolean(L, r); return 2; }
+int slider(lua_State* L) {
+    float v = num(L, 2), was = v;
+    int r = mg_slider_float(str(L, 1), &v, num(L, 3), num(L, 4), opt(L, 5, "%.2f"));
+    if (v == was) { lua_pushvalue(L, 2); lua_pushboolean(L, r); return 2; } // keep the exact number
+    return number_result(L, v, r);
+}
+int slider_int(lua_State* L) {
+    int v = integer(L, 2), r = mg_slider_int(str(L, 1), &v, integer(L, 3), integer(L, 4), opt(L, 5, "%d"));
+    lua_pushinteger(L, v);
+    lua_pushboolean(L, r);
+    return 2;
+}
+int range(lua_State* L) {
+    float a = num(L, 2), b = num(L, 3);
+    int r = mg_range(str(L, 1), &a, &b, num(L, 4), num(L, 5), opt(L, 6, "%.0f"));
+    lua_pushnumber(L, a);
+    lua_pushnumber(L, b);
+    lua_pushboolean(L, r);
+    return 3;
+}
+int number(lua_State* L) {
+    float v = num(L, 2), was = v;
+    int r = mg_number(str(L, 1), &v, optnum(L, 3, 1), optnum(L, 4, -1e9), optnum(L, 5, 1e9), opt(L, 6, "%.0f"));
+    if (v == was) { lua_pushvalue(L, 2); lua_pushboolean(L, r); return 2; }
+    return number_result(L, v, r);
+}
+// Lua lists start at 1.
+int pick(lua_State* L, int (*f)(const char*, const char* const*, int, int*)) {
+    const char* id = str(L, 1);
+    int cur = integer(L, 2) - 1, n;
+    const char** items = list(L, 3, &n);
+    int r = f(id, items, n, &cur);
+    lua_pushinteger(L, cur + 1);
+    lua_pushboolean(L, r);
+    return 2;
+}
+int combo_order(const char* l, const char* const* items, int n, int* cur) { return mg_combo(l, cur, items, n); }
+int combo(lua_State* L) { return pick(L, combo_order); }
+int tabs(lua_State* L) { return pick(L, mg_tabs); }
+// (label, set, items) -> changed. Updates set[item] = true or nil.
+int multi_combo(lua_State* L) {
+    const char* label = str(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    int n;
+    const char** items = list(L, 3, &n);
+    if (n > 32) return luaL_argerror(L, 3, "at most 32 items");
+    unsigned mask = 0;
+    for (int i = 0; i < n; i++) { lua_getfield(L, 2, items[i]); if (lua_toboolean(L, -1)) mask |= 1u << i; lua_pop(L, 1); }
+    unsigned was = mask;
+    int r = mg_multi_combo(label, &mask, items, n);
+    for (int i = 0; i < n; i++) if ((mask ^ was) >> i & 1) { if (mask >> i & 1) lua_pushboolean(L, 1); else lua_pushnil(L); lua_setfield(L, 2, items[i]); }
+    return boolean(L, r);
+}
+int keybind(lua_State* L) {
+    int k = (int)luaL_optnumber(L, 2, 0), r = mg_keybind(str(L, 1), &k);
+    lua_pushinteger(L, k);
+    lua_pushboolean(L, r);
+    return 2;
+}
+// (label, {r, g, b, a}) -> changed. Updates the table.
+int color_control(lua_State* L) {
+    const char* label = str(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    float c[4], was[4];
+    for (int i = 0; i < 4; i++) { lua_rawgeti(L, 2, i + 1); was[i] = c[i] = lua_isnil(L, -1) ? 1.f : (float)lua_tonumber(L, -1); lua_pop(L, 1); }
+    int r = mg_color(label, c);
+    if (memcmp(c, was, sizeof c)) for (int i = 0; i < 4; i++) { lua_pushnumber(L, c[i]); lua_rawseti(L, 2, i + 1); }
+    return boolean(L, r);
+}
+int selectable(lua_State* L) { return boolean(L, mg_selectable(str(L, 1), opt(L, 3), lua_toboolean(L, 2))); }
+int text_result(lua_State* L, int from, const char* b, int r) {
+    if (r) lua_pushstring(L, b); else if (lua_isnoneornil(L, from)) lua_pushliteral(L, ""); else lua_pushvalue(L, from);
+    lua_pushboolean(L, r);
+    return 2;
+}
+unsigned text_flags(lua_State* L, int t) {
+    return (option(L, t, "password") ? MG_TEXT_PASSWORD : 0u) | (option(L, t, "read_only") ? MG_TEXT_READ_ONLY : 0u) | (option(L, t, "line_numbers") ? MG_TEXT_LINE_NUMBERS : 0u) | (option(L, t, "code") ? MG_TEXT_CODE : 0u);
+}
+int search(lua_State* L) {
+    int cap;
+    const char *id = str(L, 1), *hint = opt(L, 3, "Search");
+    char* b = buffer(L, 2, 512, &cap);
+    return text_result(L, 2, b, mg_search(id, b, cap, hint));
+}
+int input(lua_State* L) {
+    int cap;
+    const char *label = str(L, 1), *hint = opt(L, 3);
+    unsigned flags = text_flags(L, 4);
+    char* b = buffer(L, 2, 4096, &cap);
+    return text_result(L, 2, b, mg_input_text(label, b, cap, hint, flags));
+}
+int text_area(lua_State* L) {
+    int cap;
+    const char* id = str(L, 1);
+    float h = optnum(L, 3, 0);
+    unsigned flags = text_flags(L, 4);
+    char* b = buffer(L, 2, 65536, &cap);
+    return text_result(L, 2, b, mg_text_area(id, b, cap, h, flags));
+}
+
+// ---- text, feedback and data -----------------------------------------------------------
+
+int text(lua_State* L) { if (lua_isnoneornil(L, 2)) mg_text(str(L, 1)); else mg_text_colored(str(L, 1), color(L, 2)); return 0; }
+int muted(lua_State* L) { mg_text_muted(str(L, 1)); return 0; }
+int heading(lua_State* L) { mg_heading(str(L, 1)); return 0; }
+int badge(lua_State* L) { mg_badge(str(L, 1), str(L, 2), level(L, 3)); return 0; }
+int separator(lua_State*) { mg_separator(); return 0; }
+int space(lua_State* L) { mg_space(num(L, 1)); return 0; }
+int describe(lua_State* L) { mg_describe(str(L, 1)); return 0; }
+int tooltip(lua_State* L) { mg_tooltip(str(L, 1)); return 0; }
+int progress(lua_State* L) { mg_progress(str(L, 1), num(L, 2)); return 0; }
+int spinner(lua_State* L) { mg_spinner(optnum(L, 1, 22)); return 0; }
+int notify(lua_State* L) { mg_notify(level(L, 1), str(L, 2), opt(L, 3), optnum(L, 4, 4)); return 0; }
+int loading(lua_State* L) { mg_loading(str(L, 1), opt(L, 2), optnum(L, 3, -1)); return 0; }
+// (id, headers, [height,] fn(sort_column, descending))
+int table(lua_State* L) {
+    const char* id = str(L, 1);
+    int fn = find_function(L, 3), n, c, d;
+    float h = before_num(L, 3, fn, 0);
+    const char** heads = list(L, 2, &n);
+    mg_table_begin(id, heads, n, h);
+    mg_table_sort(&c, &d);
+    if (c >= 0) lua_pushinteger(L, c + 1); else lua_pushnil(L);
+    lua_pushboolean(L, d);
+    return body(L, fn, mg_table_end, 2);
+}
+int table_row(lua_State* L) { return boolean(L, mg_table_row(lua_toboolean(L, 1))); }
+int cell(lua_State* L) { if (lua_isnoneornil(L, 2)) mg_table_cell(str(L, 1)); else mg_table_cell_badge(str(L, 1), level(L, 2)); return 0; }
+int log(lua_State* L) { int fn = find_function(L, 2); mg_log_begin(str(L, 1), before_num(L, 2, fn, 0)); return body(L, fn, mg_log_end); }
+int log_line(lua_State* L) { mg_log_line(level(L, 1), str(L, 2), str(L, 3)); return 0; }
+int stat(lua_State* L) { int n, l = level(L, 4, "success"); const char *a = str(L, 1), *b = str(L, 2), *c = opt(L, 3); const float* v = floats(L, 5, &n); mg_stat(a, b, c, l, v, n); return 0; }
+int plot(lua_State* L, void (*f)(const char*, const float*, int, float, float, float)) {
+    const char* id = str(L, 1);
+    float h = optnum(L, 3, 130), lo = optnum(L, 4, 0), hi = optnum(L, 5, 0);
+    int n;
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const float* v = floats(L, 2, &n);
+    f(id, v, n, lo, hi, h);
+    return 0;
+}
+int plot_line(lua_State* L) { return plot(L, mg_plot_line); }
+int plot_bars(lua_State* L) { return plot(L, mg_plot_bars); }
+int gauge(lua_State* L) { mg_gauge(str(L, 1), str(L, 2), num(L, 3)); return 0; }
+
+// ---- popups -----------------------------------------------------------------------------------
+
+int settings(lua_State* L) { luaL_checktype(L, 1, LUA_TFUNCTION); return mg_settings_begin() ? body(L, 1, mg_settings_end) : 0; }
+int open_popup(lua_State* L) { mg_popup_open(str(L, 1)); return 0; }
+int popup(lua_State* L) { int fn = find_function(L, 2); return mg_popup_begin(str(L, 1), before_num(L, 2, fn, 200)) ? body(L, fn, mg_popup_end) : 0; }
+int open_modal(lua_State* L) { mg_modal_open(str(L, 1)); return 0; }
+int modal(lua_State* L) { int fn = find_function(L, 3); return mg_modal_begin(str(L, 1), str(L, 2), before_num(L, 3, fn, 380)) ? body(L, fn, mg_modal_end) : 0; }
+int close_popup(lua_State*) { mg_popup_close(); return 0; }
+int context_menu(lua_State* L) {
+    const char* id = str(L, 1);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    if (mg_item_right_clicked()) mg_popup_open(id);
+    return mg_popup_begin(id, 190) ? body(L, 2, mg_popup_end) : 0;
+}
+
+// ---- look and utilities -------------------------------------------------------------------------
+
+int theme(lua_State* L) { return boolean(L, mg_theme(str(L, 1))); }
+int names(lua_State* L, int n, const char* (*f)(int)) { lua_createtable(L, n, 0); for (int i = 0; i < n; i++) { lua_pushstring(L, f(i)); lua_rawseti(L, -2, i + 1); } return 1; }
+int themes(lua_State* L) { return names(L, mg_theme_count(), mg_theme_name); }
+int icons(lua_State* L) { return names(L, mg_icon_count(), mg_icon_name); }
+int accent(lua_State* L) { unsigned c = color(L, 1); mg_accent(c, lua_isnoneornil(L, 2) ? c : color(L, 2)); return 0; }
+int zoom(lua_State* L) { mg_zoom(num(L, 1)); return 0; }
+int background(lua_State* L) { mg_background(str(L, 1)); return 0; }
+int window_effect(lua_State* L) { mg_window_effect(str(L, 1), optnum(L, 2, 1)); return 0; }
+int animations(lua_State* L) { mg_animations(lua_toboolean(L, 1)); return 0; }
+int disabled(lua_State* L) { mg_disabled_begin(lua_toboolean(L, 1)); return body(L, 2, mg_disabled_end); }
+int id(lua_State* L) { mg_push_id(str(L, 1)); return body(L, 2, mg_pop_id); }
+int filter(lua_State* L) { mg_filter(opt(L, 1)); return 0; }
+int item_hovered(lua_State* L) { return boolean(L, mg_item_hovered()); }
+int shortcut(lua_State* L) {
+    int key = lua_type(L, 1) == LUA_TSTRING ? (unsigned char)lua_tostring(L, 1)[0] : integer(L, 1), mods = 0;
+    if (key >= 'a' && key <= 'z') key -= 32;
+    if (option(L, 2, "shift")) mods |= 1;
+    if (option(L, 2, "ctrl")) mods |= 2;
+    if (option(L, 2, "alt")) mods |= 4;
+    if (option(L, 2, "super")) mods |= 8;
+    return boolean(L, mg_shortcut(key, mods));
+}
+int key_name(lua_State* L) { lua_pushstring(L, mg_key_name(integer(L, 1))); return 1; }
+int time_(lua_State* L) { lua_pushnumber(L, mg_time()); return 1; }
+int fps(lua_State* L) { lua_pushnumber(L, mg_fps()); return 1; }
+int stats(lua_State* L) { lua_pushinteger(L, mg_stat_draw_calls()); lua_pushinteger(L, mg_stat_primitives()); return 2; }
+int save_state(lua_State* L) { return boolean(L, mg_state_save(str(L, 1))); }
+int load_state(lua_State* L) { return boolean(L, mg_state_load(str(L, 1))); }
+int screenshot(lua_State* L) { return boolean(L, mg_screenshot(str(L, 1))); }
+int font(lua_State* L) { return boolean(L, mg_font(str(L, 1), opt(L, 2))); }
+int font_fallback(lua_State* L) { return boolean(L, mg_font_fallback(str(L, 1))); }
+int register_icon(lua_State* L) { mg_icon_register(str(L, 1), str(L, 2)); return 0; }
+// (id, width, height) -> { x, y, w, h, hovered, held, clicked, right_clicked }
+int item(lua_State* L) {
+    float r[4] = {};
+    int s = mg_item(str(L, 1), num(L, 2), num(L, 3), r);
+    lua_createtable(L, 0, 8);
+    const char* const F[] = {"x", "y", "w", "h"};
+    for (int i = 0; i < 4; i++) { lua_pushnumber(L, r[i]); lua_setfield(L, -2, F[i]); }
+    const char* const S[] = {"hovered", "held", "clicked", "right_clicked"};
+    for (int i = 0; i < 4; i++) { lua_pushboolean(L, s >> i & 1); lua_setfield(L, -2, S[i]); }
+    return 1;
+}
+int mouse(lua_State* L) { float x = 0, y = 0; mg_mouse(&x, &y); lua_pushnumber(L, x); lua_pushnumber(L, y); return 2; }
+int draw_rect(lua_State* L) { mg_draw_rect(num(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), color(L, 6)); return 0; }
+int draw_line(lua_State* L) { mg_draw_line(num(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), color(L, 6)); return 0; }
+int draw_circle(lua_State* L) { mg_draw_circle(num(L, 1), num(L, 2), num(L, 3), color(L, 4)); return 0; }
+int draw_text(lua_State* L) { mg_draw_text(num(L, 1), num(L, 2), num(L, 3), lua_toboolean(L, 6), color(L, 4), str(L, 5)); return 0; }
+int draw_icon(lua_State* L) { mg_draw_icon(num(L, 1), num(L, 2), num(L, 3), color(L, 4), str(L, 5)); return 0; }
+int text_width(lua_State* L) { lua_pushnumber(L, mg_text_width(str(L, 1), num(L, 2), lua_toboolean(L, 3))); return 1; }
+
+// ---- headless, for tests -----------------------------------------------------------------------------
+
+int test_start(lua_State* L) {
+    if (running) return luaL_error(L, "MeGUI is already running");
+    if (!mg_embed_init(nullptr)) return luaL_error(L, "MeGUI: %s", mg_error());
+    running = true;
+    return 0;
+}
+int test_stop(lua_State*) { if (running) mg_embed_shutdown(); running = false; return 0; }
+int test_frame(lua_State* L) { mg_frame_begin(800, 600, 1, 1 / 60.f); return body(L, 1, mg_frame_end); }
+int test_mouse(lua_State* L) { mg_input_mouse(num(L, 1), num(L, 2)); return 0; }
+int test_button(lua_State* L) { mg_input_button(integer(L, 1), lua_toboolean(L, 2)); return 0; }
+int test_key(lua_State* L) { mg_input_key(integer(L, 1), lua_toboolean(L, 2), (int)luaL_optnumber(L, 3, 0)); return 0; }
+int test_char(lua_State* L) { mg_input_char((unsigned)integer(L, 1)); return 0; }
+
+const luaL_Reg TEST[] = {{"start", test_start}, {"stop", test_stop}, {"frame", test_frame}, {"mouse", test_mouse}, {"button", test_button}, {"key", test_key}, {"char", test_char}, {nullptr, nullptr}};
+#define F(n) {#n, n}
+const luaL_Reg FUNCS[] = {
+#ifndef MEGUI_LUA_NO_APP
+    F(run), F(quit),
+#endif
+    F(window), F(window_position), F(window_controls), F(sidebar), F(sidebar_bottom), F(brand), F(nav_group), F(nav), F(leaf), F(radio), F(tree), F(profile),
+    F(header), F(header_right), F(title), F(icon_button), F(footer), F(content), F(columns), F(next_column), F(row), F(card), F(card_toggle), F(panel), F(scroll), F(split),
+    F(button), F(toggle), F(checkbox), F(slider), F(slider_int), F(range), F(number), F(combo), F(tabs), F(multi_combo), F(keybind), {"color", color_control}, F(selectable), F(search), F(input), F(text_area),
+    F(text), F(muted), F(heading), F(badge), F(separator), F(space), F(describe), F(tooltip), F(progress), F(spinner), F(notify), F(loading), F(table), F(table_row), F(cell), F(log), F(log_line), F(stat), F(plot_line), F(plot_bars), F(gauge),
+    F(settings), F(open_popup), F(popup), F(open_modal), F(modal), F(close_popup), F(context_menu),
+    F(theme), F(themes), F(icons), F(accent), F(zoom), F(background), F(window_effect), F(animations), F(disabled), F(id), F(filter), F(item_hovered), F(shortcut), F(key_name), {"time", time_}, F(fps), F(stats),
+    F(save_state), F(load_state), F(screenshot), F(font), F(font_fallback), F(register_icon), F(item), F(mouse), F(draw_rect), F(draw_line), F(draw_circle), F(draw_text), F(draw_icon), F(text_width),
+    {nullptr, nullptr}};
+} // namespace
+
+EXPORT int luaopen_megui(lua_State* L) {
+    lua_newtable(L);
+    luaL_setfuncs(L, FUNCS, 0);
+    lua_newtable(L);
+    luaL_setfuncs(L, TEST, 0);
+    lua_setfield(L, -2, "test");
+    lua_pushstring(L, mg_version());
+    lua_setfield(L, -2, "version");
+    return 1;
+}
