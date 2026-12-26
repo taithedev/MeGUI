@@ -133,6 +133,8 @@ FUNCTIONS = {
     "mg_version": (c_char_p, []),
     "mg_embed_init": (c_int, [c_void_p]),
     "mg_embed_init_d3d11": (c_int, [c_void_p, c_void_p]),
+    "mg_embed_init_d3d12": (c_int, [c_void_p, c_void_p]),
+    "mg_d3d12_target": (None, [c_void_p, c_void_p, c_int]),
     "mg_embed_shutdown": (None, []),
     "mg_frame_begin": (None, [c_float, c_float, c_float, c_float]),
     "mg_frame_end": (None, []),

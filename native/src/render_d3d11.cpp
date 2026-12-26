@@ -1,26 +1,13 @@
 // Direct3D 11 backend. Uses the host's device and draws to the render target that is bound.
-#include "internal.h"
-#include "shader.h"
-
 #if defined(_WIN32)
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
+#include "d3d.h"
 #include <d3d11.h>
-#include <d3dcompiler.h>
-#include <cstddef>
 
 namespace mg {
 namespace {
 
-template <class T> void drop(T*& p) { if (p) p->Release(); p = nullptr; }
-
 struct Target { ID3D11Texture2D* tex = nullptr; ID3D11RenderTargetView* rtv = nullptr; ID3D11ShaderResourceView* srv = nullptr; int w = 0, h = 0; DXGI_FORMAT f = DXGI_FORMAT_UNKNOWN; };
-struct FrameData { float view[2], time, emit; };
-struct PostData { float px[2], dir[2], mode, gain, pad[2]; };
-constexpr int BLOOM = 6;
-
-HMODULE compilerDll = nullptr;
-pD3DCompile compile = nullptr;
+Compiler compiler;
 ID3D11Device* dev = nullptr;
 ID3D11DeviceContext* ctx = nullptr;
 ID3D11VertexShader *vs = nullptr, *postVs = nullptr;
@@ -40,15 +27,6 @@ std::vector<ID3D11ShaderResourceView*> textures; // texture ids are positions in
 struct Chain { Target blur[3], bloom[BLOOM]; int w = 0, h = 0, used = 0; };
 std::vector<Chain> chains;
 Target *blur = nullptr, *bloom = nullptr;
-
-ID3DBlob* build(const std::string& src, const char* entry, const char* target, std::string& err) {
-    ID3DBlob *out = nullptr, *log = nullptr;
-    HRESULT hr = compile(src.data(), src.size(), "megui", nullptr, nullptr, entry, target, D3DCOMPILE_OPTIMIZATION_LEVEL2, 0, &out, &log);
-    if (FAILED(hr)) { err = "Shader error: " + (log ? std::string((const char*)log->GetBufferPointer(), log->GetBufferSize()) : std::string("unknown")); drop(out); }
-    drop(log);
-    return out;
-}
-std::string main_source(const char* effect) { return std::string(MG_HLSL_PRELUDE MG_SHADER_HELPERS) + effect + MG_SHADER_EFFECTS + MG_SHADER_SHADE MG_HLSL_MAIN; }
 
 void free_target(Target& t) { drop(t.srv); drop(t.rtv); drop(t.tex); t = Target(); }
 void free_chain(Chain& c) { for (auto& t : c.blur) free_target(t); for (auto& t : c.bloom) free_target(t); }
@@ -245,9 +223,7 @@ void dx_shutdown() {
     drop(nearest); drop(linear); drop(instances); drop(frameCb); drop(postCb); drop(layout); drop(vs); drop(ps); drop(postVs); drop(postPs);
     capacity = 0;
     drop(ctx); drop(dev);
-    compile = nullptr;
-    if (compilerDll) FreeLibrary(compilerDll);
-    compilerDll = nullptr;
+    compiler.close();
 }
 bool dx_read(std::vector<u8>&, int, int) { return false; } // the host owns the target
 
@@ -275,7 +251,7 @@ unsigned dx_wrap(void* native) {
     return add_texture(v);
 }
 bool dx_effect(int index, const char* code, std::string& err) {
-    ID3DBlob* b = build(main_source(code), "ps", "ps_4_0", err);
+    ID3DBlob* b = compiler.build(main_source(code), "ps", "ps_4_0", err);
     if (!b) return false;
     ID3D11PixelShader* p = nullptr;
     HRESULT hr = dev->CreatePixelShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &p);
@@ -289,12 +265,9 @@ bool dx_effect(int index, const char* code, std::string& err) {
 const Renderer DX = {dx_render, dx_shutdown, dx_read, dx_texture, dx_texture_free, dx_wrap, dx_effect};
 
 bool start(std::string& err) {
-    // Loaded by name, so programs that never use Direct3D do not depend on it.
-    compilerDll = LoadLibraryA("d3dcompiler_47.dll");
-    if (compilerDll) compile = (pD3DCompile)(void*)GetProcAddress(compilerDll, "D3DCompile");
-    if (!compile) { err = "d3dcompiler_47.dll was not found"; return false; }
-    const std::string src = main_source(MG_SHADER_NO_EFFECT), psrc = MG_HLSL_POST_PRELUDE MG_SHADER_POST MG_HLSL_POST_MAIN;
-    ID3DBlob *a = build(src, "vs", "vs_4_0", err), *b = a ? build(src, "ps", "ps_4_0", err) : nullptr, *c = b ? build(psrc, "vs", "vs_4_0", err) : nullptr, *d = c ? build(psrc, "ps", "ps_4_0", err) : nullptr;
+    if (!compiler.open(err)) return false;
+    const std::string src = main_source(MG_SHADER_NO_EFFECT), psrc = post_source();
+    ID3DBlob *a = compiler.build(src, "vs", "vs_4_0", err), *b = a ? compiler.build(src, "ps", "ps_4_0", err) : nullptr, *c = b ? compiler.build(psrc, "vs", "vs_4_0", err) : nullptr, *d = c ? compiler.build(psrc, "ps", "ps_4_0", err) : nullptr;
     bool ok = d != nullptr;
     if (ok) {
         auto at = [](const char* name, DXGI_FORMAT f, size_t offset) { return D3D11_INPUT_ELEMENT_DESC{name, 0, f, 0, (UINT)offset, D3D11_INPUT_PER_INSTANCE_DATA, 1}; };
@@ -343,6 +316,7 @@ bool d3d11_init(void* device, void* context, std::string& err) {
 
 } // namespace mg
 #else
+#include "internal.h"
 namespace mg {
 bool d3d11_init(void*, void*, std::string& err) { err = "Direct3D 11 is only available on Windows"; return false; }
 }
