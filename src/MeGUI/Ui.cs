@@ -18,6 +18,8 @@ public enum AppFlags
     Hidden = Native.AppHidden,
     /// <summary>Sleep while nothing on screen changes.</summary>
     PowerSave = Native.AppPowerSave,
+    /// <summary>Panels and floating windows cannot leave the app window.</summary>
+    SingleWindow = Native.AppSingleWindow,
 }
 
 [Flags]
@@ -25,8 +27,8 @@ public enum WindowFlags { None = 0, Fill = 1, NoMove = 2, NoResize = 4, NoShadow
 public enum SidebarStyle { Full, Stacked, Icons }
 public enum ButtonStyle { Default, Accent, Ghost, Danger }
 public enum Level { Info, Success, Warning, Error }
-/// <summary>Where a dock panel goes the first time. Below is under the panel before it.</summary>
-public enum DockSide { Center, Left, Right, Top, Bottom, Below, Float }
+/// <summary>Where a dock panel goes the first time. Below is under the panel before it, Outside is a separate window.</summary>
+public enum DockSide { Center, Left, Right, Top, Bottom, Below, Float, Outside }
 public enum Ease { Linear, In, Out, InOut, Back, Elastic, Bounce }
 /// <summary>How something enters.</summary>
 public enum Motion { Fade, Up, Down, Left, Right, Zoom, Pop }

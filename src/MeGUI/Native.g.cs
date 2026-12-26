@@ -15,6 +15,7 @@ public static unsafe partial class Native
     public const int AppNoVsync = 8;
     public const int AppHidden = 16;
     public const int AppPowerSave = 32;
+    public const int AppSingleWindow = 64;
     public const int WindowFill = 1;
     public const int WindowNoMove = 2;
     public const int WindowNoResize = 4;
@@ -41,6 +42,7 @@ public static unsafe partial class Native
     public const int DockBottom = 4;
     public const int DockBelow = 5;
     public const int DockFloat = 6;
+    public const int DockOutside = 7;
     public const int EaseLinear = 0;
     public const int EaseIn = 1;
     public const int EaseOut = 2;
@@ -93,6 +95,9 @@ public static unsafe partial class Native
     public const int ShaderGlslPostFragment = 3;
     public const int ShaderHlsl = 4;
     public const int ShaderHlslPost = 5;
+    public const int OutsideWindow = 0;
+    public const int OutsidePopup = 1;
+    public const int OutsideLabel = 2;
 
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -163,6 +168,27 @@ public static unsafe partial class Native
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial nint mg_shader_source(int shader);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_outside_frame(float app_x, float app_y, float* monitors, int count);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_outside_count();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_outside_get(int index, Outside* window);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_outside_render(int index);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial DrawList* mg_outside_draw_data(int index);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_outside_mouse(uint id);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_outside_close(uint id);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_window_position(float x, float y);
@@ -702,4 +728,18 @@ public unsafe struct DrawList
     public float Time;
     public float Bloom;
     public float BloomRadius;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+public unsafe struct Outside
+{
+    public uint Id;
+    public int Kind;
+    public float X;
+    public float Y;
+    public float Width;
+    public float Height;
+    public int PixelWidth;
+    public int PixelHeight;
+    public byte* Title;
 }

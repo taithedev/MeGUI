@@ -88,7 +88,7 @@ Ui.Accent(0x22C55EFF);     // 0xRRGGBBAA
 Ui.Background("aurora");   // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
 
-**Docking.** People drag the tabs to move, split or float the panels:
+**Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 
 ```csharp
 using (Ui.Dock("workspace"))
@@ -129,7 +129,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - Call MeGUI from one thread.
 - `Native` exposes the whole C API one to one. `tools/bindgen.mjs` generates it from `native/include/megui.h`.
 - Slider formats use C style, such as `"%.0f%%"`.
-- Panels cannot leave the app window: separate OS windows are not available.
+- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. Drop it inside the app to bring it back. A panel with `DockSide.Outside` starts as one, and `AppFlags.SingleWindow` turns this off. On Wayland everything stays inside.
 
 ## License
 
