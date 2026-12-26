@@ -396,6 +396,62 @@ int main() {
         tab = d.root->a->slots[0]; drag_desk(ui, tab.x + 14, tab.cy(), 1000, 200); CHECK(mg_outside_count() == 1); mg_outside_get(0, &o); mg_outside_close(o.id); desktop(ui, 3); CHECK(!open && mg_outside_count() == 0); open = 1; desktop(ui, 3); CHECK(mg_outside_count() == 1);
         desk = false; desktop(ui, 3); CHECK(mg_outside_count() == 0 && d.floats.size() == 1 && inside_app(d.floats[0]->r)); // switched off: everything is in the app
     });
+    test("separate windows: splits, along a side, closing and layouts", [=] {
+        appX = 500; appY = 300; desk = true;
+        int open[4] = {1, 1, 1, 1}, on[4] = {}, seen = 0; Rect at[4]; const char* names[] = {"Main", "One", "Two", "Three"}; const int side[] = {MG_DOCK_CENTER, MG_DOCK_OUTSIDE, MG_DOCK_LEFT, MG_DOCK_RIGHT};
+        Ui ui = [&] {
+            mg_window_begin("Host", 0, 0, MG_WINDOW_FILL); mg_dock_begin("d", 0); seen = 0;
+            for (int i = 0; i < 4; i++) if (mg_dock_panel_begin(names[i], "", i ? &open[i] : nullptr, side[i], 0)) { seen |= 1 << i; mg_toggle("On", &on[i]); at[i] = g->last.r; mg_dock_panel_end(); }
+            mg_dock_end(); mg_window_end();
+        };
+        desktop(ui, 30); Dock& d = *g->dockspaces.begin()->second; mg_outside o;
+        auto leaf = [&](const char* t) { DockNode* r = nullptr; std::function<void(DockNode&)> f = [&](DockNode& n) { if (n.a) { f(*n.a); f(*n.b); } else if (std::find(n.tabs.begin(), n.tabs.end(), t) != n.tabs.end()) r = &n; }; f(*d.root); for (auto& q : d.floats) f(*q->node); return r; };
+        auto take = [&](const char* t, float x, float y) { Rect s = leaf(t)->slots[0]; drag_desk(ui, s.x + 14, s.cy(), x, y); };
+        CHECK(d.floats.size() == 1 && d.floats[0]->outside && mg_outside_count() == 1);
+        // Dropped on the right button of the window: side by side, and both work.
+        Rect f = d.floats[0]->r; take("Two", f.cx() + 40, f.cy() + 13.6f);
+        CHECK(d.floats.size() == 1 && d.floats[0]->node->a && !d.floats[0]->node->vertical && seen == 15); CHECK(mg_outside_count() == 1 && mg_outside_get(0, &o) && !strcmp(o.title, "One, Two"));
+        CHECK(leaf("One")->r.r() < leaf("Two")->r.x && fabsf(leaf("One")->r.w - leaf("Two")->r.w) < 2);
+        for (int i = 1; i < 3; i++) { click_desk(ui, at[i].cx(), at[i].cy()); CHECK(on[i] == 1); }
+        // Along the whole bottom of it.
+        f = d.floats[0]->r; take("Three", f.cx(), f.b() - 24);
+        CHECK(d.floats[0]->node->vertical && d.floats[0]->node->a->a && leaf("Three")->r.w > f.w - 12 && mg_outside_count() == 1); click_desk(ui, at[3].cx(), at[3].cy()); CHECK(on[3] == 1 && on[1] == 1 && on[2] == 1);
+        const mg_draw_list* l = mg_outside_draw_data(0); for (int i = 0; l && i < l->instance_count; i++) { const Inst& q = ((const Inst*)l->instances)[i]; if (q.rect[0] < -40 || q.rect[1] < -40 || q.rect[0] > f.w + 40 || q.rect[1] > f.h + 40) { CHECK(!"drawn outside its window"); break; } }
+        // The bar between two groups, the corner and the strip of any group.
+        Rect a = leaf("One")->r; drag_desk(ui, a.r() + 3, a.cy(), a.r() - 27, a.cy()); CHECK(fabsf(leaf("One")->r.w - a.w + 30) < 2);
+        f = d.floats[0]->r; drag_desk(ui, f.r() - 4, f.b() - 4, f.r() + 96, f.b() + 56); CHECK(fabsf(d.floats[0]->r.w - f.w - 100) < 1 && fabsf(d.floats[0]->r.h - f.h - 60) < 1);
+        f = d.floats[0]->r; drag_desk(ui, f.r() - 4, f.b() - 4, f.x, f.y); CHECK(d.floats[0]->r.w >= 200 && leaf("One")->r.w > 80 && leaf("Two")->r.w > 80 && leaf("Three")->r.h > 80); f = d.floats[0]->r; drag_desk(ui, f.r() - 4, f.b() - 4, f.x + 400, f.y + 420);
+        for (const char* t : {"Two", "Three"}) { f = d.floats[0]->r; Rect s = leaf(t)->r; drag_desk(ui, s.r() - 20, s.y + 10, s.r() + 20, s.y + 40); CHECK(fabsf(d.floats[0]->r.x - f.x - 40) < 1 && fabsf(d.floats[0]->r.y - f.y - 30) < 1); }
+        // The layout remembers it.
+        std::string save = d.saved; CHECK(save.find("{!") != std::string::npos && save.find('(', save.find("{!")) != std::string::npos); CHECK(mg_state_save("megui_split.state")); mg_dock_reset("d"); desktop(ui, 4); CHECK(d.saved != save);
+        CHECK(mg_state_load("megui_split.state")); desktop(ui, 4); CHECK(d.saved == save && seen == 15 && mg_outside_count() == 1); remove("megui_split.state");
+        // The x of a panel closes that one. The rest takes its room, and it comes back where it was.
+        Rect s = leaf("Two")->slots[0]; click_desk(ui, s.r() - 12, s.cy()); desktop(ui, 2); CHECK(!open[2] && open[1] && open[3] && seen == 11 && fabsf(leaf("One")->r.w - leaf("Three")->r.w) < 1);
+        open[2] = 1; desktop(ui, 4); CHECK(seen == 15 && leaf("Two")->r.x > leaf("One")->r.r());
+        // Moved into the app and out again as a whole, and a panel pulled out of it.
+        f = d.floats[0]->r; s = leaf("Two")->r; drag_desk(ui, s.r() - 20, s.y + 10, s.r() - 20 - f.x + 300, s.y + 10 - f.y + 80); CHECK(d.floats.size() == 1 && !d.floats[0]->outside && mg_outside_count() == 0 && seen == 15); click_desk(ui, at[2].cx(), at[2].cy()); CHECK(on[2] == 0);
+        s = leaf("Two")->r; drag_desk(ui, s.r() - 20, s.y + 10, 1400, 100); CHECK(mg_outside_count() == 1 && d.floats[0]->outside);
+        take("Three", 300, 1000); CHECK(d.floats.size() == 2 && mg_outside_count() == 2 && !d.floats[0]->node->vertical && seen == 15);
+        // Closed by the desktop: everything it shows closes. Alone again, one panel is the window.
+        for (int i = 0; i < 2; i++) if (mg_outside_get(i, &o) && !strcmp(o.title, "One, Two")) { mg_outside_close(o.id); break; } desktop(ui, 3); CHECK(!open[1] && !open[2] && open[3] && mg_outside_count() == 1);
+        open[1] = open[2] = 1; desktop(ui, 3); take("Two", 30, d.r.cy()); CHECK(!leaf("Two")->r.has(1000, 0) && leaf("Two")->r.x < 40); bool alone = false; for (auto& q : d.floats) alone = alone || (!q->node->a && q->node->tabs[0] == "One" && q->node->r.w == q->r.w); CHECK(alone);
+        // A window with a panel that cannot close goes back into the app.
+        take("Main", 1500, 600); f = d.floats.back()->r; take("Two", f.cx() + 40, f.cy() + 13.6f); int n = mg_outside_count(); for (int i = 0; i < n; i++) if (mg_outside_get(i, &o) && strstr(o.title, "Main")) { CHECK(strstr(o.title, "Two")); mg_outside_close(o.id); break; } desktop(ui, 3); CHECK(!open[2] && mg_outside_count() == n - 1 && (seen & 1));
+    });
+    test("separate windows: a split made by the program, and floats inside the app", [=] {
+        appX = 500; appY = 300; desk = true; int shut = 1, on = 0; Rect r1, r2; int kind = MG_DOCK_OUTSIDE;
+        Ui ui = [&] {
+            mg_window_begin("Host", 0, 0, MG_WINDOW_FILL); mg_dock_begin(kind == MG_DOCK_FLOAT ? "in" : "out", 0);
+            if (mg_dock_panel_begin("Main", "", nullptr, MG_DOCK_CENTER, 0)) mg_dock_panel_end();
+            if (mg_dock_panel_begin("Tools", "", nullptr, kind, 0)) { r1 = g->docks.back().dock->floats[0]->node->a->r; mg_dock_panel_end(); }
+            if (mg_dock_panel_begin("Color", "", &shut, MG_DOCK_BELOW, .4f)) { mg_toggle("On", &on); r2 = g->last.r; mg_dock_panel_end(); }
+            mg_dock_end(); mg_window_end();
+        };
+        desktop(ui, 30); mg_outside o; CHECK(mg_outside_count() == 1 && mg_outside_get(0, &o) && !strcmp(o.title, "Tools, Color") && o.height > 500 && r1.h > 340 && r2.y > r1.b()); click_desk(ui, r2.cx(), r2.cy()); CHECK(on == 1);
+        kind = MG_DOCK_FLOAT; settle(ui, 5); Dock* d = nullptr; for (auto& q : g->dockspaces) if (q.second->label == "in") d = q.second.get(); desktop(ui, 5);
+        CHECK(d->floats.size() == 1 && d->floats[0]->node->a && !d->floats[0]->outside && inside_app(d->floats[0]->r)); click_desk(ui, r2.cx(), r2.cy()); CHECK(on == 0);
+        Rect s = d->floats[0]->node->b->slots[0]; click_desk(ui, s.r() - 12, s.cy()); desktop(ui, 2); CHECK(shut == 0 && d->floats.size() == 1); s = d->floats[0]->node->a->slots[0]; CHECK(s.x == d->floats[0]->r.x + 5); // one group again: it is the window
+    });
     test("separate windows: ordinary windows and starting outside", [=] {
         appX = 500; appY = 300; desk = true; int on = 0, v = 0; Rect r, ro;
         Ui ui = [&] {
@@ -417,17 +473,21 @@ int main() {
         Ui two = [&] { ui(); mg_window_position(1000, 100); mg_window_begin("Second", 300, 200, 0); mg_window_end(); }; desktop(two, 3); CHECK(mg_outside_count() == 2);
         mg_outside_close(12345); mg_outside_mouse(999); desktop(ui, 2); CHECK(g->mouseSurface == 0); CHECK(!mg_outside_get(-1, &o) && !mg_outside_get(9, &o) && !mg_outside_get(0, nullptr) && !mg_outside_draw_data(9)); mg_outside_render(0);
     });
-    test("separate windows survive random dragging", [=] {
-        appX = 500; appY = 300; desk = true; int open[5] = {1, 1, 1, 1, 1}, v = 0, c = 0; const char* names[] = {"A", "B", "C", "D", "E"}; size_t most = 0;
-        Ui ui = [&] { mg_window_begin("Host", 0, 0, MG_WINDOW_FILL); mg_dock_begin("d", 0); for (int i = 0; i < 5; i++) if (mg_dock_panel_begin(names[i], "", &open[i], i, 0)) { mg_toggle("t", &v); mg_combo("c", &c, names, 5); mg_dock_panel_end(); } mg_dock_end(); mg_window_end(); mg_window_begin("Free", 300, 200, 0); mg_combo("c", &c, names, 5); mg_window_end(); };
-        desktop(ui, 3); std::mt19937 dice(11); auto rnd = [&](int n) { return (int)(dice() % (unsigned)std::max(1, n)); };
+    for (unsigned seed : {1u, 5u, 8u}) test("separate windows survive random dragging", [=] {
+        appX = 500; appY = 300; desk = true; int open[7] = {1, 1, 1, 1, 1, 1, 1}, v = 0, c = 0; const char* names[] = {"A", "B", "C", "D", "E", "F", "G"}; const int side[] = {0, 1, 2, 3, 7, 5, 6}; size_t most = 0; int split = 0, triple = 0;
+        Ui ui = [&] { mg_window_begin("Host", 0, 0, MG_WINDOW_FILL); mg_dock_begin("d", 0); for (int i = 0; i < 7; i++) if (mg_dock_panel_begin(names[i], "", &open[i], side[i], 0)) { mg_toggle("t", &v); mg_combo("c", &c, names, 5); mg_dock_panel_end(); } mg_dock_end(); mg_window_end(); mg_window_begin("Free", 300, 200, 0); mg_combo("c", &c, names, 5); mg_window_end(); };
+        desktop(ui, 3); std::mt19937 dice(seed); auto rnd = [&](int n) { return (int)(dice() % (unsigned)std::max(1, n)); };
         for (int i = 0; i < 6000; i++) {
             if (rnd(2)) mg_input_mouse((float)rnd(2400) - 600, (float)rnd(1500) - 400); else { Rect r = g->windows[(size_t)rnd((int)g->windows.size())]->r; mg_input_mouse(r.x + rnd((int)r.w), r.y + (rnd(3) ? rnd(30) : rnd((int)r.h))); }
             if (rnd(4) == 0) mg_input_button(0, rnd(3) != 0);
-            if (rnd(30) == 0) { // a tab, to anywhere
+            if (rnd(12) == 0) { // a tab, to anywhere
                 std::vector<Rect> tabs; std::function<void(DockNode&)> f = [&](DockNode& n) { if (n.a) { f(*n.a); f(*n.b); } else for (auto& q : n.slots) tabs.push_back(q); };
                 Dock& d = *g->dockspaces.begin()->second; f(*d.root); for (auto& q : d.floats) f(*q->node);
-                if (tabs.size()) { Rect r = tabs[(size_t)rnd((int)tabs.size())]; drag_desk(ui, r.x + 12, r.cy(), (float)rnd(2400) - 600, (float)rnd(1500) - 400); }
+                if (tabs.size()) {
+                    Rect r = tabs[(size_t)rnd((int)tabs.size())]; float x = (float)rnd(2400) - 600, y = (float)rnd(1500) - 400;
+                    if (int k0 = rnd(6); d.floats.size() && rnd(3)) { std::vector<Rect> groups; std::function<void(DockNode&)> h = [&](DockNode& n) { if (n.a) { h(*n.a); h(*n.b); } else if (n.shown) groups.push_back(n.r); }; DockFloat& q = *d.floats[rnd(3) ? 0 : (size_t)rnd((int)d.floats.size())]; h(*q.node); Rect w = k0 == 5 || groups.empty() ? q.r : groups[(size_t)rnd((int)groups.size())]; const int k = k0, sx[] = {-40, 40, 0, 0, 0, 0}, sy[] = {0, 0, -40, 40, 0, 0}; x = w.cx() + sx[k]; y = k < 5 ? w.cy() + 13.6f + sy[k] : w.b() - 24; } // onto a button of a window
+                    drag_desk(ui, r.x + 12, r.cy(), x, y);
+                }
             }
             if (rnd(60) == 0) { Rect r = g->windows[(size_t)rnd((int)g->windows.size())]->r; drag_desk(ui, r.x + rnd((int)r.w), r.y + 4 + rnd(24), (float)rnd(2400) - 600, (float)rnd(1500) - 400); }
             if (rnd(200) == 0) { appX = (float)rnd(1500); appY = (float)rnd(700); }
@@ -437,20 +497,26 @@ int main() {
             if (rnd(40) == 0) for (int& q : open) q = 1;
             if (rnd(500) == 0) mg_dock_reset("d");
             desktop(ui); most = std::max(most, g->surfaces.size());
+            { // the trees stay whole: every panel once, one center, and all groups inside their window
+                Dock& d = *g->dockspaces.begin()->second; std::vector<std::string> all; int centers = 0; bool good = true; Rect in; bool top = true;
+                std::function<int(DockNode&)> f = [&](DockNode& n) { if (n.a) { good = good && n.b; return f(*n.a) + f(*n.b); } centers += n.center; good = good && (top || (!n.center && !n.tabs.empty())); for (auto& t : n.tabs) all.push_back(t); if (!top && n.shown && !(n.r.w > 40 && n.r.h > 40)) good = false; return (int)n.shown; };
+                f(*d.root); top = false; for (auto& q : d.floats) { int k = f(*q->node); split += q->outside && k == 2; triple += q->outside && k > 2; }
+                std::sort(all.begin(), all.end()); if (!good || centers != 1 || std::unique(all.begin(), all.end()) != all.end() || all.size() > 7) { CHECK(!"damaged tree"); return; }
+            }
             for (auto& s : g->surfaces) if (!(s.pw > 0 && s.ph > 0 && s.pw < 20000 && s.ph < 20000) || !std::isfinite(s.r.x)) { CHECK(!"bad window"); return; }
             for (size_t a = 0; a < g->surfaces.size(); a++) for (size_t b = 0; b < a; b++) if (g->surfaces[a].id == g->surfaces[b].id) { CHECK(!"two windows with one id"); return; }
         }
-        CHECK(most >= 3);
+        CHECK(most >= 3); CHECK(split > 300 && triple > 100);
     });
     test("docking survives damaged layouts and random dragging", [] {
         const char* names[] = {"A", "B", "C|[(", "D", "E"}; int open[5] = {1, 1, 1, 1, 1}, v = 0;
         Ui ui = [&] { mg_window_begin("Host", 700, 600, 0); mg_dock_begin("d", 0); for (int i = 0; i < 5; i++) if (mg_dock_panel_begin(names[i], "", &open[i], i, 0)) { mg_toggle("t", &v); mg_dock_panel_end(); } mg_dock_end(); mg_window_end(); };
-        settle(ui, 5); Dock& d = *g->dockspaces.begin()->second; std::string good = d.saved;
+        settle(ui, 5); Dock& d = *g->dockspaces.begin()->second; const std::string plain = d.saved, split = "(h0.2500,[n1|A|A][c0|B|B]){10.0,20.0,400.0,300.0,(v0.5000,[n0|C%7C%5B%28|C%7C%5B%28](h0.4000,[n0|D|D][c0|E|E]))}";
         unsigned seed = 7; auto rnd = [&](int n) { seed = seed * 1664525u + 1013904223u; return (int)((seed >> 8) % (unsigned)n); };
         for (int i = 0; i < 1500; i++) {
-            std::string s = good; for (int k = rnd(4); k >= 0; k--) { size_t p = (size_t)rnd((int)s.size()); if (rnd(2)) s[p] = "()[]{}|,%hvcn0123456789.-e"[rnd(26)]; else s.erase(p, 1 + (size_t)rnd(6)); if (s.empty()) s = "x"; }
+            std::string s = i % 2 ? split : plain; for (int k = rnd(4); k >= 0; k--) { size_t p = (size_t)rnd((int)s.size()); if (rnd(2)) s[p] = "()[]{}|,%hvcn0123456789.-e"[rnd(26)]; else s.erase(p, 1 + (size_t)rnd(6)); if (s.empty()) s = "x"; }
             FILE* f = fopen("megui_bad.state", "wb"); fprintf(f, "megui-state 1\nHost/d\ts\t%s\n", s.c_str()); fclose(f); mg_state_load("megui_bad.state"); settle(ui, 2);
-            int centers = 0, tabs = 0; std::function<void(DockNode&)> count = [&](DockNode& n) { if (n.a) { count(*n.a); count(*n.b); } else { centers += n.center; tabs += (int)n.tabs.size(); } }; count(*d.root); if (centers != 1) { CHECK(!"one center"); break; }
+            int centers = 0, tabs = 0; std::function<void(DockNode&)> count = [&](DockNode& n) { if (n.a) { count(*n.a); count(*n.b); } else { centers += n.center; tabs += (int)n.tabs.size(); } }; count(*d.root); for (auto& q : d.floats) count(*q->node); if (centers != 1) { CHECK(!"one center"); break; }
         }
         remove("megui_bad.state");
         for (int i = 0; i < 12000; i++) {

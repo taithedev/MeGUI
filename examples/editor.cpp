@@ -4,7 +4,7 @@
 #include <cstdlib>
 namespace ui = megui;
 
-static ui::Dock inspector_side = ui::Dock::Right;
+static ui::Dock inspector_side = ui::Dock::Right, console_side = ui::Dock::Bottom;
 
 static int selected = 3;
 static float pos[3] = {0, 4.5f, -12}, rough = .35f, metal = .8f, tint[4] = {.36f, .56f, .97f, 1};
@@ -100,7 +100,7 @@ static void frame() {
                     ui::combo("Body", body, {"Static", "Dynamic", "Kinematic"});
                     ui::checkbox("Cast shadows", cast);
                 });
-                ui::dock_panel("Console", "terminal", console_open, ui::Dock::Bottom, .24f, [] {
+                ui::dock_panel("Console", "terminal", console_open, console_side, .24f, [] {
                     ui::log("console", 0, [] {
                         ui::log_line(ui::Level::Info, "09:14:02", "Scene loaded in 182 ms");
                         ui::log_line(ui::Level::Success, "09:14:02", "Compiled 24 shaders");
@@ -118,7 +118,7 @@ static void frame() {
 int main(int argc, char** argv) {
     const char* shot = argc > 2 && !std::strcmp(argv[1], "--shot") ? argv[2] : nullptr;
     bool drag = argc > 3 && !std::strcmp(argv[3], "--drag"); // show a panel being moved
-    if (argc > 3 && !std::strcmp(argv[3], "--windows")) inspector_side = ui::Dock::Outside; // start with a separate window
+    if (argc > 3 && !std::strcmp(argv[3], "--windows")) { inspector_side = ui::Dock::Outside; console_side = ui::Dock::Below; } // start with a separate window that holds both
     if (!mg_app_open("Forge editor", 1200, 760, shot ? MG_APP_HIDDEN : 0)) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
     ui::theme("graphite");
     ui::bloom(.5f);

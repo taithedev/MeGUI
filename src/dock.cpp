@@ -1,11 +1,12 @@
-// Docking: panels as tabs in a tree of splits. Tabs drag to other groups, to new splits, or out as floating panels.
+// Docking: panels as tabs in a tree of splits. Tabs drag to other groups, to new splits, or out into floating windows,
+// which hold such a tree too.
 #include "internal.h"
 
 namespace mg {
 
 using Node = DockNode;
 using NodeP = std::unique_ptr<Node>;
-static constexpr float GAP = 6, STRIP = 34;
+static constexpr float GAP = 6, STRIP = 34, PAD = 5;
 
 // ---- tree -----------------------------------------------------------------------
 
@@ -47,7 +48,10 @@ static void remove_tab(Dock& d, const std::string& t) {
         if (n.active == t) n.active = n.tabs.empty() ? "" : n.tabs[std::min(i, n.tabs.size() - 1)];
     });
     prune(d.root);
-    for (size_t i = d.floats.size(); i-- > 0;) if (d.floats[i]->node->tabs.empty()) d.floats.erase(d.floats.begin() + (long)i);
+    for (size_t i = d.floats.size(); i-- > 0;) {
+        prune(d.floats[i]->node);
+        if (!d.floats[i]->node->a && d.floats[i]->node->tabs.empty()) d.floats.erase(d.floats.begin() + (long)i);
+    }
 }
 static void add_float(Dock& d, const std::string& t, Rect r, bool outside) {
     auto f = std::make_unique<DockFloat>();
@@ -136,17 +140,22 @@ struct Reader {
 static bool read_dock(Dock& d, const std::string& s) {
     Reader r{s.c_str(), {}};
     NodeP root = r.node(0);
+    const bool center = r.center;
+    r.center = true; // floating windows have none
     std::vector<std::unique_ptr<DockFloat>> floats;
     while (r.ok && *r.p == '{') {
         r.p++;
         bool outside = *r.p == '!';
         if (outside) r.p++;
         Rect q{r.num(), r.num(), r.num(), r.num()};
-        NodeP n = r.node(38);
-        if (!r.ok || *r.p++ != '}' || n->a) { r.ok = false; break; }
-        if (n->tabs.empty()) continue;
+        NodeP n = r.node(0);
+        if (!r.ok || *r.p++ != '}') { r.ok = false; break; }
+        prune(n);
+        if (!n->a && n->tabs.empty()) continue;
         auto f = std::make_unique<DockFloat>();
-        f->id = hash(hash(d.id, "float"), n->tabs[0].c_str());
+        const Node* first = n.get();
+        while (first->a) first = first->a.get();
+        f->id = hash(hash(d.id, "float"), first->tabs[0].c_str());
         f->node = std::move(n);
         f->r = {clampf(q.x, -FAR_AWAY, FAR_AWAY), clampf(q.y, -FAR_AWAY, FAR_AWAY), clampf(q.w, 200, 8000), clampf(q.h, 120, 8000)};
         f->outside = outside;
@@ -155,7 +164,7 @@ static bool read_dock(Dock& d, const std::string& s) {
     if (!r.ok || *r.p) return false;
     d.root = std::move(root);
     d.floats = std::move(floats);
-    if (!r.center) { bool first = true; leaves(*d.root, [&](Node& n) { if (first) n.center = true; first = false; }); }
+    if (!center) { bool first = true; leaves(*d.root, [&](Node& n) { if (first) n.center = true; first = false; }); }
     prune(d.root);
     return true;
 }
@@ -169,19 +178,30 @@ static bool shown(Dock& d, Node& n) {
     if (n.shown && !alive(d, n.active)) for (auto& t : n.tabs) if (alive(d, t)) { n.active = t; break; }
     return n.shown;
 }
+// The least room its visible groups need.
+static void least_size(const Node& n, float one_w, float one_h, float& w, float& h) {
+    if (!n.a) { w = one_w; h = one_h; return; }
+    if (!n.a->shown || !n.b->shown) { least_size(n.a->shown ? *n.a : *n.b, one_w, one_h, w, h); return; }
+    float w2, h2;
+    least_size(*n.a, one_w, one_h, w, h); least_size(*n.b, one_w, one_h, w2, h2);
+    if (n.vertical) { w = std::max(w, w2); h += h2 + GAP; } else { h = std::max(h, h2); w += w2 + GAP; }
+}
 static void layout(Dock& d, Node& n, const Rect& r, u64 id) {
     n.r = r;
     if (!n.a) return;
     if (!n.a->shown || !n.b->shown) { layout(d, n.a->shown ? *n.a : *n.b, r, hash(id, n.a->shown ? "a" : "b")); return; }
-    float len = n.vertical ? r.h : r.w, room = std::max(1.f, len - GAP), least = std::min(90.f, room * .45f);
+    float len = n.vertical ? r.h : r.w, room = std::max(1.f, len - GAP), wa, ha, wb, hb;
+    least_size(*n.a, 90, 90, wa, ha); least_size(*n.b, 90, 90, wb, hb);
+    float la = n.vertical ? ha : wa, lb = n.vertical ? hb : wb, fit = std::min(1.f, room * .9f / (la + lb));
+    la *= fit; lb *= fit;
     Rect bar = n.vertical ? Rect{r.x, r.y + room * n.ratio, r.w, GAP} : Rect{r.x + room * n.ratio, r.y, GAP, r.h};
     Hit h = d.drag.empty() ? hit(id, bar, false) : Hit();
     if (h.held) {
-        float want = clampf(((n.vertical ? g->my - r.y : g->mx - r.x) - GAP * .5f) / room, least / room, 1 - least / room);
+        float want = clampf(((n.vertical ? g->my - r.y : g->mx - r.x) - GAP * .5f) / room, la / room, 1 - lb / room);
         if (want != n.ratio) { n.ratio = want; d.dirty = true; g->animating = true; }
     }
     if (h.hover || h.held) g->cursor = n.vertical ? 4 : 3;
-    float a = clampf(room * n.ratio, least, room - least), v = anim(id, 0, h.held ? 1.f : h.hover ? .7f : 0.f);
+    float a = clampf(room * n.ratio, la, room - lb), v = anim(id, 0, h.held ? 1.f : h.hover ? .7f : 0.f);
     if (v > 0) rect(n.vertical ? Rect{bar.cx() - 22, bar.cy() - 1.5f, 44, 3} : Rect{bar.cx() - 1.5f, bar.cy() - 22, 3, 44}, 1.5f, fade(T(MG_COL_ACCENT), v));
     Rect ra = n.vertical ? Rect{r.x, r.y, r.w, a} : Rect{r.x, r.y, a, r.h};
     Rect rb = n.vertical ? Rect{r.x, r.y + a + GAP, r.w, r.h - a - GAP} : Rect{r.x + a + GAP, r.y, r.w - a - GAP, r.h};
@@ -222,7 +242,7 @@ static void draw_group(Dock& d, Node& n, bool floating, bool outside = false) {
         bool closing = false;
         if (p.closable && c.w > 44) {
             Hit hc = hit(hash(id, "close"), cross, false);
-            if (hc.click) { d.closing = q.first; closing = true; }
+            if (hc.click) { d.closing.push_back(q.first); closing = true; }
             if (hc.hover || on || mouse_in(c)) icon("x", cross.cx(), cross.cy(), 11, hc.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_FAINT));
         }
         Hit h = closing || (p.closable && c.w > 44 && cross.has(g->mx, g->my) && g->active != id) ? Hit() : hit(id, c);
@@ -258,13 +278,15 @@ static Rect half(const Rect& r, int side, float k) {
 static Drop drop_targets(Dock& d) {
     Drop o;
     Node* over = nullptr;
-    bool inFloat = false;
-    // The front-most floating panel under the mouse wins.
-    for (size_t i = g->windows.size(); i-- > 0 && !over;)
-        for (auto& f : d.floats) if (f->id == g->windows[i]->id && f->node->shown && f->r.has(g->mx, g->my)) { over = f->node.get(); inFloat = true; }
-    if (!over) leaves(*d.root, [&](Node& n) { if (n.shown && n.r.has(g->mx, g->my)) over = &n; });
+    // The front-most floating window under the mouse wins. Separate windows are in front of the app.
+    DockFloat* in = nullptr;
+    for (int out = 1; out >= 0; out--)
+        for (size_t i = g->windows.size(); i-- > 0 && !in;)
+            for (auto& f : d.floats) if (f->id == g->windows[i]->id && f->outside == (out == 1) && f->node->shown && f->r.has(g->mx, g->my)) in = f.get();
+    leaves(in ? *in->node : *d.root, [&](Node& n) { if (n.shown && n.r.has(g->mx, g->my)) over = &n; });
     const float s = 34, step = 40;
     Node* source = find_leaf(d, d.drag);
+    Rect cross;
     auto spot = [&](float cx, float cy, int side, Node* at, bool edge, const Rect& show) {
         Rect b{cx - s / 2, cy - s / 2, s, s};
         bool hot = b.has(g->mx, g->my);
@@ -287,21 +309,33 @@ static Drop drop_targets(Dock& d) {
         } else if (!(over == source && over->tabs.size() == 1)) {
             float cx = r.cx(), cy = r.cy() + STRIP * .4f;
             spot(cx, cy, MG_DOCK_CENTER, over, false, r);
-            if (!inFloat) {
-                spot(cx - step, cy, MG_DOCK_LEFT, over, false, half(r, MG_DOCK_LEFT, .5f));
-                spot(cx + step, cy, MG_DOCK_RIGHT, over, false, half(r, MG_DOCK_RIGHT, .5f));
-                spot(cx, cy - step, MG_DOCK_TOP, over, false, half(r, MG_DOCK_TOP, .5f));
-                spot(cx, cy + step, MG_DOCK_BOTTOM, over, false, half(r, MG_DOCK_BOTTOM, .5f));
-            }
+            spot(cx - step, cy, MG_DOCK_LEFT, over, false, half(r, MG_DOCK_LEFT, .5f));
+            spot(cx + step, cy, MG_DOCK_RIGHT, over, false, half(r, MG_DOCK_RIGHT, .5f));
+            spot(cx, cy - step, MG_DOCK_TOP, over, false, half(r, MG_DOCK_TOP, .5f));
+            spot(cx, cy + step, MG_DOCK_BOTTOM, over, false, half(r, MG_DOCK_BOTTOM, .5f));
+            cross = {cx - step - s / 2, cy - step - s / 2, 2 * step + s, 2 * step + s};
         }
     }
+    if (in && in->node->a) { // along a whole side of a split window, where there is room for the button
+        auto side = [&](float cx, float cy, int where) {
+            Rect q = intersect({cx - s / 2, cy - s / 2, s, s}, cross);
+            if (q.w <= 0 || q.h <= 0) spot(cx, cy, where, in->node.get(), true, half(in->r, where, .25f));
+        };
+        const Rect& r = in->r;
+        side(r.x + 24, r.cy(), MG_DOCK_LEFT);
+        side(r.r() - 24, r.cy(), MG_DOCK_RIGHT);
+        side(r.cx(), r.y + PAD + STRIP + 22, MG_DOCK_TOP);
+        side(r.cx(), r.b() - 24, MG_DOCK_BOTTOM);
+    }
+    // A window in front of a button of the main area hides it.
+    auto main_side = [&](float cx, float cy, int where) { if (!in || !in->r.has(cx, cy)) spot(cx, cy, where, d.root.get(), true, half(d.r, where, .25f)); };
     if (d.root->shown) {
         const Rect& r = d.r;
-        spot(r.x + 24, r.cy(), MG_DOCK_LEFT, d.root.get(), true, half(r, MG_DOCK_LEFT, .25f));
-        spot(r.r() - 24, r.cy(), MG_DOCK_RIGHT, d.root.get(), true, half(r, MG_DOCK_RIGHT, .25f));
-        spot(r.cx(), r.y + 24, MG_DOCK_TOP, d.root.get(), true, half(r, MG_DOCK_TOP, .25f));
-        spot(r.cx(), r.b() - 24, MG_DOCK_BOTTOM, d.root.get(), true, half(r, MG_DOCK_BOTTOM, .25f));
-    } else if (!inFloat) spot(d.r.cx(), d.r.cy(), MG_DOCK_CENTER, d.root.get(), true, d.r);
+        main_side(r.x + 24, r.cy(), MG_DOCK_LEFT);
+        main_side(r.r() - 24, r.cy(), MG_DOCK_RIGHT);
+        main_side(r.cx(), r.y + 24, MG_DOCK_TOP);
+        main_side(r.cx(), r.b() - 24, MG_DOCK_BOTTOM);
+    } else if (!in) spot(d.r.cx(), d.r.cy(), MG_DOCK_CENTER, d.root.get(), true, d.r);
     return o;
 }
 static void drop(Dock& d, const Drop& o) {
@@ -347,7 +381,11 @@ static void place_new(Dock& d, const std::string& t, int side, float size) {
     Node* at = nullptr;
     if (side == MG_DOCK_BELOW) {
         at = d.previous.empty() ? nullptr : find_leaf(d, d.previous);
-        if (at) for (auto& f : d.floats) if (f->node.get() == at) at = nullptr;
+        for (auto& f : d.floats) { // a floating window grows, so the panel above keeps its size
+            bool here = false;
+            leaves(*f->node, [&](Node& n) { here = here || &n == at; });
+            if (here && !f->node->a) f->r.h = std::max(f->r.h, floorf(std::min(f->r.h / (1 - size), (f->outside ? screen_at(f->r.cx(), f->r.y).h : d.r.h) * .8f)));
+        }
         if (at) { split(*at, new_leaf(t), MG_DOCK_BOTTOM, size); return; }
         side = MG_DOCK_CENTER;
     }
@@ -365,6 +403,16 @@ static void reset(Dock& d) {
     d.dirty = true;
 }
 
+static void float_begin(DockRun& run, DockFloat& f) {
+    Window* w = nullptr;
+    for (auto& q : g->windows) if (q->id == f.id) w = q.get();
+    run.floating = true;
+    run.saved = {g->layer, g->dl, g->popLevel, g->alpha, false, g->clips.size(), g->lay.size(), g->ids.size(), g->outside};
+    g->layer = f.id;
+    g->dl = &w->dl;
+    g->outside = f.outside;
+    g->clips.push_back(f.outside ? everywhere() : app_rect());
+}
 static void float_end() {
     DockRun& run = g->docks.back();
     Layer l = run.saved;
@@ -372,6 +420,76 @@ static void float_end() {
     g->lay.resize(l.layouts);
     g->layer = l.layer; g->dl = l.dl; g->alpha = l.alpha; g->outside = l.outside;
     run.floating = false;
+}
+// Moves, sizes and draws a floating window with all its groups. The panels add their content later.
+static void draw_float(Dock& d, DockFloat& f) {
+    Window* w = nullptr;
+    for (auto& q : g->windows) if (q->id == f.id) w = q.get();
+    if (!w) { g->windows.push_back(std::make_unique<Window>()); w = g->windows.back().get(); w->id = f.id; }
+    w->owner = d.owner;
+    w->dl.clear();
+    w->frame = g->frame;
+    w->flags = 0;
+    w->title.clear();
+    leaves(*f.node, [&](Node& n) { if (n.shown) w->title += (w->title.empty() ? "" : ", ") + n.active.substr(0, (size_t)(label_end(n.active.c_str()) - n.active.c_str())); });
+    // Moved over the edge it leaves the app, and dropped completely inside it comes back.
+    bool was_out = f.outside;
+    if (!g->outOn) { if (was_out) bring_inside(f.r); f.outside = false; }
+    else if (d.outside) f.outside = true;
+    else if (f.outside && !g->down[0] && inside_app(f.r)) f.outside = false;
+    if (was_out != f.outside) d.dirty = true;
+    float_begin(g->docks.back(), f);
+    // While it holds one group, that group is the window.
+    const Node* only = f.node.get();
+    while (only->a && !(only->a->shown && only->b->shown)) only = only->a->shown ? only->a.get() : only->b.get();
+    bool whole = !only->a;
+    float lw = 200, lh = 120;
+    if (!whole) { least_size(*f.node, 130, 110, lw, lh); lw = std::max(200.f, lw + 2 * PAD); lh = std::max(120.f, lh + 2 * PAD); }
+    Hit hs = d.drag.empty() ? hit(hash(f.id, "size"), {f.r.r() - 16, f.r.b() - 16, 16, 16}, false) : Hit();
+    if (hs.hover || hs.held) g->cursor = 5;
+    if (hs.held && g->pressed[0]) { d.grabX = f.r.r() - g->mx; d.grabY = f.r.b() - g->my; }
+    else if (hs.held) { f.r.w = g->mx + d.grabX - f.r.x; f.r.h = g->my + d.grabY - f.r.y; d.dirty = true; }
+    f.r.w = std::max(lw, f.r.w); f.r.h = std::max(lh, f.r.h);
+    if (hs.held && !f.outside && leaves_app(f.r)) f.outside = true;
+    if (f.outside) {
+        f.r.w = std::min(f.r.w, 8000.f); f.r.h = std::min(f.r.h, 8000.f);
+        if (!g->down[0]) keep_reachable(f.r);
+    } else {
+        f.r.w = std::min(f.r.w, std::max(200.f, g->w)); f.r.h = std::min(f.r.h, std::max(120.f, g->h));
+        f.r.x = clampf(f.r.x, 60 - f.r.w, std::max(0.f, g->w - 60));
+        f.r.y = clampf(f.r.y, 0, std::max(0.f, g->h - 40));
+    }
+    if (g->outside != f.outside) { g->outside = f.outside; g->clips.back() = f.outside ? everywhere() : app_rect(); }
+    w->outside = f.outside;
+    w->r = f.r;
+    if (!whole) {
+        float rd = M(MG_METRIC_CARD_RADIUS) + PAD * .5f;
+        if (!f.outside) shadow(f.r, rd, 26, T(MG_COL_SHADOW));
+        Col bg = T(MG_COL_WINDOW); bg.a = 1;
+        panel(f.r, rd, bg, T(MG_COL_BORDER));
+    }
+    layout(d, *f.node, whole ? f.r : f.r.inset(PAD), hash(f.id, "split"));
+    Rect bar{f.r.x, f.r.y, f.r.w, whole ? STRIP : PAD};
+    leaves(*f.node, [&](Node& n) {
+        if (!n.shown) return;
+        draw_group(d, n, whole, f.outside);
+        Rect strip{n.r.x, n.r.y, n.r.w, STRIP};
+        if (strip.has(g->mx, g->my)) bar = strip;
+    });
+    Hit hm = d.drag.empty() ? hit(hash(f.id, "move"), bar, false) : Hit(); // tabs were asked first
+    if (hm.held && g->pressed[0]) { d.grabX = g->mx - f.r.x; d.grabY = g->my - f.r.y; }
+    else if (hm.held) { f.r.x = g->mx - d.grabX; f.r.y = g->my - d.grabY; d.dirty = true; if (leaves_app(f.r)) f.outside = true; }
+    for (int i = 0; i < 2; i++) line(w->r.r() - 6 - i * 4.f, w->r.b() - 4, w->r.r() - 4, w->r.b() - 6 - i * 4.f, 1.2f, T(MG_COL_TEXT_FAINT));
+    float_end();
+}
+// The desktop closed the window: what can close does, and the rest goes back into the app.
+void dock_close(Dock& d, DockFloat& f) {
+    bool stays = false;
+    leaves(*f.node, [&](Node& n) {
+        if (!n.shown) return;
+        if (d.panels[n.active].closable) d.closing.push_back(n.active); else stays = true;
+    });
+    if (stays) { f.outside = false; bring_inside(f.r); d.dirty = true; }
 }
 void dock_recover() {
     while (!g->docks.empty()) { if (g->docks.back().open) mg_dock_panel_end(); mg_dock_end(); }
@@ -402,13 +520,14 @@ void mg_dock_begin(const char* label, float height) {
     for (auto& f : d.floats) shown(d, *f->node);
     if (d.root->shown) layout(d, *d.root, d.r, hash(id, "split"));
     leaves(*d.root, [&](Node& n) { if (n.shown) draw_group(d, n, false); });
+    for (auto& f : d.floats) if (f->node->shown) draw_float(d, *f);
 }
 int mg_dock_panel_begin(const char* title, const char* ic, int* open, int side, float size) {
     if (!g || g->docks.empty() || g->docks.back().open || !title || !*title) return 0;
     Dock& d = *g->docks.back().dock;
     std::string t = title;
     if (t[0] == '\x01') t[0] = ' ';
-    if (open && d.closing == t) { *open = 0; d.closing.clear(); }
+    if (open && std::find(d.closing.begin(), d.closing.end(), t) != d.closing.end()) *open = 0;
     if (open && !*open) return 0;
     Node* n = find_leaf(d, t);
     if (!n) { place_new(d, t, side, size); n = find_leaf(d, t); d.dirty = true; g->animating = true; }
@@ -420,51 +539,8 @@ int mg_dock_panel_begin(const char* title, const char* ic, int* open, int side, 
     if (!was || !n || n->active != t || !n->shown) { g->animating = g->animating || !was; return 0; }
     DockRun& run = g->docks.back();
     DockFloat* f = nullptr;
-    for (auto& q : d.floats) if (q->node.get() == n) f = q.get();
-    if (f) {
-        Window* w = nullptr;
-        for (auto& q : g->windows) if (q->id == f->id) w = q.get();
-        if (!w) { g->windows.push_back(std::make_unique<Window>()); w = g->windows.back().get(); w->id = f->id; }
-        w->owner = d.owner;
-        run.floating = true;
-        run.saved = {g->layer, g->dl, g->popLevel, g->alpha, false, g->clips.size(), g->lay.size(), g->ids.size(), g->outside};
-        g->layer = f->id;
-        g->dl = &w->dl;
-        w->dl.clear();
-        w->frame = g->frame;
-        w->flags = 0;
-        w->title = t.substr(0, (size_t)(label_end(t.c_str()) - t.c_str()));
-        // Moved over the edge it leaves the app, and dropped completely inside it comes back.
-        bool was_out = f->outside;
-        if (!g->outOn) { if (was_out) bring_inside(f->r); f->outside = false; }
-        else if (d.outside) f->outside = true;
-        else if (f->outside && !g->down[0] && inside_app(f->r)) f->outside = false;
-        if (was_out != f->outside) d.dirty = true;
-        g->clips.push_back(f->outside ? everywhere() : app_rect());
-        Rect grip{f->r.r() - 16, f->r.b() - 16, 16, 16};
-        Hit hs = d.drag.empty() ? hit(hash(f->id, "size"), grip, false) : Hit();
-        if (hs.hover || hs.held) g->cursor = 5;
-        if (hs.held && g->pressed[0]) { d.grabX = f->r.r() - g->mx; d.grabY = f->r.b() - g->my; }
-        else if (hs.held) { f->r.w = std::max(200.f, g->mx + d.grabX - f->r.x); f->r.h = std::max(120.f, g->my + d.grabY - f->r.y); d.dirty = true; }
-        if (hs.held && !f->outside && leaves_app(f->r)) f->outside = true;
-        if (f->outside) {
-            f->r.w = std::min(f->r.w, 8000.f); f->r.h = std::min(f->r.h, 8000.f);
-            if (!g->down[0]) keep_reachable(f->r);
-        } else {
-            f->r.w = std::min(f->r.w, std::max(200.f, g->w)); f->r.h = std::min(f->r.h, std::max(120.f, g->h));
-            f->r.x = clampf(f->r.x, 60 - f->r.w, std::max(0.f, g->w - 60));
-            f->r.y = clampf(f->r.y, 0, std::max(0.f, g->h - 40));
-        }
-        g->outside = w->outside = f->outside;
-        w->r = n->r = f->r;
-        draw_group(d, *n, true, f->outside);
-        Hit hm = d.drag.empty() ? hit(hash(f->id, "move"), {f->r.x, f->r.y, f->r.w, STRIP}, false) : Hit(); // tabs were asked first
-        if (hm.held && g->pressed[0]) { d.grabX = g->mx - f->r.x; d.grabY = g->my - f->r.y; }
-        else if (hm.held) { f->r.x = g->mx - d.grabX; f->r.y = g->my - d.grabY; d.dirty = true; if (leaves_app(f->r)) f->outside = true; }
-        for (int i = 0; i < 2; i++) line(f->r.r() - 6 - i * 4.f, f->r.b() - 4, f->r.r() - 4, f->r.b() - 6 - i * 4.f, 1.2f, T(MG_COL_TEXT_FAINT));
-        n = f->node.get();
-    }
-    if (n->active != t) { if (run.floating) float_end(); return 0; } // its own tab strip just switched away
+    for (auto& q : d.floats) leaves(*q->node, [&](Node& l) { if (&l == n) f = q.get(); });
+    if (f) float_begin(run, *f);
     run.open = true;
     id_push(title);
     scroll_begin(hash_id("dock"), {n->r.x + 1, n->r.y + STRIP, n->r.w - 2, std::max(1.f, n->r.h - STRIP - 1)}, 10, M(MG_METRIC_GAP) * .7f, false);

@@ -56,7 +56,7 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | ![Crimson](docs/previews/crimson.png) `crimson`, code editor and log | ![Eclipse](docs/previews/eclipse.png) `eclipse` window effect |
 | ![Rose](docs/previews/rose.png) `rose`, every input control | ![Emerald](docs/previews/emerald.png) `emerald`, dashboard |
 | ![Editor](docs/previews/editor.png) `graphite`, a game editor | ![Light](docs/previews/light.png) `light` |
-| ![Separate windows](docs/previews/windows.png) A panel dragged out of the app is its own desktop window | ![Docking](docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
+| ![Separate windows](docs/previews/windows.png) Panels dragged out of the app share a desktop window of their own | ![Docking](docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
 | ![Motion](docs/previews/motion.png) `violet`, animation, bloom and the `waves` background | ![Grid](docs/previews/grid.png) `ocean` with the `grid` background |
 | ![Burst](docs/previews/burst.png) Button effects and a confetti burst | ![Color picker](docs/previews/color.png) Color picker |
 | ![Loader](docs/previews/loader.png) Loading screen, theme `lunar` | ![Ocean](docs/previews/ocean.png) `ocean` |
@@ -81,12 +81,12 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | Two controls with one label | Just works | Needs `##id` |
 | Saving values | `save_state` and `load_state` cover every control and the dock layout | Window layout only, values are up to you |
 | Settings search | `filter("text")` hides what does not match | Helper type, applied by hand |
-| Docking | Tabs, splits, floating panels | Yes, in the docking branch |
-| Panels as separate desktop windows | Yes. A separate window holds tabs, not splits | Yes, in the docking branch, also with splits |
+| Docking | Tabs, splits, floating windows | Yes, in the docking branch |
+| Panels as separate desktop windows | Yes, with tabs and splits | Yes, in the docking branch |
 | Renderers included | OpenGL 3.3 and Direct3D 11. Others through `mg_draw_data` and the supplied shaders | Many, including Vulkan, Metal and DirectX 12 |
 | Track record | New | Used in production for over ten years |
 
-Choose Dear ImGui if you need splits inside separate windows, or a ready-made Vulkan, Metal or DirectX 12 renderer.
+Choose Dear ImGui if you need a ready-made Vulkan, Metal or DirectX 12 renderer.
 
 ## Common tasks
 
@@ -145,10 +145,11 @@ Drag a tab onto a button to dock it, onto a tab strip to join it, or anywhere el
 
 **Separate windows**
 
-Drag a panel or a floating window over the edge of the app and it becomes a desktop window of its own, on any monitor. Its menus and tooltips can be larger than it is. Drop it inside the app or on a docking target to bring it back. `save_state` remembers where it was.
+Drag a panel or a floating window over the edge of the app and it becomes a desktop window of its own, on any monitor. It holds tabs and splits like the app does: drop another panel on one of its sides. Its menus and tooltips can be larger than it is. Drop it inside the app or on a docking target to bring it back. `save_state` remembers where it was.
 
 ```cpp
 ui::dock_panel("Inspector", "sliders", ui::Dock::Outside, 0, inspector);  // starts as a separate window
+ui::dock_panel("Console", "terminal", ui::Dock::Below, 0.3f, console);     // under it, in the same window
 mg_app_open("My app", 1200, 760, MG_APP_SINGLE_WINDOW);                    // or keep everything inside
 ```
 
