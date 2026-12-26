@@ -27,7 +27,7 @@ u64 widget_id(const char* label) {
     if (!label) label = "";
     u64 h = hash_id(label);
     State& s = st(h);
-    g->lastLabel = label;
+    g->lastLabel = label ? label : "";
     g->lastDup = 0;
     if (s.frame != g->frame) { s.frame = g->frame; s.dup = 0; return h; }
     g->lastDup = ++s.dup;

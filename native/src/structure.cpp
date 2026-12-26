@@ -604,7 +604,7 @@ void mg_split_begin(const char* label, int vertical, float* ratio, float h) {
     float cx = bar.cx(), cy = bar.cy();
     Rect grip = vertical ? Rect{cx - 16, cy - 1.5f, 32, 3} : Rect{cx - 1.5f, cy - 16, 3, 32};
     rect(grip, 1.5f, mix(T(MG_COL_BORDER), T(MG_COL_ACCENT), v));
-    g->splits.push_back({id, vertical != 0, r, ratio, 0});
+    g->splits.push_back({id, vertical != 0, r, *ratio, 0});
     Rect pane = vertical ? Rect{r.x, r.y, r.w, a} : Rect{r.x, r.y, a, r.h};
     clip_push(pane);
     lay_push(Flow::V, pane, M(MG_METRIC_GAP));
@@ -615,7 +615,7 @@ void mg_split_next(void) {
     s.part = 1;
     lay_pop();
     clip_pop();
-    float gp = 10, len = s.vertical ? s.r.h : s.r.w, a = (len - gp) * *s.ratio + gp;
+    float gp = 10, len = s.vertical ? s.r.h : s.r.w, a = (len - gp) * s.ratio + gp;
     Rect pane = s.vertical ? Rect{s.r.x, s.r.y + a, s.r.w, s.r.h - a} : Rect{s.r.x + a, s.r.y, s.r.w - a, s.r.h};
     clip_push(pane);
     lay_push(Flow::V, pane, M(MG_METRIC_GAP));
