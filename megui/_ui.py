@@ -13,14 +13,14 @@ T = TypeVar("T")
 Path = Union[str, "os.PathLike[str]"]
 Level = Literal["info", "success", "warning", "error"]
 Style = Literal["default", "accent", "ghost", "danger"]
-Side = Literal["center", "left", "right", "top", "bottom", "below", "float"]
+Side = Literal["center", "left", "right", "top", "bottom", "below", "float", "outside"]
 Ease = Literal["linear", "in", "out", "in_out", "back", "elastic", "bounce"]
 Motion = Literal["fade", "up", "down", "left", "right", "zoom", "pop"]
 
 _LEVELS = {"info": 0, "success": 1, "warning": 2, "error": 3}
 _STYLES = {"default": 0, "accent": 1, "ghost": 2, "danger": 3}
 _SIDEBARS = {"full": 0, "stacked": 1, "icons": 2}
-_SIDES = {"center": 0, "left": 1, "right": 2, "top": 3, "bottom": 4, "below": 5, "float": 6}
+_SIDES = {"center": 0, "left": 1, "right": 2, "top": 3, "bottom": 4, "below": 5, "float": 6, "outside": 7}
 _EASES = {"linear": 0, "in": 1, "out": 2, "in_out": 3, "back": 4, "elastic": 5, "bounce": 6}
 _MOTIONS = {"fade": 0, "up": 1, "down": 2, "left": 3, "right": 4, "zoom": 5, "pop": 6}
 
@@ -81,14 +81,14 @@ def _maybe(is_open: int, end: Callable[[], None]) -> _Part:
 # ---- app ------------------------------------------------------------------------
 
 
-def run(title: str, width: int, height: int, *, system_frame: bool = False, fixed_size: bool = False, vsync: bool = True, hidden: bool = False, power_save: bool = False) -> Iterator[int]:
+def run(title: str, width: int, height: int, *, system_frame: bool = False, fixed_size: bool = False, vsync: bool = True, hidden: bool = False, power_save: bool = False, single_window: bool = False) -> Iterator[int]:
     """Opens a window. Loop over it and draw one frame each time: ``for frame in ui.run("App", 800, 600):``
 
     ``system_frame`` uses the title bar of the system. ``hidden`` renders off-screen.
-    ``power_save`` sleeps while nothing on screen changes.
+    ``power_save`` sleeps while nothing on screen changes. ``single_window`` keeps panels inside the app window.
     """
     flags = 0 if system_frame else n.MG_APP_BORDERLESS | n.MG_APP_TRANSPARENT
-    flags |= (n.MG_APP_FIXED_SIZE if fixed_size else 0) | (0 if vsync else n.MG_APP_NO_VSYNC) | (n.MG_APP_HIDDEN if hidden else 0) | (n.MG_APP_POWER_SAVE if power_save else 0)
+    flags |= (n.MG_APP_FIXED_SIZE if fixed_size else 0) | (0 if vsync else n.MG_APP_NO_VSYNC) | (n.MG_APP_HIDDEN if hidden else 0) | (n.MG_APP_POWER_SAVE if power_save else 0) | (n.MG_APP_SINGLE_WINDOW if single_window else 0)
     _start(lambda: _lib.mg_app_open(_c(title), width, height, flags))
     try:
         frame = 0

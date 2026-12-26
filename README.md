@@ -75,7 +75,7 @@ with ui.modal("delete", "Delete this file?") as is_open:
         ui.close_popup()
 ```
 
-**Docking.** People drag the tabs to move, split or float the panels:
+**Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 
 ```python
 with ui.dock("workspace"):
@@ -138,7 +138,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - Call MeGUI from one thread.
 - `ui.headless()` runs the UI without a window, for tests. See `tests/test_ui.py`.
 - Slider formats use C style, such as `"%.0f%%"`.
-- Panels cannot leave the app window: separate OS windows are not available.
+- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. Drop it inside the app to bring it back. A panel with `side="outside"` starts as one, and `ui.run(..., single_window=True)` turns this off. On Wayland everything stays inside.
 
 ## License
 

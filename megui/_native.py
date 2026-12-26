@@ -10,6 +10,7 @@ MG_APP_FIXED_SIZE = 4
 MG_APP_NO_VSYNC = 8
 MG_APP_HIDDEN = 16
 MG_APP_POWER_SAVE = 32
+MG_APP_SINGLE_WINDOW = 64
 MG_WINDOW_FILL = 1
 MG_WINDOW_NO_MOVE = 2
 MG_WINDOW_NO_RESIZE = 4
@@ -36,6 +37,7 @@ MG_DOCK_TOP = 3
 MG_DOCK_BOTTOM = 4
 MG_DOCK_BELOW = 5
 MG_DOCK_FLOAT = 6
+MG_DOCK_OUTSIDE = 7
 MG_EASE_LINEAR = 0
 MG_EASE_IN = 1
 MG_EASE_OUT = 2
@@ -88,6 +90,9 @@ MG_SHADER_GLSL_POST_VERTEX = 2
 MG_SHADER_GLSL_POST_FRAGMENT = 3
 MG_SHADER_HLSL = 4
 MG_SHADER_HLSL_POST = 5
+MG_OUTSIDE_WINDOW = 0
+MG_OUTSIDE_POPUP = 1
+MG_OUTSIDE_LABEL = 2
 
 
 class mg_draw_command(Structure):
@@ -96,6 +101,10 @@ class mg_draw_command(Structure):
 
 class mg_draw_list(Structure):
     _fields_ = [("instances", c_void_p), ("instance_count", c_int), ("instance_size", c_int), ("commands", POINTER(mg_draw_command)), ("command_count", c_int), ("atlas", c_void_p), ("atlas_size", c_int), ("atlas_first_row", c_int), ("atlas_rows", c_int), ("width", c_int), ("height", c_int), ("time", c_float), ("bloom", c_float), ("bloom_radius", c_float)]
+
+
+class mg_outside(Structure):
+    _fields_ = [("id", c_uint), ("kind", c_int), ("x", c_float), ("y", c_float), ("width", c_float), ("height", c_float), ("pixel_width", c_int), ("pixel_height", c_int), ("title", c_char_p)]
 
 
 FUNCTIONS = {
@@ -122,6 +131,13 @@ FUNCTIONS = {
     "mg_clipboard_hooks": (None, [c_void_p, c_void_p]),
     "mg_draw_data": (POINTER(mg_draw_list), []),
     "mg_shader_source": (c_char_p, [c_int]),
+    "mg_outside_frame": (None, [c_float, c_float, POINTER(c_float), c_int]),
+    "mg_outside_count": (c_int, []),
+    "mg_outside_get": (c_int, [c_int, POINTER(mg_outside)]),
+    "mg_outside_render": (None, [c_int]),
+    "mg_outside_draw_data": (POINTER(mg_draw_list), [c_int]),
+    "mg_outside_mouse": (None, [c_uint]),
+    "mg_outside_close": (None, [c_uint]),
     "mg_window_position": (None, [c_float, c_float]),
     "mg_window_begin": (c_int, [c_char_p, c_float, c_float, c_uint]),
     "mg_window_end": (None, []),

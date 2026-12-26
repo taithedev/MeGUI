@@ -108,6 +108,12 @@ bool gl_init(mg_gl_loader loader, std::string& err);
 bool d3d11_init(void* device, void* context, std::string& err);
 void gl_clear(float r, float g, float b, float a);
 bool save_shot();
+bool save_png(const char* path, const std::vector<u8>& rgba, int w, int h, int channels);
+// Separate windows of the ready-made app: drawn into a texture by the main context, then copied by the context of the window.
+void gl_surface(u32 id, const DrawList& dl, int w, int h, float time);
+void gl_surface_present(u32 id, int fbw, int fbh);
+void gl_surface_free(u32 id);
+bool gl_surface_read(u32 id, std::vector<u8>& rgba, int& w, int& h);
 
 // ---- theme ----------------------------------------------------------------
 
@@ -157,6 +163,7 @@ struct ColumnSet { int n, cur; float x, y, w, maxY, gap; };
 struct Window {
     u64 id = 0, owner = 0; // a floating dock panel stays above the window that owns it
     std::string title;
+    bool outside = false; // has a desktop window of its own
     Rect r, body;
     float minW = 320, minH = 200;
     unsigned flags = 0;
@@ -188,11 +195,11 @@ struct Popup {
     Rect r;
     bool modal = false;
     int opened = 0, frame = 0;
-    bool menu = false;
+    bool menu = false, outside = false, ready = false;
     float t = 0;
     DrawList dl;
 };
-struct Layer { u64 layer; DrawList* dl; int popups; float alpha; bool inPopup; size_t clips, layouts, ids; };
+struct Layer { u64 layer; DrawList* dl; int popups; float alpha; bool inPopup; size_t clips, layouts, ids; bool outside; };
 
 struct Toast { int level; std::string title, text; float left, total, t; };
 
@@ -234,7 +241,7 @@ struct DockNode {
     Rect r;
     std::vector<Rect> slots; // tab positions in this frame
 };
-struct DockFloat { std::unique_ptr<DockNode> node; Rect r; u64 id = 0; };
+struct DockFloat { std::unique_ptr<DockNode> node; Rect r; u64 id = 0; bool outside = false; };
 struct DockPanel { std::string icon; int frame = -1; bool closable = false; };
 struct Dock {
     u64 id = 0, owner = 0;
@@ -247,6 +254,7 @@ struct Dock {
     float grabX = 0, grabY = 0;
     Rect show; // where a dragged panel would land
     bool dirty = false;
+    bool outside = false; // the dock itself is in a separate window
 };
 struct DockRun { Dock* dock; bool open, floating; Layer saved; };
 
@@ -256,6 +264,9 @@ struct Tween {
     int used = -1;
     bool fresh = false, gap = false;
 };
+// Something that left the app window. Coordinates are those of the app, so (0, 0) is the app's top left corner.
+struct Surface { u32 id; int kind; Rect r; int pw, ph; DrawList dl; std::string title; };
+
 struct Group { DrawList* dl; size_t from; float x, y, s, a; int motion; float t; Rect clip; };
 struct Burst { int kind; float x, y, start; int seed; };
 
@@ -321,6 +332,14 @@ struct Ctx {
     std::unordered_map<u64, std::unique_ptr<Dock>> dockspaces;
     std::vector<DockRun> docks;
     std::vector<std::pair<float, float>> lists; // end position, item height
+    // separate windows
+    bool outOn = false;     // the host can show them
+    bool outside = false;   // what is being built now is in one
+    bool outInit = false; float outX = 0, outY = 0;
+    std::vector<Rect> areas; // the monitors
+    std::vector<Surface> surfaces;
+    u32 mouseSurface = 0;    // the one under the mouse, 0 = the app window
+    Rect tipR, tagR;
     // drag and drop
     bool dragOn = false; u64 dragFrom = 0; std::string dragType, dragLabel; int dragPayload = 0;
     // table
@@ -338,6 +357,7 @@ struct Ctx {
     std::unordered_map<std::string, Value> pending;
     // draw
     DrawList back, over, out;
+    DrawList every, tip, tag; // shown on all windows; a tooltip or drag label outside the app
     DrawList* dl = nullptr;
     Atlas atlas;
     Theme th, thTo;
@@ -433,6 +453,18 @@ void popup_open(u64 id, bool modal);
 bool popup_is_open(u64 id);
 bool popup_begin(u64 id, const Rect& anchor, float width, float maxH);
 void popup_end();
+Rect app_rect();
+bool inside_app(const Rect& r);             // completely
+bool leaves_app(const Rect& r);             // it may, and it does
+Rect screen_at(float x, float y);           // the monitor there, or the nearest one
+void keep_reachable(Rect& r);
+void bring_inside(Rect& r);
+bool glows(const DrawList& d);
+void drag_tag(const char* s, const char* e); // the label that follows the mouse
+void outside_rescale(float k);               // the app moved to a monitor with another scale
+void surface_moved(u32 id, const Rect& r);  // the system moved the window
+constexpr float FAR_AWAY = 1e6f;
+inline Rect everywhere() { return {-FAR_AWAY, -FAR_AWAY, 2 * FAR_AWAY, 2 * FAR_AWAY}; }
 bool persist(u64 id, char type, int n, float* f, std::string* s);
 bool filtered(const char* label);
 bool disabled();
