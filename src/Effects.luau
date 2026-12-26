@@ -18,7 +18,7 @@ local function band(layer, painter, color, width, rotation)
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 	})
-	painter:bind(new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0, Parent = layer }, { gradient }), { BackgroundColor3 = color })
+	painter:bind(new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0, Parent = layer }, { gradient, Util.corner(painter.theme.radius) }), { BackgroundColor3 = color })
 	return gradient
 end
 

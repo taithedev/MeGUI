@@ -581,8 +581,10 @@ function Window:_icon(parent, name: string, size: number, token)
 	holder.Parent = parent
 	return holder, function(newToken, seconds: number?)
 		for _, line in lines do
-			self.painter._bound[line].Color3 = newToken
-			self.painter:update(line, seconds or 0.12)
+			if self.painter._bound[line] then
+				self.painter._bound[line].Color3 = newToken
+				self.painter:update(line, seconds or 0.12)
+			end
 		end
 	end
 end
@@ -705,6 +707,7 @@ function Window:_register(control, id: string, saves: boolean): string
 	control.frame.Destroying:Once(function()
 		if self._controls[key] == control then
 			self._controls[key] = nil
+			self._pending[key] = control:_encode() -- a popover opens with its last values
 		end
 	end)
 	return key
@@ -951,9 +954,11 @@ function Window:setOpen(open: boolean)
 	if open then
 		self:_layout()
 		frame.Visible = true
-		local target = frame.Position
-		frame.Position = target + UDim2.fromOffset(0, 14)
-		Util.tween(frame, 0.3, { Position = target })
+		if self._shown then
+			local target = frame.Position
+			frame.Position = target + UDim2.fromOffset(0, 14)
+			Util.tween(frame, 0.3, { Position = target })
+		end
 	else
 		for _, popup in table.clone(self._popups) do
 			popup.close()
