@@ -1,5 +1,5 @@
 //! Headless tests for the Rust layer. The core has its own suite on the cpp branch.
-use megui::{Direction, Dock, Ease, Embedded, Motion, Level, TextOptions, Ui, WindowOptions};
+use megui::{Direction, Dock, Ease, Embedded, Level, Motion, OutsideKind, TextOptions, Ui, WindowOptions};
 use std::sync::{Mutex, MutexGuard};
 
 /// The core is a singleton, so tests take turns.
@@ -150,6 +150,27 @@ fn docking_lists_and_motion() {
     let d = *e.draw_data();
     assert!(d.instance_count > 20 && d.instance_size == 80 && d.command_count > 0 && d.bloom == 1.0);
     assert!(megui::shader_source(megui::sys::MG_SHADER_HLSL).contains("shade"));
+}
+
+#[test]
+fn separate_windows() {
+    let (_turn, mut e) = start();
+    let mut open = true;
+    let mut run = |e: &mut Embedded, monitors: &[[f32; 4]]| for _ in 0..5 {
+        e.outside_frame(100.0, 50.0, monitors);
+        frame(e, &mut |ui| ui.dock("d", 200.0, || { ui.dock_panel_closable("Side", "", &mut open, Dock::Outside, 0.0, || ui.text("x")); }));
+    };
+    let desk = [[0.0, 0.0, 1920.0, 1080.0]];
+    run(&mut e, &desk);
+    let out = e.outside();
+    assert_eq!(out.len(), 1);
+    assert_eq!((out[0].title.as_str(), out[0].kind, out[0].x), ("Side", OutsideKind::Window, 100.0 + 800.0 + 16.0));
+    assert_eq!(out[0].pixels, (out[0].width as i32, out[0].height as i32));
+    e.outside_mouse(out[0].id);
+    e.outside_render(0); // nothing to draw with here, and that is fine
+    run(&mut e, &[]);
+    assert!(e.outside().is_empty());
+    e.outside_close(1);
 }
 
 #[test]

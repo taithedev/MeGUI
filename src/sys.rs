@@ -10,6 +10,7 @@ pub const MG_APP_FIXED_SIZE: c_int = 4;
 pub const MG_APP_NO_VSYNC: c_int = 8;
 pub const MG_APP_HIDDEN: c_int = 16;
 pub const MG_APP_POWER_SAVE: c_int = 32;
+pub const MG_APP_SINGLE_WINDOW: c_int = 64;
 pub const MG_WINDOW_FILL: c_int = 1;
 pub const MG_WINDOW_NO_MOVE: c_int = 2;
 pub const MG_WINDOW_NO_RESIZE: c_int = 4;
@@ -36,6 +37,7 @@ pub const MG_DOCK_TOP: c_int = 3;
 pub const MG_DOCK_BOTTOM: c_int = 4;
 pub const MG_DOCK_BELOW: c_int = 5;
 pub const MG_DOCK_FLOAT: c_int = 6;
+pub const MG_DOCK_OUTSIDE: c_int = 7;
 pub const MG_EASE_LINEAR: c_int = 0;
 pub const MG_EASE_IN: c_int = 1;
 pub const MG_EASE_OUT: c_int = 2;
@@ -88,6 +90,9 @@ pub const MG_SHADER_GLSL_POST_VERTEX: c_int = 2;
 pub const MG_SHADER_GLSL_POST_FRAGMENT: c_int = 3;
 pub const MG_SHADER_HLSL: c_int = 4;
 pub const MG_SHADER_HLSL_POST: c_int = 5;
+pub const MG_OUTSIDE_WINDOW: c_int = 0;
+pub const MG_OUTSIDE_POPUP: c_int = 1;
+pub const MG_OUTSIDE_LABEL: c_int = 2;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -118,6 +123,20 @@ pub struct mg_draw_list {
     pub bloom_radius: f32,
 }
 
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct mg_outside {
+    pub id: c_uint,
+    pub kind: c_int,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub pixel_width: c_int,
+    pub pixel_height: c_int,
+    pub title: *const c_char,
+}
+
 extern "C" {
     pub fn mg_app_open(title: *const c_char, width: c_int, height: c_int, flags: c_uint) -> c_int;
     pub fn mg_app_begin() -> c_int;
@@ -142,6 +161,13 @@ extern "C" {
     pub fn mg_clipboard_hooks(get: Option<unsafe extern "C" fn() -> *const c_char>, set: Option<unsafe extern "C" fn(*const c_char)>);
     pub fn mg_draw_data() -> *const mg_draw_list;
     pub fn mg_shader_source(shader: c_int) -> *const c_char;
+    pub fn mg_outside_frame(app_x: f32, app_y: f32, monitors: *const f32, count: c_int);
+    pub fn mg_outside_count() -> c_int;
+    pub fn mg_outside_get(index: c_int, window: *mut mg_outside) -> c_int;
+    pub fn mg_outside_render(index: c_int);
+    pub fn mg_outside_draw_data(index: c_int) -> *const mg_draw_list;
+    pub fn mg_outside_mouse(id: c_uint);
+    pub fn mg_outside_close(id: c_uint);
     pub fn mg_window_position(x: f32, y: f32);
     pub fn mg_window_begin(title: *const c_char, width: f32, height: f32, flags: c_uint) -> c_int;
     pub fn mg_window_end();

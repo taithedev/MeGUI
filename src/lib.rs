@@ -40,9 +40,9 @@ pub enum SidebarStyle { #[default] Full, Stacked, Icons }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction { SideBySide, Stacked }
 
-/// Where a dock panel goes the first time. `Below` is under the panel before it.
+/// Where a dock panel goes the first time. `Below` is under the panel before it, `Outside` is a separate window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Dock { #[default] Center, Left, Right, Top, Bottom, Below, Float }
+pub enum Dock { #[default] Center, Left, Right, Top, Bottom, Below, Float, Outside }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Ease { Linear, In, #[default] Out, InOut, Back, Elastic, Bounce }
 /// How something enters.
@@ -176,6 +176,8 @@ impl App {
     pub fn hidden(self) -> Self { self.with(sys::MG_APP_HIDDEN) }
     /// Sleeps while nothing on screen changes.
     pub fn power_save(self) -> Self { self.with(sys::MG_APP_POWER_SAVE) }
+    /// Panels and floating windows cannot leave the app window.
+    pub fn single_window(self) -> Self { self.with(sys::MG_APP_SINGLE_WINDOW) }
 
     pub fn run(self, mut frame: impl FnMut(&Ui)) -> Result<(), Error> {
         let _context = Context::open(sys::mg_app_close, || unsafe { sys::mg_app_open(c(&self.title).as_ptr(), self.width, self.height, self.flags as u32) })?;
@@ -186,6 +188,31 @@ impl App {
         }
         Ok(())
     }
+}
+
+/// What kind of window something outside the app needs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutsideKind {
+    Window,
+    /// A menu or list: keep it above the others.
+    Popup,
+    /// A tooltip or drag label: also let clicks through.
+    Label,
+}
+/// Something that left the app window. See [`Embedded::outside`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outside {
+    /// Stays the same as long as it is outside.
+    pub id: u32,
+    pub kind: OutsideKind,
+    /// The place on the desktop, in the units of [`Embedded::outside_frame`].
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    /// The size [`Embedded::outside_render`] draws.
+    pub pixels: (i32, i32),
+    pub title: String,
 }
 
 /// Loads an OpenGL function by name.
@@ -223,6 +250,32 @@ impl Embedded {
         unsafe { sys::mg_frame_end() };
         result
     }
+    /// Lets panels and floating windows leave the app. Call it before every [`frame`](Self::frame) with the place of the app
+    /// window and the monitors, each as x, y, width and height. Without monitors everything stays inside.
+    pub fn outside_frame(&mut self, x: f32, y: f32, monitors: &[[f32; 4]]) {
+        unsafe { sys::mg_outside_frame(x, y, monitors.as_ptr().cast(), monitors.len() as c_int) }
+    }
+    /// What is outside after a frame. Give each entry a borderless desktop window with its `id`.
+    pub fn outside(&self) -> Vec<Outside> {
+        (0..unsafe { sys::mg_outside_count() }).filter_map(|i| {
+            let mut o = std::mem::MaybeUninit::<sys::mg_outside>::zeroed();
+            if unsafe { sys::mg_outside_get(i, o.as_mut_ptr()) } == 0 { return None; }
+            let o = unsafe { o.assume_init() };
+            Some(Outside {
+                id: o.id,
+                kind: match o.kind { sys::MG_OUTSIDE_POPUP => OutsideKind::Popup, sys::MG_OUTSIDE_LABEL => OutsideKind::Label, _ => OutsideKind::Window },
+                x: o.x, y: o.y, width: o.width, height: o.height,
+                pixels: (o.pixel_width, o.pixel_height),
+                title: unsafe { CStr::from_ptr(o.title) }.to_string_lossy().into_owned(),
+            })
+        }).collect()
+    }
+    /// Draws the entry at this position of [`outside`](Self::outside) into the bound framebuffer or render target.
+    pub fn outside_render(&mut self, index: usize) { unsafe { sys::mg_outside_render(index as c_int) } }
+    /// The `id` of the separate window the mouse is in, or 0 for the app. [`mouse`](Self::mouse) is always measured from the app window.
+    pub fn outside_mouse(&mut self, id: u32) { unsafe { sys::mg_outside_mouse(id) } }
+    /// The close button of a separate window: closes the panel, or brings it back into the app.
+    pub fn outside_close(&mut self, id: u32) { unsafe { sys::mg_outside_close(id) } }
     pub fn mouse(&mut self, x: f32, y: f32) { unsafe { sys::mg_input_mouse(x, y) } }
     /// 0 is left, 1 is right, 2 is middle.
     pub fn mouse_button(&mut self, button: i32, down: bool) { unsafe { sys::mg_input_button(button, down as c_int) } }
