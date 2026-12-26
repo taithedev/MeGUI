@@ -1,5 +1,6 @@
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
 #include "../src/internal.h"
+#include <filesystem>
 #include <functional>
 using namespace mg;
 
@@ -223,6 +224,10 @@ int main() {
         CHECK(!strstr(all, "hunter2"));
         remove(path);
         CHECK(!mg_state_load("does/not/exist"));
+        CHECK(!mg_state_load(nullptr) && !mg_state_load(""));
+        // Paths are UTF-8, also on Windows.
+        CHECK(mg_state_save("megui_\xC3\xBC.state") && mg_state_load("megui_\xC3\xBC.state"));
+        CHECK(std::filesystem::remove(std::filesystem::path(L"megui_\u00fc.state")));
     });
     test("nothing keeps the caller's pointers", [] {
         float left = 0, right = 0;

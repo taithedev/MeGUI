@@ -48,13 +48,7 @@ static bool face_init(Font& f) {
     return off >= 0 && stbtt_InitFont(&f.info, f.data, off) != 0;
 }
 static std::unique_ptr<Font> face_file(const char* path) {
-    if (!path) return nullptr;
-#if defined(_WIN32)
-    FILE* fp = nullptr;
-    if (fopen_s(&fp, path, "rb")) fp = nullptr;
-#else
-    FILE* fp = fopen(path, "rb");
-#endif
+    FILE* fp = open_file(path, "rb");
     if (!fp) return nullptr;
     auto f = std::make_unique<Font>();
     fseek(fp, 0, SEEK_END);
