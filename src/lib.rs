@@ -67,6 +67,19 @@ pub struct WindowOptions { pub fixed_position: bool, pub fixed_size: bool, pub n
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Item { pub x: f32, pub y: f32, pub width: f32, pub height: f32, pub hovered: bool, pub held: bool, pub clicked: bool, pub right_clicked: bool }
 
+/// How the numbers of a chart are drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Series { #[default] Line, Area, Bars, Scatter }
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ChartOptions { /// No panning or zooming.
+    pub fixed: bool, pub no_legend: bool }
+/// What part of a [`canvas`](Ui::canvas) is visible: the point in its top left corner, and the zoom.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct View { pub x: f32, pub y: f32, pub zoom: f32 }
+impl Default for View { fn default() -> Self { Self { x: 0.0, y: 0.0, zoom: 1.0 } } }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Date { pub year: i32, pub month: i32, pub day: i32 }
+
 /// An image made with [`Ui::create_texture`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Texture(u32);
@@ -177,6 +190,8 @@ impl App {
     pub fn hidden(self) -> Self { self.with(sys::MG_APP_HIDDEN) }
     /// Sleeps while nothing on screen changes.
     pub fn power_save(self) -> Self { self.with(sys::MG_APP_POWER_SAVE) }
+    /// Gamepads do not move the focus.
+    pub fn no_gamepad(self) -> Self { self.with(sys::MG_APP_NO_GAMEPAD) }
     /// Panels and floating windows cannot leave the app window.
     pub fn single_window(self) -> Self { self.with(sys::MG_APP_SINGLE_WINDOW) }
 
@@ -284,6 +299,8 @@ impl Embedded {
     /// GLFW key codes. `mods`: 1 Shift, 2 Ctrl, 4 Alt, 8 Super.
     pub fn key(&mut self, key: i32, down: bool, mods: i32) { unsafe { sys::mg_input_key(key, down as c_int, mods) } }
     pub fn char(&mut self, ch: char) { unsafe { sys::mg_input_char(ch as u32) } }
+    /// Call it every frame: the `sys::MG_PAD_*` buttons that are down, and the left stick. [`App`] does this for you.
+    pub fn gamepad(&mut self, buttons: i32, x: f32, y: f32) { unsafe { sys::mg_input_gamepad(buttons as u32, x, y) } }
     /// Whether the mouse is over MeGUI, so your program should ignore it.
     pub fn wants_mouse(&self) -> bool { unsafe { sys::mg_wants_mouse() != 0 } }
     pub fn wants_keyboard(&self) -> bool { unsafe { sys::mg_wants_keyboard() != 0 } }
@@ -562,6 +579,160 @@ impl Ui {
         for i in first..last { row(i as usize) }
         unsafe { sys::mg_list_end() }
     }
+}
+
+/// Number fields, dates and suggestions.
+impl Ui {
+    /// 1 to 4 numbers, such as a position. Drag sideways, or click to type.
+    pub fn vector(&self, label: &str, values: &mut [f32], step: f32, format: &str) -> bool {
+        unsafe { sys::mg_vector(c(label).as_ptr(), values.as_mut_ptr(), values.len().min(4) as c_int, step, c(format).as_ptr()) != 0 }
+    }
+    pub fn knob(&self, label: &str, value: &mut f32, range: RangeInclusive<f32>, format: &str) -> bool {
+        unsafe { sys::mg_knob(c(label).as_ptr(), value, *range.start(), *range.end(), c(format).as_ptr()) != 0 }
+    }
+    pub fn slider_vertical(&self, label: &str, value: &mut f32, range: RangeInclusive<f32>, height: f32, format: &str) -> bool {
+        unsafe { sys::mg_slider_vertical(c(label).as_ptr(), value, *range.start(), *range.end(), height, c(format).as_ptr()) != 0 }
+    }
+    pub fn date(&self, label: &str, date: &mut Date) -> bool { unsafe { sys::mg_date(c(label).as_ptr(), &mut date.year, &mut date.month, &mut date.day) != 0 } }
+    /// A text field that offers matching items while people type.
+    pub fn input_suggest(&self, label: &str, value: &mut String, hint: &str, items: &[&str]) -> bool {
+        list(items, |p, n| edit(value, 4096, |b, size| unsafe { sys::mg_input_suggest(c(label).as_ptr(), b, size, c(hint).as_ptr(), p, n) }))
+    }
+}
+
+/// Charts, and tables with controls.
+impl Ui {
+    /// Axes, a legend and a tooltip around the [`series`](Self::series) that `build` adds. Drag to pan, wheel to zoom
+    /// (with Ctrl on pages that scroll), double-click to fit.
+    pub fn chart(&self, id: &str, height: f32, build: impl FnOnce()) { self.chart_with(id, height, ChartOptions::default(), build) }
+    pub fn chart_with(&self, id: &str, height: f32, options: ChartOptions, build: impl FnOnce()) {
+        let flags = if options.fixed { sys::MG_CHART_FIXED } else { 0 } | if options.no_legend { sys::MG_CHART_NO_LEGEND } else { 0 };
+        unsafe { sys::mg_chart_begin(c(id).as_ptr(), height, flags as u32) };
+        build();
+        unsafe { sys::mg_chart_end() }
+    }
+    /// `None` fits the data. An empty format is automatic.
+    pub fn axis_x(&self, label: &str, limits: Option<(f32, f32)>, format: &str) { self.axis(0, label, limits, format) }
+    pub fn axis_y(&self, label: &str, limits: Option<(f32, f32)>, format: &str) { self.axis(1, label, limits, format) }
+    fn axis(&self, axis: c_int, label: &str, limits: Option<(f32, f32)>, format: &str) {
+        let (low, high) = limits.unwrap_or_default();
+        unsafe { sys::mg_chart_axis(axis, c(label).as_ptr(), low, high, c(format).as_ptr()) }
+    }
+    /// The values are at x = 0, 1, 2 and so on.
+    pub fn series(&self, kind: Series, name: &str, y: &[f32]) { unsafe { sys::mg_chart_series(kind as c_int, c(name).as_ptr(), std::ptr::null(), y.as_ptr(), y.len() as c_int) } }
+    pub fn series_xy(&self, kind: Series, name: &str, x: &[f32], y: &[f32]) { unsafe { sys::mg_chart_series(kind as c_int, c(name).as_ptr(), x.as_ptr(), y.as_ptr(), x.len().min(y.len()) as c_int) } }
+    /// For the next series.
+    pub fn series_color(&self, rgba: u32) { unsafe { sys::mg_chart_color(rgba) } }
+    pub fn donut(&self, id: &str, parts: &[(&str, f32)], height: f32) {
+        let (names, values): (Vec<&str>, Vec<f32>) = parts.iter().copied().unzip();
+        list(&names, |p, n| unsafe { sys::mg_donut(c(id).as_ptr(), p, values.as_ptr(), n, height) })
+    }
+    /// `values` are row by row. `None` fits the data.
+    pub fn heatmap(&self, id: &str, values: &[f32], columns: usize, limits: Option<(f32, f32)>, height: f32) {
+        let (low, high) = limits.unwrap_or_default();
+        let rows = values.len().checked_div(columns).unwrap_or(0);
+        unsafe { sys::mg_heatmap(c(id).as_ptr(), values.as_ptr(), rows as c_int, columns as c_int, low, high, height) }
+    }
+    /// A table cell with a control in it.
+    pub fn cell_control(&self, build: impl FnOnce()) {
+        if unsafe { sys::mg_table_cell_begin() } != 0 { build(); unsafe { sys::mg_table_cell_end() } }
+    }
+    /// For the rows that follow.
+    pub fn table_row_height(&self, height: f32) { unsafe { sys::mg_table_row_height(height) } }
+    /// Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item, `clicked` is what the row returned.
+    pub fn multi_select(&self, id: &str, clicked: bool, index: usize, selected: &mut [bool]) -> bool {
+        // The core writes only 0 and 1, which are valid for bool.
+        unsafe { sys::mg_multi_select(c(id).as_ptr(), clicked as c_int, index as c_int, selected.as_mut_ptr().cast(), selected.len() as c_int) != 0 }
+    }
+}
+
+/// Canvas, nodes, curves and the timeline.
+impl Ui {
+    /// An endless area people pan and zoom. Any control works inside, see [`canvas_item`](Self::canvas_item). Height 0 fills the space left.
+    pub fn canvas(&self, id: &str, height: f32, view: &mut View, build: impl FnOnce()) {
+        unsafe { sys::mg_canvas_begin(c(id).as_ptr(), height, &mut view.x, &mut view.y, &mut view.zoom) };
+        build();
+        unsafe { sys::mg_canvas_end() }
+    }
+    /// Places what follows on the canvas.
+    pub fn canvas_item(&self, x: f32, y: f32, width: f32) { unsafe { sys::mg_canvas_item(x, y, width) } }
+    /// Turns a canvas position into one for the `draw_` functions.
+    pub fn canvas_point(&self, x: f32, y: f32) -> (f32, f32) { let mut p = (0.0, 0.0); unsafe { sys::mg_canvas_point(x, y, &mut p.0, &mut p.1) }; p }
+    pub fn canvas_mouse(&self) -> (f32, f32) { let mut p = (0.0, 0.0); unsafe { sys::mg_canvas_mouse(&mut p.0, &mut p.1) }; p }
+    /// A node editor: add each [`node`](Self::node), then each [`node_link`](Self::node_link). Returns the pins the user connected, as from and to.
+    pub fn nodes(&self, id: &str, height: f32, build: impl FnOnce()) -> Option<(i32, i32)> {
+        unsafe { sys::mg_nodes_begin(c(id).as_ptr(), height) };
+        build();
+        let mut p = (0, 0);
+        (unsafe { sys::mg_nodes_end(&mut p.0, &mut p.1) } != 0).then_some(p)
+    }
+    /// Pins and any controls. True when the user deleted it: remove it from your list.
+    #[allow(clippy::too_many_arguments)]
+    pub fn node(&self, node: i32, title: &str, icon: &str, x: &mut f32, y: &mut f32, width: f32, build: impl FnOnce()) -> bool {
+        unsafe { sys::mg_node_begin(node, c(title).as_ptr(), c(icon).as_ptr(), x, y, width) };
+        build();
+        unsafe { sys::mg_node_end() != 0 }
+    }
+    /// Color 0 is the accent.
+    pub fn node_input(&self, pin: i32, label: &str, rgba: u32) { unsafe { sys::mg_node_input(pin, c(label).as_ptr(), rgba) } }
+    pub fn node_output(&self, pin: i32, label: &str, rgba: u32) { unsafe { sys::mg_node_output(pin, c(label).as_ptr(), rgba) } }
+    /// True when the user removed it: remove it from your list.
+    pub fn node_link(&self, link: i32, from: i32, to: i32) -> bool { unsafe { sys::mg_node_link(link, from, to) != 0 } }
+    pub fn node_selected(&self, node: i32) -> bool { unsafe { sys::mg_node_selected(node) != 0 } }
+    /// Right after [`nodes`](Self::nodes): shows every node.
+    pub fn nodes_fit(&self) { unsafe { sys::mg_nodes_fit() } }
+    /// Points are x and y from 0 to 1, sorted by x. Double-click adds one, right-click removes one.
+    pub fn curve(&self, label: &str, points: &mut Vec<[f32; 2]>, height: f32) -> bool {
+        let mut count = points.len() as c_int;
+        let room = (points.len() + 1).max(32);
+        points.resize(room, [0.0; 2]);
+        let changed = unsafe { sys::mg_curve(c(label).as_ptr(), points.as_mut_ptr().cast(), &mut count, room as c_int, height) != 0 };
+        points.truncate(count.max(0) as usize);
+        changed
+    }
+    pub fn curve_at(&self, points: &[[f32; 2]], x: f32) -> f32 { unsafe { sys::mg_curve_at(points.as_ptr().cast(), points.len() as c_int, x) } }
+    /// `length` is in seconds. `build` adds [`track`](Self::track)s with [`clip`](Self::clip)s and [`track_key`](Self::track_key)s. True when the user moved the time.
+    pub fn timeline(&self, id: &str, time: &mut f32, length: f32, height: f32, build: impl FnOnce()) -> bool {
+        let changed = unsafe { sys::mg_timeline_begin(c(id).as_ptr(), time, length, height) != 0 };
+        build();
+        unsafe { sys::mg_timeline_end() };
+        changed
+    }
+    pub fn track(&self, label: &str, icon: &str) { unsafe { sys::mg_timeline_track(c(label).as_ptr(), c(icon).as_ptr()) } }
+    pub fn clip(&self, label: &str, start: &mut f32, end: &mut f32, rgba: u32) -> bool { unsafe { sys::mg_timeline_clip(c(label).as_ptr(), start, end, rgba) != 0 } }
+    pub fn track_key(&self, id: &str, time: &mut f32) -> bool { unsafe { sys::mg_timeline_key(c(id).as_ptr(), time) != 0 } }
+}
+
+/// Commands, undo, Markdown and tools for developers.
+impl Ui {
+    /// A menu inside a menu or popup.
+    pub fn submenu(&self, label: &str, icon: &str, build: impl FnOnce()) {
+        if unsafe { sys::mg_submenu_begin(c(label).as_ptr(), c(icon).as_ptr()) } != 0 { build(); unsafe { sys::mg_submenu_end() } }
+    }
+    pub fn menu_check(&self, label: &str, value: &mut bool, shortcut: &str) -> bool { flag(value, |v| unsafe { sys::mg_menu_check(c(label).as_ptr(), v, c(shortcut).as_ptr()) }) }
+    /// A searchable list of everything your app can do. Ctrl+K opens it. Call it every frame, outside windows, and add [`command`](Self::command)s.
+    pub fn palette(&self, hint: &str, build: impl FnOnce()) {
+        if unsafe { sys::mg_palette_begin(c(hint).as_ptr()) } != 0 { build(); unsafe { sys::mg_palette_end() } }
+    }
+    /// True when it was chosen: run it.
+    pub fn command(&self, label: &str, icon: &str, shortcut: &str) -> bool { unsafe { sys::mg_palette_item(c(label).as_ptr(), c(icon).as_ptr(), c(shortcut).as_ptr()) != 0 } }
+    pub fn open_palette(&self) { unsafe { sys::mg_palette_open() } }
+    /// Takes back the last drag, click or stretch of typing. The control then reports a change. False if there was nothing to undo.
+    pub fn undo(&self) -> bool { unsafe { sys::mg_undo() != 0 } }
+    pub fn redo(&self) -> bool { unsafe { sys::mg_redo() != 0 } }
+    pub fn can_undo(&self) -> bool { unsafe { sys::mg_can_undo() != 0 } }
+    pub fn can_redo(&self) -> bool { unsafe { sys::mg_can_redo() != 0 } }
+    /// Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z for every control. Call it every frame.
+    pub fn undo_keys(&self) { unsafe { sys::mg_undo_keys() } }
+    /// Returns the address of a link that was clicked.
+    pub fn markdown(&self, text: &str) -> Option<String> {
+        let link = unsafe { sys::mg_markdown(c(text).as_ptr()) };
+        (!link.is_null()).then(|| self::text(link))
+    }
+    /// A window with speed, shapes and a picker for controls. Call it outside other windows.
+    pub fn inspector(&self, open: &mut bool) { let mut v = *open as c_int; unsafe { sys::mg_inspector(&mut v) }; *open = v != 0; }
+    /// Controls for every color and size of the theme, and a button that copies them as code.
+    pub fn theme_editor(&self) -> bool { unsafe { sys::mg_theme_editor() != 0 } }
 }
 
 /// Animation and effects.

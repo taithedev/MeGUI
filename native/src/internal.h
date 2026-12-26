@@ -147,9 +147,12 @@ struct Value {
 struct Saved {
     std::string path;
     Value v;
+    int frame = -1;
 };
+// One change made by the user. Changes of the same press or key belong together.
+struct Undo { u64 id; std::string path; Value from, to; int gesture, session; };
 
-enum class Flow { V, H, Cells };
+enum class Flow { V, H, Cells, Cell }; // Cell: a table cell, items are centered in it
 struct Layout {
     Flow flow = Flow::V;
     float x = 0, y = 0, w = 0, h = 0;
@@ -195,11 +198,11 @@ struct Popup {
     Rect r;
     bool modal = false;
     int opened = 0, frame = 0;
-    bool menu = false, outside = false, ready = false;
+    bool menu = false, sub = false, outside = false, ready = false;
     float t = 0;
     DrawList dl;
 };
-struct Layer { u64 layer; DrawList* dl; int popups; float alpha; bool inPopup; size_t clips, layouts, ids; bool outside; };
+struct Layer { u64 layer; DrawList* dl; int popups; float alpha; bool inPopup; size_t clips, layouts, ids; bool outside; float cz = 1; bool block = false, plain = false; };
 
 struct Toast { int level; std::string title, text; float left, total, t; };
 
@@ -225,6 +228,10 @@ struct TextState {
 
 struct Table {
     int sort = -1; bool desc = false;
+    std::vector<float> weight;   // share of the width of each column
+    std::vector<int> order;      // columns from left to right
+    std::vector<char> hidden, live; // live: cells with controls inside
+    int drag = -1; bool moved = false;
 };
 
 struct Item { u64 id = 0; Rect r; bool hover = false, right = false; float ctl = 0; bool gear = false; float radius = -1; };
@@ -304,9 +311,11 @@ struct Ctx {
     u64 active = 0, focus = 0, layer = 0, hoverLayer = 0, wheelLayer = 0;
     int activeFrame = 0;
     bool focusVisible = false, focusJump = false, pressClaimed = false;
-    struct Foc { u64 id; };
+    struct Foc { u64 id; Rect r; };
     std::vector<Foc> focusOrder;
     Rect jump; bool hasJump = false;
+    bool navFocus = false, navJump = false; // the focus came from the keyboard or a gamepad
+    unsigned pad = 0; float padHeld = 0;
     Item last;
     // structure
     std::vector<std::unique_ptr<Window>> windows; // back to front
@@ -344,8 +353,9 @@ struct Ctx {
     // drag and drop
     bool dragOn = false; u64 dragFrom = 0; std::string dragType, dragLabel; int dragPayload = 0;
     // table
-    struct TableRun { u64 id; int cols; int cell; Rect row; std::vector<float> x, w; int rows; bool visible; bool scroll; bool selected; };
+    struct TableRun { u64 id = 0; int cols = 0, cell = 0; Rect row; std::vector<float> x, w; int rows = 0; bool visible = false, scroll = false, selected = false, inCell = false, plain = false; float height = 31; };
     TableRun table;
+    u64 selectList = 0; // the last list clicked with mg_multi_select
     int logRows = 0;
     int treeDepth = 0;
     // text
@@ -356,6 +366,14 @@ struct Ctx {
     // persistence
     std::unordered_map<u64, Saved> saved;
     std::unordered_map<std::string, Value> pending;
+    std::vector<Undo> undo, redo;
+    int gesture = 0, session = 0;
+    bool plain = false; // controls made now are not saved or undone
+    // zoomed canvas: everything inside is measured in canvas units
+    float cz = 1, scale0 = 1, mx0 = 0, my0 = 0, lcx0 = 0, lcy0 = 0;
+    bool block = false; // something else is under the mouse
+    // inspector
+    bool inspect = false; u64 inspId = 0, inspShown = 0; Rect inspR; std::string inspPath, inspPathShown;
     // draw
     DrawList back, over, out;
     DrawList every, tip, tag; // shown on all windows; a tooltip or drag label outside the app
@@ -442,6 +460,8 @@ void id_pop();
 size_t placeholder();
 void fill_panel(size_t at, const Rect& r, float radius, Col fill, Col edge);
 Hit hit(u64 id, const Rect& r, bool focusable = true, int button = 0);
+void view_zoom(float z); // units inside a canvas; 1 = normal
+void close_menus();
 bool take_key(int key, int mods = 0, bool anyMods = false);
 void focus_ring(const Hit& h, const Rect& r, float radius);
 Layout& top();
@@ -452,7 +472,7 @@ void scroll_begin(u64 id, const Rect& view, float pad, float gap, bool stick);
 void scroll_end();
 void popup_open(u64 id, bool modal);
 bool popup_is_open(u64 id);
-bool popup_begin(u64 id, const Rect& anchor, float width, float maxH);
+bool popup_begin(u64 id, const Rect& anchor, float width, float maxH, bool side = false);
 void popup_end();
 Rect app_rect();
 bool inside_app(const Rect& r);             // completely
@@ -478,15 +498,38 @@ void frame_begin(float w, float h, float scale, float dt);
 void frame_end();
 bool create(mg_gl_loader loader, bool headless);
 void destroy();
+void append_list(DrawList& out, const DrawList& d);
+
+// ---- data.cpp, graph.cpp, extra.cpp -------------------------------------------
+
+void charts_clear();
+void views_clear();
+void views_frame();
+void extra_clear();
 
 // ---- dock.cpp ----------------------------------------------------------------
 
 void dock_recover();
+
+// ---- widgets.cpp -------------------------------------------------------------
+
+struct Row { u64 id; Rect r; float cy; std::string desc; };
+inline float fsz() { return M(MG_METRIC_FONT_SIZE); }
+Col level_col(int level);
+bool row(const char* label, float h, Row& o, float maxText = 0); // false when the filter hides it
+void set_last(u64 id, const Rect& r, bool hover, float ctl = 0);
+void field(const Rect& r, float hover, float on);
+bool value_text(u64 id, const Rect& r, const std::string& shown, float cur, float* out);
+bool option(const char* label, bool on, bool multi, int i);
+float pill_w(const char* s);
+void pill(float x, float cy, const char* s, int level);
+void bounds(const float* v, int n, float& lo, float& hi);
 
 // ---- text.cpp -----------------------------------------------------------------
 
 // Edits buf in place inside r. Returns true when the text changed.
 bool edit_line(u64 id, const Rect& r, char* buf, int cap, const char* hint, unsigned flags, bool center, bool* done);
 bool edit_area(u64 id, const Rect& r, char* buf, int cap, unsigned flags);
+void code_text(float x, float cy, float size, const char* s, const char* e); // one colored line
 
 } // namespace mg

@@ -1,5 +1,5 @@
 //! Headless tests for the Rust layer. The core has its own suite on the cpp branch.
-use megui::{Direction, Dock, Ease, Embedded, Level, Motion, OutsideKind, TextOptions, Ui, WindowOptions};
+use megui::{Direction, Dock, Ease, Embedded, Level, Motion, OutsideKind, Series, TextOptions, Ui, WindowOptions};
 use std::sync::{Mutex, MutexGuard};
 
 /// The core is a singleton, so tests take turns.
@@ -182,4 +182,55 @@ fn names() {
         assert!(ui.theme("violet") && !ui.theme("nope"));
         assert_eq!(ui.key_name(70), "F");
     });
+}
+
+#[test]
+fn tools() {
+    let (_turn, mut e) = start();
+    let (mut at, mut other, mut on, mut time) = ((0.0, 0.0), (300.0, 40.0), false, 1.0);
+    let (mut start_, mut end, mut key) = (1.0, 3.0, 2.0);
+    let (mut v, mut knob, mut date, mut city) = ([1.0, 2.0, 3.0], 0.5, megui::Date { year: 2026, month: 12, day: 31 }, String::from("Rome"));
+    let (mut points, mut view, mut selected) = (vec![[0.0, 0.0], [1.0, 1.0]], megui::View::default(), [false; 3]);
+    let toggle = std::cell::Cell::new((0.0, 0.0));
+    let mut build = |ui: &Ui| {
+        ui.undo_keys();
+        ui.toggle("On", &mut on);
+        let r = ui.item("under", 0.0, 1.0);
+        toggle.set((r.x + r.width - 15.0, r.y - 24.0));
+        ui.chart("c", 120.0, || { ui.axis_x("Day", None, ""); ui.axis_y("", Some((0.0, 5.0)), "%.1f"); ui.series(Series::Area, "A", &[1.0, 4.0, 2.0]); ui.series_color(0xFF0000FF); ui.series_xy(Series::Scatter, "B", &[0.0, 2.0], &[3.0, 1.0]); });
+        ui.donut("d", &[("X", 1.0), ("Y", 2.0)], 100.0);
+        ui.heatmap("h", &[0.0, 1.0, 2.0, 3.0], 2, None, 40.0);
+        ui.table("t", &["A", "B"], 0.0, |_| for i in 0..3 { ui.table_row_height(34.0); let hit = ui.table_row(selected[i]); ui.multi_select("t", hit, i, &mut selected); ui.cell("x"); ui.cell_control(|| { ui.knob("##k", &mut knob, 0.0..=1.0, "%.2f"); }); });
+        assert_eq!(ui.nodes("n", 200.0, || {
+            assert!(!ui.node(1, "One", "cube", &mut at.0, &mut at.1, 150.0, || ui.node_output(10, "Out", 0)));
+            assert!(!ui.node(2, "Two", "", &mut other.0, &mut other.1, 150.0, || ui.node_input(20, "In", 0xFFFFFFFF)));
+            assert!(!ui.node_link(1, 10, 20));
+        }), None);
+        ui.canvas("v", 100.0, &mut view, || { ui.canvas_item(10.0, 10.0, 80.0); ui.text("x"); ui.canvas_point(1.0, 1.0); ui.canvas_mouse(); });
+        ui.curve("Curve", &mut points, 80.0);
+        ui.timeline("tl", &mut time, 10.0, 100.0, || { ui.track("T", ""); ui.clip("C", &mut start_, &mut end, 0); ui.track_key("k", &mut key); });
+        ui.vector("V", &mut v, 0.1, "%.1f"); ui.slider_vertical("S", &mut knob, 0.0..=1.0, 100.0, "%.1f"); ui.date("D", &mut date); ui.input_suggest("City", &mut city, "", &["Rome", "Oslo"]);
+        assert_eq!(ui.markdown("# Hi\n[a](b)"), None);
+        ui.theme_editor();
+    };
+    for _ in 0..5 { frame(&mut e, &mut build); }
+    let (x, y) = toggle.get();
+    e.mouse(x, y); frame(&mut e, &mut build);
+    e.mouse_button(0, true); frame(&mut e, &mut build);
+    e.mouse_button(0, false); frame(&mut e, &mut build);
+    frame(&mut e, &mut |ui| { assert!(ui.can_undo() && !ui.can_redo()); assert!(ui.undo()); });
+    e.gamepad(megui::sys::MG_PAD_DOWN, 0.0, 0.0);
+    frame(&mut e, &mut build);
+    assert!(!on);
+    assert_eq!((at, points.len(), date.day, time, start_, end), ((0.0, 0.0), 2, 31, 1.0, 1.0, 3.0));
+    let (mut ran, mut inspect) = (0, true);
+    let mut commands = |ui: &Ui, ran: &mut i32| { ui.palette("", || { if ui.command("Alpha", "", "") { *ran += 1; }
+        if ui.command("Beta", "", "") { *ran += 10; } }); ui.inspector(&mut inspect); };
+    frame(&mut e, &mut |ui| ui.open_palette());
+    for _ in 0..3 { frame(&mut e, &mut |ui| commands(ui, &mut ran)); }
+    for ch in "bet".chars() { e.char(ch); }
+    frame(&mut e, &mut |ui| commands(ui, &mut ran));
+    e.key(257, true, 0);
+    for _ in 0..3 { frame(&mut e, &mut |ui| commands(ui, &mut ran)); }
+    assert_eq!(ran, 10);
 }

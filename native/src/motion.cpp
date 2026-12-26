@@ -283,7 +283,7 @@ void mg_burst(const char* kind, float x, float y) {
     int k = !strcmp(kind, "confetti") ? 0 : !strcmp(kind, "sparks") ? 1 : !strcmp(kind, "ring") ? 2 : -1;
     if (k < 0 || !std::isfinite(x) || !std::isfinite(y)) return;
     if (g->bursts.size() >= 12) g->bursts.erase(g->bursts.begin());
-    g->bursts.push_back({k, x, y, g->time, (int)g->bursts.size() * 7 + g->frame});
+    g->bursts.push_back({k, x * g->cz, y * g->cz, g->time, (int)g->bursts.size() * 7 + g->frame});
 }
 void mg_text_effect(const char* s, const char* effect, float size) {
     if (!g || g->lay.empty() || !s || !effect) return;

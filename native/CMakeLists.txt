@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(MeGUI VERSION 1.3.0 LANGUAGES CXX)
+project(MeGUI VERSION 1.4.0 LANGUAGES CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
   set(MEGUI_TOP ON)
@@ -15,7 +15,7 @@ if(MEGUI_TOP AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-set(MEGUI_SOURCES src/capture.cpp src/file.cpp src/core.cpp src/dock.cpp src/draw.cpp src/fonts.cpp src/motion.cpp src/render_d3d11.cpp src/render_gl.cpp src/structure.cpp src/text.cpp src/theme.cpp src/widgets.cpp)
+set(MEGUI_SOURCES src/capture.cpp src/file.cpp src/core.cpp src/data.cpp src/dock.cpp src/draw.cpp src/extra.cpp src/fonts.cpp src/graph.cpp src/motion.cpp src/render_d3d11.cpp src/render_gl.cpp src/structure.cpp src/text.cpp src/theme.cpp src/widgets.cpp)
 
 if(MEGUI_APP)
   list(APPEND MEGUI_SOURCES src/app_glfw.cpp)
@@ -57,7 +57,7 @@ else()
 endif()
 
 if(MEGUI_EXAMPLES AND MEGUI_APP AND EXISTS "${PROJECT_SOURCE_DIR}/examples")
-  foreach(name hello showcase editor)
+  foreach(name hello showcase editor studio)
     add_executable(megui_${name} examples/${name}.cpp)
     target_link_libraries(megui_${name} PRIVATE megui)
     if(MSVC)
