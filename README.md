@@ -23,18 +23,25 @@ Ui.Run("Hello MeGUI", 460, 380, () =>
 
 ## Add it to your project
 
+**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.7.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
+
+```sh
+dotnet nuget add source C:/packages --name MeGUI
+dotnet add package MeGUI.Net
+```
+
+In Visual Studio the source goes under **Tools > Options > NuGet Package Manager > Package Sources**. The package then shows up in **Manage NuGet Packages** when you choose that source. It has the native library for Windows (x64, x86, ARM64), Linux (x64, ARM64) and macOS (Apple silicon, Intel).
+
+**From source:**
+
 ```sh
 git clone -b csharp https://github.com/taithedev/MeGUI
 dotnet add reference MeGUI/src/MeGUI/MeGUI.csproj
 ```
 
-You need .NET 8 or newer and OpenGL 3.3. The native library for **Windows x64** is included. On **Linux and macOS**, build it once with CMake and a C++ compiler:
+The repository has the native library for **Windows x64**. On other platforms, build it once with CMake and a C++ compiler: `tools/build-native.sh`. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
 
-```sh
-tools/build-native.sh
-```
-
-On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first. For Windows on Arm, build `native/` yourself with `-DMEGUI_SHARED=ON -DMEGUI_OUTPUT_NAME=megui_native`.
+You need .NET 8 or newer and OpenGL 3.3.
 
 Try the examples:
 
@@ -115,6 +122,24 @@ Ui.Visualizer("spectrum");
 ```
 
 The glass bends whatever is behind it, so give the app a background. `ThemeEditor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
+
+**Phone-style controls, and 913 icons**
+
+```csharp
+using (Ui.Row(2))
+{
+    Ui.Tile("Wi-Fi", "wifi", ref wifi, "Home");              // large switches
+    Ui.Tile("Focus", "moon", ref focus);
+}
+Ui.Chips("Genres", ref genres, "Calm", "Party", "Sleep");    // one bit for each
+Ui.Rating("Your rating", ref stars);
+Ui.Rings("activity", 130, ("Move", 0.8f), ("Stand", 0.5f));  // 1 is a full round
+Ui.IconPicker("Cover", ref cover);                           // all icons, with a search
+Ui.Button("Saved", icon: "folder+check");                    // any icon with a sign on it
+Ui.TabBar("bar", ref page, ("Home", "home"), ("Music", "music")); // after the content
+```
+
+The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
 
 **Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 

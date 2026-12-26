@@ -1,0 +1,110 @@
+name: nuget
+on:
+  push:
+    branches: [csharp]
+  pull_request:
+    branches: [csharp]
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-2022, options: -A x64 }
+          - { rid: win-x86, os: windows-2022, options: -A Win32 }
+          - { rid: win-arm64, os: windows-2022, options: -A ARM64 }
+          - { rid: linux-x64, os: ubuntu-22.04 }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm }
+          - { rid: osx-arm64, os: macos-latest, options: -DCMAKE_OSX_ARCHITECTURES=arm64 }
+          - { rid: osx-x64, os: macos-latest, options: -DCMAKE_OSX_ARCHITECTURES=x86_64 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xorg-dev libwayland-dev libxkbcommon-dev
+      # The runtime of Visual C++ goes into the library, so people need not install it.
+      - run: >
+          cmake -S native -B build ${{ matrix.options }} -DCMAKE_BUILD_TYPE=Release -DMEGUI_SHARED=ON -DMEGUI_OUTPUT_NAME=megui_native
+          -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - run: cmake --build build --config Release --parallel
+      - run: |
+          mkdir out
+          for f in build/libmegui_native.so build/libmegui_native.dylib build/Release/megui_native.dll; do if [ -e $f ]; then cp -L $f out/; fi; done
+          [ -n "$(ls out)" ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.rid }}
+          path: out
+  package:
+    needs: native
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: native-all
+      - run: |
+          rm -rf src/MeGUI/runtimes
+          for d in native-all/native-*; do mkdir -p src/MeGUI/runtimes/${d#native-all/native-}/native; cp $d/* src/MeGUI/runtimes/${d#native-all/native-}/native/; done
+          find src/MeGUI/runtimes -type f
+      - run: dotnet pack src/MeGUI -c Release -o packages
+      - id: version
+        run: echo "version=$(basename packages/*.nupkg .nupkg | sed 's/^MeGUI.Net.//')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget
+          path: packages/*
+  try:
+    needs: package
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget
+          path: packages
+      - if: runner.os == 'Windows'
+        run: dotnet build nuget/test
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 && xvfb-run -a dotnet run --project nuget/test
+  release:
+    needs: [package, try]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget
+          path: packages
+      - name: Attach the package to the release of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target cpp --title "MeGUI $VERSION" --notes "NuGet packages: MeGUI.Cpp for C++ and MeGUI.Net for C#. Every language has its own branch." || true
+          gh release upload "v$VERSION" packages/* --clobber
+      # Needs a repository secret with a key of nuget.org. Without it this step does nothing.
+      - name: Publish on nuget.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then echo "::notice::NUGET_API_KEY is not set, so nothing was published on nuget.org"; exit 0; fi
+          dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

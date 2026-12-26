@@ -8,14 +8,23 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <PackageId>MeGUI.Net</PackageId>
-    <Version>1.6.0</Version>
+    <Version>1.7.0</Version>
     <Authors>taithedev</Authors>
-    <Description>A modern immediate-mode GUI for .NET.</Description>
+    <Title>MeGUI for .NET</Title>
+    <Description>A modern immediate-mode GUI for .NET. Finished themes, liquid glass, 913 icons, charts, node editor, docking and sound. The native library for Windows, Linux and macOS is included.</Description>
+    <PackageTags>gui ui imgui immediate-mode opengl directx vulkan liquid-glass icons cross-platform</PackageTags>
+    <PackageProjectUrl>https://github.com/taithedev/MeGUI/tree/csharp</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/taithedev/MeGUI</RepositoryUrl>
+    <RepositoryBranch>csharp</RepositoryBranch>
   </PropertyGroup>
   <!-- Native library per platform. tools/build-native fills in the ones that are not in the repository. -->
   <ItemGroup>
     <None Include="runtimes/**" Pack="true" PackagePath="runtimes" CopyToOutputDirectory="PreserveNewest" LinkBase="runtimes" />
+    <None Include="README.md;icon.png" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

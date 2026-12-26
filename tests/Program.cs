@@ -6,7 +6,7 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.6.0", "version");
+Check(Ui.Version == "1.7.0", "version");
 Check(Ui.Themes.Count == 12 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
@@ -113,6 +113,10 @@ unsafe
         {
             Ui.Toggle("On", ref on2); Ui.Item("under", 0, 1, out under);
             using (Ui.Chart("c", 120)) { Ui.AxisX("Day"); Ui.Plot(Series.Area, "A", [1, 4, 2]); Ui.Plot(Series.Scatter, "B", [0, 2], [3, 1], 0xFF0000FF); }
+            Ui.Rings("r", 100, ("A", 1.2f), ("B", .5f));
+            int bar = 1, stars = 3; uint kinds = 5; bool tile = true; string icon = "home";
+            Check(!Ui.Chips("Chips", ref kinds, "A", "B", "C") && !Ui.Tile("Wi-Fi", "wifi", ref tile, "Home") && !Ui.Rating("Stars", ref stars) && !Ui.IconPicker("Icon", ref icon) && !Ui.TabBar("bar", ref bar, ("Home", "home"), ("You", "user")), "new controls stay as they are");
+            Check(kinds == 5 && tile && stars == 3 && icon == "home" && bar == 1, "new controls keep their values");
             Ui.Donut("d", 100, ("X", 1), ("Y", 2)); Ui.Heatmap("h", [0, 1, 2, 3], 2, 40);
             using (Ui.Table("t", 0, "A", "B")) for (int i = 0; i < 3; i++) { Ui.MultiSelect("t", Ui.TableRow(chosen[i]), i, chosen); Ui.Cell("x"); using var c = Ui.CellControl(); if (c) Ui.Knob("##k", ref knob, 0, 1); }
             bool made = Ui.Nodes("n", 200, () => { Check(!Ui.Node(1, "One", "cube", ref at, 150, () => Ui.NodeOutput(10, "Out")), "not deleted"); Check(!Ui.NodeLink(1, 10, 20), "not removed"); }, out _, out _); Check(!made, "nothing connected");

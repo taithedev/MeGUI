@@ -289,13 +289,30 @@ vec3 nebula(vec2 u, float t) {
     float s = corner(cell), tw = .6 + .4 * sin(t * (1. + s * 2.) + s * 40.);
     return c + step(.965, s) * tw * exp(-dot(f, f) * 90.) * .9;
 }
+// Broad ribbons laid over each other, like the wallpaper of a phone. Clear edges, so glass has something to bend.
+vec3 flow(vec2 u, float asp, float t) {
+    float x = u.x / max(asp, .1);
+    vec3 warm = ACCENT.brg, c = mix(BACK2, BACK, clamp(u.y * 1.1, 0., 1.));
+    for (int i = 0; i < 6; i++) {
+        float f = float(i), y = -.06 + .19 * f + (.34 - x * .62) * (f < 3. ? 1. : -.8) + .11 * sin(x * (2.6 + f * .5) + f * 1.9 + t * .09) + .03 * sin(x * 7. - f * 2.3 + t * .13);
+        float d = u.y - y;
+        vec3 k = mix(MOD(f, 3.) < .5 ? ACCENT : MOD(f, 3.) < 1.5 ? mix(warm, BACK2, .25) : mix(ACCENT, BACK2, .6), warm, .35 * clamp(x + .2 * f - .7, 0., 1.));
+        float lit = exp(-max(d, 0.) * (4.5 + f * .5));
+        c = mix(c, mix(mix(c, BACK, .55), k, .12 + .88 * lit), clamp(d * vRect.w * .7 + .5, 0., 1.) * .92);
+        float over = clamp(d * vRect.w * .7 + .5, 0., 1.);
+        c *= 1. - .22 * exp(-max(-d, 0.) * 26.) * (1. - over);
+        c += (1. - c) * .35 * exp(-max(d, 0.) * 150.) * over;
+    }
+    return c;
+}
 )"
 
 #define MG_SHADER_SHADE R"(
 // The corner is a circle, or with smoothing a curve that bends in slowly, like the ones of macOS.
 float mgBend(vec2 q, vec2 hs, float r) {
     float s = float((vCorners >> 17) & 127u) / 127.;
-    if (s <= 0. || r <= 0.) return box(q, hs, r);
+    if (r > 0.) s = min(s, max(min(hs.x, hs.y) / r - 1., 0.) / .45); // a side without room for the curve gets a round end, so a pill stays a pill
+    if (s <= .001 || r <= 0.) return box(q, hs, r);
     r = min(r * (1. + .45 * s), min(hs.x, hs.y));
     float n = 2. + 1.6 * s;
     vec2 d = abs(q) - hs + r, e = max(d, vec2(0., 0.)) / r;
@@ -317,42 +334,44 @@ float mgPane(vec2 p) {
     float o = mgBend(p - vUV.xy - ho, ho, min(vP.x, min(ho.x, ho.y))), h = clamp(.5 + .5 * (o - d) / vP.y, 0., 1.);
     return mix(o, d, h) - vP.y * h * (1. - h);
 }
-vec3 mgFrosted(vec2 p, float amount) {
-    vec3 far = BEHIND(p);
-    if (amount >= .999) return far;
-    float r = amount * 9., w = 1.;
-    vec3 s = SHARP(p);
-    if (r > .2) for (int i = 0; i < 12; i++) {
-        float a = float(i) * 2.399963, l = sqrt((float(i) + .5) / 12.), g = 1. - l * .6;
-        s += SHARP(p + vec2(cos(a), sin(a)) * l * r) * g; w += g;
+// What is seen through the glass at p. amount: 0 = clear, 1 = frosted. split: how far red and blue lie apart, each look takes one color of the rainbow between them.
+vec3 mgThrough(vec2 p, vec2 split, float amount) {
+    float r = min(amount * 1.6, 1.) * 9.;
+    bool plain = dot(split, split) < .1;
+    if (r < .3 && plain) return SHARP(p);
+    float turn = r < .3 ? 0. : fract(52.9829189 * fract(dot(floor(vPos), vec2(.06711056, .00583715)))) * 2.4;
+    vec3 s = vec3(0., 0., 0.), w = vec3(0., 0., 0.);
+    for (int i = 0; i < 18; i++) {
+        float k = (float(i) + .5) / 18., a = float(i) * 2.399963 + turn, l = sqrt(k), v = fract(float(i) * .618034 + .3);
+        vec3 g = plain ? vec3(1., 1., 1.) : vec3(clamp(v * 2. - .7, 0., 1.), 1. - abs(v * 2. - 1.), clamp(1.3 - v * 2., 0., 1.));
+        g *= 1. - k * .7;
+        s += SHARP(p + vec2(cos(a), sin(a)) * l * r + split * (v * 2. - 1.)) * g; w += g;
     }
-    return mix(s / w, far, smoothstep(.25, 1., amount));
+    return mix(s / w, BEHIND(p), smoothstep(.3, .95, amount));
 }
-// Light on the rim: a thin bright seam that faces the light, a weaker one on the other side and a soft glow inward.
+// Light on the rim: a thin seam where the edge faces the light and one where the light leaves on the other side. In between it fades away.
 float mgShine(vec2 n, float d, float depth, float angle) {
-    vec2 l = vec2(cos(angle), sin(angle));
-    float f = dot(n, l), seam = clamp(1.4 - abs(d + 1.), 0., 1.), a = max(f, 0.), b = max(-f, 0.);
-    return seam * (.16 + .84 * a * a + .45 * b * b) + exp(d / max(depth * .3, 1.)) * (.2 * a * a + .1 * b * b);
+    float f = dot(n, vec2(cos(angle), sin(angle))), a = pow(abs(f), 7.) * (f > 0. ? 1. : .65), seam = clamp(1.5 - abs(d + .9), 0., 1.);
+    return seam * (.07 + .93 * a) + exp(d / max(depth * .22, 1.)) * .25 * a;
 }
 void mgLiquid(int k) {
     float d = mgPane(vPos), m = clamp(.5 - d, 0., 1.);
     if (m <= 0.) discard;
-    float depth = max(vC2.g * 128., 1.);
+    float half_ = max(min(vRect.z, vRect.w) * .5, 1.), depth = clamp(vC2.g * 128., 1., half_), little = clamp(half_ / (depth * 2.4), 0., 1.); // a small piece bends less, or it would show things twice
     vec2 n = vec2(mgPane(vPos + vec2(.75, 0.)) - mgPane(vPos - vec2(.75, 0.)), mgPane(vPos + vec2(0., .75)) - mgPane(vPos - vec2(0., .75)));
     float slope = length(n);
     n /= max(slope, 1e-3);
     float light = mgShine(n, d, depth, vC2.b * 6.2831853);
     if (k == 21) { oColor = vec4(1., 1., 1., 1.) * clamp(light, 0., 1.) * m * vC0.a; return; }
-    // A sheet with a round edge: flat in the middle, steeper and steeper outward, so the edge shows what lies further in.
-    float t = 1. - clamp(-d / depth, 0., 1.), lens = (1. - sqrt(max(1. - t * t, 0.))) * vC1.r * depth * 1.6 * smoothstep(.2, 1.2, slope); // where two sides meet there is no slope to bend at
-    vec2 at = vPos - n * lens;
-    float split = lens * vC1.g * .16;
-    vec3 c = mgFrosted(at, vC2.r);
-    if (split > .3) c = vec3(mgFrosted(at + n * split, vC2.r).r, c.g, mgFrosted(at - n * split, vC2.r).b);
-    float grey = dot(c, vec3(.299, .587, .114));
-    c = clamp(mix(vec3(grey, grey, grey), c, 1.25), 0., 1.);
+    // A slab with a rounded edge. Flat inside. Along the edge it bends so hard that what lies further in shows up there once more, the other way round.
+    float t = 1. - clamp(-d / depth, 0., 1.), lens = t * t * sqrt(t) * vC1.r * depth * 2.1 * little * smoothstep(.2, 1.2, slope); // where two sides meet there is no slope to bend at
+    vec3 c = mgThrough(vPos - n * lens, n * (lens * vC1.g * .22), vC2.r);
+    float grey = dot(c, vec3(.2126, .7152, .0722));
+    c = clamp(mix(vec3(grey, grey, grey), c, 1.35), 0., 1.);
     c = mix(c, vC0.rgb, vC0.a);
-    c += (1. - c) * light * vC1.b;
+    c *= 1. - .16 * exp(d / max(depth * .35, 1.)) * vC1.b; // the edge is thicker, so it lets less light through
+    if (vC2.a > 0.) { vec2 q = (vPos - vUV.xy) / max(vRect.w * .9, 1.); c += (1. - c) * exp(-dot(q, q) * 2.) * vC2.a * .45; } // it lights up under the finger
+    c += (mix(c, vec3(1., 1., 1.), .75) + .1 - c * .9) * light * vC1.b;
     c += (hash(vPos) - .5) * .008;
     oColor = vec4(clamp(c, 0., 1.), 1.) * m * vC1.a;
 }
@@ -436,6 +455,7 @@ void shade() {
         else if (k == 14) e = waves(a, vUV.x);
         else if (k == 15) e = grid(a, asp, vUV.x);
         else if (k == 16) e = nebula(a, vUV.x);
+        else if (k == 23) e = flow(a, asp, vUV.x);
         else e = effect(a, asp, vUV.x);
         e += (hash(vPos + fract(uTime)) - .5) / 128.;
         c = vec4(clamp(e, 0., 1.), vC0.a);

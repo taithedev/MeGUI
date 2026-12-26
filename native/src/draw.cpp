@@ -561,6 +561,7 @@ static IconSys& icons() {
             {"x-circle", "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18M9 9l6 6M15 9l-6 6"},
             {"zoom-in", "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"},
             {"zoom-out", "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.5 15.5L21 21M7.5 10.5h6"},
+#include "icons.inc"
         };
         for (auto& b : builtin) { r.byName[b[0]] = (int)r.defs.size(); r.defs.push_back({b[0], b[1], {}, false, 0}); }
         return r;
@@ -659,21 +660,67 @@ static void icon_parse(IconDef& d) {
     }
 }
 
-bool has_icon(const char* name) { return name && *name && icons().byName.count(name); }
+// A small sign for the lower right corner, or a line through the whole icon.
+static const char* const SIGNS[][2] = {{"plus", "M18 14.2V21.8M14.2 18H21.8"}, {"minus", "M14.2 18H21.8"}, {"x", "M15.3 15.3L20.7 20.7M20.7 15.3L15.3 20.7"}, {"check", "M14 18.4L16.8 21.2L22 15.4"},
+    {"alert", "M18 13.8V18.6M18 21.5H18.1"}, {"up", "M18 22V14.4M14.8 17.4L18 14.2L21.2 17.4"}, {"down", "M18 14V21.6M14.8 18.6L18 21.8L21.2 18.6"}, {"clock", "M18 22.6A4.4 4.4 0 1 0 18 13.8A4.4 4.4 0 1 0 18 22.6M18 15.8V18.3L19.7 19.4"}, {"off", "M3 3L21 21"}};
+// "folder+plus" is made the first time it is asked for, from any icon and any sign.
+static int icon_find(const char* name) {
+    if (!name || !*name) return -1;
+    auto& S = icons();
+    auto it = S.byName.find(name);
+    if (it != S.byName.end()) return it->second;
+    const char* p = strrchr(name, '+');
+    if (!p || S.defs.size() >= 0xFFFFFF || !S.byName.count(std::string(name, p))) return -1;
+    for (auto& s : SIGNS) if (!strcmp(p + 1, s[0])) {
+        S.defs.push_back({name, std::string("@") + name, {}, false, ++S.rev});
+        return S.byName[name] = (int)S.defs.size() - 1;
+    }
+    return -1;
+}
+// The base without the part around the sign, then the sign.
+static void icon_join(IconDef& d) {
+    const size_t plus = d.path.rfind('+');
+    const int at = plus == std::string::npos ? -1 : icon_find(d.path.substr(1, plus - 1).c_str());
+    d.parsed = true;
+    if (at < 0 || &icons().defs[(size_t)at] == &d) return;
+    IconDef& base = icons().defs[(size_t)at];
+    if (!base.parsed) { if (base.path[0] == '@') icon_join(base); else icon_parse(base); }
+    const std::string sign = d.path.substr(plus + 1);
+    const bool off = sign == "off";
+    auto hidden = [&](float x, float y) { return off ? fabsf(x - y) < 3.4f && x + y > 3 && x + y < 45 : (x - 18) * (x - 18) + (y - 18) * (y - 18) < 39; };
+    std::vector<std::vector<float>> made;
+    for (auto& p : base.polys) {
+        bool open = false;
+        auto add = [&](float x, float y) { if (hidden(x, y)) { open = false; return; } if (!open) { made.emplace_back(); open = true; } auto& q = made.back(); q.push_back(x); q.push_back(y); };
+        add(p[0], p[1]);
+        for (size_t i = 2; i + 1 < p.size(); i += 2) {
+            const float x = p[i - 2], y = p[i - 1], dx = p[i] - x, dy = p[i + 1] - y;
+            const int n = std::max(1, (int)ceilf(sqrtf(dx * dx + dy * dy) * 4));
+            for (int k = 1; k <= n; k++) add(x + dx * k / n, y + dy * k / n);
+        }
+    }
+    IconDef s;
+    for (auto& q : SIGNS) if (sign == q[0]) s.path = q[1];
+    icon_parse(s);
+    for (auto& p : s.polys) made.push_back(p);
+    d.polys = made;
+}
+
+bool has_icon(const char* name) { return icon_find(name) >= 0; }
 
 void icon(const char* name, float cx, float cy, float size, Col c) {
     if (!name || !*name || c.a * g->alpha < .003f) return;
     auto& S = icons();
-    auto it = S.byName.find(name);
-    if (it == S.byName.end()) return;
-    IconDef& d = S.defs[(size_t)it->second];
+    const int at = icon_find(name);
+    if (at < 0) return;
+    IconDef& d = S.defs[(size_t)at];
     float px = floorf(size * g->scale + .5f);
     if (px < 1 || px > 512) return;
     const int stroke = (int)(clampf(M(MG_METRIC_ICON_STROKE), .2f, 6) * 10 + .5f);
-    u64 key = (0xFFull << 56) | ((u64)(d.rev & 0x3FF) << 46) | ((u64)stroke << 40) | ((u64)it->second << 16) | (u64)px;
+    u64 key = (0xFFull << 56) | ((u64)(d.rev & 0x3FF) << 46) | ((u64)stroke << 40) | ((u64)at << 16) | (u64)px;
     auto gi = fs->glyphs.find(key);
     if (gi == fs->glyphs.end()) {
-        if (!d.parsed) icon_parse(d);
+        if (!d.parsed) { if (d.path[0] == '@') icon_join(d); else icon_parse(d); }
         int n = (int)px + 2, ax, ay;
         if (!atlas_alloc(n, n, ax, ay)) return;
         float s = px / 24.f, half = std::max(.55f, stroke / 10.f * s * .5f);
@@ -823,17 +870,18 @@ static float light_angle(const Rect& r) {
     if (a < 0) a = g->mx > -FAR_AWAY * .5f ? atan2f(g->my - r.cy(), g->mx - r.cx()) / (2 * PI) + 1 : .65f;
     return a - floorf(a);
 }
-static void glass_set(Inst* i, const Rect& r, float radius, Col tint, float amount) {
+static void glass_set(Inst* i, const Rect& r, float radius, Col tint, const Pane& how) {
     i->c0 = pack_raw(tint);
-    i->c1 = pack({clampf(M(MG_METRIC_GLASS_REFRACTION), 0, 1), clampf(M(MG_METRIC_GLASS_DISPERSION), 0, 1), clampf(M(MG_METRIC_GLASS_HIGHLIGHT), 0, 1), amount});
-    i->c2 = pack({clampf(M(MG_METRIC_GLASS_BLUR), 0, 1), clampf(M(MG_METRIC_GLASS_DEPTH) * g->scale / 128, .01f, 1), light_angle(r), 1});
+    i->c1 = pack({clampf(M(MG_METRIC_GLASS_REFRACTION), 0, 1), clampf(M(MG_METRIC_GLASS_DISPERSION), 0, 1), clampf(M(MG_METRIC_GLASS_HIGHLIGHT), 0, 1), how.amount});
+    i->c2 = pack({clampf(M(MG_METRIC_GLASS_BLUR) * how.blur, 0, 1), clampf(M(MG_METRIC_GLASS_DEPTH) * g->scale / 128, .01f, 1), light_angle(r), clampf(how.press, 0, 1)});
     shape(i, r, radius);
+    if (how.press > 0) { i->uv[0] = g->mx * g->scale; i->uv[1] = g->my * g->scale; }
 }
-Inst glass_inst(const Rect& r, float radius, Col tint, float amount) {
+Inst glass_inst(const Rect& r, float radius, Col tint, Pane how) {
     size_t n = g->dl->v.size();
     Inst q;
     memset(&q, 0, sizeof q);
-    if (Inst* i = push(K_GLASS, r, tint)) { glass_set(i, r, radius, tint, amount); q = *i; g->dl->v.resize(n); }
+    if (Inst* i = push(K_GLASS, r, tint)) { glass_set(i, r, radius, tint, how); q = *i; g->dl->v.resize(n); }
     return q;
 }
 // The picture behind is taken again only when something was drawn there since the last time.
@@ -850,13 +898,13 @@ void backdrop(const Rect& r) {
     }
     if (!fresh) blur_behind();
 }
-void glass(const Rect& r, float radius, Col tint, float amount, const Rect* with, float blend) {
-    if (r.w <= 0 || r.h <= 0 || amount <= 0) return;
+void glass(const Rect& r, float radius, Col tint, Pane how, const Rect* with, float blend) {
+    if (r.w <= 0 || r.h <= 0 || how.amount <= 0) return;
     Rect all = r;
     if (with) { all.x = std::min(r.x, with->x); all.y = std::min(r.y, with->y); all.w = std::max(r.r(), with->r()) - all.x; all.h = std::max(r.b(), with->b()) - all.y; }
     backdrop(all);
     if (Inst* i = push(K_GLASS, all, tint)) {
-        glass_set(i, r, radius, tint, amount);
+        glass_set(i, r, radius, tint, how);
         const float s = g->scale;
         i->rect[0] = r.x * s; i->rect[1] = r.y * s; i->rect[2] = r.w * s; i->rect[3] = r.h * s;
         if (with) { i->uv[0] = with->x * s; i->uv[1] = with->y * s; i->uv[2] = with->w * s; i->uv[3] = with->h * s; i->border = std::max(1.f, blend * s); }
@@ -890,7 +938,7 @@ void effect(const char* name, const Rect& r, float radius, float op) {
     float t = g->animOn ? g->time : 0;
     Col acc = T(MG_COL_ACCENT2), txt = T(MG_COL_TEXT);
     int kind = !strcmp(name, "aurora") ? K_AURORA : !strcmp(name, "silk") ? K_SILK : !strcmp(name, "eclipse") ? K_ECLIPSE
-             : !strcmp(name, "waves") ? K_WAVES : !strcmp(name, "grid") ? K_GRID : !strcmp(name, "nebula") ? K_NEBULA : 0;
+             : !strcmp(name, "waves") ? K_WAVES : !strcmp(name, "grid") ? K_GRID : !strcmp(name, "nebula") ? K_NEBULA : !strcmp(name, "flow") ? K_FLOW : 0;
     int fx = 0;
     if (!kind) for (size_t i = 0; i < g->customFx.size(); i++) if (g->customFx[i] == name) { kind = K_CUSTOM; fx = (int)i + 1; }
     if (kind) {
@@ -1012,11 +1060,11 @@ void mg_draw_shadow(float x, float y, float w, float h, float r, float b, mg_col
 void mg_draw_line(float a, float b, float c, float d, float t, mg_color_t col) { if (g && g->dl) line(a, b, c, d, t, hex(col)); }
 void mg_draw_circle(float x, float y, float r, mg_color_t c) { if (g && g->dl) circle(x, y, r, hex(c)); }
 void mg_draw_text(float x, float y, float s, int b, mg_color_t c, const char* t) { if (g && g->dl) text(x, y + s * .6f, s, b != 0, hex(c), t); }
-void mg_draw_glass(float x, float y, float w, float h, float r, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); glass({x, y, w, h}, r, hex(c)); } }
+void mg_draw_glass(float x, float y, float w, float h, float r, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); glass({x, y, w, h}, r, hex(c), {1, .15f, 0}); } }
 void mg_draw_glass_pair(const float* a, const float* b, float r, float blend, mg_color_t c) {
     if (!g || !g->dl || !a || !b) return;
     Rect other{b[0], b[1], b[2], b[3]};
-    glass({a[0], a[1], a[2], a[3]}, r, hex(c), 1, &other, blend);
+    glass({a[0], a[1], a[2], a[3]}, r, hex(c), {1, .15f, 0}, &other, blend);
 }
 void mg_draw_rim(float x, float y, float w, float h, float r, float strength) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); rim({x, y, w, h}, r, strength); } }
 float mg_text_width(const char* t, float s, int b) { return g ? text_w(t, nullptr, s, b != 0) : 0; }

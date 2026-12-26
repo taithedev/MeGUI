@@ -172,6 +172,8 @@ public static unsafe class Ui
     public static void HeaderRight() => Native.mg_header_right();
     public static void Title(string title, string subtitle = "") => Native.mg_title(title, subtitle);
     public static bool Tabs(string id, ref int current, params string[] items) { fixed (int* p = &current) return Native.mg_tabs(id, items, items.Length, p) != 0; }
+    /// <summary>Floats over the bottom of the window, on glass. Call it after the content.</summary>
+    public static bool TabBar(string id, ref int current, params (string Name, string Icon)[] items) { fixed (int* p = &current) return Native.mg_tab_bar(id, Array.ConvertAll(items, q => q.Name), Array.ConvertAll(items, q => q.Icon), items.Length, p) != 0; }
     public static bool IconButton(string id, string icon, string tooltip = "") => Native.mg_icon_button(id, icon, tooltip) != 0;
     public static void Footer(string left, string right = "") => Native.mg_footer(left, right);
     /// <summary>The scrolling page area.</summary>
@@ -213,6 +215,14 @@ public static unsafe class Ui
     private static class EnumCache<T> where T : struct, Enum { public static readonly T[] Values = Enum.GetValues<T>(); public static readonly string[] Names = Enum.GetNames<T>(); }
     /// <summary>Any of up to 32 items, one bit each.</summary>
     public static bool MultiCombo(string label, ref uint mask, params string[] items) { fixed (uint* p = &mask) return Native.mg_multi_combo(label, p, items, items.Length) != 0; }
+    /// <summary>Small switches that wrap, up to 32. One bit of the mask for each.</summary>
+    public static bool Chips(string label, ref uint mask, params string[] items) { fixed (uint* p = &mask) return Native.mg_chips(label, items, items.Length, p) != 0; }
+    /// <summary>A large switch with an icon, for a row of them.</summary>
+    public static bool Tile(string label, string icon, ref bool value, string detail = "") { int v = value ? 1 : 0; bool r = Native.mg_tile(label, detail, icon, &v) != 0; value = v != 0; return r; }
+    /// <summary>Stars.</summary>
+    public static bool Rating(string label, ref int value, int most = 5) { fixed (int* p = &value) return Native.mg_rating(label, p, most) != 0; }
+    /// <summary>A field that opens all icons, with a search.</summary>
+    public static bool IconPicker(string label, ref string icon) => Edit(ref icon, 64, (b, n) => Native.mg_icon_picker(label, (byte*)b, n));
     /// <summary>A key code, or -(button + 1) for a mouse button. 0 is none.</summary>
     public static bool Keybind(string label, ref int key) { fixed (int* p = &key) return Native.mg_keybind(label, p) != 0; }
     /// <summary>Red, green, blue and alpha from 0 to 1.</summary>
@@ -349,6 +359,8 @@ public static unsafe class Ui
     /// <param name="rgba">0 picks a color.</param>
     public static void Plot(Series kind, string name, ReadOnlySpan<float> y, uint rgba = 0) { if (rgba != 0) Native.mg_chart_color(rgba); fixed (float* p = y) Native.mg_chart_series((int)kind, name, null, p, y.Length); }
     public static void Plot(Series kind, string name, ReadOnlySpan<float> x, ReadOnlySpan<float> y, uint rgba = 0) { if (rgba != 0) Native.mg_chart_color(rgba); fixed (float* a = x, b = y) Native.mg_chart_series((int)kind, name, a, b, Math.Min(x.Length, y.Length)); }
+    /// <summary>Rings like those of a fitness watch, up to 6. 1 is a full round, more than 1 goes around again.</summary>
+    public static void Rings(string id, float height, params (string Name, float Value)[] parts) { fixed (float* p = Array.ConvertAll(parts, q => q.Value)) Native.mg_rings(id, Array.ConvertAll(parts, q => q.Name), p, parts.Length, height); }
     public static void Donut(string id, float height, params (string Name, float Value)[] parts) { fixed (float* p = Array.ConvertAll(parts, q => q.Value)) Native.mg_donut(id, Array.ConvertAll(parts, q => q.Name), p, parts.Length, height); }
     /// <param name="values">Row by row.</param>
     public static void Heatmap(string id, ReadOnlySpan<float> values, int columns, float height = 0, float min = 0, float max = 0) { fixed (float* p = values) Native.mg_heatmap(id, p, columns > 0 ? values.Length / columns : 0, columns, min, max, height); }
