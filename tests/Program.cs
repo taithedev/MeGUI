@@ -6,7 +6,7 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.2.0", "version");
+Check(Ui.Version == "1.3.0", "version");
 Check(Ui.Themes.Count == 10 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 70 && Ui.Icons.Contains("home"), "icon names");
 
@@ -93,12 +93,15 @@ unsafe
         Native.mg_frame_begin(800, 600, 1, 1 / 60f);
         using (Ui.Window("Host", 600, 560))
         using (Ui.Dock("o", 200))
-        using (var p = Ui.DockPanel("Side", "", DockSide.Outside)) if (p) Ui.Text("x");
+        {
+            using (var p = Ui.DockPanel("Side", "", DockSide.Outside)) if (p) Ui.Text("x");
+            using (var p = Ui.DockPanel("More", "", DockSide.Below, 0.4f)) if (p) Ui.Text("y");
+        }
         Native.mg_frame_end();
     }
     Outside o = default;
     Check(Native.mg_outside_count() == 1 && Native.mg_outside_get(0, &o) == 1, "a separate window");
-    Check(o.X == 916 && o.PixelWidth == (int)o.Width && System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)o.Title) == "Side", "its place and title");
+    Check(o.X == 916 && o.PixelWidth == (int)o.Width && System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)o.Title) == "Side, More", "its place and title");
 }
 Native.mg_embed_shutdown();
 Console.WriteLine($"{checks} checks, {failed} failed");

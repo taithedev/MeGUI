@@ -129,7 +129,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - Call MeGUI from one thread.
 - `Native` exposes the whole C API one to one. `tools/bindgen.mjs` generates it from `native/include/megui.h`.
 - Slider formats use C style, such as `"%.0f%%"`.
-- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. Drop it inside the app to bring it back. A panel with `DockSide.Outside` starts as one, and `AppFlags.SingleWindow` turns this off. On Wayland everything stays inside.
+- Drag a panel or floating window over the edge of the app and it becomes a desktop window of its own. It can hold tabs and splits, just like the app. Drop it inside the app to bring it back. A panel with `DockSide.Outside` starts as one, `DockSide.Below` after it puts the next panel under it in the same window, and `AppFlags.SingleWindow` turns this off. On Wayland everything stays inside.
 
 ## License
 
