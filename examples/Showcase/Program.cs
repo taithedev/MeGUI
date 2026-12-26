@@ -19,7 +19,7 @@ var servers = new List<(string Name, string Region, int Load)> { ("atlas-01", "F
 
 Ui.Run("MeGUI for C#", 1100, 760, () =>
 {
-    if (frame == 0) Ui.Theme(theme);
+    if (frame == 0) { Ui.Theme(theme); Ui.Bloom(.6f); Ui.PageMotion(Motion.Up); }
     if (shot != "" && frame == 60) Ui.Screenshot(shot);
     if (shot != "" && frame == 61) Ui.Quit();
     frame++;
@@ -91,6 +91,7 @@ void Audio()
         using (Ui.Row(2))
         {
             if (Ui.Button("Save", ButtonStyle.Accent, "save")) Ui.Notify(Level.Success, "Saved", "Your changes are live.");
+            Ui.Effect("shine");
             if (Ui.Button("Reset", ButtonStyle.Danger, "refresh")) Ui.OpenModal("reset");
         }
         Ui.Badge("Service", "Online", Level.Success);

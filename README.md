@@ -85,8 +85,34 @@ using (var modal = Ui.Modal("delete", "Delete this file?"))
 ```csharp
 Ui.Theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light
 Ui.Accent(0x22C55EFF);     // 0xRRGGBBAA
-Ui.Background("aurora");   // aurora silk eclipse stars particles snow lights
+Ui.Background("aurora");   // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Docking.** People drag the tabs to move, split or float the panels:
+
+```csharp
+using (Ui.Dock("workspace"))
+{
+    using (var p = Ui.DockPanel("Viewport", "camera")) if (p) Viewport();
+    using (var p = Ui.DockPanel("Scene", "layers", DockSide.Left, 0.2f)) if (p) Scene();
+    using (var p = Ui.DockPanel("Console", "terminal", ref open, DockSide.Bottom)) if (p) Console();
+}
+```
+
+**Bloom, effects and animation**
+
+```csharp
+Ui.Bloom(0.7f);                                // accent colors glow, text stays sharp
+Ui.PageMotion(Motion.Up);                      // cards enter one by one
+if (Ui.Button("Buy")) Ui.Burst("confetti");    // confetti sparks ring
+Ui.Effect("shine");                            // on the previous item: glow edge shine pulse ripple
+Ui.TextEffect("New season", "shimmer", 22);    // shimmer wave rainbow type gradient
+
+float width = Ui.Animate("width", open ? 240 : 60, 0.3f, Ease.InOut);
+float scale = Ui.Spring("scale", hovered ? 1.1f : 1);
+```
+
+There are also menus (`Ui.Menu`), drag and drop (`Ui.DragSource`, `Ui.DropTarget`), lists that only draw visible rows (`Ui.List`) and shader backgrounds of your own (`Ui.RegisterEffect`).
 
 **Save and restore every control**
 
@@ -103,7 +129,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - Call MeGUI from one thread.
 - `Native` exposes the whole C API one to one. `tools/bindgen.mjs` generates it from `native/include/megui.h`.
 - Slider formats use C style, such as `"%.0f%%"`.
-- Docking and separate OS windows are not available.
+- Panels cannot leave the app window: separate OS windows are not available.
 
 ## License
 

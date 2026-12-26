@@ -1,5 +1,6 @@
 // OpenGL 3.3 core backend. Loads its own functions, so it needs no GL headers or loader library.
 #include "internal.h"
+#include "shader.h"
 
 #if defined(_WIN32) && !defined(_WIN64)
 #define GLAPI_CALL __stdcall
@@ -16,7 +17,7 @@ using GLenum = unsigned; using GLuint = unsigned; using GLint = int; using GLsiz
     X(void, Enable, (GLenum)) X(void, Disable, (GLenum)) X(GLboolean, IsEnabled, (GLenum)) \
     X(void, BlendFuncSeparate, (GLenum, GLenum, GLenum, GLenum)) X(void, BlendEquation, (GLenum)) \
     X(void, Viewport, (GLint, GLint, GLsizei, GLsizei)) X(void, ClearColor, (float, float, float, float)) X(void, Clear, (unsigned)) \
-    X(void, GetIntegerv, (GLenum, GLint*)) X(void, PixelStorei, (GLenum, GLint)) X(GLenum, GetError, ()) \
+    X(void, GetIntegerv, (GLenum, GLint*)) X(void, GetFloatv, (GLenum, float*)) X(void, PixelStorei, (GLenum, GLint)) X(GLenum, GetError, ()) \
     X(void, ReadPixels, (GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, void*)) \
     X(void, GenTextures, (GLsizei, GLuint*)) X(void, DeleteTextures, (GLsizei, const GLuint*)) X(void, BindTexture, (GLenum, GLuint)) \
     X(void, TexImage2D, (GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*)) \
@@ -44,171 +45,19 @@ enum : unsigned {
     RGBA = 0x1908, RGBA8 = 0x8058, RED = 0x1903, R8 = 0x8229, UBYTE = 0x1401, FLOAT = 0x1406, UINT = 0x1405, LINEAR = 0x2601, NEAREST = 0x2600, CLAMP = 0x812F,
 };
 
-GLuint prog = 0, blurProg = 0, vao = 0, vbo = 0, atlasTex = 0, blurTex[3] = {}, blurFbo[3] = {};
-int blurW = 0, blurH = 0;
-GLint uView, uTime, bDir, bMode, bPx;
+struct Prog { GLuint id = 0; GLint view = -1, time = -1, emit = -1; };
+Prog prog;
+std::vector<Prog> custom; // one per mg_effect_register
+GLuint postProg = 0, vao = 0, vbo = 0, atlasTex = 0;
+GLint pDir, pMode, pPx, pGain;
 
-const char* const VS = R"(#version 330 core
-layout(location=0) in vec4 iRect;
-layout(location=1) in vec4 iUV;
-layout(location=2) in vec4 iClip;
-layout(location=3) in vec4 iC0;
-layout(location=4) in vec4 iC1;
-layout(location=5) in vec4 iC2;
-layout(location=6) in uint iCorners;
-layout(location=7) in vec4 iP;
-uniform vec2 uView;
-flat out vec4 vRect, vUV, vClip, vC0, vC1, vC2, vP;
-flat out uint vCorners;
-out vec2 vPos, vTex;
-void main() {
-    vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-    int k = int(iP.w + .5);
-    float grow = k == 4 ? iP.z * 2. : (k == 1 || k == 10) ? 0. : 1.;
-    vec2 p = iRect.xy - grow + c * (iRect.zw + 2. * grow);
-    vPos = p;
-    vTex = mix(iUV.xy, iUV.zw, c);
-    vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners;
-    gl_Position = vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.);
-}
-)";
+constexpr int BLOOM = 6;
+struct Target { GLuint tex = 0, fbo = 0; int w = 0, h = 0; };
+Target blur[3], bloom[BLOOM];
 
-const char* const FS = R"(#version 330 core
-flat in vec4 vRect, vUV, vClip, vC0, vC1, vC2, vP;
-flat in uint vCorners;
-in vec2 vPos, vTex;
-out vec4 oColor;
-uniform sampler2D uAtlas, uTex, uBlur;
-uniform vec2 uView;
-uniform float uTime;
-
-float box(vec2 q, vec2 hs, float r) { vec2 d = abs(q) - hs + r; return min(max(d.x, d.y), 0.) + length(max(d, 0.)) - r; }
-float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float l = dot(ba, ba); return length(pa - ba * (l > 0. ? clamp(dot(pa, ba) / l, 0., 1.) : 0.)); }
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 17.1; a *= .5; } return v; }
-vec4 pre(vec4 c, float a) { a *= c.a; return vec4(c.rgb * a, a); }
-
-vec3 aurora(vec2 u, float t) {
-    float w = fbm(u * 1.6 + vec2(t * .03, -t * .02));
-    vec2 q = u + (w - .5) * .55;
-    float a = exp(-3.2 * dot(q - vec2(.18 + .1 * sin(t * .13), .15), q - vec2(.18 + .1 * sin(t * .13), .15)));
-    float b = exp(-4.5 * dot(q - vec2(.95, .6 + .12 * cos(t * .11)), q - vec2(.95, .6 + .12 * cos(t * .11))));
-    float c = exp(-6. * dot(q - vec2(.5 + .15 * cos(t * .09), .75), q - vec2(.5 + .15 * cos(t * .09), .75)));
-    return mix(vC0.rgb, vC1.rgb, clamp(a * .85 + b * .8, 0., 1.)) + (1. - vC0.rgb) * vC2.rgb * (c * .22 + b * .12);
-}
-vec3 silk(vec2 u, float t) {
-    vec2 q = u * 2.6;
-    for (int i = 1; i < 5; i++) q += vec2(.55, .42) * sin(q.yx * 1.25 + vec2(t * .16, t * .11) + float(i) * 1.7) / (float(i) * .55 + .4);
-    float f = .5 + .5 * sin(q.x * 1.4 + q.y * 1.9), s = pow(f, 7.);
-    return mix(vC0.rgb, vC1.rgb, f * f * .85) + (1. - vC0.rgb) * vC2.rgb * s * .28;
-}
-vec3 eclipse(vec2 u, float asp, float t) {
-    vec2 q = u - vec2(.5 * asp, .66);
-    float r = .17, d = length(q) - r;
-    vec3 c = vC0.rgb + vC1.rgb * exp(-5. * dot(q, q)) * .55;
-    float rim = exp(-max(d, 0.) * 46.) * (.55 + .45 * smoothstep(.12, -.2, q.y)), halo = exp(-max(d, 0.) * 7.) * .22;
-    float band = exp(-abs(q.y - .02 + .1 * q.x * q.x) * 95.) * exp(-q.x * q.x * 7.) * (.85 + .15 * noise(vec2(q.x * 26. - t * .8, 3.)));
-    c += vC2.rgb * (rim * .9 + halo);
-    c *= mix(.012, 1., smoothstep(-.004, .003, d));
-    return c + vC2.rgb * band * .8;
-}
-
-void main() {
-    if (vPos.x < vClip.x || vPos.y < vClip.y || vPos.x > vClip.z || vPos.y > vClip.w) discard;
-    int k = int(vP.w + .5);
-    if (k == 1) { float a = texture(uAtlas, vTex / 2048.).r; oColor = pre(vC0, pow(a, .88)); return; }
-    vec2 hs = vRect.zw * .5, q = vPos - vRect.xy - hs, u = (vPos - vRect.xy) / max(vRect.zw, vec2(1e-4));
-    if (k == 2) { oColor = pre(vC0, clamp(vP.x + .5 - seg(vPos, vUV.xy, vUV.zw), 0., 1.)); return; }
-    if (k == 3) {
-        float mid = (vUV.x + vUV.y) * .5, ap = (vUV.y - vUV.x) * .5, ang = atan(q.y, q.x);
-        float cm = cos(mid), sm = sin(mid);
-        vec2 p = vec2(-q.x * sm + q.y * cm, q.x * cm + q.y * sm);
-        float side = p.x; p.x = abs(p.x);
-        vec2 sc = vec2(sin(ap), cos(ap));
-        float d = (sc.y * p.x > sc.x * p.y ? length(p - sc * vP.x) : abs(length(p) - vP.x)) - vP.y;
-        float t = clamp(.5 + atan(side, p.y) / max(2. * ap, 1e-4), 0., 1.);
-        oColor = pre(mix(vC0, vC1, t), clamp(.5 - d, 0., 1.));
-        return;
-    }
-    if (k == 10) {
-        float y = mix(vUV.x, vUV.y, clamp(u.x, 0., 1.)), t = clamp((vPos.y - vUV.z) / max(vUV.w - vUV.z, 1.), 0., 1.);
-        oColor = pre(mix(vC0, vC1, t), clamp(vPos.y - y + .5, 0., 1.));
-        return;
-    }
-    uint corner = q.x < 0. ? (q.y < 0. ? 1u : 8u) : (q.y < 0. ? 2u : 4u);
-    float r = (vCorners & corner) != 0u ? vP.x : 0.;
-    float d = box(q, hs, r);
-    if (k == 4) {
-        float s = vP.z, x = clamp(d / (2. * s) * .5 + .5, 0., 1.);
-        float a = 1. - x * x * (3. - 2. * x);
-        a *= a * 1.25;
-        if (vUV.x > .5) a *= clamp(d + .5, 0., 1.);
-        oColor = pre(vC0, min(a, 1.));
-        return;
-    }
-    float m = clamp(.5 - d, 0., 1.);
-    if (m <= 0.) discard;
-    vec4 c = vC0;
-    if (k == 0) {
-        c = mix(vC0, vC1, clamp(dot(u, vUV.xy), 0., 1.));
-        c.rgb *= c.a;
-        if (vP.y > 0.) {
-            float e = vC2.a * (1. - clamp(.5 - (d + vP.y), 0., 1.));
-            c = vec4(vC2.rgb * e, e) + c * (1. - e);
-        }
-        if (vUV.x + vUV.y > 0.) c.rgb += (hash(vPos) - .5) / 255. * c.a; // hides gradient banding
-        oColor = c * m;
-        return;
-    }
-    if (k == 5) c = vec4(mix(vec3(1), vC0.rgb, clamp(u.x, 0., 1.)) * (1. - clamp(u.y, 0., 1.)), vC0.a);
-    else if (k == 6) c = vec4(clamp(abs(mod(u.x * 6. + vec3(0, 4, 2), 6.) - 3.) - 1., 0., 1.), vC0.a);
-    else if (k == 7) { c = texture(uTex, u); c = vec4(c.rgb, c.a * vC0.a); }
-    else if (k == 8) {
-        vec3 b = texture(uBlur, vec2(vPos.x, uView.y - vPos.y) / uView).rgb;
-        // vC0 carries the tint and window opacity; the panel itself is opaque once it has faded in.
-        c = vec4(mix(b, vC0.rgb, vC0.a), 1.);
-        c.rgb += (hash(vPos) - .5) * .012;
-        oColor = c * m * vC1.a;
-        return;
-    }
-    else if (k == 9) { vec2 g = floor((vPos - vRect.xy) / max(vP.z, 1.)); c = vec4(vec3(mod(g.x + g.y, 2.) < .5 ? .75 : .5), vC0.a); }
-    else {
-        vec2 a = (vPos - vRect.xy) / max(vRect.w, 1.);
-        float asp = vRect.z / max(vRect.w, 1.);
-        vec3 e = k == 11 ? aurora(vec2(a.x / asp, a.y), vUV.x) : k == 12 ? silk(a, vUV.x) : eclipse(a, asp, vUV.x);
-        e += (hash(vPos + fract(uTime)) - .5) / 128.;
-        c = vec4(clamp(e, 0., 1.), vC0.a);
-    }
-    oColor = pre(c, m);
-}
-)";
-
-const char* const BVS = R"(#version 330 core
-out vec2 vUV;
-void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUV = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }
-)";
-const char* const BFS = R"(#version 330 core
-in vec2 vUV;
-out vec4 oColor;
-uniform sampler2D uSrc;
-uniform vec2 uPx, uDir;
-uniform int uMode;
-void main() {
-    vec3 s = vec3(0);
-    if (uMode == 0) { for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) s += texture(uSrc, vUV + (vec2(x, y) * 2. - 3.) * uPx).rgb; oColor = vec4(s / 16., 1); return; }
-    float w = 0.;
-    for (int i = -8; i <= 8; i++) { float g = exp(-float(i * i) / 26.); s += texture(uSrc, vUV + uDir * uPx * float(i) * 1.35).rgb * g; w += g; }
-    oColor = vec4(s / w, 1);
-}
-)";
-
-GLuint build(const char* v, const char* f, std::string& err) {
+GLuint build(const char* v, const std::string& f, std::string& err) {
     GLuint p = gl.CreateProgram(), s[2];
-    const char* src[] = {v, f};
+    const char* src[] = {v, f.c_str()};
     char log[1024] = "";
     for (int i = 0; i < 2; i++) {
         s[i] = gl.CreateShader(i ? 0x8B30 : 0x8B31);
@@ -216,17 +65,32 @@ GLuint build(const char* v, const char* f, std::string& err) {
         gl.CompileShader(s[i]);
         GLint ok = 0;
         gl.GetShaderiv(s[i], 0x8B81, &ok);
-        if (!ok) { gl.GetShaderInfoLog(s[i], sizeof log, nullptr, log); err = std::string("Shader error: ") + log; return 0; }
+        if (!ok) { gl.GetShaderInfoLog(s[i], sizeof log, nullptr, log); err = std::string("Shader error: ") + log; gl.DeleteShader(s[i]); gl.DeleteProgram(p); return 0; }
         gl.AttachShader(p, s[i]);
     }
     gl.LinkProgram(p);
     GLint ok = 0;
     gl.GetProgramiv(p, 0x8B82, &ok);
-    if (!ok) { gl.GetProgramInfoLog(p, sizeof log, nullptr, log); err = std::string("Shader link error: ") + log; return 0; }
+    if (!ok) { gl.GetProgramInfoLog(p, sizeof log, nullptr, log); err = std::string("Shader link error: ") + log; gl.DeleteProgram(p); return 0; }
     for (GLuint x : s) gl.DeleteShader(x);
     return p;
 }
-GLuint make_tex(int w, int h, unsigned internal, unsigned format, const void* data, unsigned filter) {
+bool build_main(Prog& p, const char* effect, std::string& err) {
+    p.id = build(MG_GLSL_VERTEX, std::string(MG_GLSL_PRELUDE MG_SHADER_HELPERS) + effect + MG_SHADER_EFFECTS + MG_SHADER_SHADE MG_GLSL_MAIN, err);
+    if (!p.id) return false;
+    p.view = gl.GetUniformLocation(p.id, "uView");
+    p.time = gl.GetUniformLocation(p.id, "uTime");
+    p.emit = gl.GetUniformLocation(p.id, "uEmit");
+    GLint last;
+    gl.GetIntegerv(0x8B8D, &last);
+    gl.UseProgram(p.id);
+    gl.Uniform1i(gl.GetUniformLocation(p.id, "uAtlas"), 0);
+    gl.Uniform1i(gl.GetUniformLocation(p.id, "uTex"), 1);
+    gl.Uniform1i(gl.GetUniformLocation(p.id, "uBlur"), 2);
+    gl.UseProgram((GLuint)last);
+    return true;
+}
+GLuint make_tex(int w, int h, unsigned internal, unsigned format, const void* data, unsigned filter, unsigned type = UBYTE) {
     GLuint t;
     gl.GenTextures(1, &t);
     gl.BindTexture(TEX2D, t);
@@ -234,13 +98,31 @@ GLuint make_tex(int w, int h, unsigned internal, unsigned format, const void* da
     gl.TexParameteri(TEX2D, 0x2800, (GLint)filter);
     gl.TexParameteri(TEX2D, 0x2802, CLAMP);
     gl.TexParameteri(TEX2D, 0x2803, CLAMP);
-    gl.TexImage2D(TEX2D, 0, (GLint)internal, w, h, 0, format, UBYTE, data);
+    gl.TexImage2D(TEX2D, 0, (GLint)internal, w, h, 0, format, type, data);
     return t;
 }
-void free_blur() {
-    if (blurTex[0]) { gl.DeleteTextures(3, blurTex); gl.DeleteFramebuffers(3, blurFbo); }
-    memset(blurTex, 0, sizeof blurTex);
-    blurW = blurH = 0;
+void free_target(Target& t) {
+    if (t.tex) { gl.DeleteTextures(1, &t.tex); gl.DeleteFramebuffers(1, &t.fbo); }
+    t = Target();
+}
+void ensure(Target& t, int w, int h, bool hdr) {
+    if (t.w == w && t.h == h) return;
+    free_target(t);
+    t.tex = hdr ? make_tex(w, h, 0x881A, RGBA, nullptr, LINEAR, FLOAT) : make_tex(w, h, RGBA8, RGBA, nullptr, LINEAR);
+    gl.GenFramebuffers(1, &t.fbo);
+    gl.BindFramebuffer(FBO, t.fbo);
+    gl.FramebufferTexture2D(FBO, 0x8CE0, TEX2D, t.tex, 0);
+    t.w = w; t.h = h;
+}
+void post(const Target& src, GLuint dst, int w, int h, float mode, float dx, float dy, float gain) {
+    gl.BindFramebuffer(FBO, dst);
+    gl.Viewport(0, 0, w, h);
+    gl.BindTexture(TEX2D, src.tex);
+    gl.Uniform1f(pMode, mode);
+    gl.Uniform2f(pPx, 1.f / src.w, 1.f / src.h);
+    gl.Uniform2f(pDir, dx, dy);
+    gl.Uniform1f(pGain, gain);
+    gl.DrawArrays(4, 0, 3);
 }
 void attribs(size_t first) {
     size_t base = first * sizeof(Inst);
@@ -256,42 +138,84 @@ void attribs(size_t first) {
 }
 void do_blur(GLuint target, int w, int h) {
     int qw = std::max(1, w / 4), qh = std::max(1, h / 4);
-    if (blurW != w || blurH != h) {
-        free_blur();
-        gl.GenFramebuffers(3, blurFbo);
-        for (int i = 0; i < 3; i++) {
-            blurTex[i] = make_tex(i ? qw : w, i ? qh : h, RGBA8, RGBA, nullptr, LINEAR);
-            gl.BindFramebuffer(FBO, blurFbo[i]);
-            gl.FramebufferTexture2D(FBO, 0x8CE0, TEX2D, blurTex[i], 0);
-        }
-        blurW = w; blurH = h;
-    }
+    gl.ActiveTexture(TEX0 + 2);
+    ensure(blur[0], w, h, false); ensure(blur[1], qw, qh, false); ensure(blur[2], qw, qh, false);
     gl.BindFramebuffer(READ_FBO, target);
-    gl.BindFramebuffer(DRAW_FBO, blurFbo[0]);
+    gl.BindFramebuffer(DRAW_FBO, blur[0].fbo);
     gl.BlitFramebuffer(0, 0, w, h, 0, 0, w, h, 0x4000, NEAREST);
     gl.Disable(BLEND);
-    gl.UseProgram(blurProg);
-    gl.ActiveTexture(TEX0 + 2);
-    gl.Viewport(0, 0, qw, qh);
-    auto pass = [&](int src, int dst, int mode, float dx, float dy) {
-        gl.BindFramebuffer(FBO, blurFbo[dst]);
-        gl.BindTexture(TEX2D, blurTex[src]);
-        gl.Uniform1i(bMode, mode);
-        gl.Uniform2f(bPx, 1.f / (src ? qw : w), 1.f / (src ? qh : h));
-        gl.Uniform2f(bDir, dx, dy);
-        gl.DrawArrays(4, 0, 3);
-    };
-    pass(0, 1, 0, 0, 0);
-    pass(1, 2, 1, 1, 0);
-    pass(2, 1, 1, 0, 1);
-    pass(1, 2, 1, 1.7f, 0);
-    pass(2, 1, 1, 0, 1.7f);
-    gl.BindTexture(TEX2D, blurTex[1]);
+    gl.UseProgram(postProg);
+    post(blur[0], blur[1].fbo, qw, qh, 0, 0, 0, 1);
+    post(blur[1], blur[2].fbo, qw, qh, 1, 1, 0, 1);
+    post(blur[2], blur[1].fbo, qw, qh, 1, 0, 1, 1);
+    post(blur[1], blur[2].fbo, qw, qh, 1, 1.7f, 0, 1);
+    post(blur[2], blur[1].fbo, qw, qh, 1, 0, 1.7f, 1);
+    gl.BindTexture(TEX2D, blur[1].tex);
     gl.BindFramebuffer(FBO, target);
     gl.Viewport(0, 0, w, h);
     gl.Enable(BLEND);
-    gl.UseProgram(prog);
 }
+void draw_all(const DrawList& dl, GLuint target, int w, int h, float time, float emit) {
+    GLuint cur = 0;
+    for (size_t i = 0; i < dl.cmds.size(); i++) {
+        const Cmd& c = dl.cmds[i];
+        int end = i + 1 < dl.cmds.size() ? dl.cmds[i + 1].start : (int)dl.v.size();
+        if (end <= c.start) continue;
+        if (c.blur && emit <= 0) { do_blur(target, w, h); cur = 0; }
+        const Prog& p = c.fx > 0 && (size_t)c.fx <= custom.size() && custom[(size_t)c.fx - 1].id ? custom[(size_t)c.fx - 1] : prog;
+        if (cur != p.id) {
+            gl.UseProgram(cur = p.id);
+            gl.Uniform2f(p.view, (float)w, (float)h);
+            gl.Uniform1f(p.time, time);
+            gl.Uniform1f(p.emit, emit);
+        }
+        gl.ActiveTexture(TEX0 + 1);
+        gl.BindTexture(TEX2D, c.tex);
+        attribs((size_t)c.start);
+        gl.DrawArraysInstanced(5, 0, 4, end - c.start);
+    }
+}
+// Glow comes only from what is marked as emitting, so white text and bright photos stay crisp.
+void do_bloom(const DrawList& dl, GLuint target, int w, int h, float time, float strength, float radius) {
+    int n = 0, bw = std::max(1, w / 2), bh = std::max(1, h / 2);
+    gl.ActiveTexture(TEX0 + 2);
+    for (; n < BLOOM && std::min(bw, bh) >= 4; n++, bw /= 2, bh /= 2) ensure(bloom[n], bw, bh, true);
+    if (n < 2) return;
+    gl.BindTexture(TEX2D, 0); // never sample what is being drawn to
+    gl.BindFramebuffer(FBO, bloom[0].fbo);
+    gl.Viewport(0, 0, bloom[0].w, bloom[0].h);
+    gl.ClearColor(0, 0, 0, 0);
+    gl.Clear(0x4000);
+    draw_all(dl, bloom[0].fbo, w, h, time, 1);
+    gl.UseProgram(postProg);
+    gl.ActiveTexture(TEX0 + 2);
+    gl.Disable(BLEND);
+    for (int i = 1; i < n; i++) post(bloom[i - 1], bloom[i].fbo, bloom[i].w, bloom[i].h, 2, 0, 0, 1);
+    gl.Enable(BLEND);
+    gl.BlendFuncSeparate(1, 1, 1, 1);
+    for (int i = n - 1; i > 1; i--) post(bloom[i], bloom[i - 1].fbo, bloom[i - 1].w, bloom[i - 1].h, 3, 0, 0, radius);
+    gl.BlendFuncSeparate(1, 0x0301, 0, 1); // screen: brightens without clipping, keeps the target's alpha
+    gl.ActiveTexture(TEX0 + 1);
+    gl.BindTexture(TEX2D, bloom[0].tex);
+    gl.ActiveTexture(TEX0 + 2);
+    post(bloom[1], target, w, h, 4, 0, 0, strength);
+}
+
+void gl_render(const DrawList& dl, int w, int h, float time);
+void gl_shutdown();
+bool gl_read(std::vector<u8>& px, int w, int h);
+unsigned gl_texture(const u8* p, int w, int h);
+void gl_texture_free(unsigned t);
+unsigned gl_wrap(void* native) { return (unsigned)(uintptr_t)native; }
+bool gl_effect(int index, const char* code, std::string& err) {
+    Prog p;
+    if (!build_main(p, code, err)) return false;
+    if (custom.size() <= (size_t)index) custom.resize((size_t)index + 1);
+    if (custom[(size_t)index].id) gl.DeleteProgram(custom[(size_t)index].id);
+    custom[(size_t)index] = p;
+    return true;
+}
+const Renderer GL = {gl_render, gl_shutdown, gl_read, gl_texture, gl_texture_free, gl_wrap, gl_effect};
 
 } // namespace
 
@@ -299,31 +223,31 @@ bool gl_init(mg_gl_loader load, std::string& err) {
 #define X(ret, name, args) gl.name = reinterpret_cast<decltype(gl.name)>(load("gl" #name)); if (!gl.name) { err = "OpenGL 3.3 is required: gl" #name " is missing"; return false; }
     GL_FUNCS(X)
 #undef X
-    if (!(prog = build(VS, FS, err)) || !(blurProg = build(BVS, BFS, err))) return false;
-    uView = gl.GetUniformLocation(prog, "uView");
-    uTime = gl.GetUniformLocation(prog, "uTime");
-    bDir = gl.GetUniformLocation(blurProg, "uDir");
-    bMode = gl.GetUniformLocation(blurProg, "uMode");
-    bPx = gl.GetUniformLocation(blurProg, "uPx");
+    if (!build_main(prog, MG_SHADER_NO_EFFECT, err) || !(postProg = build(MG_GLSL_POST_VERTEX, MG_GLSL_POST_PRELUDE MG_SHADER_POST MG_GLSL_POST_MAIN, err))) return false;
+    pDir = gl.GetUniformLocation(postProg, "uDir");
+    pMode = gl.GetUniformLocation(postProg, "uMode");
+    pPx = gl.GetUniformLocation(postProg, "uPx");
+    pGain = gl.GetUniformLocation(postProg, "uGain");
     GLint last;
     gl.GetIntegerv(0x8B8D, &last);
-    gl.UseProgram(prog);
-    gl.Uniform1i(gl.GetUniformLocation(prog, "uAtlas"), 0);
-    gl.Uniform1i(gl.GetUniformLocation(prog, "uTex"), 1);
-    gl.Uniform1i(gl.GetUniformLocation(prog, "uBlur"), 2);
-    gl.UseProgram(blurProg);
-    gl.Uniform1i(gl.GetUniformLocation(blurProg, "uSrc"), 2);
+    gl.UseProgram(postProg);
+    gl.Uniform1i(gl.GetUniformLocation(postProg, "uSrc"), 2);
+    gl.Uniform1i(gl.GetUniformLocation(postProg, "uLit"), 1);
     gl.UseProgram((GLuint)last);
     gl.GenVertexArrays(1, &vao);
     gl.GenBuffers(1, &vbo);
     gl.PixelStorei(0x0CF5, 1);
     atlasTex = make_tex(Atlas::SIZE, Atlas::SIZE, R8, RED, nullptr, NEAREST);
+    g->rd = &GL;
     return true;
 }
 
+namespace {
 void gl_render(const DrawList& dl, int w, int h, float time) {
     if (w <= 0 || h <= 0 || dl.v.empty()) return;
     // Remember the host program's state.
+    float oClear[4];
+    gl.GetFloatv(0x0C22, oClear);
     GLint oProg, oVao, oBuf, oDraw, oRead, oAct, oView[4], oTex[3], oUnpack, oRow, oBlend[4], oEq;
     gl.GetIntegerv(0x8B8D, &oProg); gl.GetIntegerv(0x85B5, &oVao); gl.GetIntegerv(0x8894, &oBuf); gl.GetIntegerv(0x8CA6, &oDraw); gl.GetIntegerv(0x8CAA, &oRead);
     gl.GetIntegerv(0x84E0, &oAct); gl.GetIntegerv(0x0BA2, oView); gl.GetIntegerv(0x0CF5, &oUnpack); gl.GetIntegerv(0x0CF2, &oRow); gl.GetIntegerv(0x8009, &oEq);
@@ -350,19 +274,8 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
     gl.BindBuffer(ARRAY, vbo);
     gl.BufferData(ARRAY, (ptrdiff_t)(dl.v.size() * sizeof(Inst)), dl.v.data(), 0x88E0);
     for (GLuint i = 0; i < 8; i++) { gl.EnableVertexAttribArray(i); gl.VertexAttribDivisor(i, 1); }
-    gl.UseProgram(prog);
-    gl.Uniform2f(uView, (float)w, (float)h);
-    gl.Uniform1f(uTime, time);
-    for (size_t i = 0; i < dl.cmds.size(); i++) {
-        const Cmd& c = dl.cmds[i];
-        int end = i + 1 < dl.cmds.size() ? dl.cmds[i + 1].start : (int)dl.v.size();
-        if (end <= c.start) continue;
-        if (c.blur) do_blur((GLuint)oDraw, w, h);
-        gl.ActiveTexture(TEX0 + 1);
-        gl.BindTexture(TEX2D, c.tex);
-        attribs((size_t)c.start);
-        gl.DrawArraysInstanced(5, 0, 4, end - c.start);
-    }
+    draw_all(dl, (GLuint)oDraw, w, h, time, 0);
+    if (g->bloom > 0 && g->emitted) do_bloom(dl, (GLuint)oDraw, w, h, time, g->bloom, lerpf(.35f, 1.1f, g->bloomRadius));
 
     for (int i = 0; i < 3; i++) { gl.ActiveTexture(TEX0 + (GLenum)i); gl.BindTexture(TEX2D, (GLuint)oTex[i]); }
     gl.ActiveTexture((GLenum)oAct);
@@ -375,16 +288,21 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
     gl.UseProgram((GLuint)oProg);
     gl.BindFramebuffer(DRAW_FBO, (GLuint)oDraw); gl.BindFramebuffer(READ_FBO, (GLuint)oRead);
     gl.Viewport(oView[0], oView[1], oView[2], oView[3]);
+    gl.ClearColor(oClear[0], oClear[1], oClear[2], oClear[3]);
 }
 
 void gl_shutdown() {
-    free_blur();
+    for (auto& t : blur) free_target(t);
+    for (auto& t : bloom) free_target(t);
     if (atlasTex) gl.DeleteTextures(1, &atlasTex);
     if (vbo) gl.DeleteBuffers(1, &vbo);
     if (vao) gl.DeleteVertexArrays(1, &vao);
-    if (prog) gl.DeleteProgram(prog);
-    if (blurProg) gl.DeleteProgram(blurProg);
-    atlasTex = vbo = vao = prog = blurProg = 0;
+    if (prog.id) gl.DeleteProgram(prog.id);
+    for (auto& p : custom) if (p.id) gl.DeleteProgram(p.id);
+    if (postProg) gl.DeleteProgram(postProg);
+    custom.clear();
+    prog = Prog();
+    atlasTex = vbo = vao = postProg = 0;
 }
 bool gl_read(std::vector<u8>& px, int w, int h) {
     std::vector<u8> t((size_t)w * h * 4);
@@ -404,84 +322,7 @@ unsigned gl_texture(const u8* p, int w, int h) {
     return t;
 }
 void gl_texture_free(unsigned t) { gl.DeleteTextures(1, &t); }
+} // namespace
 void gl_clear(float r, float gg, float b, float a) { gl.ClearColor(r, gg, b, a); gl.Clear(0x4000); }
 
-// ---- PNG -------------------------------------------------------------------------------
-
-// Fixed-Huffman deflate with run-length matches: small, dependency-free and good enough for UI captures.
-static bool write_png(const char* path, const std::vector<u8>& px, int w, int h) {
-    std::vector<u8> raw;
-    raw.reserve((size_t)h * (w * 3 + 1));
-    for (int y = 0; y < h; y++) {
-        raw.push_back(2); // "up" filter
-        for (int x = 0; x < w; x++)
-            for (int c = 0; c < 3; c++) {
-                size_t i = ((size_t)y * w + x) * 4 + c;
-                raw.push_back((u8)(px[i] - (y ? px[i - (size_t)w * 4] : 0)));
-            }
-    }
-    std::vector<u8> z = {0x78, 0x01};
-    u32 bits = 0; int nb = 0;
-    auto put = [&](u32 v, int n) { bits |= v << nb; nb += n; while (nb >= 8) { z.push_back((u8)bits); bits >>= 8; nb -= 8; } };
-    auto rev = [&](u32 v, int n) { u32 r = 0; for (int i = 0; i < n; i++) r |= ((v >> i) & 1) << (n - 1 - i); put(r, n); };
-    auto sym = [&](int s) { if (s < 144) rev(0x30u + s, 8); else if (s < 256) rev(0x190u + s - 144, 9); else if (s < 280) rev((u32)s - 256, 7); else rev(0xC0u + s - 280, 8); };
-    static const int lb[] = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258};
-    static const int le[] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
-    put(1, 1); put(1, 2);
-    for (size_t i = 0; i < raw.size();) {
-        size_t n = 0;
-        if (i >= 3) while (n < 258 && i + n < raw.size() && raw[i + n] == raw[i + n - 3]) n++;
-        if (n >= 3) {
-            int k = 28;
-            while (lb[k] > (int)n) k--;
-            sym(257 + k); put((u32)((int)n - lb[k]), le[k]); rev(2, 5); // distance 3 = one pixel back
-            i += n;
-        } else sym(raw[i++]);
-    }
-    sym(256);
-    if (nb) put(0, 8 - nb);
-    u32 a = 1, b = 0;
-    for (u8 c : raw) { a = (a + c) % 65521; b = (b + a) % 65521; }
-    for (int s = 24; s >= 0; s -= 8) z.push_back((u8)(((b << 16) | a) >> s));
-    u32 table[256];
-    for (u32 n = 0; n < 256; n++) { u32 c = n; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; table[n] = c; }
-#if defined(_WIN32)
-    FILE* f = nullptr;
-    if (fopen_s(&f, path, "wb")) return false;
-#else
-    FILE* f = fopen(path, "wb");
-#endif
-    if (!f) return false;
-    auto chunk = [&](const char* t, const u8* d, size_t n) {
-        std::vector<u8> o;
-        auto be = [&](u32 v) { for (int s = 24; s >= 0; s -= 8) o.push_back((u8)(v >> s)); };
-        be((u32)n);
-        o.insert(o.end(), t, t + 4);
-        o.insert(o.end(), d, d + n);
-        u32 c = ~0u;
-        for (size_t i = 4; i < o.size(); i++) c = table[(c ^ o[i]) & 255] ^ (c >> 8);
-        be(~c);
-        fwrite(o.data(), 1, o.size(), f);
-    };
-    fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
-    u8 hd[13] = {(u8)(w >> 24), (u8)(w >> 16), (u8)(w >> 8), (u8)w, (u8)(h >> 24), (u8)(h >> 16), (u8)(h >> 8), (u8)h, 8, 2, 0, 0, 0};
-    chunk("IHDR", hd, 13);
-    chunk("IDAT", z.data(), z.size());
-    chunk("IEND", hd, 0);
-    bool ok = !ferror(f);
-    return fclose(f) == 0 && ok;
-}
-bool save_shot() {
-    std::vector<u8> px;
-    std::string p;
-    p.swap(g->shot);
-    return gl_read(px, g->fbw, g->fbh) && write_png(p.c_str(), px, g->fbw, g->fbh);
-}
-
 } // namespace mg
-
-extern "C" int mg_screenshot(const char* path) {
-    if (!mg::g || !mg::g->gl || !path || !*path) return 0;
-    mg::g->shot = path;
-    return 1;
-}

@@ -25,6 +25,11 @@ public enum WindowFlags { None = 0, Fill = 1, NoMove = 2, NoResize = 4, NoShadow
 public enum SidebarStyle { Full, Stacked, Icons }
 public enum ButtonStyle { Default, Accent, Ghost, Danger }
 public enum Level { Info, Success, Warning, Error }
+/// <summary>Where a dock panel goes the first time. Below is under the panel before it.</summary>
+public enum DockSide { Center, Left, Right, Top, Bottom, Below, Float }
+public enum Ease { Linear, In, Out, InOut, Back, Elastic, Bounce }
+/// <summary>How something enters.</summary>
+public enum Motion { Fade, Up, Down, Left, Right, Zoom, Pop }
 [Flags]
 public enum TextFlags { None = 0, Password = 1, ReadOnly = 2, LineNumbers = 4, Code = 8 }
 [Flags]
@@ -35,7 +40,7 @@ public enum Mods { None = 0, Shift = 1, Ctrl = 2, Alt = 4, Super = 8 }
 /// <summary>A part of the page. Dispose it, normally with <c>using</c>, to close that part.</summary>
 public readonly struct Scope : IDisposable
 {
-    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id }
+    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group }
     private readonly Kind _kind;
     /// <summary>False when a popup, tree branch or similar part is closed. Skip its contents then.</summary>
     public bool Open { get; }
@@ -59,6 +64,11 @@ public readonly struct Scope : IDisposable
             case Kind.Log: Native.mg_log_end(); break;
             case Kind.Disabled: Native.mg_disabled_end(); break;
             case Kind.Id: Native.mg_pop_id(); break;
+            case Kind.Dock: Native.mg_dock_end(); break;
+            case Kind.Motion: Native.mg_motion_end(); break;
+            case Kind.Group: Native.mg_group_end(); break;
+            case Kind.DockPanel when Open: Native.mg_dock_panel_end(); break;
+            case Kind.Menu when Open: Native.mg_menu_end(); break;
             case Kind.Tree when Open: Native.mg_tree_end(); break;
             case Kind.Settings when Open: Native.mg_settings_end(); break;
             case Kind.Popup when Open: Native.mg_popup_end(); break;
@@ -252,6 +262,67 @@ public static unsafe class Ui
     /// <summary>A right-click menu for the previous item.</summary>
     public static Scope ContextMenu(string id, float width = 190) { if (Native.mg_item_right_clicked() != 0) OpenPopup(id); return Popup(id, width); }
 
+    // ---- docking, menus, drag and drop, long lists ---------------------------------------------------
+
+    /// <summary>An area with panels that people drag to rearrange. Height 0 fills the space left.</summary>
+    public static Scope Dock(string id, float height = 0) { Native.mg_dock_begin(id, height); return new(Scope.Kind.Dock); }
+    /// <summary>Check <see cref="Scope.Open"/> before drawing. Side and size only matter the first time.</summary>
+    public static Scope DockPanel(string title, string icon = "", DockSide side = DockSide.Center, float size = 0) => new(Scope.Kind.DockPanel, Native.mg_dock_panel_begin(title, icon, null, (int)side, size) != 0);
+    /// <summary>A panel with a close button.</summary>
+    public static Scope DockPanel(string title, string icon, ref bool open, DockSide side = DockSide.Center, float size = 0) { int v = open ? 1 : 0; bool r = Native.mg_dock_panel_begin(title, icon, &v, (int)side, size) != 0; open = v != 0; return new(Scope.Kind.DockPanel, r); }
+    /// <summary>Brings a panel's tab to the front.</summary>
+    public static void DockShow(string dock, string panel) => Native.mg_dock_show(dock, panel);
+    /// <summary>Goes back to the starting layout.</summary>
+    public static void DockReset(string dock) => Native.mg_dock_reset(dock);
+    /// <summary>A button that opens a menu. Fits in a header.</summary>
+    public static Scope Menu(string label) => new(Scope.Kind.Menu, Native.mg_menu_begin(label) != 0);
+    /// <param name="shortcut">Only shown. Use <see cref="Shortcut"/> to react to it.</param>
+    public static bool MenuItem(string label, string icon = "", string shortcut = "") => Native.mg_menu_item(label, icon, shortcut) != 0;
+    /// <summary>Lets people drag the previous item. True while they do.</summary>
+    public static bool DragSource(string type, int payload, string label) => Native.mg_drag_source(type, payload, label) != 0;
+    /// <summary>Lets the previous item accept a drag of this type. True when something was dropped.</summary>
+    public static bool DropTarget(string type, out int payload) { int p = 0; bool r = Native.mg_drop_target(type, &p) != 0; payload = p; return r; }
+    /// <summary>Calls <paramref name="row"/> only for the rows on screen, so a million cost the same as twenty.</summary>
+    public static void List(string id, float height, int count, float rowHeight, Action<int> row)
+    {
+        int first, last;
+        Native.mg_list_begin(id, height, count, rowHeight, &first, &last);
+        try { for (int i = first; i < last; i++) row(i); }
+        finally { Native.mg_list_end(); }
+    }
+
+    // ---- animation and effects -----------------------------------------------------------------------
+
+    /// <summary>Follows the target smoothly. Call it every frame with the same id.</summary>
+    public static float Animate(string id, float target, float seconds = .25f, Ease ease = Ease.Out) => Native.mg_animate(id, target, seconds, (int)ease);
+    public static uint AnimateColor(string id, uint target, float seconds = .25f, Ease ease = Ease.Out) => Native.mg_animate_color(id, target, seconds, (int)ease);
+    public static float Spring(string id, float target, float stiffness = 200, float damping = 18) => Native.mg_spring(id, target, stiffness, damping);
+    public static float Eased(Ease ease, float t) => Native.mg_ease((int)ease, t);
+    /// <summary>0 to 1, again and again.</summary>
+    public static float Loop(float seconds) => Native.mg_loop(seconds);
+    /// <summary>0 to 1 and back.</summary>
+    public static float Pulse(float seconds) => Native.mg_pulse(seconds);
+    /// <param name="keys">X is the time and Y the value, sorted by time.</param>
+    public static float Keyframes(ReadOnlySpan<Vector2> keys, float time, Ease ease = Ease.InOut) { fixed (Vector2* p = keys) return Native.mg_keyframes((float*)p, keys.Length, time, (int)ease); }
+    /// <summary>What follows enters like this when it first appears, or appears again.</summary>
+    public static Scope Enter(string id, Motion motion, float seconds = .35f, float delay = 0) { Native.mg_motion_begin(id, (int)motion, seconds, delay); return new(Scope.Kind.Motion); }
+    public static void Replay(string id) => Native.mg_motion_replay(id);
+    /// <summary>Cards enter one after another on every page change. Seconds 0 turns it off.</summary>
+    public static void PageMotion(Motion motion, float seconds = .4f, float stagger = .05f) => Native.mg_page_motion((int)motion, seconds, stagger);
+    /// <summary>Moves, scales and fades what follows. Clicks still use the unmoved place.</summary>
+    public static Scope Group(float x, float y, float scale = 1, float opacity = 1) { Native.mg_group_begin(x, y, scale, opacity); return new(Scope.Kind.Group); }
+    /// <summary>Makes accent colors and effects glow. Strength 0 is off and 1 is strong.</summary>
+    public static void Bloom(float strength, float radius = .6f) => Native.mg_bloom(strength, radius);
+    /// <summary>On the previous item or card: glow, edge, shine, pulse or ripple.</summary>
+    public static void Effect(string effect, float strength = 1) => Native.mg_item_effect(effect, strength);
+    /// <summary>Plays confetti, sparks or ring once, at the mouse.</summary>
+    public static void Burst(string kind) { float x, y; Native.mg_mouse(&x, &y); Native.mg_burst(kind, x, y); }
+    public static void Burst(string kind, float x, float y) => Native.mg_burst(kind, x, y);
+    /// <summary>shimmer, wave, rainbow, type or gradient. Size 0 is normal.</summary>
+    public static void TextEffect(string text, string effect, float size = 0) => Native.mg_text_effect(text, effect, size);
+    /// <summary>Adds a background of your own: vec3 effect(vec2 uv, float aspect, float time). See mg_effect_register in megui.h.</summary>
+    public static void RegisterEffect(string name, string shader) { if (Native.mg_effect_register(name, shader) == 0) throw new ArgumentException(Str(Native.mg_error()), nameof(shader)); }
+
     // ---- look and utilities ----------------------------------------------------------------------
 
     public static bool Theme(string name) => Native.mg_theme(name) != 0;
@@ -261,7 +332,7 @@ public static unsafe class Ui
     /// <param name="gradientEnd">0 uses the same color.</param>
     public static void Accent(uint rgba, uint gradientEnd = 0) => Native.mg_accent(rgba, gradientEnd == 0 ? rgba : gradientEnd);
     public static void Zoom(float factor) => Native.mg_zoom(factor);
-    /// <summary>none, aurora, silk, eclipse, stars, particles, snow or lights.</summary>
+    /// <summary>none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name.</summary>
     public static void Background(string effect) => Native.mg_background(effect);
     public static void WindowEffect(string effect, float opacity = 1) => Native.mg_window_effect(effect, opacity);
     public static void Animations(bool enabled) => Native.mg_animations(enabled ? 1 : 0);
