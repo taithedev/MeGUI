@@ -22,7 +22,7 @@ end)
 
 Controls hand back the new value, so you assign it to your variable.
 
-This branch is for desktop Lua. For Roblox, use the [`luau` branch](https://github.com/taithedev/MeGUI/tree/luau).
+This branch is for desktop Lua. It does not run in Roblox.
 
 ## Start
 
