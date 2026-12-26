@@ -7,7 +7,7 @@ name = "megui"
 version = "1.1.0"
 description = "A modern immediate-mode GUI that looks finished by default"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "taithedev" }]
 keywords = ["gui", "ui", "imgui", "opengl"]

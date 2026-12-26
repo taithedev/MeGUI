@@ -23,7 +23,7 @@ for _ in ui.run("Hello MeGUI", 460, 380):
 pip install "git+https://github.com/taithedev/MeGUI@python"
 ```
 
-You need Python 3.9 and OpenGL 3.3. There are no Python dependencies. **Windows x64** needs nothing else. On **Linux and macOS**, the installation compiles the native library, so install CMake and a C++ compiler first. On Linux, also install `xorg-dev libwayland-dev libxkbcommon-dev`.
+You need Python 3.10 or newer and OpenGL 3.3. There are no Python dependencies. **Windows x64** needs nothing else. On **Linux and macOS**, the installation compiles the native library, so install CMake and a C++ compiler first. On Linux, also install `xorg-dev libwayland-dev libxkbcommon-dev`.
 
 Try the examples from a clone:
 
