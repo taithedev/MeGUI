@@ -158,13 +158,13 @@ fn separate_windows() {
     let mut open = true;
     let mut run = |e: &mut Embedded, monitors: &[[f32; 4]]| for _ in 0..5 {
         e.outside_frame(100.0, 50.0, monitors);
-        frame(e, &mut |ui| ui.dock("d", 200.0, || { ui.dock_panel_closable("Side", "", &mut open, Dock::Outside, 0.0, || ui.text("x")); }));
+        frame(e, &mut |ui| ui.dock("d", 200.0, || { ui.dock_panel_closable("Side", "", &mut open, Dock::Outside, 0.0, || ui.text("x")); ui.dock_panel("More", "", Dock::Below, 0.4, || ui.text("y")); }));
     };
     let desk = [[0.0, 0.0, 1920.0, 1080.0]];
     run(&mut e, &desk);
     let out = e.outside();
     assert_eq!(out.len(), 1);
-    assert_eq!((out[0].title.as_str(), out[0].kind, out[0].x), ("Side", OutsideKind::Window, 100.0 + 800.0 + 16.0));
+    assert_eq!((out[0].title.as_str(), out[0].kind, out[0].x), ("Side, More", OutsideKind::Window, 100.0 + 800.0 + 16.0));
     assert_eq!(out[0].pixels, (out[0].width as i32, out[0].height as i32));
     e.outside_mouse(out[0].id);
     e.outside_render(0); // nothing to draw with here, and that is fine

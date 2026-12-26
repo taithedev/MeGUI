@@ -40,7 +40,8 @@ pub enum SidebarStyle { #[default] Full, Stacked, Icons }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Direction { SideBySide, Stacked }
 
-/// Where a dock panel goes the first time. `Below` is under the panel before it, `Outside` is a separate window.
+/// Where a dock panel goes the first time. `Below` is under the panel before it, `Outside` is a separate window,
+/// and `Below` after it adds to that window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Dock { #[default] Center, Left, Right, Top, Bottom, Below, Float, Outside }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
