@@ -67,11 +67,11 @@ group:slider("Inside", { max = 10, step = 1, value = 4 })
 
 -- Tabs, buttons and messages
 local feedback = window:page("Feedback", "bell"):badge("New")
-local buttons = feedback:tab("Buttons"):card("Buttons", "play")
+local buttons = feedback:tab("Buttons"):card("Buttons", "play", { full = true })
 for _, style in { "accent", "default", "ghost", "danger" } do
 	buttons:button(style, { style = style, icon = "star" })
 end
-local messages = feedback:tab("Messages"):card("Messages", "bell")
+local messages = feedback:tab("Messages"):card("Messages", "bell", { full = true })
 for _, level in { "info", "success", "warning", "error" } do
 	messages:button("Show " .. level, function()
 		window:notify({ title = "Title", text = "This is a message.", level = level })
@@ -83,7 +83,7 @@ messages:button("Dialog", {
 		window:modal({ title = "A dialog", text = "Every button closes it.", buttons = { { "Cancel" }, { "OK", style = "accent" } } })
 	end,
 })
-local status = feedback:tab("Status"):card("Status", "info")
+local status = feedback:tab("Status"):card("Status", "info", { full = true })
 status:heading("Heading")
 status:text("Plain text that wraps when it is longer than the card.")
 status:separator()
@@ -122,7 +122,7 @@ log:add("warning", "An example warning")
 
 -- Look
 window:group("Window")
-local look = window:page("Look", "palette"):card("Look", "palette")
+local look = window:page("Look", "palette"):card("Look", "palette", { full = true })
 look:dropdown("Theme", {
 	items = MeGUI.themes,
 	value = "ocean",
@@ -131,7 +131,7 @@ look:dropdown("Theme", {
 	end,
 })
 look:color("Accent", {
-	value = Color3.fromRGB(47, 143, 214),
+	value = window.theme.accent,
 	changed = function(color)
 		window:setAccent(color)
 	end,

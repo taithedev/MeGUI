@@ -183,7 +183,7 @@ function Group.switch(window, parent: Instance, position: UDim2)
 	local on = false
 	window.painter:bind(track, {
 		BackgroundColor3 = function(t)
-			return if on then t.accent else t.field:Lerp(t.text, 0.12)
+			return if on then t.accent else t.track:Lerp(t.text, 0.12)
 		end,
 	})
 	window.painter:bind(glow, {
@@ -252,7 +252,7 @@ function Group:checkbox(label: string, options)
 		local edge = new("UIStroke", { Parent = box })
 		window.painter:bind(box, {
 			BackgroundColor3 = function(t)
-				return if on then t.accent else t.field
+				return if on then t.accent else t.track
 			end,
 		})
 		window.painter:bind(edge, {
@@ -282,15 +282,22 @@ function Group:radio(label: string, options)
 	local marks = {}
 	for i, item in items do
 		local button = new("TextButton", { Name = item, Text = "", Position = UDim2.fromOffset(0, 20 + (i - 1) * line), Size = UDim2.new(1, 0, 0, line), Parent = frame })
-		local ring = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(18, 18), BackgroundTransparency = 0, Parent = button }, { Util.corner(-1) })
-		local dot = new("Frame", { AnchorPoint = HALF, Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 0, Parent = ring }, { Util.corner(-1) })
-		local text = self:_label(button, item, { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -28, 1, 0) })
 		local function chosen()
 			return control ~= nil and control.value == item
 		end
+		local ring = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(18, 18), BackgroundTransparency = 0, Parent = button }, { Util.corner(-1) })
+		local edge = new("UIStroke", { Parent = ring })
+		window.painter:bind(edge, {
+			Color = "text",
+			Transparency = function()
+				return if chosen() then 1 else 0.8
+			end,
+		})
+		local dot = new("Frame", { AnchorPoint = HALF, Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 0, Parent = ring }, { Util.corner(-1) })
+		local text = self:_label(button, item, { Position = UDim2.fromOffset(28, 0), Size = UDim2.new(1, -28, 1, 0) })
 		window.painter:bind(ring, {
 			BackgroundColor3 = function(t)
-				return if chosen() then t.accent else t.field
+				return if chosen() then t.accent else t.track
 			end,
 		})
 		window.painter:bind(dot, {
@@ -304,7 +311,7 @@ function Group:radio(label: string, options)
 				return if chosen() then t.text else t.dim
 			end,
 		})
-		marks[i] = { ring, dot, text }
+		marks[i] = { ring, edge, dot, text }
 		button.Activated:Connect(function()
 			if control:_active() then
 				control:set(item)
@@ -369,7 +376,7 @@ function Group:_bar(frame, y: number)
 	local track = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 5), BackgroundTransparency = 0, Parent = hit }, { Util.corner(-1) })
 	window.painter:bind(track, {
 		BackgroundColor3 = function(t)
-			return t.field:Lerp(t.text, 0.06)
+			return t.track:Lerp(t.text, 0.06)
 		end,
 	})
 	local fill = new("Frame", { BackgroundTransparency = 0, BackgroundColor3 = Color3.new(1, 1, 1), Parent = track }, { Util.corner(-1) })
@@ -1260,7 +1267,7 @@ function Group:gauge(label: string, options)
 	local back = new("Path2D", { Thickness = 8, Parent = ring })
 	window.painter:bind(back, {
 		Color3 = function(t)
-			return t.field:Lerp(t.text, 0.06)
+			return t.track:Lerp(t.text, 0.06)
 		end,
 	})
 	back:SetControlPoints(Path.points(Path.arc(0.45, 135, 405), 1))
@@ -1399,7 +1406,7 @@ function Group:log(label: string, options)
 		end
 		if follow then
 			task.defer(function()
-				scroll.CanvasPosition = Vector2.new(0, 1e6)
+				scroll.CanvasPosition = Vector2.new(0, math.max(0, scroll.AbsoluteCanvasSize.Y - scroll.AbsoluteWindowSize.Y))
 			end)
 		end
 		return c

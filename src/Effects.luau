@@ -7,13 +7,13 @@ local new = Util.new
 
 local Effects = {}
 
-local function band(layer, painter, color, width, rotation)
+local function band(layer, painter, color, width, rotation, transparency)
 	local gradient = new("UIGradient", {
 		Rotation = rotation,
 		Transparency = NumberSequence.new({
 			NumberSequenceKeypoint.new(0, 1),
 			NumberSequenceKeypoint.new(math.max(0.01, 0.5 - width), 1),
-			NumberSequenceKeypoint.new(0.5, 0.35),
+			NumberSequenceKeypoint.new(0.5, transparency or 0.7),
 			NumberSequenceKeypoint.new(math.min(0.99, 0.5 + width), 1),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
@@ -42,8 +42,8 @@ end
 local builders = {}
 
 function builders.aurora(layer, painter)
-	local a = band(layer, painter, "glow", 0.42, 35)
-	local b = band(layer, painter, "accent", 0.22, -28)
+	local a = band(layer, painter, "glow", 0.42, 35, 0.5)
+	local b = band(layer, painter, "accent", 0.3, -28, 0.86)
 	return function(t)
 		a.Offset = Vector2.new(math.sin(t * 0.11) * 0.35, math.cos(t * 0.09) * 0.25)
 		b.Offset = Vector2.new(math.cos(t * 0.13) * 0.45, math.sin(t * 0.1) * 0.3)

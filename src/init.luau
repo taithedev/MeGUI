@@ -75,7 +75,10 @@ local function getTheme(name: string)
 	if not theme then
 		error(`MeGUI: there is no theme named "{name}". Use one of: {table.concat(Themes.order, ", ")}`, 3)
 	end
-	return table.clone(theme)
+	theme = table.clone(theme)
+	-- glass themes have clear fields, so switches and tracks need a color of their own
+	theme.track = if theme.fieldT > 0.5 then theme.window:Lerp(theme.text, 0.25) else theme.field
+	return theme
 end
 
 -- ---- Section: the scrolling content of a page or a tab ----------------------------------------------
@@ -823,7 +826,7 @@ end
 
 function Window:_refresh()
 	for _, page in self.pages do
-		local shown = page == self.page
+		local shown = page == self.currentPage
 		page._bar.Visible = shown and #page.tabs > 0
 		local current = page._main or page.current
 		for _, section in page:_sections() do
@@ -835,7 +838,7 @@ function Window:_refresh()
 			end
 		end
 	end
-	local page = self.page
+	local page = self.currentPage
 	self._title.Text = if page and #page.tabs == 0 then page.name else ""
 end
 
@@ -861,7 +864,7 @@ function Window:page(name: string, icon: string?)
 	local button = new("TextButton", { Name = name, Text = "", AutoButtonColor = false, LayoutOrder = self._order, Parent = self._nav }, { Util.corner(8) })
 	local over = false
 	local function active()
-		return self.page == page
+		return self.currentPage == page
 	end
 	painter:bind(button, {
 		BackgroundColor3 = function(t)
@@ -917,7 +920,7 @@ function Window:page(name: string, icon: string?)
 		self:showPage(name)
 	end)
 	table.insert(self.pages, page)
-	if not self.page then
+	if not self.currentPage then
 		self:showPage(name)
 	end
 	return page
@@ -930,9 +933,9 @@ end
 
 function Window:showPage(name: string)
 	for _, page in self.pages do
-		if page.name == name and page ~= self.page then
-			local before = self.page
-			self.page = page
+		if page.name == name and page ~= self.currentPage then
+			local before = self.currentPage
+			self.currentPage = page
 			if before then
 				before._paint()
 			end

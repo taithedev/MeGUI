@@ -101,7 +101,7 @@ return function(modulePath: ModuleScript?)
 		window:showPage("Two")
 		tabs:showTab("Second")
 		tabs:badge("3", "warning")
-		check(window.page == tabs and tabs.current.name == "Second", "pages and tabs")
+		check(window.currentPage == tabs and tabs.current.name == "Second", "pages and tabs")
 		window:showPage("One")
 
 		-- filter
