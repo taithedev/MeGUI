@@ -421,6 +421,15 @@ impl Ui {
     /// Aligns what follows in the header to the right.
     pub fn header_right(&self) { unsafe { sys::mg_header_right() } }
     pub fn title(&self, title: &str, subtitle: &str) { unsafe { sys::mg_title(c(title).as_ptr(), c(subtitle).as_ptr()) } }
+    /// Floats over the bottom of the window, on glass. Each item is a name and an icon. Call it after the content.
+    pub fn tab_bar(&self, id: &str, current: &mut usize, items: &[(&str, &str)]) -> bool {
+        let names: Vec<&str> = items.iter().map(|p| p.0).collect();
+        let icons: Vec<&str> = items.iter().map(|p| p.1).collect();
+        let mut at = *current as c_int;
+        let changed = list(&names, |p, n| list(&icons, |q, _| unsafe { sys::mg_tab_bar(c(id).as_ptr(), p, q, n, &mut at) != 0 }));
+        *current = at.max(0) as usize;
+        changed
+    }
     pub fn tabs(&self, id: &str, current: &mut usize, items: &[&str]) -> bool {
         list(items, |p, n| index(current, |v| unsafe { sys::mg_tabs(c(id).as_ptr(), p, n, v) }))
     }
@@ -499,6 +508,14 @@ impl Ui {
     }
     /// Any of up to 32 items, one bit each.
     pub fn multi_combo(&self, label: &str, mask: &mut u32, items: &[&str]) -> bool { list(items, |p, n| unsafe { sys::mg_multi_combo(c(label).as_ptr(), mask, p, n) != 0 }) }
+    /// Small switches that wrap, up to 32. One bit of the mask for each.
+    pub fn chips(&self, label: &str, mask: &mut u32, items: &[&str]) -> bool { list(items, |p, n| unsafe { sys::mg_chips(c(label).as_ptr(), p, n, mask) != 0 }) }
+    /// A large switch with an icon and a line of detail, for a row of them.
+    pub fn tile(&self, label: &str, detail: &str, icon: &str, value: &mut bool) -> bool { flag(value, |v| unsafe { sys::mg_tile(c(label).as_ptr(), c(detail).as_ptr(), c(icon).as_ptr(), v) }) }
+    /// Stars, up to `most`.
+    pub fn rating(&self, label: &str, value: &mut i32, most: i32) -> bool { unsafe { sys::mg_rating(c(label).as_ptr(), value, most) != 0 } }
+    /// A field that opens all icons, with a search.
+    pub fn icon_picker(&self, label: &str, icon: &mut String) -> bool { edit(icon, 64, |p, n| unsafe { sys::mg_icon_picker(c(label).as_ptr(), p, n) }) }
     /// A key code, or `-(button + 1)` for a mouse button. 0 is none.
     pub fn keybind(&self, label: &str, key: &mut i32) -> bool { unsafe { sys::mg_keybind(c(label).as_ptr(), key) != 0 } }
     /// Red, green, blue and alpha from 0 to 1.
@@ -684,6 +701,11 @@ impl Ui {
     pub fn series_xy(&self, kind: Series, name: &str, x: &[f32], y: &[f32]) { unsafe { sys::mg_chart_series(kind as c_int, c(name).as_ptr(), x.as_ptr(), y.as_ptr(), x.len().min(y.len()) as c_int) } }
     /// For the next series.
     pub fn series_color(&self, rgba: u32) { unsafe { sys::mg_chart_color(rgba) } }
+    /// Rings like those of a fitness watch, up to 6. 1 is a full round, more than 1 goes around again.
+    pub fn rings(&self, id: &str, parts: &[(&str, f32)], height: f32) {
+        let (names, values): (Vec<&str>, Vec<f32>) = parts.iter().copied().unzip();
+        list(&names, |p, n| unsafe { sys::mg_rings(c(id).as_ptr(), p, values.as_ptr(), n, height) })
+    }
     pub fn donut(&self, id: &str, parts: &[(&str, f32)], height: f32) {
         let (names, values): (Vec<&str>, Vec<f32>) = parts.iter().copied().unzip();
         list(&names, |p, n| unsafe { sys::mg_donut(c(id).as_ptr(), p, values.as_ptr(), n, height) })

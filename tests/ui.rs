@@ -198,7 +198,10 @@ fn tools() {
         let r = ui.item("under", 0.0, 1.0);
         toggle.set((r.x + r.width - 15.0, r.y - 24.0));
         ui.chart("c", 120.0, || { ui.axis_x("Day", None, ""); ui.axis_y("", Some((0.0, 5.0)), "%.1f"); ui.series(Series::Area, "A", &[1.0, 4.0, 2.0]); ui.series_color(0xFF0000FF); ui.series_xy(Series::Scatter, "B", &[0.0, 2.0], &[3.0, 1.0]); });
-        ui.donut("d", &[("X", 1.0), ("Y", 2.0)], 100.0);
+        ui.donut("d", &[("X", 1.0), ("Y", 2.0)], 100.0); ui.rings("r", &[("A", 1.2), ("B", 0.5)], 100.0);
+        let (mut bar, mut mask, mut tile, mut stars, mut icon) = (1usize, 5u32, true, 3, String::from("home"));
+        assert!(!ui.chips("Chips", &mut mask, &["A", "B", "C"]) && !ui.tile("Wi-Fi", "Home", "wifi", &mut tile) && !ui.rating("Stars", &mut stars, 5) && !ui.icon_picker("Icon", &mut icon) && !ui.tab_bar("bar", &mut bar, &[("Home", "home"), ("You", "user")]));
+        assert_eq!((bar, mask, tile, stars, icon.as_str()), (1, 5, true, 3, "home"));
         ui.heatmap("h", &[0.0, 1.0, 2.0, 3.0], 2, None, 40.0);
         ui.table("t", &["A", "B"], 0.0, |_| for i in 0..3 { ui.table_row_height(34.0); let hit = ui.table_row(selected[i]); ui.multi_select("t", hit, i, &mut selected); ui.cell("x"); ui.cell_control(|| { ui.knob("##k", &mut knob, 0.0..=1.0, "%.2f"); }); });
         assert_eq!(ui.nodes("n", 200.0, || {

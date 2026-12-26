@@ -253,6 +253,7 @@ extern "C" {
     pub fn mg_header_end();
     pub fn mg_title(title: *const c_char, subtitle: *const c_char);
     pub fn mg_tabs(id: *const c_char, items: *const *const c_char, count: c_int, current: *mut c_int) -> c_int;
+    pub fn mg_tab_bar(id: *const c_char, items: *const *const c_char, icons: *const *const c_char, count: c_int, current: *mut c_int) -> c_int;
     pub fn mg_search(id: *const c_char, buffer: *mut c_char, capacity: c_int, hint: *const c_char) -> c_int;
     pub fn mg_icon_button(id: *const c_char, icon: *const c_char, tooltip: *const c_char) -> c_int;
     pub fn mg_footer(left: *const c_char, right: *const c_char);
@@ -283,6 +284,9 @@ extern "C" {
     pub fn mg_button_ex(label: *const c_char, icon: *const c_char, style: c_int) -> c_int;
     pub fn mg_toggle(label: *const c_char, value: *mut c_int) -> c_int;
     pub fn mg_checkbox(label: *const c_char, value: *mut c_int) -> c_int;
+    pub fn mg_tile(label: *const c_char, detail: *const c_char, icon: *const c_char, value: *mut c_int) -> c_int;
+    pub fn mg_chips(label: *const c_char, items: *const *const c_char, count: c_int, mask: *mut c_uint) -> c_int;
+    pub fn mg_rating(label: *const c_char, value: *mut c_int, most: c_int) -> c_int;
     pub fn mg_radio(label: *const c_char, current: *mut c_int, value: c_int) -> c_int;
     pub fn mg_slider_float(label: *const c_char, value: *mut f32, min: f32, max: f32, format: *const c_char) -> c_int;
     pub fn mg_slider_int(label: *const c_char, value: *mut c_int, min: c_int, max: c_int, format: *const c_char) -> c_int;
@@ -340,6 +344,7 @@ extern "C" {
     pub fn mg_chart_series(kind: c_int, name: *const c_char, x: *const f32, y: *const f32, count: c_int);
     pub fn mg_chart_end();
     pub fn mg_donut(id: *const c_char, names: *const *const c_char, values: *const f32, count: c_int, height: f32);
+    pub fn mg_rings(id: *const c_char, names: *const *const c_char, values: *const f32, count: c_int, height: f32);
     pub fn mg_heatmap(id: *const c_char, values: *const f32, rows: c_int, columns: c_int, min: f32, max: f32, height: f32);
     pub fn mg_canvas_begin(id: *const c_char, height: f32, x: *mut f32, y: *mut f32, zoom: *mut f32);
     pub fn mg_canvas_item(x: f32, y: f32, width: f32);
@@ -474,6 +479,7 @@ extern "C" {
     pub fn mg_font_code(path: *const c_char) -> c_int;
     pub fn mg_font_fallback(path: *const c_char) -> c_int;
     pub fn mg_icon_register(name: *const c_char, svg_path: *const c_char);
+    pub fn mg_icon_picker(label: *const c_char, icon: *mut c_char, capacity: c_int) -> c_int;
     pub fn mg_icon_count() -> c_int;
     pub fn mg_icon_name(index: c_int) -> *const c_char;
     pub fn mg_texture_create(rgba: *const u8, width: c_int, height: c_int) -> c_uint;

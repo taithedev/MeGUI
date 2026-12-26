@@ -96,7 +96,10 @@ void fade_out(const DrawList& d, const Rect& r, float x, float y) {
 // ---- interaction -----------------------------------------------------------------
 
 bool disabled() { return !g->disabled.empty() && g->disabled.back(); }
-bool mouse_in(const Rect& r) { return !g->block && g->layer == g->hoverLayer && r.has(g->mx, g->my) && g->clips.back().has(g->mx, g->my); }
+bool mouse_in(const Rect& r) {
+    if (g->win && !g->onBar && g->layer == g->win->id && g->win->barFrame >= g->frame - 1 && g->win->bar.has(g->mx, g->my)) return false;
+    return !g->block && g->layer == g->hoverLayer && r.has(g->mx, g->my) && g->clips.back().has(g->mx, g->my);
+}
 
 static u64 top_layer() { return g->popups.empty() ? 0 : POPUP_LAYER + g->popups.size() - 1; }
 
@@ -854,7 +857,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.6.0"; }
+const char* mg_version(void) { return "1.7.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {

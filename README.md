@@ -108,6 +108,23 @@ ui.visualizer("spectrum", 32, 64.0);
 
 The glass bends whatever is behind it, so give the app a background. `theme_editor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
 
+**Phone-style controls, and 913 icons**
+
+```rust
+ui.row(2, || {
+    ui.tile("Wi-Fi", "Home", "wifi", &mut wifi);          // large switches
+    ui.tile("Focus", "", "moon", &mut focus);
+});
+ui.chips("Genres", &mut genres, &["Calm", "Party", "Sleep"]); // one bit for each
+ui.rating("Your rating", &mut stars, 5);
+ui.rings("activity", &[("Move", 0.8), ("Stand", 0.5)], 130.0); // 1 is a full round
+ui.icon_picker("Cover", &mut cover);                      // all icons, with a search
+ui.button_styled("Saved", ButtonStyle::Default, "folder+check"); // any icon with a sign on it
+ui.tab_bar("bar", &mut page, &[("Home", "home"), ("Music", "music")]); // after the content
+```
+
+The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
+
 **Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 
 ```rust
