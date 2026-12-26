@@ -45,12 +45,14 @@ jobs:
         working-directory: nuget/test
         env:
           VERSION: ${{ steps.version.outputs.version }}
+        shell: pwsh
         run: |
-          echo "<?xml version=\"1.0\"?><packages><package id=\"MeGUI.Cpp\" version=\"$VERSION\" targetFramework=\"native\"/></packages>" > packages.config
-          msbuild app.vcxproj -t:restore -p:RestorePackagesConfig=true -p:MeGUIVersion=$VERSION -nologo -v:m
-          for platform in x64 Win32; do for config in Debug Release; do for fixed in 0 1; do
-            msbuild app.vcxproj -nologo -v:m -p:MeGUIVersion=$VERSION -p:Platform=$platform -p:Configuration=$config -p:Fixed=$fixed
-          done; done; done
+          $PSNativeCommandUseErrorActionPreference = $true
+          "<?xml version=`"1.0`"?><packages><package id=`"MeGUI.Cpp`" version=`"$env:VERSION`" targetFramework=`"native`"/></packages>" | Set-Content packages.config
+          msbuild app.vcxproj -t:restore -p:RestorePackagesConfig=true "-p:MeGUIVersion=$env:VERSION" -nologo -v:m
+          foreach ($platform in "x64", "Win32") { foreach ($config in "Debug", "Release") { foreach ($fixed in 0, 1) {
+            msbuild app.vcxproj -nologo -v:m "-p:MeGUIVersion=$env:VERSION" "-p:Platform=$platform" "-p:Configuration=$config" "-p:Fixed=$fixed"
+          } } }
       - uses: actions/upload-artifact@v4
         with:
           name: nuget

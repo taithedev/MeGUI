@@ -17,4 +17,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y xorg-dev libwayland-dev libxkbcommon-dev mesa-vulkan-drivers libvulkan1 vulkan-validationlayers
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --config Release --parallel
-      - run: ctest --test-dir build -C Release --output-on-failure
+      - name: Test
+        shell: bash
+        run: |
+          ctest --test-dir build -C Release --output-on-failure 2>&1 | tee log.txt || {
+            grep -E "FAILED|\*\*\*|rror" log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
