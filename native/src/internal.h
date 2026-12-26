@@ -54,7 +54,7 @@ inline Col mix(Col a, Col b, float t) { return {lerpf(a.r, b.r, t), lerpf(a.g, b
 
 // ---- drawing --------------------------------------------------------------
 
-enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE, K_WAVES, K_GRID, K_NEBULA, K_CUSTOM, K_EDGE, K_SHINE, K_GLASS, K_RIM, K_MASK };
+enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE, K_WAVES, K_GRID, K_NEBULA, K_CUSTOM, K_EDGE, K_SHINE, K_GLASS, K_RIM, K_MASK, K_FLOW };
 enum Corner { C_TL = 1, C_TR = 2, C_BR = 4, C_BL = 8, C_ALL = 15 };
 
 // One instance per primitive, in physical pixels. The whole UI is a single
@@ -109,6 +109,7 @@ bool gl_init(mg_gl_loader loader, std::string& err);
 bool d3d11_init(void* device, void* context, std::string& err);
 bool d3d12_init(void* device, void* queue, std::string& err);
 void d3d12_target(void* list, void* resource, int format);
+bool direct3d_shaders_ready(); // dxbc.inc has all of them
 unsigned vulkan_shader_hash(); // of the sources spirv.inc was made from
 bool vulkan_init(void* instance, void* gpu, void* device, void* queue, void* get, int frames, std::string& err);
 void vulkan_target(void* cmd, unsigned long long image, unsigned long long view, int format, int w, int h, int samples);
@@ -197,6 +198,8 @@ struct Window {
     float grabX = 0, grabY = 0; Rect grabRect;
     float rightW = 0, bottomH = 0; // sizes measured last frame
     float savedAlpha = 1; bool inContent = false;
+    Rect bar; int barFrame = -10; // the floating tab bar, it covers the page
+    bool bare = false; // liquid glass without a sheet of its own: its sidebar and cards are the glass
     size_t clipDepth = 0, layDepth = 0, idDepth = 0;
 };
 
@@ -235,6 +238,7 @@ struct Card {
     u64 id;
     Radii corners;
     int glass = 0; // 1 = below each other, 2 = in one line
+    bool pane = false; // a card that is a sheet of glass itself
 };
 
 struct TextState {
@@ -356,6 +360,9 @@ struct Ctx {
     // sidebar
     int sideStyle = 0; Rect side; float sideBottomY = 0; bool sideBottom = false;
     float headerX = 0; bool headerRight = false;
+    bool onBar = false; // the tab bar itself is being drawn
+    char iconFind[48] = {};
+    bool iconFresh = false;
     // splits
     struct Split { u64 id; bool vertical; Rect r; float ratio; int part; };
     std::vector<Split> splits;
@@ -453,10 +460,13 @@ void circle(float x, float y, float rad, Col c);
 void arc(float x, float y, float rad, float t, float a0, float a1, Col c0, Col c1);
 void blur_behind();
 void blur_rect(const Rect& r, float radius, Col tint, int corners = C_ALL);
-void glass(const Rect& r, float radius, Col tint, float amount = 1, const Rect* with = nullptr, float blend = 0);
-Inst glass_inst(const Rect& r, float radius, Col tint, float amount);
+// blur: part of the frosting of the theme. press: how strongly it lights up under the mouse.
+struct Pane { float amount = 1, blur = 1, press = 0; };
+void glass(const Rect& r, float radius, Col tint, Pane how = {}, const Rect* with = nullptr, float blend = 0);
+Inst glass_inst(const Rect& r, float radius, Col tint, Pane how = {});
 void backdrop(const Rect& r); // glass on r needs what is drawn so far
 void rim(const Rect& r, float radius, float strength);
+bool on_wallpaper(); // directly on the background of a window that has no sheet of glass itself
 void mask(const Rect& r, float radius); // cuts away everything outside
 struct Shape { const Radii* old; Shape(const Radii& r) : old(g->shape) { if (r.on) g->shape = &r; } ~Shape() { g->shape = old; } };
 Radii take_corners();
@@ -567,6 +577,10 @@ inline float size_or(int slot, float automatic) { return M(slot) < 0 ? automatic
 inline float button_radius() { return size_or(MG_METRIC_BUTTON_RADIUS, M(MG_METRIC_FIELD_RADIUS)); }
 void switch_knob(u64 id, const Rect& track, bool on, bool held, Col c);
 inline bool liquid() { return M(MG_METRIC_LIQUID) > .5f; }
+inline bool light_theme() { return T(MG_COL_TEXT).r + T(MG_COL_TEXT).g + T(MG_COL_TEXT).b < 1.5f; }
+inline float knob_width(float size) { return liquid() ? size * 1.55f : size; } // glass themes have wide knobs
+Rect switch_rect(float right, float cy); // the switch that ends at right
+void switch_track(const Rect& sw, float on, float hover);
 Col level_col(int level);
 bool row(const char* label, float h, Row& o, float maxText = 0); // false when the filter hides it
 void set_last(u64 id, const Rect& r, bool hover, float ctl = 0);

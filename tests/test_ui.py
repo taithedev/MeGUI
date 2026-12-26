@@ -163,6 +163,10 @@ class Tests(unittest.TestCase):
                 ui.series("area", "A", [1, 4, 2])
                 ui.series("scatter", "B", [3, 1], [0, 2], 0xFF0000FF)
             ui.donut("d", {"X": 1, "Y": 2}, 100)
+            ui.rings("r", {"A": 1.2, "B": .5}, 100)
+            self.assertEqual(ui.chips("Chips", {"A", "C"}, ["A", "B", "C"]), {"A", "C"})
+            self.assertEqual((ui.tile("Wi-Fi", True, "wifi", "Home"), ui.rating("Stars", 3), ui.icon_picker("Icon", "home")), (True, 3, "home"))
+            self.assertEqual(ui.tab_bar("bar", 1, {"Home": "home", "You": "user"}), 1)
             ui.heatmap("h", [[0, 1], [2, 3]], 40)
             with ui.table("t", ["A", "B"]):
                 for i in range(3):
@@ -297,7 +301,7 @@ class Tests(unittest.TestCase):
         self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.6.0")
+        self.assertEqual(ui.__version__, "1.7.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 

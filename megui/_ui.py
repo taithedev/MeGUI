@@ -257,6 +257,13 @@ def tabs(id: str, current: int, items: Sequence[str]) -> int:
     return v.value
 
 
+def tab_bar(id: str, current: int, items: Mapping[str, str]) -> int:
+    """Floats over the bottom of the window, on glass. ``items`` has an icon for each name. Call it after the content."""
+    v = c_int(current)
+    _did(_lib.mg_tab_bar(_c(id), _strings(tuple(items)), _strings(tuple(items.values())), len(items), byref(v)))
+    return v.value
+
+
 def icon_button(id: str, icon: str, tooltip: str = "") -> bool:
     return _did(_lib.mg_icon_button(_c(id), _c(icon), _c(tooltip)))
 
@@ -396,6 +403,25 @@ def toggle(label: str, value: bool) -> bool:
     return v.value != 0
 
 
+def tile(label: str, value: bool, icon: str, detail: str = "") -> bool:
+    """A large switch with an icon, for a row of them."""
+    v = c_int(bool(value))
+    _did(_lib.mg_tile(_c(label), _c(detail), _c(icon), byref(v)))
+    return v.value != 0
+
+
+def rating(label: str, value: int, most: int = 5) -> int:
+    """Stars."""
+    v = c_int(value)
+    _did(_lib.mg_rating(_c(label), byref(v), most))
+    return v.value
+
+
+def icon_picker(label: str, icon: str) -> str:
+    """A field that opens all icons, with a search."""
+    return _edit(icon, 64, lambda b, size: _lib.mg_icon_picker(_c(label), b, size))
+
+
 def checkbox(label: str, value: bool) -> bool:
     v = c_int(bool(value))
     _did(_lib.mg_checkbox(_c(label), byref(v)))
@@ -448,6 +474,16 @@ def multi_combo(label: str, chosen: Iterable[str], items: Sequence[str]) -> set[
     chosen = set(chosen)
     v = c_uint(sum(1 << i for i, item in enumerate(items) if item in chosen))
     _did(_lib.mg_multi_combo(_c(label), byref(v), _strings(items), len(items)))
+    return {item for i, item in enumerate(items) if v.value >> i & 1}
+
+
+def chips(label: str, chosen: Iterable[str], items: Sequence[str]) -> set[str]:
+    """Small switches that wrap, up to 32, as a set of the names that are on."""
+    if len(items) > 32:
+        raise ValueError("at most 32 items")
+    chosen = set(chosen)
+    v = c_uint(sum(1 << i for i, item in enumerate(items) if item in chosen))
+    _did(_lib.mg_chips(_c(label), _strings(items), len(items), byref(v)))
     return {item for i, item in enumerate(items) if v.value >> i & 1}
 
 
@@ -986,6 +1022,12 @@ def series(kind: Series, name: str, y: Iterable[float], x: Optional[Iterable[flo
     if rgba is not None:
         _lib.mg_chart_color(rgba)
     _lib.mg_chart_series(_pick(_SERIES, kind), _c(name), xs, ys, count)
+
+
+def rings(id: str, parts: Mapping[str, float], height: float = 130) -> None:
+    """Rings like those of a fitness watch, up to 6. 1 is a full round, more than 1 goes around again."""
+    values, count = _floats(parts.values())
+    _lib.mg_rings(_c(id), _strings(tuple(parts)), values, count, height)
 
 
 def donut(id: str, parts: Mapping[str, float], height: float = 170) -> None:
