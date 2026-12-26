@@ -24,6 +24,10 @@ int main() {
 }
 ```
 
+C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended languages for MeGUI. This branch is the core that [every other language](https://github.com/taithedev/MeGUI#pick-your-language) uses.
+
+**Plain C** works too: include `megui.h` and call the `mg_` functions, as in [`examples/hello.c`](examples/hello.c).
+
 ## Add it to your project
 
 ```cmake
@@ -42,7 +46,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking) and, on Windows, `megui_direct3d11`.
+This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking) and, on Windows, `megui_direct3d11`.
 
 ## What you get
 
