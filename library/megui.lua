@@ -22,7 +22,7 @@ local ui = {}
 ---@param title string
 ---@param width integer
 ---@param height integer
----@param options { system_frame: boolean?, fixed_size: boolean?, no_vsync: boolean?, hidden: boolean?, power_save: boolean?, single_window: boolean?, no_gamepad: boolean? }
+---@param options { system_frame: boolean?, fixed_size: boolean?, no_vsync: boolean?, hidden: boolean?, power_save: boolean?, single_window: boolean?, no_gamepad: boolean?, square: boolean? }
 ---@param frame fun()
 ---@overload fun(title: string, width: integer, height: integer, frame: fun())
 function ui.run(title, width, height, options, frame) end
@@ -33,7 +33,7 @@ function ui.quit() end
 ---@param title string
 ---@param width number
 ---@param height number
----@param options { no_move: boolean?, no_resize: boolean?, no_shadow: boolean? }
+---@param options { no_move: boolean?, no_resize: boolean?, no_shadow: boolean?, glass: boolean? }
 ---@param build fun()
 ---@overload fun(title: string, build: fun())
 ---@overload fun(title: string, width: number, height: number, build: fun())
@@ -128,7 +128,7 @@ function ui.scroll(id, height, build) end
 function ui.split(id, direction, ratio, first, second, height) end
 
 ---@param label string
----@param style? "default"|"accent"|"ghost"|"danger"
+---@param style? "default"|"accent"|"ghost"|"danger"|"glass"
 ---@param icon? string
 ---@return boolean clicked
 function ui.button(label, style, icon) end
@@ -791,5 +791,138 @@ function ui.inspector(open) end
 ---Controls for every color and size of the theme, and a button that copies them as code.
 ---@return boolean changed
 function ui.theme_editor() end
+
+---@alias megui.Metric "window_radius"|"card_radius"|"field_radius"|"font_size"|"row_height"|"padding"|"gap"|"glass"|"glow"|"solid"|"smoothing"|"border_width"|"shadow"|"popup_radius"|"button_radius"|"switch_radius"|"check_radius"|"knob_radius"|"knob_size"|"track_height"|"scrollbar"|"header_height"|"icon_stroke"|"motion_speed"|"bounce"|"liquid"|"glass_blur"|"glass_refraction"|"glass_dispersion"|"glass_highlight"|"glass_depth"|"glass_light"
+---@alias megui.Color "background"|"background2"|"window"|"sidebar"|"card"|"field"|"border"|"text"|"text_dim"|"text_faint"|"accent"|"accent2"|"on_accent"|"danger"|"success"|"warning"|"shadow"
+---@alias megui.SoundEvent "hover"|"type"|"slide"|"click"|"tab"|"on"|"off"|"open"|"close"|"info"|"success"|"warning"|"error"
+---@alias megui.Wave "sine"|"triangle"|"square"|"saw"|"noise"
+---Changes a size of the theme, or returns it when there is no value.
+---@param metric megui.Metric
+---@param value? number
+---@return number?
+function ui.theme_metric(metric, value) end
+---Changes a color of the theme, or returns it when there is none given.
+---@param slot megui.Color
+---@param rgba? integer
+---@return number?
+function ui.theme_color(slot, rgba) end
+---Keeps the current look as a theme with this name.
+---@param name string
+---@return boolean
+function ui.theme_add(name) end
+---@param path string
+---@return boolean
+function ui.theme_save(path) end
+---@param path string
+---@return boolean
+function ui.theme_load(path) end
+---Changes the look of only what the function draws: ui.styled({ accent = 0xFF8800FF, button_radius = 12 }, fn)
+---@param changes table<megui.Color|megui.Metric, number>
+---@param build fun()
+function ui.styled(changes, build) end
+---The radii of the next window, card, button or shape.
+---@param top_left number
+---@param top_right number
+---@param bottom_right number
+---@param bottom_left number
+function ui.corners(top_left, top_right, bottom_right, bottom_left) end
+---A sheet of liquid glass. With a height, its controls stand in one line, like a toolbar.
+---@param id string
+---@param height? number
+---@param build fun()
+---@overload fun(id: string, build: fun())
+function ui.glass(id, height, build) end
+---@param x number
+---@param y number
+---@param width number
+---@param height number
+---@param radius number
+---@param tint integer
+function ui.draw_glass(x, y, width, height, radius, tint) end
+---Two shapes that flow together like drops when they are closer than blend.
+---@param a number[] x, y, width, height
+---@param b number[]
+---@param radius number
+---@param blend number
+---@param tint integer
+function ui.draw_glass_pair(a, b, radius, blend, tint) end
+---Only the light on the edge of glass.
+---@param x number
+---@param y number
+---@param width number
+---@param height number
+---@param radius number
+---@param strength? number
+function ui.draw_rim(x, y, width, height, radius, strength) end
+---The controls play sounds. 0 is off, which is how it starts.
+---@param volume number
+function ui.ui_sounds(volume) end
+---Another sound for something people do. "" is silence, nil the usual one.
+---@param event megui.SoundEvent
+---@param sound? string
+function ui.ui_sound(event, sound) end
+---What happened in the last frame, for your own audio engine.
+---@return megui.SoundEvent?
+function ui.ui_event() end
+---Plays a built-in sound or one of your own.
+---@param sound string
+---@param volume? number
+---@param pitch? number
+---@param pan? number -1 left to 1 right
+---@return integer? number nil if there is no such sound
+function ui.play(sound, volume, pitch, pan) end
+---Repeats it until ui.stop_sound.
+---@param sound string
+---@param volume? number
+---@param pitch? number
+---@param pan? number
+---@return integer? number
+function ui.play_loop(sound, volume, pitch, pan) end
+---@param number integer
+---@param volume number
+---@param pitch? number
+---@param pan? number
+function ui.set_sound(number, volume, pitch, pan) end
+---Without a number it stops everything.
+---@param number? integer
+---@param fade_seconds? number
+function ui.stop_sound(number, fade_seconds) end
+---@param number? integer
+---@return boolean
+function ui.is_playing(number) end
+---@param volume number
+function ui.sound_volume(volume) end
+---A WAV file.
+---@param name string
+---@param path string
+---@return boolean
+function ui.load_sound(name, path) end
+---Samples from -1 to 1. With 2 channels: left, right, left, right.
+---@param name string
+---@param samples number[]
+---@param channels? integer
+---@param rate? integer
+---@return boolean
+function ui.create_sound(name, samples, channels, rate) end
+---A tone that slides from one pitch to another and fades away.
+---@param name string
+---@param wave megui.Wave
+---@param from_hz number
+---@param to_hz number
+---@param seconds number
+---@param volume? number
+---@return boolean
+function ui.create_tone(name, wave, from_hz, to_hz, seconds, volume) end
+---@return number left
+---@return number right
+function ui.sound_level() end
+---@param bands integer
+---@return number[] each 0 to 1, from low to high
+function ui.sound_spectrum(bands) end
+---Bars that move with the sound.
+---@param id string
+---@param bands? integer
+---@param height? number
+function ui.visualizer(id, bands, height) end
 
 return ui

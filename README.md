@@ -100,10 +100,37 @@ end)
 **Look**
 
 ```lua
-ui.theme("violet")        -- ocean violet rose frost crimson eclipse lunar emerald graphite light
+ui.theme("violet")        -- ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
 ui.accent(0x22C55EFF)     -- 0xRRGGBBAA
-ui.background("aurora")   -- aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+ui.background("aurora")   -- every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Glass, sound and styles of your own**
+
+![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
+
+```lua
+ui.theme("liquid")                          -- windows, menus, switches and tabs are glass
+ui.button("Glass", "glass", "sparkles")     -- or a single button, with any theme
+ui.glass("player", 56, function()           -- a bar of glass
+  if ui.icon_button("play", "play") then ui.play("click") end
+end)
+
+ui.theme_metric("window_radius", 28)        -- the whole app
+ui.styled({ accent = 0xFF7A3DFF, button_radius = 4 }, function() ui.button("Only this one") end)
+ui.corners(22, 4, 22, 4)                    -- of the next window, card or button
+ui.button("Leaf")
+ui.theme_save("mine.txt")                   -- and theme_load reads it back
+
+ui.ui_sounds(0.5)                           -- the controls make sounds
+ui.play("success")                          -- 20 are built in
+ui.create_tone("beep", "triangle", 440, 880, 0.1)
+local hum = ui.play_loop("beep", 0.8, 1, -1)   -- volume, pitch, left
+ui.stop_sound(hum, 0.3)
+ui.visualizer("spectrum")
+```
+
+The glass bends whatever is behind it, so give the app a background. `theme_editor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
 
 **Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 

@@ -15,8 +15,8 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.5.0", "version")
-check(#ui.themes() == 10 and #ui.icons() >= 70, "names")
+check(ui.version == "1.6.0", "version")
+check(#ui.themes() == 12 and #ui.icons() >= 200, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
 
@@ -151,6 +151,42 @@ for _, name in ipairs { "content", "header", "row", "columns", "disabled", "id" 
 run(3, build)
 check(select(2, ui.stats()) > 100, "still draws after errors")
 collectgarbage(); collectgarbage()
+-- styles, glass and sound
+local file = os.tmpname()
+frame(function()
+  ui.theme_color("accent", 0x112233FF); ui.theme_metric("glass_light", 45)
+  local before = ui.theme_metric("button_radius")
+  ui.styled({ accent = 0xFF8800FF, button_radius = 3 }, function()
+    check(ui.theme_color("accent") == 0xFF8800FF and ui.theme_metric("button_radius") == 3, "own style")
+    ui.button("Styled", "glass")
+  end)
+  check(ui.theme_color("accent") == 0x112233FF and ui.theme_metric("button_radius") == before, "style is taken back")
+  check(not pcall(ui.styled, { accent = 1, nonsense = 2 }, function() end) and ui.theme_color("accent") == 0x112233FF, "unknown style")
+  check(not pcall(ui.styled, { accent = 1 }, function() error("x") end) and ui.theme_color("accent") == 0x112233FF, "style after an error")
+  check(ui.theme_add("mine") and ui.theme_save(file) and ui.theme("liquid") and ui.theme_metric("liquid") == 1 and ui.theme_load(file) and ui.theme_color("accent") == 0x112233FF, "theme file")
+  ui.corners(12, 0, 12, 0)
+  ui.glass("bar", 48, function() ui.button("In glass") end)
+  ui.glass("sheet", function() ui.text("Text") end)
+  ui.draw_glass(10, 10, 80, 40, 20, 0xFFFFFF20); ui.draw_glass_pair({ 10, 10, 40, 40 }, { 55, 10, 40, 40 }, 20, 16, 0); ui.draw_rim(10, 10, 80, 40, 20)
+  local samples = {}
+  for i = 1, 4800 do samples[i] = 0.5 end
+  ui.ui_sounds(1); ui.ui_sound("click", "pop"); ui.ui_sound("click"); ui.sound_volume(1)
+  check(ui.play("no such sound") == nil and ui.create_sound("mine", samples) and ui.create_tone("beep", "triangle", 440, 880, 0.1) and not ui.load_sound("bad", "no such file"), "making sounds")
+  local voice = ui.play_loop("mine")
+  check(voice and ui.is_playing(voice), "playing")
+  ui.set_sound(voice, 0.5); ui.stop_sound()
+  check(#ui.sound_spectrum(16) == 16 and select("#", ui.sound_level()) == 2, "spectrum and level")
+  ui.visualizer("v")
+end)
+os.remove(file)
+local heard, at = {}, nil
+local function switch()
+  local e = ui.ui_event(); if e then heard[e] = true end
+  local r = ui.item("a", 0, 10); at = { r.x + 20, r.y + r.h + 20 }
+  heard.v = ui.toggle("Toggle sound", heard.v or false)
+end
+run(30, switch); click(at[1], at[2], switch); frame(switch)
+check(heard.v and heard.on, "events for your own audio engine")
 t.stop()
 
 -- the editor annotations match the module

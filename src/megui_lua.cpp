@@ -110,6 +110,7 @@ int run(lua_State* L) {
     if (option(L, 4, "no_vsync")) flags |= MG_APP_NO_VSYNC;
     if (option(L, 4, "hidden")) flags |= MG_APP_HIDDEN;
     if (option(L, 4, "power_save")) flags |= MG_APP_POWER_SAVE;
+    if (option(L, 4, "square")) flags |= MG_APP_SQUARE;
     if (option(L, 4, "single_window")) flags |= MG_APP_SINGLE_WINDOW;
     if (option(L, 4, "no_gamepad")) flags |= MG_APP_NO_GAMEPAD;
     if (!mg_app_open(title, w, h, flags)) return luaL_error(L, "MeGUI: %s", mg_error());
@@ -139,6 +140,7 @@ int window(lua_State* L) {
     if (fn > 4) {
         if (option(L, 4, "no_move")) flags |= MG_WINDOW_NO_MOVE;
         if (option(L, 4, "no_resize")) flags |= MG_WINDOW_NO_RESIZE;
+        if (option(L, 4, "glass")) flags |= MG_WINDOW_GLASS;
         if (option(L, 4, "no_shadow")) flags |= MG_WINDOW_NO_SHADOW;
     }
     if (!mg_window_begin(title, w, h, flags)) { mg_window_end(); return 0; }
@@ -234,7 +236,7 @@ int split(lua_State* L) {
 // ---- controls ------------------------------------------------------------------------
 
 int button(lua_State* L) {
-    static const char* const STYLES[] = {"default", "accent", "ghost", "danger", nullptr};
+    static const char* const STYLES[] = {"default", "accent", "ghost", "danger", "glass", nullptr};
     return boolean(L, mg_button_ex(str(L, 1), opt(L, 3), luaL_checkoption(L, 2, "default", STYLES)));
 }
 int two_state(lua_State* L, int (*f)(const char*, int*)) {
@@ -732,6 +734,88 @@ int icons(lua_State* L) { return names(L, mg_icon_count(), mg_icon_name); }
 int accent(lua_State* L) { unsigned c = color(L, 1); mg_accent(c, lua_isnoneornil(L, 2) ? c : color(L, 2)); return 0; }
 int zoom(lua_State* L) { mg_zoom(num(L, 1)); return 0; }
 int background(lua_State* L) { mg_background(str(L, 1)); return 0; }
+const char* const METRICS[] = {"window_radius", "card_radius", "field_radius", "font_size", "row_height", "padding", "gap", "glass", "glow", "solid", "smoothing", "border_width", "shadow", "popup_radius", "button_radius", "switch_radius", "check_radius", "knob_radius", "knob_size", "track_height", "scrollbar", "header_height", "icon_stroke", "motion_speed", "bounce", "liquid", "glass_blur", "glass_refraction", "glass_dispersion", "glass_highlight", "glass_depth", "glass_light", nullptr};
+const char* const COLORS[] = {"background", "background2", "window", "sidebar", "card", "field", "border", "text", "text_dim", "text_faint", "accent", "accent2", "on_accent", "danger", "success", "warning", "shadow", nullptr};
+const char* const EVENTS[] = {"hover", "type", "slide", "click", "tab", "on", "off", "open", "close", "info", "success", "warning", "error", nullptr};
+int theme_metric(lua_State* L) {
+    int slot = luaL_checkoption(L, 1, nullptr, METRICS);
+    if (!lua_isnoneornil(L, 2)) { mg_theme_metric(slot, num(L, 2)); return 0; }
+    lua_pushnumber(L, mg_theme_metric_get(slot));
+    return 1;
+}
+int theme_color(lua_State* L) {
+    int slot = luaL_checkoption(L, 1, nullptr, COLORS);
+    if (!lua_isnoneornil(L, 2)) { mg_theme_color(slot, color(L, 2)); return 0; }
+    lua_pushnumber(L, mg_theme_color_get(slot));
+    return 1;
+}
+int theme_add(lua_State* L) { return boolean(L, mg_theme_add(str(L, 1))); }
+int theme_save(lua_State* L) { return boolean(L, mg_theme_save(str(L, 1))); }
+int theme_load(lua_State* L) { return boolean(L, mg_theme_load(str(L, 1))); }
+int position(const char* const* names, const char* s) { for (int i = 0; names[i]; i++) if (!strcmp(names[i], s)) return i; return -1; }
+// ({ accent = 0xFF8800FF, button_radius = 12 }, fn)
+int styled(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    luaL_checktype(L, 2, LUA_TFUNCTION);
+    int n = 0;
+    for (lua_pushnil(L); lua_next(L, 1); lua_pop(L, 1)) {
+        const char* k = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : "?";
+        const int m = position(METRICS, k), c = position(COLORS, k);
+        if ((m < 0 && c < 0) || !lua_isnumber(L, -1)) { mg_style_pop(n); return luaL_error(L, "\"%s\" is not a color or size of the theme with a number", k); }
+        if (m >= 0) mg_style_metric(m, (float)lua_tonumber(L, -1)); else mg_style_color(c, (unsigned)(long long)lua_tonumber(L, -1));
+        n++;
+    }
+    lua_pushvalue(L, 2);
+    int bad = lua_pcall(L, 0, 0, 0);
+    mg_style_pop(n);
+    return bad ? lua_error(L) : 0;
+}
+int corners(lua_State* L) { mg_corners(num(L, 1), num(L, 2), num(L, 3), num(L, 4)); return 0; }
+int glass(lua_State* L) { int fn = find_function(L, 2); mg_glass_begin(str(L, 1), before_num(L, 2, fn, 0)); return body(L, fn, mg_glass_end); }
+int draw_glass(lua_State* L) { mg_draw_glass(num(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), color(L, 6)); return 0; }
+int draw_glass_pair(lua_State* L) {
+    int a, b;
+    const float *p = floats(L, 1, &a), *q = floats(L, 2, &b);
+    if (a != 4 || b != 4) return luaL_error(L, "each shape needs {x, y, width, height}");
+    mg_draw_glass_pair(p, q, num(L, 3), num(L, 4), color(L, 5));
+    return 0;
+}
+int draw_rim(lua_State* L) { mg_draw_rim(num(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), optnum(L, 6, 1)); return 0; }
+
+// ---- sound ----------------------------------------------------------------------
+
+int ui_sounds(lua_State* L) { mg_ui_sounds(num(L, 1)); return 0; }
+int ui_sound(lua_State* L) { mg_ui_sound(luaL_checkoption(L, 1, nullptr, EVENTS), lua_isnoneornil(L, 2) ? nullptr : str(L, 2)); return 0; }
+int ui_event(lua_State* L) { int e = mg_ui_event(); if (e < 0) lua_pushnil(L); else lua_pushstring(L, EVENTS[e]); return 1; }
+int voice(lua_State* L, int n) { if (n) lua_pushinteger(L, n); else lua_pushnil(L); return 1; }
+int play(lua_State* L) { return voice(L, mg_sound_play(str(L, 1), optnum(L, 2, 1), optnum(L, 3, 1), optnum(L, 4, 0))); }
+int play_loop(lua_State* L) { return voice(L, mg_sound_loop(str(L, 1), optnum(L, 2, 1), optnum(L, 3, 1), optnum(L, 4, 0))); }
+int set_sound(lua_State* L) { mg_sound_set(integer(L, 1), num(L, 2), optnum(L, 3, 1), optnum(L, 4, 0)); return 0; }
+int stop_sound(lua_State* L) { mg_sound_stop((int)luaL_optnumber(L, 1, 0), optnum(L, 2, 0)); return 0; }
+int is_playing(lua_State* L) { return boolean(L, mg_sound_playing((int)luaL_optnumber(L, 1, 0))); }
+int sound_volume(lua_State* L) { mg_sound_volume(num(L, 1)); return 0; }
+int load_sound(lua_State* L) { return boolean(L, mg_sound_load(str(L, 1), str(L, 2))); }
+int create_sound(lua_State* L) {
+    int n, channels = (int)luaL_optnumber(L, 3, 1);
+    const float* v = floats(L, 2, &n);
+    return boolean(L, channels > 0 && mg_sound_create(str(L, 1), v, n / channels, channels, (int)luaL_optnumber(L, 4, 48000)));
+}
+int create_tone(lua_State* L) {
+    static const char* const WAVES[] = {"sine", "triangle", "square", "saw", "noise", nullptr};
+    return boolean(L, mg_sound_tone(str(L, 1), luaL_checkoption(L, 2, "sine", WAVES), num(L, 3), num(L, 4), num(L, 5), optnum(L, 6, 1)));
+}
+int sound_level(lua_State* L) { float l = 0, r = 0; mg_sound_level(&l, &r); lua_pushnumber(L, l); lua_pushnumber(L, r); return 2; }
+int sound_spectrum(lua_State* L) {
+    int n = integer(L, 1);
+    if (n < 1 || n > 1024) return luaL_argerror(L, 1, "1 to 1024 bands");
+    float v[1024];
+    mg_sound_spectrum(v, n);
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; i++) { lua_pushnumber(L, v[i]); lua_rawseti(L, -2, i + 1); }
+    return 1;
+}
+int visualizer(lua_State* L) { mg_visualizer(str(L, 1), (int)luaL_optnumber(L, 2, 32), optnum(L, 3, 64)); return 0; }
+
 int window_effect(lua_State* L) { mg_window_effect(str(L, 1), optnum(L, 2, 1)); return 0; }
 int animations(lua_State* L) { mg_animations(lua_toboolean(L, 1)); return 0; }
 int disabled(lua_State* L) { mg_disabled_begin(lua_toboolean(L, 1)); return body(L, 2, mg_disabled_end); }
@@ -781,6 +865,7 @@ int text_width(lua_State* L) { lua_pushnumber(L, mg_text_width(str(L, 1), num(L,
 int test_start(lua_State* L) {
     if (running) return luaL_error(L, "MeGUI is already running");
     if (!mg_embed_init(nullptr)) return luaL_error(L, "MeGUI: %s", mg_error());
+    mg_sound_external(1); // tests stay silent
     running = true;
     return 0;
 }
@@ -808,6 +893,8 @@ const luaL_Reg FUNCS[] = {
     F(canvas), F(canvas_item), F(canvas_point), F(canvas_mouse), F(nodes), F(node), F(node_input), F(node_output), F(node_link), F(node_selected), F(nodes_fit), F(curve), F(curve_at), F(timeline), F(track), F(clip), F(track_key),
     F(submenu), F(menu_check), F(palette), F(command), F(open_palette), F(undo), F(redo), F(can_undo), F(can_redo), F(undo_keys), F(markdown), F(inspector), F(theme_editor),
     F(animate), F(animate_color), F(spring), F(ease), F(loop), F(pulse), F(keyframes), F(motion), F(replay), F(page_motion), F(group), F(bloom), F(emission), F(effect), F(burst), F(text_effect), F(register_effect),
+    F(theme_metric), F(theme_color), F(theme_add), F(theme_save), F(theme_load), F(styled), F(corners), F(glass), F(draw_glass), F(draw_glass_pair), F(draw_rim),
+    F(ui_sounds), F(ui_sound), F(ui_event), F(play), F(play_loop), F(set_sound), F(stop_sound), F(is_playing), F(sound_volume), F(load_sound), F(create_sound), F(create_tone), F(sound_level), F(sound_spectrum), F(visualizer),
     F(theme), F(themes), F(icons), F(accent), F(zoom), F(background), F(window_effect), F(animations), F(disabled), F(id), F(filter), F(item_hovered), F(shortcut), F(key_name), {"time", time_}, F(fps), F(stats),
     F(save_state), F(load_state), F(screenshot), F(font), F(font_fallback), F(register_icon), F(item), F(mouse), F(draw_rect), F(draw_line), F(draw_circle), F(draw_text), F(draw_icon), F(text_width),
     {nullptr, nullptr}};
