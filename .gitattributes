@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.dll binary
+native/src/fonts.cpp linguist-generated
+native/third_party/** linguist-vendored
+src/main/java/megui/Native.java linguist-generated

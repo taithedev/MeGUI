@@ -1,0 +1,135 @@
+# MeGUI for Java
+
+A modern immediate-mode GUI. You write plain code each frame, and it looks finished without styling work.
+
+![Orders page](docs/previews/orders.png)
+
+```java
+import static megui.UI.*;
+
+public class Hello {
+    static boolean enabled = true;
+    static double volume = 0.6;
+
+    public static void main(String[] args) {
+        run("Hello MeGUI", 460, 380, () -> window("Hello", () -> content(() -> {
+            enabled = cardToggle("Sound", "volume", enabled, () -> {
+                volume = slider("Volume", volume, 0, 1);
+            });
+        })));
+    }
+}
+```
+
+Lambdas close each part for you, also when your code throws. Controls return the new value, so you assign it to your field.
+
+## Install
+
+You need Java 22 or newer, Maven and OpenGL 3.3. There are no other dependencies and no JNI code to compile.
+
+```sh
+git clone -b java https://github.com/taithedev/MeGUI
+cd MeGUI
+mvn package
+java --enable-native-access=ALL-UNNAMED -cp target/megui.jar examples/Hello.java
+java --enable-native-access=ALL-UNNAMED -cp target/megui.jar examples/Showcase.java
+```
+
+**Windows x64** needs nothing else. On **Linux and macOS**, run `sh tools/build-native.sh` before `mvn package`. It needs CMake and a C++ compiler, and on Linux also `xorg-dev libwayland-dev libxkbcommon-dev`. On macOS, add `-XstartOnFirstThread` to the `java` command.
+
+To use it in your own Maven project, run `mvn install` here, then add:
+
+```xml
+<dependency>
+  <groupId>io.github.taithedev</groupId>
+  <artifactId>megui</artifactId>
+  <version>1.1.0</version>
+</dependency>
+```
+
+## What it looks like
+
+| | |
+|---|---|
+| ![Warehouse with docking](docs/previews/warehouse.png) | ![Product page](docs/previews/product.png) |
+
+## Common tasks
+
+**Navigation and lists of choices** work with enums:
+
+```java
+sidebar(() -> {
+    brand("NOVA", "v1.0", "planet");
+    page = nav("Home", "home", page, Page.HOME);
+    page = nav("Settings", "settings", page, Page.SETTINGS);
+});
+quality = combo("Quality", quality);          // every value of the enum
+if (changed()) apply(quality);                // about the control before it
+```
+
+**Popups, dialogs and extra options.** The lambda only runs while they are open:
+
+```java
+on = toggle("Custom view", on);
+settings(() -> offset = slider("Offset", offset, 0, 4));
+
+if (button("Delete")) openModal("delete");
+modal("delete", "Delete this file?", () -> { if (button("Cancel")) closePopup(); });
+```
+
+**Docking.** People drag the tabs to move, split or float the panels:
+
+```java
+dock("workspace", () -> {
+    dockPanel("Viewport", "camera", this::viewport);
+    log = dockPanelClosable("Console", "terminal", log, Side.BOTTOM, 0.25, this::showLog);
+});
+```
+
+**A million rows.** Only the visible ones are drawn:
+
+```java
+list("records", 300, records.size(), 30, i -> selectable(records.get(i).name(), i == picked));
+```
+
+**Bloom, effects and animation**
+
+```java
+bloom(0.7);                                // accent colors glow, text stays sharp
+pageMotion(Motion.UP);                     // cards enter one by one
+if (button("Buy")) burst("confetti");      // confetti sparks ring
+effect("shine");                           // on the previous item: glow edge shine pulse ripple
+textEffect("New season", "shimmer", 22);   // shimmer wave rainbow type gradient
+
+double width = animate("width", isOpen ? 240 : 60, 0.3, Ease.IN_OUT);
+double scale = spring("scale", hovered ? 1.1 : 1);
+```
+
+**Look**
+
+```java
+theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light
+accent(0x22C55EFF);     // 0xRRGGBBAA
+background("aurora");   // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+```
+
+**Save and restore every control**
+
+```java
+saveState(Path.of("settings.state"));
+loadState(Path.of("settings.state"));
+```
+
+A control takes its saved value the next time it is shown. Passwords are never saved.
+
+## Good to know
+
+- For the lowest latency or a small program without a Java runtime, use [Rust](https://github.com/taithedev/MeGUI/tree/rust) or [C++](https://github.com/taithedev/MeGUI/tree/cpp), the recommended languages.
+- Call MeGUI from one thread.
+- If your class has a method with the same name, such as `run`, write `megui.UI.run(...)`.
+- `headless(width, height)` runs the UI without a window, for tests. See `src/test/java/UiTest.java`.
+- Panels cannot leave the app window: separate OS windows are not available.
+
+## License
+
+MIT. The Inter font is under the SIL Open Font License, and stb_truetype is public domain.

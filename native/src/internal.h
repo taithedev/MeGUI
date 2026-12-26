@@ -1,0 +1,458 @@
+// MeGUI internals. Not part of the public API.
+#pragma once
+#include "megui.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace mg {
+
+using u8 = unsigned char;
+using u32 = uint32_t;
+using u64 = uint64_t;
+
+constexpr float PI = 3.14159265358979f;
+
+inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
+inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
+
+FILE* open_file(const char* utf8_path, const char* mode); // null if it cannot be opened
+
+struct Rect {
+    float x = 0, y = 0, w = 0, h = 0;
+    float r() const { return x + w; }
+    float b() const { return y + h; }
+    float cx() const { return x + w * .5f; }
+    float cy() const { return y + h * .5f; }
+    bool has(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
+    Rect inset(float d) const { return {x + d, y + d, w - 2 * d, h - 2 * d}; }
+};
+inline Rect intersect(const Rect& a, const Rect& b) {
+    float x0 = std::max(a.x, b.x), y0 = std::max(a.y, b.y), x1 = std::min(a.r(), b.r()), y1 = std::min(a.b(), b.b());
+    return {x0, y0, std::max(0.f, x1 - x0), std::max(0.f, y1 - y0)};
+}
+
+struct Col {
+    float r = 0, g = 0, b = 0, a = 1;
+};
+inline Col hex(u32 c) { return {((c >> 24) & 255) / 255.f, ((c >> 16) & 255) / 255.f, ((c >> 8) & 255) / 255.f, (c & 255) / 255.f}; }
+inline u32 unhex(Col c) {
+    auto q = [](float v) { return (u32)(clampf(v, 0, 1) * 255.f + .5f); };
+    return (q(c.r) << 24) | (q(c.g) << 16) | (q(c.b) << 8) | q(c.a);
+}
+inline Col fade(Col c, float a) { c.a *= a; return c; }
+inline Col mix(Col a, Col b, float t) { return {lerpf(a.r, b.r, t), lerpf(a.g, b.g, t), lerpf(a.b, b.b, t), lerpf(a.a, b.a, t)}; }
+
+// ---- drawing --------------------------------------------------------------
+
+enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE, K_WAVES, K_GRID, K_NEBULA, K_CUSTOM, K_EDGE, K_SHINE };
+enum Corner { C_TL = 1, C_TR = 2, C_BR = 4, C_BL = 8, C_ALL = 15 };
+
+// One instance per primitive, in physical pixels. The whole UI is a single
+// instanced draw call unless a user texture or a glass panel splits it.
+struct Inst {
+    float rect[4];
+    float uv[4];
+    float clip[4]; // x0 y0 x1 y1
+    u32 c0, c1, c2, corners; // corners: bits 0-3 which are round, 8-15 how much it glows, 16 too small to block glow
+    float radius, border, soft, kind;
+};
+static_assert(sizeof(Inst) == 80, "instance layout is shared with the shader");
+
+struct Cmd {
+    int start = 0;
+    unsigned tex = 0;
+    bool blur = false; // capture and blur what is already drawn before this command
+    int fx = 0;        // custom shader effect, 0 = none
+};
+
+struct DrawList {
+    std::vector<Inst> v;
+    std::vector<Cmd> cmds;
+    void clear() { v.clear(); cmds.clear(); }
+};
+
+struct Atlas {
+    static constexpr int SIZE = 2048;
+    std::vector<u8> px;
+    int penX = 1, penY = 1, rowH = 0;
+    int dirty0 = 0, dirty1 = SIZE; // dirty row range
+    bool full = false;
+};
+
+struct Glyph {
+    float ox = 0, oy = 0, w = 0, h = 0; // offset from pen and size, in physical pixels
+    float u = 0, v = 0;                 // atlas position in texels
+};
+
+// Renderer backend. Headless when there is none.
+struct Renderer {
+    void (*render)(const DrawList& dl, int fbw, int fbh, float time);
+    void (*shutdown)();
+    bool (*read)(std::vector<u8>& rgba, int w, int h);
+    unsigned (*texture)(const u8* rgba, int w, int h);
+    void (*texture_free)(unsigned t);
+    unsigned (*wrap)(void* native);
+    bool (*effect)(int index, const char* code, std::string& err); // compile a custom shader effect
+};
+// Both set g->rd when they succeed.
+bool gl_init(mg_gl_loader loader, std::string& err);
+bool d3d11_init(void* device, void* context, std::string& err);
+void gl_clear(float r, float g, float b, float a);
+bool save_shot();
+
+// ---- theme ----------------------------------------------------------------
+
+struct Theme {
+    Col c[MG_COL_COUNT];
+    float m[MG_METRIC_COUNT];
+    float solid = 0;  // 1 = selected navigation and tabs use a solid accent fill
+    float square = 0; // 1 = square slider knobs
+};
+extern const char* const THEME_NAMES[];
+int theme_count();
+Theme theme_make(int index);
+
+// ---- context --------------------------------------------------------------
+
+struct State {
+    float a[6] = {0, 0, 0, 0, 0, 0};
+    unsigned set = 0;
+    int frame = -1;
+    int gear = -10;
+    int used = 0;
+    int dup = 0;
+};
+
+struct Value {
+    char type = 0; // f: up to 4 floats, s: text
+    int n = 0;
+    float f[4] = {0, 0, 0, 0};
+    std::string s;
+};
+struct Saved {
+    std::string path;
+    Value v;
+};
+
+enum class Flow { V, H, Cells };
+struct Layout {
+    Flow flow = Flow::V;
+    float x = 0, y = 0, w = 0, h = 0;
+    float gap = 0, x0 = 0, y0 = 0, bottom = 0;
+    int cols = 1, col = 0;
+    float rowMax = 0;
+};
+
+struct ColumnSet { int n, cur; float x, y, w, maxY, gap; };
+
+struct Window {
+    u64 id = 0, owner = 0; // a floating dock panel stays above the window that owns it
+    std::string title;
+    Rect r, body;
+    float minW = 320, minH = 200;
+    unsigned flags = 0;
+    int frame = -1;
+    float open = 0;
+    DrawList dl;
+    float footerH = 0; int footerFrame = -10;
+    std::string pageNext, page;
+    float pageAnim = 1, pageStart = 0; int cardIndex = 0;
+    // navigation highlight
+    Rect navTarget, navRect; bool navSeen = false, navInit = false;
+    // drag
+    int dragEdge = 0; bool dragging = false;
+    float grabX = 0, grabY = 0; Rect grabRect;
+    float rightW = 0, bottomH = 0; // sizes measured last frame
+    float savedAlpha = 1; bool inContent = false;
+    size_t clipDepth = 0, layDepth = 0, idDepth = 0;
+};
+
+struct Scroll {
+    float pos = 0, target = 0, content = 0, view = 0;
+    bool stick = true, dragging = false;
+    float grab = 0;
+};
+struct ScrollFrame { u64 id; Rect view; float y0, pad; bool stick; };
+
+struct Popup {
+    u64 id = 0;
+    Rect r;
+    bool modal = false;
+    int opened = 0, frame = 0;
+    bool menu = false;
+    float t = 0;
+    DrawList dl;
+};
+struct Layer { u64 layer; DrawList* dl; int popups; float alpha; bool inPopup; size_t clips, layouts, ids; };
+
+struct Toast { int level; std::string title, text; float left, total, t; };
+
+struct Key { int key, mods; };
+
+struct Card {
+    size_t inst, cmds;
+    Rect r;
+    int items; bool match, panel, dim;
+    float alpha;
+    u64 id;
+};
+
+struct TextState {
+    u64 id = 0;
+    int cur = 0, sel = 0;
+    float sx = 0, sy = 0, blink = 0, wantX = -1;
+    struct Snap { std::string s; int cur; };
+    std::vector<Snap> undo, redo;
+    int typing = 0; // 1 inserting, 2 deleting: runs of the same kind undo together
+    bool reveal = false, eatsTab = false, dragging = false;
+};
+
+struct Table {
+    int sort = -1; bool desc = false;
+};
+
+struct Item { u64 id = 0; Rect r; bool hover = false, right = false; float ctl = 0; bool gear = false; float radius = -1; };
+
+struct Hit { bool hover = false, held = false, click = false, focus = false; };
+
+struct DockNode {
+    std::unique_ptr<DockNode> a, b; // both or neither
+    bool vertical = false, center = false, shown = false;
+    float ratio = .5f;
+    int side = 0; // where the panels that made this group asked to go
+    std::vector<std::string> tabs;
+    std::string active;
+    Rect r;
+    std::vector<Rect> slots; // tab positions in this frame
+};
+struct DockFloat { std::unique_ptr<DockNode> node; Rect r; u64 id = 0; };
+struct DockPanel { std::string icon; int frame = -1; bool closable = false; };
+struct Dock {
+    u64 id = 0, owner = 0;
+    Rect r;
+    int frame = -1, last = -1;
+    std::unique_ptr<DockNode> root;
+    std::vector<std::unique_ptr<DockFloat>> floats;
+    std::unordered_map<std::string, DockPanel> panels;
+    std::string label, drag, closing, previous, saved;
+    float grabX = 0, grabY = 0;
+    Rect show; // where a dragged panel would land
+    bool dirty = false;
+};
+struct DockRun { Dock* dock; bool open, floating; Layer saved; };
+
+struct Tween {
+    float from = 0, to = 0, v = 0, start = 0;
+    u32 c0 = 0, c1 = 0, cv = 0;
+    int used = -1;
+    bool fresh = false, gap = false;
+};
+struct Group { DrawList* dl; size_t from; float x, y, s, a; int motion; float t; Rect clip; };
+struct Burst { int kind; float x, y, start; int seed; };
+
+struct Ctx {
+    // frame
+    int frame = 0;
+    float time = 0, dt = 0, fps = 0;
+    float w = 0, h = 0, scale = 1, zoom = 1;
+    int fbw = 0, fbh = 0;
+    const Renderer* rd = nullptr;
+    bool animOn = true, animating = false, effects = false, inFrame = false;
+    int idleFrames = 0;
+    // input
+    float mx = -1e6f, my = -1e6f, pmx = 0, pmy = 0, wheel = 0, wheelX = 0;
+    bool down[5] = {}, pressed[5] = {}, released[5] = {}, dbl = false;
+    float lastClick = -10, lastClickX = 0, lastClickY = 0;
+    int mods = 0;
+    std::vector<Key> keys;
+    std::string chars;
+    bool keyCapture = false; // a keybind control is listening
+    u64 capId = 0; int capFrame = 0;
+    char hexBuf[16] = {};
+    int cursor = 0;          // 0 arrow, 1 text, 2 hand, 3 ew, 4 ns, 5 nwse
+    // identity
+    struct IdSave { size_t len; u64 h; };
+    std::vector<IdSave> ids;
+    u64 idHash = 14695981039346656037ull;
+    std::string lastLabel; int lastDup = 0; // a copy of the label: bindings pass temporary strings
+    std::unordered_map<u64, State> states;
+    std::unordered_map<u64, Scroll> scrolls;
+    std::unordered_map<u64, Table> tables;
+    std::string curPath;
+    // interaction
+    u64 active = 0, focus = 0, layer = 0, hoverLayer = 0, wheelLayer = 0;
+    int activeFrame = 0;
+    bool focusVisible = false, focusJump = false, pressClaimed = false;
+    struct Foc { u64 id; };
+    std::vector<Foc> focusOrder;
+    Rect jump; bool hasJump = false;
+    Item last;
+    // structure
+    std::vector<std::unique_ptr<Window>> windows; // back to front
+    Window* win = nullptr;
+    bool hasNextPos = false; float nextX = 0, nextY = 0;
+    std::vector<Layout> lay;
+    std::vector<Rect> clips;
+    std::vector<ColumnSet> columns;
+    std::vector<Card> cards;
+    std::vector<ScrollFrame> scrollStack;
+    std::vector<std::unique_ptr<Popup>> popups;
+    std::vector<Layer> layers;
+    int popLevel = 0;
+    std::vector<int> disabled;
+    std::vector<Toast> toasts;
+    float alpha = 1;
+    // sidebar
+    int sideStyle = 0; Rect side; float sideBottomY = 0; bool sideBottom = false;
+    float headerX = 0; bool headerRight = false;
+    // splits
+    struct Split { u64 id; bool vertical; Rect r; float ratio; int part; };
+    std::vector<Split> splits;
+    // docking
+    std::unordered_map<u64, std::unique_ptr<Dock>> dockspaces;
+    std::vector<DockRun> docks;
+    std::vector<std::pair<float, float>> lists; // end position, item height
+    // drag and drop
+    bool dragOn = false; u64 dragFrom = 0; std::string dragType, dragLabel; int dragPayload = 0;
+    // table
+    struct TableRun { u64 id; int cols; int cell; Rect row; std::vector<float> x, w; int rows; bool visible; bool scroll; bool selected; };
+    TableRun table;
+    int logRows = 0;
+    int treeDepth = 0;
+    // text
+    TextState edit;
+    char numBuf[64] = {}; u64 numId = 0; bool numStart = false;
+    std::string desc, filter, tooltip;
+    float tipTimer = 0; u64 tipId = 0; bool tipSeen = false;
+    // persistence
+    std::unordered_map<u64, Saved> saved;
+    std::unordered_map<std::string, Value> pending;
+    // draw
+    DrawList back, over, out;
+    DrawList* dl = nullptr;
+    Atlas atlas;
+    Theme th, thTo;
+    int themeIndex = 0;
+    // motion and glow
+    std::unordered_map<u64, Tween> tweens;
+    std::vector<Group> groups;
+    std::vector<Burst> bursts;
+    std::vector<std::string> customFx;
+    float bloom = 0, bloomRadius = .6f;
+    float emit = -1;      // how much the next primitives glow; below 0 = accent colors glow by themselves
+    bool emitted = false; // something glows this frame
+    int pageMotion = -1; float pageSeconds = 0, pageStagger = 0;
+    mg_clipboard_get_fn clipGet = nullptr;
+    mg_clipboard_set_fn clipSet = nullptr;
+    std::string clip;
+    std::string shot;
+    int drawCalls = 0, prims = 0;
+    // app window actions requested by the UI
+    bool rounded = false; // the app window is borderless with rounded corners
+    int wantOsEdge = 0;
+    bool wantOsMove = false, wantMinimize = false, wantClose = false;
+};
+extern Ctx* g;
+extern std::string g_error;
+
+inline Col T(int slot) { return g->th.c[slot]; }
+inline float M(int slot) { return g->th.m[slot]; }
+
+// ---- draw.cpp ---------------------------------------------------------------
+
+bool fonts_init();
+void fonts_shutdown();
+bool font_replace(const char* regular, const char* bold);
+bool font_add_fallback(const char* path);
+void atlas_frame();
+
+Inst* push(Kind k, const Rect& r, Col c0);
+void rect(const Rect& r, float radius, Col c, int corners = C_ALL);
+void gradient(const Rect& r, float radius, Col a, Col b, bool vertical, int corners = C_ALL);
+void border(const Rect& r, float radius, float t, Col c, int corners = C_ALL);
+void panel(const Rect& r, float radius, Col fill, Col edge, int corners = C_ALL);
+void shadow(const Rect& r, float radius, float blur, Col c, bool hollow = false);
+void line(float x1, float y1, float x2, float y2, float t, Col c);
+void circle(float x, float y, float rad, Col c);
+void arc(float x, float y, float rad, float t, float a0, float a1, Col c0, Col c1);
+void blur_behind();
+void blur_rect(const Rect& r, float radius, Col tint, int corners = C_ALL);
+void icon(const char* name, float cx, float cy, float size, Col c);
+// Text is placed by its vertical center. Returns the advance.
+float text(float x, float cy, float size, int bold, Col c, const char* s, const char* e = nullptr);
+float text_fit(float x, float cy, float maxw, float size, int bold, Col c, const char* s, const char* e = nullptr);
+void text_center(const Rect& r, float size, int bold, Col c, const char* s, const char* e = nullptr);
+float text_w(const char* s, const char* e, float size, int bold);
+std::vector<std::pair<const char*, const char*>> wrap(const char* s, float width, float size, int bold);
+int utf8(const char*& p, const char* e);
+void clip_push(const Rect& r);
+void clip_pop();
+void effect(const char* name, const Rect& r, float radius, float opacity);
+bool has_icon(const char* name);
+u32 pack_color(Col c); // with the current fade applied
+
+// ---- motion.cpp -------------------------------------------------------------
+
+float ease(int easing, float t);
+void transform(DrawList& d, size_t from, float px, float py, float dx, float dy, float scale, float alpha, const Rect& outer);
+void motion(DrawList& d, size_t from, int kind, float t, const Rect& outer);
+void draw_bursts();
+
+// ---- core.cpp ---------------------------------------------------------------
+
+u64 hash(u64 seed, const char* s, const char* e = nullptr);
+u64 hash_id(const char* label);   // no bookkeeping
+u64 widget_id(const char* label); // unique within the frame
+const char* label_end(const char* label);
+State& st(u64 id);
+float anim(u64 id, int slot, float target, float speed = 16.f);
+bool mouse_in(const Rect& r);
+void id_push(const char* s);
+void id_pop();
+size_t placeholder();
+void fill_panel(size_t at, const Rect& r, float radius, Col fill, Col edge);
+Hit hit(u64 id, const Rect& r, bool focusable = true, int button = 0);
+bool take_key(int key, int mods = 0, bool anyMods = false);
+void focus_ring(const Hit& h, const Rect& r, float radius);
+Layout& top();
+Rect alloc(float w, float h);
+void lay_push(Flow f, const Rect& r, float gap);
+void lay_pop();
+void scroll_begin(u64 id, const Rect& view, float pad, float gap, bool stick);
+void scroll_end();
+void popup_open(u64 id, bool modal);
+bool popup_is_open(u64 id);
+bool popup_begin(u64 id, const Rect& anchor, float width, float maxH);
+void popup_end();
+bool persist(u64 id, char type, int n, float* f, std::string* s);
+bool filtered(const char* label);
+bool disabled();
+std::string fmt_float(const char* f, float v);
+std::string fmt_int(const char* f, int v);
+const char* clipboard_get();
+void clipboard_set(const std::string& s);
+void frame_begin(float w, float h, float scale, float dt);
+void frame_end();
+bool create(mg_gl_loader loader, bool headless);
+void destroy();
+
+// ---- dock.cpp ----------------------------------------------------------------
+
+void dock_recover();
+
+// ---- text.cpp -----------------------------------------------------------------
+
+// Edits buf in place inside r. Returns true when the text changed.
+bool edit_line(u64 id, const Rect& r, char* buf, int cap, const char* hint, unsigned flags, bool center, bool* done);
+bool edit_area(u64 id, const Rect& r, char* buf, int cap, unsigned flags);
+
+} // namespace mg

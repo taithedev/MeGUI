@@ -1,0 +1,6 @@
+target/
+build/
+*.class
+*.state
+src/main/resources/megui/native/linux-*/
+src/main/resources/megui/native/osx-*/

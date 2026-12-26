@@ -1,0 +1,329 @@
+// Animation values, transitions for groups of controls, item effects, bursts and animated text.
+#include "internal.h"
+
+namespace mg {
+
+float ease(int e, float t) {
+    t = clampf(t, 0, 1);
+    float u = 1 - t;
+    switch (e) {
+    case MG_EASE_LINEAR: return t;
+    case MG_EASE_IN: return t * t * t;
+    case MG_EASE_IN_OUT: return t < .5f ? 4 * t * t * t : 1 - 4 * u * u * u;
+    case MG_EASE_BACK: return 1 + 2.70158f * -(u * u * u) + 1.70158f * u * u;
+    case MG_EASE_ELASTIC: return t <= 0 ? 0.f : t >= 1 ? 1.f : powf(2, -10 * t) * sinf((t * 10 - .75f) * 2 * PI / 3) + 1;
+    case MG_EASE_BOUNCE: {
+        const float n = 7.5625f, d = 2.75f;
+        if (t < 1 / d) return n * t * t;
+        if (t < 2 / d) { t -= 1.5f / d; return n * t * t + .75f; }
+        if (t < 2.5f / d) { t -= 2.25f / d; return n * t * t + .9375f; }
+        t -= 2.625f / d;
+        return n * t * t + .984375f;
+    }
+    default: return 1 - u * u * u;
+    }
+}
+
+static Tween* tween(const char* id, const char* kind) {
+    Tween& t = g->tweens[hash(hash_id(id ? id : ""), kind)];
+    t.fresh = t.used < 0;
+    t.gap = t.used < g->frame - 1;
+    t.used = g->frame;
+    return &t;
+}
+
+// Moves, scales and fades everything drawn since `from`. Input still uses the final positions.
+void transform(DrawList& d, size_t from, float px, float py, float dx, float dy, float s, float a, const Rect& outer) {
+    a = clampf(a, 0, 1);
+    s = std::max(0.f, s);
+    if (from >= d.v.size() || (dx == 0 && dy == 0 && s == 1 && a == 1)) return;
+    float k = g->scale;
+    px *= k; py *= k;
+    dx = floorf(dx * k + .5f); dy = floorf(dy * k + .5f); // whole pixels keep text sharp
+    const float oc[4] = {outer.x * k, outer.y * k, outer.r() * k, outer.b() * k};
+    auto X = [&](float x) { return px + (x - px) * s + dx; };
+    auto Y = [&](float y) { return py + (y - py) * s + dy; };
+    auto fadeCol = [&](u32& c) { c = (c & 0xFFFFFF) | ((u32)((c >> 24) * a + .5f) << 24); };
+    for (size_t i = from; i < d.v.size(); i++) {
+        Inst& q = d.v[i];
+        int kind = (int)(q.kind + .5f);
+        q.rect[0] = X(q.rect[0]); q.rect[1] = Y(q.rect[1]); q.rect[2] *= s; q.rect[3] *= s;
+        // Clips made inside the group move with it; the group never leaves the area it sits in.
+        for (int c = 0; c < 4; c++) {
+            bool lo = c < 2;
+            float v = q.clip[c] == oc[c] ? oc[c] : c & 1 ? Y(q.clip[c]) : X(q.clip[c]);
+            q.clip[c] = lo ? std::max(v, oc[c]) : std::min(v, oc[c]);
+        }
+        if (kind == K_LINE) { q.uv[0] = X(q.uv[0]); q.uv[1] = Y(q.uv[1]); q.uv[2] = X(q.uv[2]); q.uv[3] = Y(q.uv[3]); }
+        else if (kind == K_AREA) for (float& v : q.uv) v = Y(v);
+        else if (kind == K_SHINE) q.uv[0] *= s;
+        q.radius *= s; q.soft *= s;
+        if (kind == K_ARC || kind == K_EDGE) q.border *= s;
+        if (a < 1) {
+            fadeCol(q.c0); fadeCol(q.c1); fadeCol(q.c2);
+        }
+    }
+}
+
+static void bounds(const DrawList& d, size_t from, float& cx, float& cy) {
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for (size_t i = from; i < d.v.size(); i++) {
+        const Inst& q = d.v[i];
+        if (q.rect[2] <= 0) continue;
+        x0 = std::min(x0, q.rect[0]); y0 = std::min(y0, q.rect[1]);
+        x1 = std::max(x1, q.rect[0] + q.rect[2]); y1 = std::max(y1, q.rect[1] + q.rect[3]);
+    }
+    cx = x1 > x0 ? (x0 + x1) * .5f / g->scale : 0;
+    cy = y1 > y0 ? (y0 + y1) * .5f / g->scale : 0;
+}
+
+// Applies an entrance at progress t (0 = hidden, 1 = in place).
+void motion(DrawList& d, size_t from, int kind, float t, const Rect& outer) {
+    if (t >= 1) return;
+    g->animating = true;
+    float e = ease(kind == MG_MOTION_POP ? MG_EASE_BACK : MG_EASE_OUT, t), a = ease(MG_EASE_OUT, clampf(t * 1.4f, 0, 1)), dx = 0, dy = 0, s = 1, cx, cy;
+    bounds(d, from, cx, cy);
+    float off = 28 * (1 - e);
+    switch (kind) {
+    case MG_MOTION_UP: dy = off; break;
+    case MG_MOTION_DOWN: dy = -off; break;
+    case MG_MOTION_LEFT: dx = off * 1.4f; break;
+    case MG_MOTION_RIGHT: dx = -off * 1.4f; break;
+    case MG_MOTION_ZOOM: s = .88f + .12f * e; break;
+    case MG_MOTION_POP: s = .6f + .4f * e; break;
+    default: break;
+    }
+    transform(d, from, cx, cy, dx, dy, s, a, outer);
+}
+
+// ---- item effects ----------------------------------------------------------------
+
+static void item_effect(const char* name, float k) {
+    const Item it = g->last;
+    if (!it.id || !name || k <= 0) return;
+    Rect r = it.r;
+    float rd = it.radius >= 0 ? it.radius : M(MG_METRIC_FIELD_RADIUS), t = g->animOn ? g->time : 0;
+    Col a = T(MG_COL_ACCENT), b = T(MG_COL_ACCENT2);
+    u64 id = hash(it.id, name);
+    float em = g->emit;
+    if (!strcmp(name, "glow")) {
+        float v = anim(id, 0, it.hover ? 1.f : .55f);
+        shadow(r, rd, 18, fade(a, .55f * k * v), true);
+        g->emit = .7f * k * v;
+        border(r, rd, 1.2f, fade(b, .7f * k * v));
+    } else if (!strcmp(name, "edge")) {
+        g->effects = g->effects || g->animOn;
+        g->emit = k;
+        if (Inst* i = push(K_EDGE, r, fade(mix(b, hex(0xFFFFFFFF), .25f), clampf(k, 0, 1)))) {
+            i->c1 = pack_color(fade(a, clampf(k, 0, 1)));
+            i->uv[0] = t * .22f - floorf(t * .22f); i->uv[1] = .12f;
+            i->radius = std::min(rd, std::min(r.w, r.h) * .5f) * g->scale; i->border = 1.6f * g->scale;
+        }
+    } else if (!strcmp(name, "shine")) {
+        g->effects = g->effects || g->animOn;
+        float span = r.w + r.h, p = t * .38f, x = (p - floorf(p)) * (span * 2.6f) - span * .3f;
+        if (g->animOn)
+            if (Inst* i = push(K_SHINE, r, {1, 1, 1, .26f * k})) {
+                i->uv[0] = x * g->scale; i->soft = 26 * g->scale;
+                i->radius = std::min(rd, std::min(r.w, r.h) * .5f) * g->scale;
+            }
+    } else if (!strcmp(name, "pulse")) {
+        g->effects = g->effects || g->animOn;
+        float p = t * .7f; p -= floorf(p);
+        g->emit = 1;
+        if (g->animOn) border(r.inset(-10 * ease(MG_EASE_OUT, p)), rd + 10 * p, 1.6f, fade(b, (1 - p) * (1 - p) * k));
+    } else if (!strcmp(name, "ripple")) {
+        State& s = st(id);
+        if (it.hover && g->pressed[0]) { s.a[0] = g->mx - r.x; s.a[1] = g->my - r.y; s.a[2] = g->time; s.gear = 1; }
+        float p = s.gear == 1 ? (g->time - s.a[2]) / .55f : 1;
+        if (p < 1 && g->animOn) {
+            g->animating = true;
+            float reach = std::max(r.w, r.h) * 1.1f * ease(MG_EASE_OUT, p);
+            clip_push(r.inset(1));
+            circle(r.x + s.a[0], r.y + s.a[1], reach, {1, 1, 1, .22f * k * (1 - p)});
+            clip_pop();
+        }
+    }
+    g->emit = em;
+}
+
+// ---- bursts ----------------------------------------------------------------------
+
+static float rnd(int i, int k) {
+    u32 h = (u32)i * 374761393u + (u32)k * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return ((h ^ (h >> 16)) & 0xFFFFFF) / 16777216.f;
+}
+void draw_bursts() {
+    float em = g->emit;
+    for (size_t n = 0; n < g->bursts.size();) {
+        Burst& b = g->bursts[n];
+        float t = g->time - b.start, life = b.kind == 0 ? 2.2f : b.kind == 1 ? .8f : .7f, p = t / life;
+        if (p >= 1 || !g->animOn) { g->bursts.erase(g->bursts.begin() + (long)n); continue; }
+        g->animating = true;
+        n++;
+        Col acc[4] = {T(MG_COL_ACCENT), T(MG_COL_ACCENT2), T(MG_COL_SUCCESS), T(MG_COL_WARNING)};
+        if (b.kind == 0) { // confetti: thrown up, slowed by air, falling and tumbling
+            for (int i = 0; i < 90; i++) {
+                float a = -PI / 2 + (rnd(i, b.seed) - .5f) * 2.4f, v = 260 + 420 * rnd(i, b.seed + 1), drag = (1 - expf(-2.6f * t)) / 2.6f;
+                float x = b.x + cosf(a) * v * drag + sinf(t * 3 + i) * 6, y = b.y + sinf(a) * v * 1.25f * drag + 150 * t * t;
+                float spin = t * (4 + 9 * rnd(i, 3)) + i, len = 2 + 3 * rnd(i, 4), sx = cosf(spin) * len, sy = sinf(spin * .8f) * len;
+                g->emit = .5f;
+                line(x - sx, y - sy, x + sx, y + sy, 3.6f, fade(acc[i % 4], std::min(1.f, (1 - p) * 3)));
+            }
+        } else if (b.kind == 1) { // sparks
+            g->emit = 1;
+            for (int i = 0; i < 36; i++) {
+                float a = rnd(i, b.seed) * 2 * PI, v = 90 + 240 * rnd(i, b.seed + 1);
+                auto at = [&](float q, float& x, float& y) { float d = (1 - expf(-5 * q)) / 5; x = b.x + cosf(a) * v * d; y = b.y + sinf(a) * v * d + 120 * q * q; };
+                float x0, y0, x1, y1;
+                at(std::max(0.f, t - .06f), x0, y0); at(t, x1, y1);
+                line(x0, y0, x1, y1, 1.8f * (1 - p) + .4f, fade(mix(acc[1], hex(0xFFFFFFFF), .4f * (1 - p)), 1 - p));
+            }
+        } else { // ring
+            g->emit = 1;
+            float r = 8 + 90 * ease(MG_EASE_OUT, p);
+            border({b.x - r, b.y - r, r * 2, r * 2}, r, 5 * (1 - p) + .5f, fade(acc[1], 1 - p));
+        }
+    }
+    g->emit = em;
+}
+
+} // namespace mg
+
+using namespace mg;
+extern "C" {
+
+float mg_ease(int e, float t) { return ease(e, std::isfinite(t) ? t : 1); }
+
+float mg_animate(const char* id, float target, float seconds, int easing) {
+    if (!g || !std::isfinite(target)) return target;
+    Tween& t = *tween(id, "tween");
+    if (t.fresh || !g->animOn) { t.from = t.to = t.v = target; t.start = -1e6f; return target; }
+    if (t.to != target) { t.from = t.v; t.to = target; t.start = g->time - g->dt; }
+    float p = seconds > 0 ? (g->time - t.start) / seconds : 1;
+    if (p < 1) { t.v = t.from + (t.to - t.from) * ease(easing, p); g->animating = true; } else t.v = t.to;
+    return t.v;
+}
+float mg_spring(const char* id, float target, float stiffness, float damping) {
+    if (!g || !std::isfinite(target)) return target;
+    Tween& t = *tween(id, "spring");
+    if (t.fresh || !g->animOn) { t.v = target; t.from = 0; return target; }
+    stiffness = clampf(stiffness, 1, 2000); damping = clampf(damping, .5f, 200);
+    // Small fixed steps keep a stiff spring stable at any frame rate.
+    float left = g->dt;
+    while (left > 0) {
+        float h = std::min(left, 1.f / 480);
+        t.from += ((target - t.v) * stiffness - t.from * damping) * h; // t.from holds the velocity
+        t.v += t.from * h;
+        left -= h;
+    }
+    if (!std::isfinite(t.v) || (fabsf(target - t.v) < 1e-3f * std::max(1.f, fabsf(target)) && fabsf(t.from) < 1e-2f * std::max(1.f, fabsf(target)))) { t.v = target; t.from = 0; }
+    else g->animating = true;
+    return t.v;
+}
+mg_color_t mg_animate_color(const char* id, mg_color_t target, float seconds, int easing) {
+    if (!g) return target;
+    Tween& t = *tween(id, "color");
+    if (t.fresh || !g->animOn) { t.c0 = t.c1 = t.cv = target; t.start = -1e6f; return target; }
+    if (t.c1 != target) { t.c0 = t.cv; t.c1 = target; t.start = g->time - g->dt; }
+    float p = seconds > 0 ? (g->time - t.start) / seconds : 1;
+    if (p < 1) { t.cv = unhex(mix(hex(t.c0), hex(t.c1), ease(easing, p))); g->animating = true; } else t.cv = t.c1;
+    return t.cv;
+}
+float mg_loop(float seconds) {
+    if (!g || !g->animOn || seconds <= 0) return 0;
+    g->animating = true;
+    return fmodf(g->time, seconds) / seconds;
+}
+float mg_pulse(float seconds) { return g && g->animOn ? .5f - .5f * cosf(mg_loop(seconds) * 2 * PI) : 0; }
+float mg_keyframes(const float* keys, int count, float time, int easing) {
+    if (!keys || count <= 0) return 0;
+    if (!(time > keys[0])) return keys[1];
+    for (int i = 1; i < count; i++) {
+        float t0 = keys[i * 2 - 2], t1 = keys[i * 2];
+        if (time < t1) return lerpf(keys[i * 2 - 1], keys[i * 2 + 1], ease(easing, t1 > t0 ? (time - t0) / (t1 - t0) : 1));
+    }
+    return keys[count * 2 - 1];
+}
+
+void mg_group_begin(float x, float y, float scale, float opacity) {
+    if (!g || !g->dl) return;
+    g->groups.push_back({g->dl, g->dl->v.size(), x, y, scale, opacity, -1, 0, g->clips.back()});
+}
+void mg_motion_begin(const char* id, int kind, float seconds, float delay) {
+    if (!g || !g->dl) return;
+    Tween& t = *tween(id, "motion");
+    if (t.fresh || t.gap) t.start = g->time - g->dt; // shown for the first time, or again after it was hidden
+    float p = !g->animOn || seconds <= 0 ? 1.f : clampf((g->time - t.start - delay) / seconds, 0, 1);
+    g->groups.push_back({g->dl, g->dl->v.size(), 0, 0, 1, 1, kind, p, g->clips.back()});
+}
+void mg_group_end(void) {
+    if (!g || g->groups.empty()) return;
+    Group q = g->groups.back();
+    if (q.dl != g->dl) return; // closed in another window: ignore
+    g->groups.pop_back();
+    if (q.motion >= 0) { motion(*q.dl, q.from, q.motion, q.t, q.clip); return; }
+    float cx, cy;
+    bounds(*q.dl, q.from, cx, cy);
+    transform(*q.dl, q.from, cx, cy, q.x, q.y, q.s, q.a, q.clip);
+}
+void mg_motion_end(void) { mg_group_end(); }
+void mg_motion_replay(const char* id) { if (g) g->tweens[hash(hash_id(id ? id : ""), "motion")].used = -1; }
+void mg_page_motion(int kind, float seconds, float stagger) {
+    if (!g) return;
+    g->pageMotion = seconds > 0 ? kind : -1; g->pageSeconds = seconds; g->pageStagger = std::max(0.f, stagger);
+}
+
+void mg_bloom(float strength, float radius) { if (g) { g->bloom = clampf(strength, 0, 4); g->bloomRadius = clampf(radius, 0, 1); } }
+void mg_emission(float amount) { if (g) g->emit = amount < 0 ? -1 : std::min(amount, 1.f); }
+void mg_item_effect(const char* effect, float strength) { if (g && g->dl) item_effect(effect, strength); }
+void mg_burst(const char* kind, float x, float y) {
+    if (!g || !kind) return;
+    int k = !strcmp(kind, "confetti") ? 0 : !strcmp(kind, "sparks") ? 1 : !strcmp(kind, "ring") ? 2 : -1;
+    if (k < 0 || !std::isfinite(x) || !std::isfinite(y)) return;
+    if (g->bursts.size() >= 12) g->bursts.erase(g->bursts.begin());
+    g->bursts.push_back({k, x, y, g->time, (int)g->bursts.size() * 7 + g->frame});
+}
+void mg_text_effect(const char* s, const char* effect, float size) {
+    if (!g || g->lay.empty() || !s || !effect) return;
+    if (size <= 0) size = M(MG_METRIC_FONT_SIZE);
+    float w = text_w(s, nullptr, size, 1), t = g->animOn ? g->time : 0;
+    Rect r = alloc(top().flow == Flow::H ? w : 0.f, size * 1.55f);
+    int kind = !strcmp(effect, "shimmer") ? 0 : !strcmp(effect, "wave") ? 1 : !strcmp(effect, "rainbow") ? 2 : !strcmp(effect, "type") ? 3 : !strcmp(effect, "gradient") ? 4 : -1;
+    Col a = T(MG_COL_ACCENT), b = T(MG_COL_ACCENT2), base = T(MG_COL_TEXT);
+    float x = r.x, em = g->emit;
+    int limit = 1 << 30, i = 0;
+    if (kind == 3) {
+        Tween& q = *tween(s, "type");
+        if (q.fresh || q.gap) q.start = g->time;
+        limit = g->animOn ? (int)((g->time - q.start) * 28) : limit;
+    }
+    if (kind >= 0 && kind <= 2) g->effects = g->effects || g->animOn;
+    for (const char *p = s, *e = s + strlen(s); p < e; i++) {
+        const char* n = p;
+        utf8(n, e);
+        float cw = text_w(p, n, size, 1), u = w > 0 ? (x - r.x) / w : 0, y = r.cy();
+        Col c = base;
+        g->emit = em;
+        if (kind == 0) { float d = u - (fmodf(t * .55f, 1.6f) - .3f); float k = expf(-d * d * 60); c = mix(mix(base, T(MG_COL_TEXT_DIM), .5f), mix(b, hex(0xFFFFFFFF), .4f), k); g->emit = k; }
+        else if (kind == 1) { y += sinf(t * 4 - i * .55f) * size * .13f; c = mix(b, base, .35f); }
+        else if (kind == 2) { float h = u - t * .25f; auto ch = [&](float o) { return .62f + .38f * cosf(2 * PI * (h + o)); }; c = {ch(0), ch(.67f), ch(.33f), 1}; g->emit = .6f; }
+        else if (kind == 4) { c = mix(b, a, u); g->emit = .5f; }
+        if (i >= limit) { rect({x + 1, r.cy() - size * .5f, 1.5f, size}, 0, b); g->animating = true; break; }
+        text(x, y, size, 1, c, p, n);
+        x += cw;
+        p = n;
+    }
+    g->emit = em;
+}
+int mg_effect_register(const char* name, const char* code) {
+    if (!g || !name || !*name || !code) return 0;
+    int at = -1;
+    for (size_t i = 0; i < g->customFx.size(); i++) if (g->customFx[i] == name) at = (int)i;
+    int index = at < 0 ? (int)g->customFx.size() : at;
+    if (g->rd && !g->rd->effect(index, code, g_error)) return 0; // an earlier version of the effect keeps working
+    if (at < 0) g->customFx.push_back(name);
+    return 1;
+}
+}
