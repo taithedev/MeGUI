@@ -1,10 +1,15 @@
 // The shaders, written once in the part of GLSL and HLSL that both share. Each backend adds its own prelude.
 // Used by every render_*.cpp, and handed out by mg_shader_source for custom renderers.
+// Not macros: GCC 11 and older cannot read raw strings inside a #define.
 #pragma once
+#include <initializer_list>
+#include <string>
+
+inline std::string mg_join(std::initializer_list<const char*> parts) { std::string s; for (const char* p : parts) s += p; return s; }
 
 // ---- OpenGL 3.3 ---------------------------------------------------------------------
 
-#define MG_GLSL_VERTEX R"(#version 330 core
+inline constexpr char MG_GLSL_VERTEX[] = R"(#version 330 core
 layout(location=0) in vec4 iRect;
 layout(location=1) in vec4 iUV;
 layout(location=2) in vec4 iClip;
@@ -29,9 +34,9 @@ void main() {
     vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners;
     gl_Position = vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.);
 }
-)"
+)";
 
-#define MG_GLSL_PRELUDE R"(#version 330 core
+inline constexpr char MG_GLSL_PRELUDE[] = R"(#version 330 core
 flat in vec4 vRect, vUV, vClip, vC0, vC1, vC2, vP;
 flat in uint vCorners;
 in vec2 vPos, vTex;
@@ -45,14 +50,14 @@ uniform float uTime, uEmit;
 #define SHARP(p) texture(uSharp, vec2((p).x, uView.y - (p).y) / uView).rgb
 #define ATAN2(y, x) atan(y, x)
 #define MOD(x, y) mod(x, y)
-)"
-#define MG_GLSL_MAIN "void main() { shade(); emission(); }\n"
+)";
+inline constexpr char MG_GLSL_MAIN[] = "void main() { shade(); emission(); }\n";
 
-#define MG_GLSL_POST_VERTEX R"(#version 330 core
+inline constexpr char MG_GLSL_POST_VERTEX[] = R"(#version 330 core
 out vec2 vUV;
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUV = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }
-)"
-#define MG_GLSL_POST_PRELUDE R"(#version 330 core
+)";
+inline constexpr char MG_GLSL_POST_PRELUDE[] = R"(#version 330 core
 in vec2 vUV;
 out vec4 oColor;
 uniform sampler2D uSrc, uLit;
@@ -60,13 +65,13 @@ uniform vec2 uPx, uDir;
 uniform float uMode, uGain;
 #define LIT(p) texture(uLit, p).rgb
 #define SRC(p) texture(uSrc, p).rgb
-)"
-#define MG_GLSL_POST_MAIN "void main() { oColor = post(vUV); }\n"
+)";
+inline constexpr char MG_GLSL_POST_MAIN[] = "void main() { oColor = post(vUV); }\n";
 
 // ---- Vulkan --------------------------------------------------------------------------
 // Compiled ahead of time by tools/spirv.cpp into spirv.inc, except for custom effects.
 
-#define MG_VK_VERTEX R"(#version 450
+inline constexpr char MG_VK_VERTEX[] = R"(#version 450
 layout(location=0) in vec4 iRect;
 layout(location=1) in vec4 iUV;
 layout(location=2) in vec4 iClip;
@@ -98,8 +103,8 @@ void main() {
     vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners;
     gl_Position = vec4(p / uView * 2. - 1., 0., 1.);
 }
-)"
-#define MG_VK_PRELUDE R"(#version 450
+)";
+inline constexpr char MG_VK_PRELUDE[] = R"(#version 450
 layout(location=0) flat in vec4 vRect;
 layout(location=1) flat in vec4 vUV;
 layout(location=2) flat in vec4 vClip;
@@ -122,12 +127,12 @@ layout(push_constant) uniform Frame { vec2 uView; float uTime, uEmit; };
 #define SHARP(p) textureLod(uSharp, (p) / uView, 0.).rgb
 #define ATAN2(y, x) atan(y, x)
 #define MOD(x, y) mod(x, y)
-)"
-#define MG_VK_POST_VERTEX R"(#version 450
+)";
+inline constexpr char MG_VK_POST_VERTEX[] = R"(#version 450
 layout(location=0) out vec2 vUV;
 void main() { vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2); vUV = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }
-)"
-#define MG_VK_POST_PRELUDE R"(#version 450
+)";
+inline constexpr char MG_VK_POST_PRELUDE[] = R"(#version 450
 layout(location=0) in vec2 vUV;
 layout(location=0) out vec4 oColor;
 layout(set=0, binding=0) uniform sampler2D uSrc;
@@ -135,11 +140,11 @@ layout(set=1, binding=0) uniform sampler2D uLit;
 layout(push_constant) uniform Post { vec2 uPx, uDir; float uMode, uGain; };
 #define LIT(p) textureLod(uLit, p, 0.).rgb
 #define SRC(p) textureLod(uSrc, p, 0.).rgb
-)"
+)";
 
 // ---- Direct3D 11 and 12 ------------------------------------------------------
 
-#define MG_HLSL_TYPES R"(
+inline constexpr char MG_HLSL_TYPES[] = R"(
 #define vec2 float2
 #define vec3 float3
 #define vec4 float4
@@ -147,8 +152,8 @@ layout(push_constant) uniform Post { vec2 uPx, uDir; float uMode, uGain; };
 #define fract frac
 #define ATAN2(y, x) atan2(y, x)
 #define MOD(x, y) ((x) - (y) * floor((x) / (y)))
-)"
-#define MG_HLSL_PRELUDE MG_HLSL_TYPES R"(
+)";
+inline constexpr char MG_HLSL_PRELUDE[] = R"(
 cbuffer Frame : register(b0) { float2 uView; float uTime; float uEmit; };
 Texture2D uAtlas : register(t0);
 Texture2D uTex : register(t1);
@@ -174,8 +179,8 @@ static float2 vPos, vTex;
 #define IMAGE(p) uTex.SampleLevel(sLinear, p, 0)
 #define BEHIND(p) uBlur.SampleLevel(sLinear, (p) / uView, 0).rgb
 #define SHARP(p) uSharp.SampleLevel(sLinear, (p) / uView, 0).rgb
-)"
-#define MG_HLSL_MAIN R"(
+)";
+inline constexpr char MG_HLSL_MAIN[] = R"(
 V2P vs(In i) {
     V2P o;
     float2 c = float2(i.id & 1, i.id >> 1);
@@ -196,25 +201,25 @@ float4 ps(V2P i) : SV_Target {
     emission();
     return oColor;
 }
-)"
-#define MG_HLSL_POST_PRELUDE MG_HLSL_TYPES R"(
+)";
+inline constexpr char MG_HLSL_POST_PRELUDE[] = R"(
 cbuffer Post : register(b0) { float2 uPx; float2 uDir; float uMode; float uGain; float2 uPad; };
 Texture2D uSrc : register(t0);
 Texture2D uLit : register(t1);
 SamplerState sLinear : register(s0);
 #define LIT(p) uLit.SampleLevel(sLinear, p, 0).rgb
 #define SRC(p) uSrc.SampleLevel(sLinear, p, 0).rgb
-)"
-#define MG_HLSL_POST_MAIN R"(
+)";
+inline constexpr char MG_HLSL_POST_MAIN[] = R"(
 struct V2P { float4 pos : SV_Position; float2 uv : A; };
 V2P vs(uint id : SV_VertexID) { V2P o; float2 p = float2((id << 1) & 2, id & 2); o.uv = p; o.pos = float4(p.x * 2. - 1., 1. - p.y * 2., 0., 1.); return o; }
 float4 ps(V2P i) : SV_Target { return post(i.uv); }
-)"
+)";
 
 // ---- shared ------------------------------------------------------------------------------
 
 // Helpers a custom effect may use too.
-#define MG_SHADER_HELPERS R"(
+inline constexpr char MG_SHADER_HELPERS[] = R"(
 float box(vec2 q, vec2 hs, float r) { vec2 d = abs(q) - hs + r; return min(max(d.x, d.y), 0.) + length(max(d, vec2(0., 0.))) - r; }
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float l = dot(ba, ba); return length(pa - ba * (l > 0. ? clamp(dot(pa, ba) / l, 0., 1.) : 0.)); }
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -230,10 +235,10 @@ vec4 pre(vec4 c, float a) { a *= c.a; return vec4(c.rgb * a, a); }
 #define BACK2 vC1.rgb
 #define ACCENT vC2.rgb
 #define MOUSE vUV.yz
-)"
-#define MG_SHADER_NO_EFFECT "vec3 effect(vec2 uv, float aspect, float time) { return BACK; }\n"
+)";
+inline constexpr char MG_SHADER_NO_EFFECT[] = "vec3 effect(vec2 uv, float aspect, float time) { return BACK; }\n";
 
-#define MG_SHADER_EFFECTS R"(
+inline constexpr char MG_SHADER_EFFECTS[] = R"(
 vec3 aurora(vec2 u, float t) {
     float w = fbm(u * 1.6 + vec2(t * .03, -t * .02));
     vec2 q = u + (w - .5) * .55;
@@ -305,9 +310,9 @@ vec3 flow(vec2 u, float asp, float t) {
     }
     return c;
 }
-)"
+)";
 
-#define MG_SHADER_SHADE R"(
+inline constexpr char MG_SHADER_SHADE[] = R"(
 // The corner is a circle, or with smoothing a curve that bends in slowly, like the ones of macOS.
 float mgBend(vec2 q, vec2 hs, float r) {
     float s = float((vCorners >> 17) & 127u) / 127.;
@@ -472,10 +477,10 @@ void emission() {
     if (k >= 11 && k <= 17) e *= smoothstep(.45, 1., max(oColor.r, max(oColor.g, oColor.b))) * .6;
     oColor.rgb *= e;
 }
-)"
+)";
 
 // 0: 4x4 box down to a quarter. 1: wide gauss along uDir. 2: soft halving. 3: tent up. 4: the final bloom, held back on the glowing shapes themselves so labels on them stay readable. Used for glass and for bloom.
-#define MG_SHADER_POST R"(
+inline constexpr char MG_SHADER_POST[] = R"(
 float lum(vec3 c) { return max(c.r, max(c.g, c.b)); }
 vec4 post(vec2 p) {
     vec3 s = vec3(0., 0., 0.);
@@ -500,4 +505,4 @@ vec4 post(vec2 p) {
     if (uMode > 3.5) s *= 1. - .85 * clamp(lum(LIT(p)) * 1.4, 0., 1.);
     return vec4(s * uGain, 1.);
 }
-)"
+)";
