@@ -381,14 +381,6 @@ static std::string unesc(const std::string& s) {
     }
     return o;
 }
-static FILE* open_file(const char* p, const char* m) {
-#if defined(_WIN32)
-    FILE* f = nullptr;
-    return p && !fopen_s(&f, p, m) ? f : nullptr;
-#else
-    return p ? fopen(p, m) : nullptr;
-#endif
-}
 
 // ---- toasts and tooltip --------------------------------------------------------------------
 

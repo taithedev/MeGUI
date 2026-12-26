@@ -15,7 +15,7 @@ if(MEGUI_TOP AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-set(MEGUI_SOURCES src/capture.cpp src/core.cpp src/dock.cpp src/draw.cpp src/fonts.cpp src/motion.cpp src/render_d3d11.cpp src/render_gl.cpp src/structure.cpp src/text.cpp src/theme.cpp src/widgets.cpp)
+set(MEGUI_SOURCES src/capture.cpp src/file.cpp src/core.cpp src/dock.cpp src/draw.cpp src/fonts.cpp src/motion.cpp src/render_d3d11.cpp src/render_gl.cpp src/structure.cpp src/text.cpp src/theme.cpp src/widgets.cpp)
 
 if(MEGUI_APP)
   list(APPEND MEGUI_SOURCES src/app_glfw.cpp)
