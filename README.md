@@ -1,6 +1,6 @@
 # MeGUI
 
-A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, animation, bloom, docking, separate windows, icons and glass are built in.
+A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in.
 
 ![Animation, bloom and effects](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/motion.png)
 
@@ -40,9 +40,11 @@ The examples rendered every picture.
 
 | | |
 |---|---|
+| ![Nodes](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png) Node editor with controls inside the nodes | ![Timeline](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/timeline.png) Timeline, curves, knobs and vectors |
+| ![Charts](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/charts.png) Charts you pan and zoom | ![Table](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/table.png) Tables with controls and movable columns |
+| ![Command palette](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/palette.png) Command palette on Ctrl+K | ![Frost](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/frost.png) `frost` glass |
 | ![Separate windows](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/windows.png) Drag panels out of the app into desktop windows of their own | ![Docking](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
 | ![Ocean](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/ocean.png) `ocean` | ![Violet](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/violet.png) `violet` with snow and lights |
-| ![Frost](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/frost.png) `frost` glass |
 | ![Crimson](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/crimson.png) `crimson` with a code editor | ![Eclipse](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/eclipse.png) `eclipse` |
 | ![Burst](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/burst.png) Button effects and confetti | ![Emerald](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/emerald.png) `emerald` dashboard |
 | ![Python](https://raw.githubusercontent.com/taithedev/MeGUI/python/docs/previews/training.png) Made with Python | ![JavaScript](https://raw.githubusercontent.com/taithedev/MeGUI/javascript/docs/previews/monitor.png) Made with JavaScript |
@@ -55,6 +57,11 @@ The examples rendered every picture.
 | Themes, icons, shadows and glass | Yes | You style it yourself |
 | Animation, springs and transitions | Yes | No |
 | Bloom, animated backgrounds, your own shader effects | Yes | No |
+| Charts, node editor, timeline, curve editor | Yes | Separate projects, such as ImPlot and imnodes |
+| Undo and redo for every control | Yes | Inside text fields only |
+| Command palette, date picker, Markdown | Yes | Separate projects |
+| Resizable, movable and hideable table columns | Yes | Yes |
+| Gamepad | Yes | Yes |
 | Page layout, settings search, saved values | Yes | You write these |
 | Docking | Yes | Yes, in the docking branch |
 | Direct3D 11 and OpenGL | Yes | Yes |
