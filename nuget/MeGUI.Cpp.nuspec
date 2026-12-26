@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>MeGUI.Cpp</id>
+    <version>$version$</version>
+    <title>MeGUI for C++</title>
+    <authors>taithedev</authors>
+    <license type="expression">MIT</license>
+    <projectUrl>https://github.com/taithedev/MeGUI/tree/cpp</projectUrl>
+    <repository type="git" url="https://github.com/taithedev/MeGUI" branch="cpp" />
+    <icon>icon.png</icon>
+    <readme>README.md</readme>
+    <description>A modern immediate-mode GUI for C++ and C. Finished themes, liquid glass, 913 icons, charts, node editor, docking and sound. OpenGL, Direct3D 11, Direct3D 12 and Vulkan. Libraries for x64, x86 and ARM64, Debug and Release.</description>
+    <tags>native gui ui imgui immediate-mode c++ cpp opengl directx vulkan liquid-glass icons</tags>
+    <dependencies>
+      <group targetFramework="native0.0" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="nuget\MeGUI.Cpp.targets" target="build\native" />
+    <file src="include\*" target="build\native\include" />
+    <file src="build\nuget\lib\**" target="build\native\lib" />
+    <file src="nuget\README.md" target="" />
+    <file src="nuget\icon.png" target="" />
+  </files>
+</package>

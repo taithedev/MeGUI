@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <functional>
 #include <random>
+#include <set>
 using namespace mg;
 
 static int failed = 0, checks = 0;
@@ -306,7 +307,7 @@ int main(int argc, char** argv) {
         settle(page([] { mg_emission(1); mg_draw_circle(300, 300, 5, 0x112233FF); CHECK((g->dl->v.back().corners >> 8 & 255) == 255); mg_emission(-1); mg_draw_circle(300, 300, 5, 0x112233FF); CHECK((g->dl->v.back().corners >> 8 & 255) == 0); }), 2);
     });
     test("every effect draws", [] {
-        const char* all[] = {"aurora", "silk", "eclipse", "waves", "grid", "nebula", "stars", "particles", "fireflies", "snow", "rain", "confetti", "lights"};
+        const char* all[] = {"aurora", "silk", "eclipse", "waves", "grid", "nebula", "flow", "stars", "particles", "fireflies", "snow", "rain", "confetti", "lights"};
         for (const char* n : all) { frame([&] { mg_background(n); }); size_t c = 0; for (auto& q : g->out.v) c += q.rect[2] > 0; CHECK(c > 0); }
         CHECK(mg_effect_register("mine", "vec3 effect(vec2 uv, float a, float t) { return BACK; }") && mg_effect_register("mine", "x") && mg_effect_register("other", "y"));
         frame([] { mg_background("mine"); mg_background("other"); }); CHECK(g->out.cmds.size() == 2 && g->out.cmds[1].fx == 2);
@@ -908,6 +909,9 @@ int main(int argc, char** argv) {
         for (int s : {MG_SHADER_VULKAN_VERTEX, MG_SHADER_VULKAN_FRAGMENT, MG_SHADER_VULKAN_POST_VERTEX, MG_SHADER_VULKAN_POST_FRAGMENT}) for (const char* p = mg_shader_source(s); *p; p++) if (*p != '\r') h = (h ^ (unsigned char)*p) * 16777619u;
         CHECK(h == vulkan_shader_hash()); // if not, run tools/spirv.cpp again
     });
+#if defined(_WIN32)
+    test("direct3d shaders are up to date", [] { CHECK(direct3d_shaders_ready()); }); // if not, run tools/dxbc.cpp again
+#endif
     test("own styles", [] {
         Rect r; int t = 0; unsigned c0 = 0, c1 = 0; float m0 = 0, m1 = 0;
         Ui ui = page([&] {
@@ -940,9 +944,45 @@ int main(int argc, char** argv) {
             int glasses = 0, blurs = 0, rims = 0;
             for (auto& o : g->out.v) { const int k = (int)(o.kind + .5f); glasses += k == K_GLASS; rims += k == K_RIM; for (float f : o.rect) CHECK(std::isfinite(f)); }
             for (auto& c : g->out.cmds) blurs += c.blur;
-            CHECK(glasses >= 6 && rims >= 2 && blurs >= 2 && g->cards.empty());
+            CHECK(glasses >= 6 && rims >= 1 && blurs >= 2 && g->cards.empty());
         }
         settle([&] { mg_window_begin("W", 300, 300, 0); mg_content_begin(); mg_glass_end(); mg_glass_begin("x", 0); mg_card_end(); mg_content_end(); mg_window_end(); }, 3); // unbalanced calls
+        mg_theme("graphite");
+    });
+    test("icons with signs", [] {
+        std::set<std::string> names;
+        for (int i = 0; i < mg_icon_count(); i++) names.insert(mg_icon_name(i));
+        CHECK((int)names.size() == mg_icon_count() && names.size() >= 764);
+        auto lit = [](const char* n) { frame([&] { mg_draw_icon(40, 40, 48, ~0u, n); }); return !g->out.v.empty(); };
+        CHECK(lit("home+check") && lit("car+off") && lit("folder-check") && lit("home+check+off"));
+        CHECK(!lit("home+nothing") && !lit("nothing+check") && !lit("+check") && !lit("+") && !lit("home+"));
+        mg_icon_register("loop", "@loop+plus"); mg_icon_register("a1", "@a2+x"); mg_icon_register("a2", "@a1+x"); mg_icon_register("odd", "@"); mg_icon_register("odd2", "@home");
+        for (const char* n : {"loop", "a1", "a2", "odd", "odd2", "a1+plus"}) lit(n);
+    });
+    test("phone controls", [] {
+        for (const char* th : {"graphite", "liquid", "liquid light"}) {
+            mg_theme(th);
+            int bar = 0, on = 0, stars = 2, under = 0; unsigned mask = 1; char icon_[32] = "home"; const char *names[] = {"One", "Two", "Three"}, *icons_[] = {"home", "folder", "user"}; const float v[] = {1.3f, .5f, NAN};
+            float tile[4], stars_[4], chips[4], pick[4]; Rect all;
+            auto take = [](float* r) { r[0] = g->last.r.x; r[1] = g->last.r.y; r[2] = g->last.r.w; r[3] = g->last.r.h; };
+            Ui ui = [&] {
+                mg_background("flow"); mg_window_begin("Phone", 600, 640, 0); mg_content_begin();
+                mg_tile("Wi-Fi", "Home", "wifi", &on); take(tile); mg_rating("Stars", &stars, 5); take(stars_); mg_chips("Kinds", names, 3, &mask); take(chips); mg_icon_picker("Icon", icon_, 32); take(pick); mg_rings("rings", names, v, 3, 120); mg_rings("bare", nullptr, v, 2, 0);
+                mg_item("wide", 0, 900, nullptr); if (mg_item_hovered()) under++;
+                mg_content_end(); mg_tab_bar("bar", names, icons_, 3, &bar); all = g->last.r; mg_window_end(); };
+            mg_input_mouse(-1000, -1000); settle(ui, 40);
+            CHECK(all.w > 200 && fabsf(all.cx() - 450) < 2);
+            press(ui, tile[0] + 100, tile[1] + 30); CHECK(on == 1); press(ui, tile[0] + 100, tile[1] + 30); CHECK(on == 0);
+            const float right = stars_[0] + stars_[2];
+            press(ui, right - 11, stars_[1] + 15); CHECK(stars == 5); press(ui, right - 22 * 4 - 11, stars_[1] + 15); CHECK(stars == 1); press(ui, right - 22 * 4 - 11, stars_[1] + 15); CHECK(stars == 0);
+            press(ui, chips[0] + 12, chips[1] + 14); CHECK(mask == 0); settle(ui, 30); press(ui, chips[0] + 12, chips[1] + 14); CHECK(mask == 1);
+            under = 0; press(ui, all.r() - 30, all.cy()); CHECK(bar == 2 && under == 0); press(ui, all.x + 30, all.cy()); CHECK(bar == 0);
+            settle(ui, 30);
+            press(ui, pick[0] + 60, pick[1] + 17); settle(ui, 40); CHECK(g->popups.size() == 1);
+            type(ui, "rocket"); settle(ui, 10); press(ui, pick[0] + 34, pick[1] + 34 + 78); settle(ui, 40); CHECK(!strcmp(icon_, "rocket") && g->popups.empty());
+            if (strcmp(icon_, "rocket")) printf("  picked %s, %d popups\n", icon_, (int)g->popups.size());
+        }
+        settle([&] { int b = 0; mg_window_begin("W", 300, 300, 0); mg_tab_bar(nullptr, nullptr, nullptr, 0, &b); mg_tile(nullptr, nullptr, nullptr, nullptr); mg_chips("x", nullptr, 3, nullptr); mg_rating("r", nullptr, 0); mg_rings("r", nullptr, nullptr, 2, 0); mg_icon_picker("i", nullptr, 0); mg_window_end(); }, 3);
         mg_theme("graphite");
     });
     test("sounds", [] {

@@ -1,0 +1,16 @@
+<!-- dotnet pack nuget/pack.csproj -o packages, after nuget/libs.cmake -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NoBuild>true</NoBuild>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <CMakeLists>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../CMakeLists.txt'))</CMakeLists>
+    <PackageVersion>$([System.Text.RegularExpressions.Regex]::Match($(CMakeLists), 'MeGUI VERSION ([\d.]+)').Groups[1].Value)</PackageVersion>
+    <NuspecFile>MeGUI.Cpp.nuspec</NuspecFile>
+    <NuspecBasePath>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..'))</NuspecBasePath>
+    <NuspecProperties>version=$(PackageVersion)</NuspecProperties>
+    <!-- the native package has no .NET library -->
+    <NoWarn>$(NoWarn);NU5128;NU5127</NoWarn>
+  </PropertyGroup>
+</Project>

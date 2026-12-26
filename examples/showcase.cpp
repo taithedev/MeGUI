@@ -38,7 +38,7 @@ static std::string find, script =
 static std::vector<std::string> output = {"MeGUI showcase ready"};
 static int page = 0, tab = 0, layout = 0, theme_index = 0, back = 0;
 static float load_time = -1;
-static const std::vector<const char*> backs = {"aurora", "silk", "eclipse", "waves", "grid", "nebula", "stars", "particles", "fireflies", "snow", "rain", "confetti", "lights", "ember", "none"};
+static const std::vector<const char*> backs = {"aurora", "silk", "eclipse", "waves", "grid", "nebula", "flow", "stars", "particles", "fireflies", "snow", "rain", "confetti", "lights", "ember", "none"};
 static const char* fx = "none";
 static float bloom = .7f, bloom_radius = .6f;
 

@@ -30,6 +30,10 @@ C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended
 
 ## Add it to your project
 
+**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.7.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
+
+**CMake:**
+
 ```cmake
 include(FetchContent)
 FetchContent_Declare(megui GIT_REPOSITORY https://github.com/taithedev/MeGUI GIT_TAG cpp)
@@ -37,7 +41,7 @@ FetchContent_MakeAvailable(megui)
 target_link_libraries(your_app PRIVATE megui)
 ```
 
-You need CMake 3.16, a C++17 compiler and OpenGL 3.3, Vulkan 1.0, Direct3D 11 or Direct3D 12. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
+With CMake you need version 3.16, a C++17 compiler and OpenGL 3.3, Vulkan 1.0, Direct3D 11 or Direct3D 12. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
 
 To try the examples:
 
@@ -53,7 +57,7 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | | |
 |---|---|
 | ![Liquid glass](docs/previews/liquid.png) `liquid`, glass that bends what is behind it. Drops flow together | ![Styles](docs/previews/styles.png) `liquid light`, corners and styles of your own |
-| ![Icons](docs/previews/icons.png) 264 icons | ![Sounds](docs/previews/sounds.png) Built-in sounds and a visualizer |
+| ![Icons](docs/previews/icons.png) 913 icons | ![Sounds](docs/previews/sounds.png) Built-in sounds and a visualizer |
 | ![Nodes](docs/previews/nodes.png) Node editor with controls inside the nodes | ![Timeline](docs/previews/timeline.png) Timeline, curves, knobs and vectors |
 | ![Charts](docs/previews/charts.png) Charts you pan and zoom, donut, heatmap | ![Table](docs/previews/table.png) Tables with controls. Columns resize, reorder and hide |
 | ![Command palette](docs/previews/palette.png) Command palette on Ctrl+K | ![Notes](docs/previews/notes.png) Markdown, dates, suggestions, vertical sliders |
@@ -68,14 +72,15 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 
 - **Structure:** windows, docking, panels as separate desktop windows, three sidebar styles, header, menus and submenus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
 - **Controls:** toggle, checkbox, radio, slider, range, number, vectors, knob, vertical slider, combo, multi-select, date, text input, suggestions, password, code editor, key binding, color picker, buttons, drag and drop
+- **Phone-style controls:** floating tab bar, tiles, chips, stars, activity rings, icon picker with search
 - **Tools:** node editor, zoomable canvas, curve editor, timeline, command palette, undo and redo for every control, Markdown, inspector, theme editor
 - **Data:** line, area, bar and scatter charts with zoom and a legend, donut, heatmap, gauges, stat tiles, tables with resizable, movable and hideable columns and controls in cells, selecting many rows, trees, logs, lists with a million rows
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
 - **Motion:** 7 easing curves, springs, keyframes, entrance transitions, staggered page changes
-- **Effects:** bloom, 13 animated backgrounds, your own shader backgrounds, button and text effects, confetti
+- **Effects:** bloom, 14 backgrounds, your own shader backgrounds, button and text effects, confetti
 - **Liquid glass:** refraction, blur, color fringes, light on the rim, drops that merge. For the whole app or a single button
 - **Sound:** 20 built-in sounds, WAV files, your own samples and tones, pitch, pan, loops, a spectrum, optional sounds for every control
-- **Look:** 12 themes that cross-fade, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 264 vector icons, plus any 24x24 SVG path you register
+- **Look:** 12 themes that cross-fade, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
 
 ## How it differs from Dear ImGui
 
@@ -91,7 +96,7 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | Animation | Easing, springs, keyframes, transitions | Not included |
 | Liquid glass | Built in | Not included |
 | Sound | Built in, with sounds for the controls | Not included |
-| Icons | 264, drawn as vectors | Through an icon font you add |
+| Icons | 913, drawn as vectors | Through an icon font you add |
 | Style changes for a few controls | `styled({...}, [&] { ... })` | `PushStyleColor`, `PushStyleVar`. The same idea |
 | Bloom and backgrounds | Built in, plus your own shaders | Not included |
 | Page layout | Sidebar, header, cards and columns built in | You position these yourself |
@@ -146,7 +151,24 @@ ui::glass("player", 56, [&] {                              // a bar of glass
 mg_draw_glass_pair(first, second, 40, 48, 0xFFFFFF10);     // two shapes that flow together
 ```
 
-The glass bends whatever is behind it, also your own scene when MeGUI is embedded. It needs something to bend, so give the app a background.
+The glass bends whatever is behind it, also your own scene when MeGUI is embedded. It needs something to bend, so give the app a background. `flow` is a wallpaper made for this.
+
+**Phone-style controls and icons**
+
+```cpp
+ui::row(2, [&] {
+    ui::tile("Wi-Fi", "wifi", wifi, "Home");                      // large switches
+    ui::tile("Focus", "moon", focus);
+});
+ui::chips("Genres", genres, {"Calm", "Party", "Sleep"});          // one bit for each
+ui::rating("Your rating", stars);
+ui::rings("activity", {"Move", "Stand"}, {0.8f, 0.5f});           // 1 is a full round
+ui::icon_picker("Cover", cover);                                  // all icons, with a search
+ui::button("Saved", ui::Button::Default, "folder+check");         // any icon with a sign on it
+ui::tab_bar("bar", page, {"Home", "Music"}, {"home", "music"});   // floats over the window. After the content
+```
+
+The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
 
 **Sound**
 

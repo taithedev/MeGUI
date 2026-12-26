@@ -1,0 +1,83 @@
+name: nuget
+on:
+  push:
+    branches: [cpp]
+  pull_request:
+    branches: [cpp]
+jobs:
+  libs:
+    strategy:
+      matrix:
+        platform: [x64, Win32, ARM64]
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -DPLATFORMS=${{ matrix.platform }} -P nuget/libs.cmake
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lib-${{ matrix.platform }}
+          path: build/nuget/lib/${{ matrix.platform }}
+  package:
+    needs: libs
+    runs-on: windows-2022
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: microsoft/setup-msbuild@v2
+      - run: for p in x64 Win32 ARM64; do mkdir -p build/nuget/lib/$p; done
+      - uses: actions/download-artifact@v4
+        with: { name: lib-x64, path: build/nuget/lib/x64 }
+      - uses: actions/download-artifact@v4
+        with: { name: lib-Win32, path: build/nuget/lib/Win32 }
+      - uses: actions/download-artifact@v4
+        with: { name: lib-ARM64, path: build/nuget/lib/ARM64 }
+      - run: dotnet pack nuget/pack.csproj -o packages
+      - id: version
+        run: echo "version=$(basename packages/*.nupkg .nupkg | sed 's/^MeGUI.Cpp.//')" >> "$GITHUB_OUTPUT"
+      - name: Install it into a new project, then build that
+        working-directory: nuget/test
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo "<?xml version=\"1.0\"?><packages><package id=\"MeGUI.Cpp\" version=\"$VERSION\" targetFramework=\"native\"/></packages>" > packages.config
+          msbuild app.vcxproj -t:restore -p:RestorePackagesConfig=true -p:MeGUIVersion=$VERSION -nologo -v:m
+          for platform in x64 Win32; do for config in Debug Release; do for fixed in 0 1; do
+            msbuild app.vcxproj -nologo -v:m -p:MeGUIVersion=$VERSION -p:Platform=$platform -p:Configuration=$config -p:Fixed=$fixed
+          done; done; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget
+          path: packages/*.nupkg
+  release:
+    needs: package
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: nuget
+          path: packages
+      - name: Attach the package to the release of this version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target cpp --title "MeGUI $VERSION" --notes "NuGet packages: MeGUI.Cpp for C++ and MeGUI.Net for C#. Every language has its own branch." || true
+          gh release upload "v$VERSION" packages/* --clobber
+      # Needs a repository secret with a key of nuget.org. Without it this step does nothing.
+      - name: Publish on nuget.org
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [ -z "$NUGET_API_KEY" ]; then echo "::notice::NUGET_API_KEY is not set, so nothing was published on nuget.org"; exit 0; fi
+          dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

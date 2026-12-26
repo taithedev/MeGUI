@@ -8,10 +8,36 @@
 #include <vector>
 namespace ui = megui;
 
-static int page = 0, tab = 0, voice = 0;
-static bool sounds = true, light = false, spatial = true, mono = false;
+static int page = 0, voice = 0, stars = 4;
+static unsigned moods = 1 | 4;
+static bool sounds = true, light = false, spatial = true, mono = false, wifi = true, blue = true, focus = false, night = false;
 static float volume = .7f, bass = .4f;
 static std::string find, chosen = "sparkles";
+
+static void home_page() {
+    ui::row(4, [] {
+        ui::tile("Wi-Fi", "wifi", wifi, wifi ? "Home" : "Off");
+        ui::tile("Bluetooth", "bluetooth", blue, blue ? "2 devices" : "Off");
+        ui::tile("Focus", "moon", focus, focus ? "Until 7:00" : "Off");
+        ui::tile("Night light", "sun", night, night ? "On" : "Off");
+    });
+    ui::columns(2, [] {
+        ui::card("Activity", "activity", [] { ui::rings("rings", {"Move", "Exercise", "Stand"}, {1.18f, .72f, .5f}, 140); });
+        ui::card("Sound", "volume", [] {
+            if (ui::slider("Volume", volume, 0, 1)) mg_sound_volume(volume);
+            ui::toggle("Spatial audio", spatial);
+        });
+        ui::next_column();
+        ui::card("Playlist", "music", [] {
+            ui::chips("moods", moods, {"Calm", "Focus", "Drive", "Party", "Sleep", "Workout"});
+            ui::rating("Your rating", stars);
+            ui::icon_picker("Cover", chosen);
+            static int view = 0;
+            ui::tabs("view", view, {"Songs", "Artists", "Albums"});
+            ui::row(2, [] { ui::button("Play", ui::Button::Accent, "play"); ui::button("Shuffle", ui::Button::Default, "shuffle"); });
+        });
+    });
+}
 
 static void glass_page() {
     ui::columns(2, [] {
@@ -123,20 +149,22 @@ static void styles_page() {
 static void frame() {
     ui::window("Liquid", [] {
         ui::sidebar([] {
-            ui::brand("Liquid", "MeGUI 1.6", "droplet");
-            ui::nav("Glass", "sparkles", page, 0);
-            ui::nav("Sounds", "music", page, 1);
-            ui::nav("Icons", "grid", page, 2);
-            ui::nav("Styles", "palette", page, 3);
+            ui::brand("Liquid", "MeGUI 1.7", "droplet");
+            ui::nav("Home", "home", page, 0);
+            ui::nav("Glass", "droplet", page, 1);
+            ui::nav("Sounds", "music", page, 2);
+            ui::nav("Icons", "grid", page, 3);
+            ui::nav("Styles", "palette", page, 4);
         });
         ui::header([] {
-            static const char* const titles[] = {"Glass", "Sounds", "Icons", "Styles"};
+            static const char* const titles[] = {"Home", "Glass", "Sounds", "Icons", "Styles"};
             ui::title(titles[page]);
             ui::header_right();
             if (ui::icon_button("light", light ? "moon" : "sun", light ? "Dark" : "Light")) { light = !light; ui::theme(light ? "liquid light" : "liquid"); }
             ui::window_controls();
         });
-        ui::content([] { page == 0 ? glass_page() : page == 1 ? sounds_page() : page == 2 ? icons_page() : styles_page(); });
+        ui::content([] { page == 0 ? home_page() : page == 1 ? glass_page() : page == 2 ? sounds_page() : page == 3 ? icons_page() : styles_page(); });
+        if (page < 3) ui::tab_bar("bar", page, {"Home", "Glass", "Sounds"}, {"home", "droplet", "music"});
     });
     ui::ui_sounds(sounds ? .6f : 0);
 }
@@ -148,7 +176,7 @@ int main(int argc, char** argv) {
     if (argc > 3) page = std::atoi(argv[3]);
     ui::theme(argc > 4 ? argv[4] : "liquid");
     light = argc > 4 && std::strstr(argv[4], "light");
-    const char* const back = argc > 5 ? argv[5] : "aurora";
+    const char* const back = argc > 5 ? argv[5] : "flow";
     ui::page_motion(ui::Motion::Up);
     // A sound of your own, from numbers: two notes that beat against each other.
     std::vector<float> hum(48000 * 2);
