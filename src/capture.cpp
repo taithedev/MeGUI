@@ -4,13 +4,13 @@
 namespace mg {
 
 // Fixed-Huffman deflate with run-length matches: small, dependency-free and good enough for UI captures.
-static bool write_png(const char* path, const std::vector<u8>& px, int w, int h) {
+bool save_png(const char* path, const std::vector<u8>& px, int w, int h, int ch) {
     std::vector<u8> raw;
-    raw.reserve((size_t)h * (w * 3 + 1));
+    raw.reserve((size_t)h * (w * ch + 1));
     for (int y = 0; y < h; y++) {
         raw.push_back(2); // "up" filter
         for (int x = 0; x < w; x++)
-            for (int c = 0; c < 3; c++) {
+            for (int c = 0; c < ch; c++) {
                 size_t i = ((size_t)y * w + x) * 4 + c;
                 raw.push_back((u8)(px[i] - (y ? px[i - (size_t)w * 4] : 0)));
             }
@@ -25,11 +25,11 @@ static bool write_png(const char* path, const std::vector<u8>& px, int w, int h)
     put(1, 1); put(1, 2);
     for (size_t i = 0; i < raw.size();) {
         size_t n = 0;
-        if (i >= 3) while (n < 258 && i + n < raw.size() && raw[i + n] == raw[i + n - 3]) n++;
+        if (i >= (size_t)ch) while (n < 258 && i + n < raw.size() && raw[i + n] == raw[i + n - (size_t)ch]) n++;
         if (n >= 3) {
             int k = 28;
             while (lb[k] > (int)n) k--;
-            sym(257 + k); put((u32)((int)n - lb[k]), le[k]); rev(2, 5); // distance 3 = one pixel back
+            sym(257 + k); put((u32)((int)n - lb[k]), le[k]); rev((u32)ch - 1, 5); // the distance is one pixel
             i += n;
         } else sym(raw[i++]);
     }
@@ -54,7 +54,7 @@ static bool write_png(const char* path, const std::vector<u8>& px, int w, int h)
         fwrite(o.data(), 1, o.size(), f);
     };
     fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
-    u8 hd[13] = {(u8)(w >> 24), (u8)(w >> 16), (u8)(w >> 8), (u8)w, (u8)(h >> 24), (u8)(h >> 16), (u8)(h >> 8), (u8)h, 8, 2, 0, 0, 0};
+    u8 hd[13] = {(u8)(w >> 24), (u8)(w >> 16), (u8)(w >> 8), (u8)w, (u8)(h >> 24), (u8)(h >> 16), (u8)(h >> 8), (u8)h, 8, (u8)(ch == 4 ? 6 : 2), 0, 0, 0};
     chunk("IHDR", hd, 13);
     chunk("IDAT", z.data(), z.size());
     chunk("IEND", hd, 0);
@@ -65,7 +65,17 @@ bool save_shot() {
     std::vector<u8> px;
     std::string p;
     p.swap(g->shot);
-    return g->rd->read(px, g->fbw, g->fbh) && write_png(p.c_str(), px, g->fbw, g->fbh);
+    if (!g->rd->read(px, g->fbw, g->fbh) || !save_png(p.c_str(), px, g->fbw, g->fbh, 3)) return false;
+    // Separate windows become files of their own: name-1.png, name-2.png ...
+    size_t dot = p.rfind('.');
+    if (dot == std::string::npos || p.find_first_of("/\\", dot) != std::string::npos) dot = p.size();
+    int n = 0, w, h;
+    for (auto& s : g->surfaces) {
+        if (!gl_surface_read(s.id, px, w, h)) continue;
+        for (size_t i = 0; i < px.size(); i += 4) if (int a = px[i + 3]) for (int c = 0; c < 3; c++) px[i + c] = (u8)std::min(255, (px[i + c] * 255 + a / 2) / a);
+        if (!save_png((p.substr(0, dot) + "-" + std::to_string(++n) + p.substr(dot)).c_str(), px, w, h, 4)) return false;
+    }
+    return true;
 }
 
 } // namespace mg

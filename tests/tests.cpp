@@ -2,6 +2,7 @@
 #include "../src/internal.h"
 #include <filesystem>
 #include <functional>
+#include <random>
 using namespace mg;
 
 static int failed = 0, checks = 0;
@@ -30,6 +31,7 @@ static void test(const char* name, const std::function<void()>& f) {
 }
 
 int main() {
+    setvbuf(stdout, nullptr, _IONBF, 0);
     test("toggle and checkbox", [] {
         int a = 0, b = 1, changes = 0; Rect ra, rb;
         Ui ui = page([&] { changes += mg_toggle("A", &a); ra = g->last.r; changes += mg_checkbox("B", &b); rb = g->last.r; });
@@ -334,6 +336,111 @@ int main() {
         CHECK(mg_state_load("megui_dock.state")); settle(ui, 4); CHECK(d.saved == save && d.floats.size() == 1); remove("megui_dock.state");
         r = tab("Gamma"); press(ui, r.r() - 12, r.cy()); settle(ui, 3); CHECK(open == 0 && !(visible & 4)); open = 1; settle(ui, 3); CHECK(visible & 4);
         mg_input_mouse(tab("Alpha").x + 14, tab("Alpha").cy()); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse(400, 400); settle(ui, 3); CHECK(!d.drag.empty()); key(ui, 256); CHECK(d.drag.empty()); mg_input_button(0, 0); frame(ui); // Esc cancels
+    });
+    // Plays the part of the desktop: two monitors, the app at (500, 300), and the top window under the mouse gets it.
+    static float appX, appY; static bool desk;
+    auto desktop = [](const Ui& ui, int n = 1) {
+        for (int i = 0; i < n; i++) {
+            const float mon[8] = {0, 0, 1920, 1040, 1920, 0, 1920, 1040};
+            mg_outside_frame(appX, appY, mon, desk ? 2 : 0);
+            unsigned in = 0; mg_outside o;
+            for (int k = 0; k < mg_outside_count(); k++) if (mg_outside_get(k, &o) && o.kind != MG_OUTSIDE_LABEL && Rect{o.x - appX, o.y - appY, o.width, o.height}.has(g->mx * g->zoom, g->my * g->zoom)) in = o.id;
+            mg_outside_mouse(in);
+            frame(ui);
+        }
+    };
+    auto at_desk = [=](const Ui& ui, float x, float y) { mg_input_mouse(x, y); desktop(ui, 2); };
+    auto drag_desk = [=](const Ui& ui, float x, float y, float tx, float ty) { at_desk(ui, x, y); mg_input_button(0, 1); desktop(ui); for (int i = 1; i <= 4; i++) at_desk(ui, x + (tx - x) * i / 4, y + (ty - y) * i / 4); mg_input_button(0, 0); desktop(ui, 4); };
+    auto click_desk = [=](const Ui& ui, float x, float y) { at_desk(ui, x, y); mg_input_button(0, 1); desktop(ui); mg_input_button(0, 0); desktop(ui, 2); };
+    test("separate windows: a panel leaves the app, works there and comes back", [=] {
+        appX = 500; appY = 300; desk = true;
+        int open = 1, on[2] = {}, pick = 0; Rect at[2], combo; const char* items[] = {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"};
+        Ui ui = [&] {
+            mg_window_begin("Host", 0, 0, MG_WINDOW_FILL); mg_dock_begin("d", 0);
+            if (mg_dock_panel_begin("Main", "", nullptr, MG_DOCK_CENTER, 0)) { mg_toggle("On", &on[0]); at[0] = g->last.r; mg_dock_panel_end(); }
+            if (mg_dock_panel_begin("Tools##x", "cube", &open, MG_DOCK_LEFT, 0)) { mg_toggle("On", &on[1]); at[1] = g->last.r; mg_tooltip("A long explanation of this switch"); mg_combo("Pick", &pick, items, 8); combo = g->last.r; if (mg_button("Ask")) mg_modal_open("m"); if (mg_modal_begin("m", "Sure?", 300)) { mg_text("Text"); mg_modal_end(); } mg_dock_panel_end(); }
+            mg_dock_end(); mg_window_end();
+        };
+        desktop(ui, 30); CHECK(mg_outside_count() == 0);
+        Dock& d = *g->dockspaces.begin()->second;
+        Rect tab = d.root->a->slots[0];
+        at_desk(ui, tab.x + 14, tab.cy()); mg_input_button(0, 1); desktop(ui); at_desk(ui, 1000, 200);
+        mg_outside o; CHECK(mg_outside_count() == 1 && mg_outside_get(0, &o) && o.kind == MG_OUTSIDE_LABEL); // the drag label
+        size_t before = g->out.v.size();
+        mg_input_button(0, 0); desktop(ui, 4);
+        CHECK(d.floats.size() == 1 && d.floats[0]->outside); CHECK(mg_outside_count() == 1 && mg_outside_get(0, &o) && o.kind == MG_OUTSIDE_WINDOW && !strcmp(o.title, "Tools"));
+        CHECK(o.x == 500 + 940 && o.y == 300 + 184 && o.width == d.floats[0]->r.w && o.pixel_width == (int)o.width); CHECK(g->out.v.size() < before);
+        const mg_draw_list* l = mg_outside_draw_data(0); CHECK(l && l->instance_count > 10 && l->width == o.pixel_width);
+        for (int i = 0; l && i < l->instance_count; i++) { const Inst& q = ((const Inst*)l->instances)[i]; if (q.rect[0] < -40 || q.rect[1] < -40 || q.rect[0] > o.width + 40 || q.rect[1] > o.height + 40) { CHECK(!"drawn outside its window"); break; } }
+        click_desk(ui, at[1].cx(), at[1].cy()); CHECK(on[1] == 1 && on[0] == 0);
+        // The mouse is over the app, but in a window that covers it, and the other way round.
+        { const float mon[4] = {0, 0, 1920, 1040}; mg_input_mouse(at[0].cx(), at[0].cy()); for (int k = 1; k >= 0; k--) { mg_outside_frame(500, 300, mon, 1); mg_outside_mouse(o.id); mg_input_button(0, k); frame(ui); } } CHECK(on[0] == 0); desktop(ui, 2);
+        CHECK(d.floats[0]->outside);
+        // Tooltips, lists and dialogs get windows too, and may be larger than the panel.
+        at_desk(ui, at[1].cx(), at[1].cy()); desktop(ui, 60); bool tip = false; for (int i = 0; i < mg_outside_count(); i++) { mg_outside_get(i, &o); tip = tip || o.kind == MG_OUTSIDE_LABEL; } CHECK(tip);
+        click_desk(ui, combo.cx(), combo.b() - 8); desktop(ui, 20); CHECK(mg_outside_count() == 2 && mg_outside_get(1, &o) && o.kind == MG_OUTSIDE_POPUP);
+        Rect pop = g->popups[0]->r; click_desk(ui, pop.x + 30, pop.y + 6 + (pop.h - 12) / 8 * 2.5f); desktop(ui, 3); CHECK(pick == 2 && g->popups.empty() && mg_outside_count() == 1);
+        click_desk(ui, combo.cx(), combo.b() + 26); desktop(ui, 20); CHECK(mg_outside_count() == 2 && g->popups.size() == 1); Rect f = d.floats[0]->r; if (g->popups.size()) CHECK(fabsf(g->popups[0]->r.cx() - f.cx()) < 90); key(ui, 256); desktop(ui, 3); CHECK(mg_outside_count() == 1);
+        // It stays in its place on the desktop when the app moves or zooms.
+        mg_outside_get(0, &o); float dx = o.x, dy = o.y; appX = 300; appY = 100; desktop(ui, 2); mg_outside_get(0, &o); CHECK(fabsf(o.x - dx) < .1f && fabsf(o.y - dy) < .1f); appX = 500; appY = 300; desktop(ui, 2);
+        mg_zoom(1.25f); desktop(ui, 2); mg_outside_get(0, &o); CHECK(fabsf(o.x - dx) < .1f && fabsf(o.y - dy) < .1f && fabsf(o.width - f.w * 1.25f) < .1f); mg_zoom(1); desktop(ui, 2);
+        mg_outside_get(0, &o); surface_moved(o.id, {-300, -200, 280, 220}); desktop(ui, 2); mg_outside_get(0, &o); CHECK(o.x == 200 && o.y == 100 && o.width == 280); // the system moved it
+        // The layout remembers it. On a monitor that is gone, it moves to one that exists.
+        std::string save = d.saved; CHECK(save.find("{!") != std::string::npos); CHECK(mg_state_save("megui_out.state")); mg_dock_reset("d"); desktop(ui, 4); CHECK(mg_outside_count() == 0);
+        CHECK(mg_state_load("megui_out.state")); desktop(ui, 4); CHECK(mg_outside_count() == 1 && d.saved == save); remove("megui_out.state");
+        mg_outside_get(0, &o); surface_moved(o.id, {9000, 5000, 280, 220}); desktop(ui, 2); mg_outside_get(0, &o); CHECK(o.x + o.width <= 3840 && o.y + o.height <= 1040);
+        // Back: dropped inside the app, docked by its tab, or closed.
+        f = d.floats[0]->r; drag_desk(ui, f.r() - 40, f.y + 12, 500, 200); CHECK(d.floats.size() == 1 && !d.floats[0]->outside && mg_outside_count() == 0);
+        f = d.floats[0]->r; drag_desk(ui, f.r() - 40, f.y + 12, 1300, 200); CHECK(mg_outside_count() == 1 && d.floats[0]->outside);
+        tab = d.floats[0]->node->slots[0]; drag_desk(ui, tab.x + 14, tab.cy(), 24, d.r.cy()); CHECK(d.floats.empty() && mg_outside_count() == 0 && at[1].x < at[0].x);
+        tab = d.root->a->slots[0]; drag_desk(ui, tab.x + 14, tab.cy(), 1000, 200); CHECK(mg_outside_count() == 1); mg_outside_get(0, &o); mg_outside_close(o.id); desktop(ui, 3); CHECK(!open && mg_outside_count() == 0); open = 1; desktop(ui, 3); CHECK(mg_outside_count() == 1);
+        desk = false; desktop(ui, 3); CHECK(mg_outside_count() == 0 && d.floats.size() == 1 && inside_app(d.floats[0]->r)); // switched off: everything is in the app
+    });
+    test("separate windows: ordinary windows and starting outside", [=] {
+        appX = 500; appY = 300; desk = true; int on = 0, v = 0; Rect r, ro;
+        Ui ui = [&] {
+            mg_window_begin("Host", 0, 0, MG_WINDOW_FILL); mg_dock_begin("d", 0);
+            if (mg_dock_panel_begin("Main", "", nullptr, MG_DOCK_CENTER, 0)) mg_dock_panel_end();
+            if (mg_dock_panel_begin("Side", "", nullptr, MG_DOCK_OUTSIDE, 0)) { mg_toggle("S", &v); ro = g->last.r; mg_dock_panel_end(); }
+            mg_dock_end(); mg_window_end();
+            mg_window_begin("Free", 360, 240, 0); mg_content_begin(); mg_toggle("On", &on); r = g->last.r; mg_content_end(); mg_window_end();
+        };
+        desktop(ui, 30); mg_outside o; CHECK(mg_outside_count() == 1 && mg_outside_get(0, &o) && o.x == 500 + 900 + 16 && !strcmp(o.title, "Side"));
+        click_desk(ui, ro.cx(), ro.cy()); CHECK(v == 1);
+        Window* w = nullptr; for (auto& q : g->windows) if (q->title == "Free") w = q.get();
+        drag_desk(ui, w->r.x + 100, w->r.b() - 12, 100, -60); CHECK(w->outside && mg_outside_count() == 2 && w->r.y < 0);
+        click_desk(ui, r.cx(), r.cy()); CHECK(on == 1);
+        Rect b = w->r; drag_desk(ui, b.r() - 3, b.b() - 3, b.r() + 97, b.b() - 53); CHECK(fabsf(w->r.w - b.w - 100) < 1 && fabsf(w->r.h - b.h + 50) < 1 && w->outside);
+        unsigned id = 0; for (int i = 0; i < 2; i++) if (mg_outside_get(i, &o) && !strcmp(o.title, "Free")) id = o.id;
+        mg_outside_close(id); desktop(ui, 2); CHECK(!w->outside && mg_outside_count() == 1); // no close button of its own: back into the app
+        drag_desk(ui, w->r.x + 100, w->r.b() - 12, 1300, 500); CHECK(w->outside); drag_desk(ui, w->r.x + 100, w->r.b() - 12, 300, 500); CHECK(!w->outside);
+        Ui two = [&] { ui(); mg_window_position(1000, 100); mg_window_begin("Second", 300, 200, 0); mg_window_end(); }; desktop(two, 3); CHECK(mg_outside_count() == 2);
+        mg_outside_close(12345); mg_outside_mouse(999); desktop(ui, 2); CHECK(g->mouseSurface == 0); CHECK(!mg_outside_get(-1, &o) && !mg_outside_get(9, &o) && !mg_outside_get(0, nullptr) && !mg_outside_draw_data(9)); mg_outside_render(0);
+    });
+    test("separate windows survive random dragging", [=] {
+        appX = 500; appY = 300; desk = true; int open[5] = {1, 1, 1, 1, 1}, v = 0, c = 0; const char* names[] = {"A", "B", "C", "D", "E"}; size_t most = 0;
+        Ui ui = [&] { mg_window_begin("Host", 0, 0, MG_WINDOW_FILL); mg_dock_begin("d", 0); for (int i = 0; i < 5; i++) if (mg_dock_panel_begin(names[i], "", &open[i], i, 0)) { mg_toggle("t", &v); mg_combo("c", &c, names, 5); mg_dock_panel_end(); } mg_dock_end(); mg_window_end(); mg_window_begin("Free", 300, 200, 0); mg_combo("c", &c, names, 5); mg_window_end(); };
+        desktop(ui, 3); std::mt19937 dice(11); auto rnd = [&](int n) { return (int)(dice() % (unsigned)std::max(1, n)); };
+        for (int i = 0; i < 6000; i++) {
+            if (rnd(2)) mg_input_mouse((float)rnd(2400) - 600, (float)rnd(1500) - 400); else { Rect r = g->windows[(size_t)rnd((int)g->windows.size())]->r; mg_input_mouse(r.x + rnd((int)r.w), r.y + (rnd(3) ? rnd(30) : rnd((int)r.h))); }
+            if (rnd(4) == 0) mg_input_button(0, rnd(3) != 0);
+            if (rnd(30) == 0) { // a tab, to anywhere
+                std::vector<Rect> tabs; std::function<void(DockNode&)> f = [&](DockNode& n) { if (n.a) { f(*n.a); f(*n.b); } else for (auto& q : n.slots) tabs.push_back(q); };
+                Dock& d = *g->dockspaces.begin()->second; f(*d.root); for (auto& q : d.floats) f(*q->node);
+                if (tabs.size()) { Rect r = tabs[(size_t)rnd((int)tabs.size())]; drag_desk(ui, r.x + 12, r.cy(), (float)rnd(2400) - 600, (float)rnd(1500) - 400); }
+            }
+            if (rnd(60) == 0) { Rect r = g->windows[(size_t)rnd((int)g->windows.size())]->r; drag_desk(ui, r.x + rnd((int)r.w), r.y + 4 + rnd(24), (float)rnd(2400) - 600, (float)rnd(1500) - 400); }
+            if (rnd(200) == 0) { appX = (float)rnd(1500); appY = (float)rnd(700); }
+            if (rnd(400) == 0) desk = !desk;
+            if (rnd(300) == 0) mg_zoom(.6f + rnd(10) * .1f);
+            if (rnd(400) == 0) { mg_outside o; if (mg_outside_get(rnd(4), &o)) mg_outside_close(o.id); }
+            if (rnd(40) == 0) for (int& q : open) q = 1;
+            if (rnd(500) == 0) mg_dock_reset("d");
+            desktop(ui); most = std::max(most, g->surfaces.size());
+            for (auto& s : g->surfaces) if (!(s.pw > 0 && s.ph > 0 && s.pw < 20000 && s.ph < 20000) || !std::isfinite(s.r.x)) { CHECK(!"bad window"); return; }
+            for (size_t a = 0; a < g->surfaces.size(); a++) for (size_t b = 0; b < a; b++) if (g->surfaces[a].id == g->surfaces[b].id) { CHECK(!"two windows with one id"); return; }
+        }
+        CHECK(most >= 3);
     });
     test("docking survives damaged layouts and random dragging", [] {
         const char* names[] = {"A", "B", "C|[(", "D", "E"}; int open[5] = {1, 1, 1, 1, 1}, v = 0;

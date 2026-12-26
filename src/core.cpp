@@ -235,38 +235,46 @@ bool popup_begin(u64 id, const Rect& a, float width, float maxH) {
     float pad = p.modal ? 18.f : 6.f;
     Scroll& s = g->scrolls[hash(id, "pop")];
     float h = std::min(maxH, std::max(20.f, s.content));
-    width = std::min(width, g->w - 16);
-    h = std::min(h, g->h - 16);
+    // A popup of a separate window gets one too, because it is often larger than that window.
+    bool out = p.outside = g->outside;
+    Rect home = everywhere();
+    if (out) for (auto& w : g->windows) if (w->outside && w->r.has(a.x, a.y)) home = w->r;
+    if (out && p.modal) for (auto& w : g->windows) if (w->id == g->layer) home = w->r;
+    Rect in = out ? (p.modal ? screen_at(home.cx(), home.cy()) : screen_at(a.cx(), a.cy())) : app_rect();
+    width = std::min(width, in.w - 16);
+    h = std::min(h, in.h - 16);
     Rect r{a.x, a.b() + 6, width, h};
-    if (p.modal) r = {(g->w - width) * .5f, (g->h - h) * .5f, width, h};
-    else {
-        if (r.b() > g->h - 8 && a.y - 6 - h > 8) r.y = a.y - 6 - h;
-        r.x = clampf(r.x, 8, std::max(8.f, g->w - 8 - r.w));
-        r.y = clampf(r.y, 8, std::max(8.f, g->h - 8 - r.h));
+    if (p.modal) {
+        const Rect& c = out && home.w < FAR_AWAY ? home : in;
+        r = {c.cx() - width * .5f, c.cy() - h * .5f, width, h};
+    } else if (r.b() > in.b() - 8 && a.y - 6 - h > in.y + 8) r.y = a.y - 6 - h;
+    if (!p.modal || out) {
+        r.x = clampf(r.x, in.x + 8, std::max(in.x + 8, in.r() - 8 - r.w));
+        r.y = clampf(r.y, in.y + 8, std::max(in.y + 8, in.b() - 8 - r.h));
     }
-    bool sized = s.content > 0;
+    bool sized = p.ready = s.content > 0;
     if (!g->animOn) p.t = 1;
     else if (sized && p.t < 1) { p.t += (1.02f - p.t) * (1 - expf(-20 * g->dt)); if (p.t > .99f) p.t = 1; }
     if (p.t < 1) g->animating = true;
     r.y += (1 - p.t) * -6;
     p.r = r;
     p.frame = g->frame;
-    g->layers.push_back({g->layer, g->dl, g->popLevel, g->alpha, true, g->clips.size(), g->lay.size(), g->ids.size()});
+    g->layers.push_back({g->layer, g->dl, g->popLevel, g->alpha, true, g->clips.size(), g->lay.size(), g->ids.size(), g->outside});
     g->layer = POPUP_LAYER + (u64)g->popLevel;
     g->popLevel++;
     g->dl = &p.dl;
     p.dl.clear();
     g->alpha = 1;
     g->disabled.push_back(0);
-    g->clips.push_back({0, 0, g->w, g->h});
-    if (p.modal) rect({0, 0, g->w, g->h}, 0, {0, 0, 0, .5f * p.t});
+    g->clips.push_back(out ? everywhere() : app_rect());
+    if (p.modal && !out) rect({0, 0, g->w, g->h}, 0, {0, 0, 0, .5f * p.t});
     g->alpha = sized ? p.t : 0;
     Col bg = mix(T(MG_COL_WINDOW), T(MG_COL_FIELD), .35f), base = T(MG_COL_WINDOW);
     // Glass themes have translucent surfaces; popups stay readable by going nearly opaque.
     if (M(MG_METRIC_GLASS) > .01f) bg = mix(base, T(MG_COL_BACKGROUND2), .12f);
     bg.a = 1;
     float rd = p.modal ? M(MG_METRIC_WINDOW_RADIUS) : M(MG_METRIC_FIELD_RADIUS) + 2;
-    shadow(r, rd, p.modal ? 34.f : 20.f, T(MG_COL_SHADOW));
+    if (!out) shadow(r, rd, p.modal ? 34.f : 20.f, T(MG_COL_SHADOW));
     panel(r, rd, bg, fade(T(MG_COL_BORDER), 1.4f));
     id_push("popup");
     scroll_begin(hash(id, "pop"), r, pad, p.modal ? 10.f : 2.f, false);
@@ -280,7 +288,7 @@ void popup_end() {
     g->layers.pop_back();
     g->clips.resize(l.clips);
     g->disabled.pop_back();
-    g->layer = l.layer; g->dl = l.dl; g->popLevel = l.popups; g->alpha = l.alpha;
+    g->layer = l.layer; g->dl = l.dl; g->popLevel = l.popups; g->alpha = l.alpha; g->outside = l.outside;
 }
 
 // ---- formatting ----------------------------------------------------------------------
@@ -386,19 +394,29 @@ static std::string unesc(const std::string& s) {
 
 static Col level_color(int l) { return l == MG_SUCCESS ? T(MG_COL_SUCCESS) : l == MG_WARNING ? T(MG_COL_WARNING) : l == MG_ERROR ? T(MG_COL_DANGER) : T(MG_COL_ACCENT2); }
 
-static void draw_overlay() {
-    g->dl = &g->over;
+void drag_tag(const char* s, const char* e) {
+    float fs = M(MG_METRIC_FONT_SIZE);
+    Rect r{floorf(g->mx) + 12, floorf(g->my) + 10, ceilf(text_w(s, e, fs, 0)) + 24, 28};
+    bool out = g->outOn && (g->mouseSurface || !app_rect().has(g->mx, g->my));
+    g->dl = out ? &g->tag : &g->over;
+    if (out) g->tagR = r;
     g->alpha = 1;
-    g->clips.assign(1, {0, 0, g->w, g->h});
+    g->clips.push_back(out ? everywhere() : app_rect());
+    Col bg = T(MG_COL_WINDOW); bg.a = .97f;
+    if (!out) shadow(r, 8, 14, T(MG_COL_SHADOW));
+    panel(r, 8, bg, T(MG_COL_ACCENT));
+    text(r.x + 12, r.cy(), fs, 0, T(MG_COL_TEXT), s, e);
+    g->clips.pop_back();
+}
+
+static void draw_overlay() {
+    g->alpha = 1;
+    g->dl = &g->every;
+    g->clips.assign(1, everywhere());
     draw_bursts();
-    if (g->dragOn && !g->dragLabel.empty()) {
-        float fz = M(MG_METRIC_FONT_SIZE);
-        Rect r{g->mx + 12, g->my + 10, text_w(g->dragLabel.c_str(), nullptr, fz, 0) + 24, 28};
-        Col bg2 = T(MG_COL_WINDOW); bg2.a = .97f;
-        shadow(r, 8, 14, T(MG_COL_SHADOW));
-        panel(r, 8, bg2, T(MG_COL_ACCENT));
-        text(r.x + 12, r.cy(), fz, 0, T(MG_COL_TEXT), g->dragLabel.c_str());
-    }
+    if (g->dragOn && !g->dragLabel.empty()) drag_tag(g->dragLabel.c_str(), nullptr);
+    g->dl = &g->over;
+    g->clips.assign(1, app_rect());
     float y = g->h - 18, fs = M(MG_METRIC_FONT_SIZE);
     Col bg = mix(T(MG_COL_WINDOW), T(MG_COL_FIELD), .5f);
     bg.a = 1;
@@ -436,15 +454,66 @@ static void draw_overlay() {
             float w = 0;
             for (auto& l : lines) w = std::max(w, text_w(l.first, l.second, fs - 1, 0));
             Rect r{g->mx + 14, g->my + 18, w + 18, lines.size() * (fs + 4) + 11};
-            r.x = clampf(r.x, 6, std::max(6.f, g->w - r.w - 6));
-            if (r.b() > g->h - 6) r.y = g->my - r.h - 8;
+            bool out = g->outOn && g->mouseSurface;
+            Rect in = out ? screen_at(g->mx, g->my) : app_rect();
+            r.x = clampf(r.x, in.x + 6, std::max(in.x + 6, in.r() - r.w - 6));
+            if (r.b() > in.b() - 6) r.y = g->my - r.h - 8;
             g->alpha = a;
-            shadow(r, 7, 12, T(MG_COL_SHADOW));
+            if (out) { r = {floorf(r.x), floorf(r.y), ceilf(r.w), ceilf(r.h)}; g->tipR = r; g->dl = &g->tip; g->clips.assign(1, everywhere()); }
+            else shadow(r, 7, 12, T(MG_COL_SHADOW));
             panel(r, 7, bg, fade(T(MG_COL_BORDER), 1.5f));
             for (size_t k = 0; k < lines.size(); k++) text(r.x + 9, r.y + 5.5f + (k + .5f) * (fs + 4), fs - 1, 0, T(MG_COL_TEXT), lines[k].first, lines[k].second);
             g->alpha = 1;
         }
     } else g->tipTimer = 0;
+}
+
+// ---- separate windows ----------------------------------------------------------------------------
+
+static u32 surface_id(u64 id) { return (u32)(id ^ id >> 32) | 1u; }
+static u64 popup_surface(const Popup& p) { return hash(p.id, "popup"); }
+
+Rect app_rect() { return {0, 0, g->w, g->h}; }
+bool inside_app(const Rect& r) { return r.x >= 0 && r.y >= 0 && r.r() <= g->w && r.b() <= g->h; }
+bool leaves_app(const Rect& r) { return g->outOn && !inside_app(r); }
+Rect screen_at(float x, float y) {
+    Rect best = everywhere();
+    float d = 1e30f;
+    for (auto& a : g->areas) {
+        float dx = std::max(0.f, std::max(a.x - x, x - a.r())), dy = std::max(0.f, std::max(a.y - y, y - a.b())), q = dx * dx + dy * dy;
+        if (q < d) { d = q; best = a; }
+    }
+    return best;
+}
+// A window from a saved layout may belong on a monitor that is gone.
+void keep_reachable(Rect& r) {
+    if (g->areas.empty()) return;
+    for (auto& a : g->areas) { Rect q = intersect({r.x, r.y, r.w, 28}, a); if (q.w >= 40 && q.h >= 20) return; }
+    Rect a = screen_at(r.cx(), r.y + 14);
+    r.x = clampf(r.x, a.x, std::max(a.x, a.r() - r.w));
+    r.y = clampf(r.y, a.y, std::max(a.y, a.b() - r.h));
+}
+void bring_inside(Rect& r) {
+    r.x = clampf(r.x, 0, std::max(0.f, g->w - r.w)); r.y = clampf(r.y, 0, std::max(0.f, g->h - r.h));
+}
+bool glows(const DrawList& d) {
+    for (auto& i : d.v) if (i.corners >> 8 & 255) return true;
+    return false;
+}
+template <class F> static void outside_rects(F&& f) {
+    for (auto& w : g->windows) if (w->outside) f(w->r);
+    for (auto& w : g->windows) if (w->outside && w->dragging) f(w->grabRect);
+    for (auto& p : g->popups) if (p->outside) f(p->r);
+    for (auto& d : g->dockspaces) for (auto& q : d.second->floats) if (q->outside) { f(q->r); d.second->dirty = true; }
+}
+void outside_rescale(float k) {
+    outside_rects([&](Rect& r) { r.x *= k; r.y *= k; });
+    g->outX *= k; g->outY *= k;
+}
+void surface_moved(u32 id, const Rect& r) {
+    for (auto& w : g->windows) if (w->outside && surface_id(w->id) == id) w->r = r;
+    for (auto& d : g->dockspaces) for (auto& q : d.second->floats) if (q->outside && surface_id(q->id) == id) { q->r = r; d.second->dirty = true; }
+    g->idleFrames = 0;
 }
 
 // ---- frame -----------------------------------------------------------------------------------
@@ -502,14 +571,16 @@ void frame_begin(float w, float h, float scale, float dt) {
     c.hoverLayer = 0;
     bool blocked = false;
     size_t keep = 0;
+    // Separate windows can overlap the app, so the host says which one the mouse is in.
+    auto under = [&](bool outside, u64 id) { return outside ? c.mouseSurface == surface_id(id) : !c.mouseSurface; };
     for (size_t i = c.popups.size(); i-- > 0;) {
         Popup& p = *c.popups[i];
-        if (p.r.has(c.mx, c.my)) { c.hoverLayer = POPUP_LAYER + i; blocked = true; keep = i + 1; break; }
+        if (p.r.has(c.mx, c.my) && under(p.outside, popup_surface(p))) { c.hoverLayer = POPUP_LAYER + i; blocked = true; keep = i + 1; break; }
         if (p.modal) { blocked = true; keep = i + 1; break; }
     }
     if (!blocked)
         for (size_t i = c.windows.size(); i-- > 0;)
-            if (c.windows[i]->frame == c.frame - 1 && c.windows[i]->r.has(c.mx, c.my)) { c.hoverLayer = c.windows[i]->id; break; }
+            if (c.windows[i]->frame == c.frame - 1 && c.windows[i]->r.has(c.mx, c.my) && under(c.windows[i]->outside, c.windows[i]->id)) { c.hoverLayer = c.windows[i]->id; break; }
     if (c.pressed[0] || c.pressed[1]) {
         if (c.popups.size() > keep && c.active == 0) {
             c.popups.resize(keep);
@@ -543,7 +614,8 @@ void frame_begin(float w, float h, float scale, float dt) {
     }
     c.focusOrder.clear();
 
-    c.back.clear(); c.over.clear(); c.out.clear();
+    c.back.clear(); c.over.clear(); c.out.clear(); c.every.clear(); c.tip.clear(); c.tag.clear();
+    c.outside = false;
     c.dl = &c.back;
     c.layer = 0;
     c.alpha = 1;
@@ -570,11 +642,26 @@ void frame_end() {
     draw_overlay();
     if (c.dragOn) { c.animating = true; if (!c.down[0]) c.dragOn = false; }
     append(c.out, c.back);
-    for (auto& w : c.windows) if (w->frame == c.frame) append(c.out, w->dl);
-    for (auto& p : c.popups) append(c.out, p->dl);
+    c.surfaces.clear();
+    auto leave = [&](u64 id, int kind, const Rect& r, const DrawList& d, const std::string& title) {
+        float x = floorf(r.x * c.scale + .5f), y = floorf(r.y * c.scale + .5f);
+        Surface s{surface_id(id), kind, r, std::max(1, (int)ceilf(r.w * c.scale - .01f)), std::max(1, (int)ceilf(r.h * c.scale - .01f)), {}, title};
+        append(s.dl, d);
+        if (kind == MG_OUTSIDE_WINDOW) append(s.dl, c.every);
+        transform(s.dl, 0, 0, 0, -x / c.scale, -y / c.scale, 1, 1, everywhere());
+        c.surfaces.push_back(std::move(s));
+    };
+    for (auto& w : c.windows) if (w->frame == c.frame) { if (w->outside) leave(w->id, MG_OUTSIDE_WINDOW, w->r, w->dl, w->title); else append(c.out, w->dl); }
+    for (auto& p : c.popups) { if (!p->outside) append(c.out, p->dl); else if (p->ready) leave(popup_surface(*p), MG_OUTSIDE_POPUP, p->r, p->dl, ""); }
+    if (!c.tip.v.empty()) leave(2, MG_OUTSIDE_LABEL, c.tipR, c.tip, "");
+    if (!c.tag.v.empty()) leave(4, MG_OUTSIDE_LABEL, c.tagR, c.tag, "");
+    append(c.out, c.every);
     append(c.out, c.over);
     c.drawCalls = (int)c.out.cmds.size();
     c.prims = (int)c.out.v.size();
+    bool there = !c.mouseSurface;
+    for (auto& s : c.surfaces) { c.drawCalls += (int)s.dl.cmds.size(); c.prims += (int)s.dl.v.size(); there = there || s.id == c.mouseSurface; }
+    if (!there) c.mouseSurface = 0;
     if (c.rd) c.rd->render(c.out, c.fbw, c.fbh, c.time);
 
     c.idleFrames = c.animating ? 0 : c.idleFrames + 1;
@@ -615,7 +702,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.1.0"; }
+const char* mg_version(void) { return "1.2.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -623,11 +710,9 @@ int mg_embed_init_d3d11(void* device, void* context) {
     if (!d3d11_init(device, context, g_error)) { destroy(); return 0; }
     return 1;
 }
-const mg_draw_list* mg_draw_data(void) {
+static const mg_draw_list* export_list(const DrawList& o, int w, int h) {
     static mg_draw_list d;
     static std::vector<mg_draw_command> cmds;
-    if (!g) return nullptr;
-    const DrawList& o = g->out;
     cmds.clear();
     for (size_t i = 0; i < o.cmds.size(); i++) {
         int end = i + 1 < o.cmds.size() ? o.cmds[i + 1].start : (int)o.v.size();
@@ -635,9 +720,52 @@ const mg_draw_list* mg_draw_data(void) {
     }
     Atlas& a = g->atlas;
     int rows = std::max(0, a.dirty1 - a.dirty0);
-    d = {o.v.data(), (int)o.v.size(), (int)sizeof(Inst), cmds.data(), (int)cmds.size(), a.px.data(), Atlas::SIZE, rows ? a.dirty0 : 0, rows, g->fbw, g->fbh, g->time, g->emitted ? g->bloom : 0, g->bloomRadius};
+    d = {o.v.data(), (int)o.v.size(), (int)sizeof(Inst), cmds.data(), (int)cmds.size(), a.px.data(), Atlas::SIZE, rows ? a.dirty0 : 0, rows, w, h, g->time, glows(o) ? g->bloom : 0, g->bloomRadius};
     if (!g->rd) { a.dirty0 = Atlas::SIZE; a.dirty1 = 0; }
     return &d;
+}
+const mg_draw_list* mg_draw_data(void) { return g ? export_list(g->out, g->fbw, g->fbh) : nullptr; }
+
+void mg_outside_frame(float x, float y, const float* monitors, int count) {
+    if (!g) return;
+    float z = g->zoom, dx = (x - g->outX) / z, dy = (y - g->outY) / z;
+    g->outOn = monitors && count > 0;
+    // Separate windows stay where they are on the desktop when the app moves.
+    if (g->outInit && (dx != 0 || dy != 0)) outside_rects([&](Rect& r) { r.x -= dx; r.y -= dy; });
+    g->outX = x; g->outY = y; g->outInit = true;
+    g->areas.clear();
+    for (int i = 0; monitors && i < count; i++) { const float* m = monitors + i * 4; g->areas.push_back({(m[0] - x) / z, (m[1] - y) / z, m[2] / z, m[3] / z}); }
+}
+int mg_outside_count(void) { return g ? (int)g->surfaces.size() : 0; }
+int mg_outside_get(int i, mg_outside* o) {
+    if (!g || !o || i < 0 || i >= (int)g->surfaces.size()) return 0;
+    const Surface& s = g->surfaces[(size_t)i];
+    float z = g->zoom;
+    *o = {s.id, s.kind, g->outX + s.r.x * z, g->outY + s.r.y * z, s.r.w * z, s.r.h * z, s.pw, s.ph, s.title.c_str()};
+    return 1;
+}
+void mg_outside_render(int i) {
+    if (!g || !g->rd || i < 0 || i >= (int)g->surfaces.size()) return;
+    const Surface& s = g->surfaces[(size_t)i];
+    g->rd->render(s.dl, s.pw, s.ph, g->time);
+}
+const mg_draw_list* mg_outside_draw_data(int i) {
+    if (!g || i < 0 || i >= (int)g->surfaces.size()) return nullptr;
+    const Surface& s = g->surfaces[(size_t)i];
+    return export_list(s.dl, s.pw, s.ph);
+}
+void mg_outside_mouse(unsigned id) { if (g) g->mouseSurface = id; }
+void mg_outside_close(unsigned id) {
+    if (!g) return;
+    for (auto& w : g->windows) if (w->outside && !w->owner && surface_id(w->id) == id) { w->outside = false; bring_inside(w->r); } // back into the app
+    for (auto& q : g->dockspaces)
+        for (auto& f : q.second->floats) {
+            if (!f->outside || surface_id(f->id) != id) continue;
+            Dock& d = *q.second;
+            if (d.panels[f->node->active].closable) d.closing = f->node->active;
+            else { f->outside = false; bring_inside(f->r); d.dirty = true; }
+        }
+    g->idleFrames = 0;
 }
 const char* mg_shader_source(int which) {
     switch (which) {
@@ -701,7 +829,7 @@ float mg_time(void) { return g ? g->time : 0; }
 float mg_fps(void) { return g ? g->fps : 0; }
 int mg_stat_draw_calls(void) { return g ? g->drawCalls : 0; }
 int mg_stat_primitives(void) { return g ? g->prims : 0; }
-void mg_zoom(float f) { if (g) { float z = clampf(f, .4f, 4); g->mx *= g->zoom / z; g->my *= g->zoom / z; g->zoom = z; } }
+void mg_zoom(float f) { if (g) { float z = clampf(f, .4f, 4), k = g->zoom / z; if (k == 1) return; g->mx *= k; g->my *= k; outside_rects([&](Rect& r) { r.x *= k; r.y *= k; }); g->zoom = z; } }
 void mg_animations(int e) { if (g) g->animOn = e != 0; }
 void mg_mouse(float* x, float* y) { if (x) *x = g ? g->mx : 0; if (y) *y = g ? g->my : 0; }
 void mg_tooltip(const char* t) { if (g && t && g->last.hover && g->active == 0) { if (g->tipId != g->last.id) { g->tipId = g->last.id; g->tipTimer = 0; } g->tooltip = t; } }

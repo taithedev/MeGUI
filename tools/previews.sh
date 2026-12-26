@@ -21,3 +21,4 @@ wait
 "$s" --shot "$o/grid.png" --theme ocean --page 2 --back grid &
 "$s" --shot "$o/burst.png" --theme ocean --page 5 --back grid --click 337,455 --frames 62 &
 wait
+# windows.png: "megui_editor --shot app.png --windows" writes app.png and app-1.png, put together on a background by hand.

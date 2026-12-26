@@ -43,7 +43,8 @@ enum mg_app_flags {
     MG_APP_FIXED_SIZE  = 4,
     MG_APP_NO_VSYNC    = 8,
     MG_APP_HIDDEN      = 16, /* off-screen rendering */
-    MG_APP_POWER_SAVE  = 32  /* sleep while nothing moves */
+    MG_APP_POWER_SAVE  = 32, /* sleep while nothing moves */
+    MG_APP_SINGLE_WINDOW = 64 /* panels and floating windows cannot leave the app window */
 };
 
 enum mg_window_flags {
@@ -72,7 +73,8 @@ enum mg_text_flags {
 enum mg_dock_side {
     MG_DOCK_CENTER = 0, MG_DOCK_LEFT = 1, MG_DOCK_RIGHT = 2, MG_DOCK_TOP = 3, MG_DOCK_BOTTOM = 4,
     MG_DOCK_BELOW = 5, /* under the panel before it */
-    MG_DOCK_FLOAT = 6
+    MG_DOCK_FLOAT = 6,
+    MG_DOCK_OUTSIDE = 7 /* a separate window next to the app */
 };
 enum mg_easing { MG_EASE_LINEAR = 0, MG_EASE_IN = 1, MG_EASE_OUT = 2, MG_EASE_IN_OUT = 3, MG_EASE_BACK = 4, MG_EASE_ELASTIC = 5, MG_EASE_BOUNCE = 6 };
 enum mg_motion_kind { MG_MOTION_FADE = 0, MG_MOTION_UP = 1, MG_MOTION_DOWN = 2, MG_MOTION_LEFT = 3, MG_MOTION_RIGHT = 4, MG_MOTION_ZOOM = 5, MG_MOTION_POP = 6 };
@@ -140,9 +142,32 @@ enum mg_shader { MG_SHADER_GLSL_VERTEX = 0, MG_SHADER_GLSL_FRAGMENT = 1, MG_SHAD
 MG_API const mg_draw_list* mg_draw_data(void);
 MG_API const char* mg_shader_source(int shader); /* HLSL entry points are vs and ps. The post shader does blur and bloom */
 
+/* Separate windows. mg_app_open does all of this for you. In your own program, call mg_outside_frame before every
+ * mg_frame_begin. After mg_frame_end, give each entry a borderless desktop window with its id, and draw it there.
+ * Send the input of those windows as usual, with the mouse position measured from the app window. */
+enum mg_outside_kind {
+    MG_OUTSIDE_WINDOW = 0,
+    MG_OUTSIDE_POPUP = 1, /* a menu or list: keep it above the others */
+    MG_OUTSIDE_LABEL = 2  /* a tooltip or drag label: also let clicks through */
+};
+typedef struct mg_outside {
+    unsigned id;
+    int kind;
+    float x, y, width, height;     /* on the desktop, in the units of mg_outside_frame */
+    int pixel_width, pixel_height; /* what mg_outside_render draws */
+    const char* title;
+} mg_outside;
+MG_API void mg_outside_frame(float app_x, float app_y, const float* monitors, int count); /* monitors: x, y, width, height each. count 0 = keep everything inside */
+MG_API int  mg_outside_count(void);
+MG_API int  mg_outside_get(int index, mg_outside* window);
+MG_API void mg_outside_render(int index); /* into the bound framebuffer or render target */
+MG_API const mg_draw_list* mg_outside_draw_data(int index); /* or draw it yourself */
+MG_API void mg_outside_mouse(unsigned id); /* the separate window the mouse is in, 0 = the app window */
+MG_API void mg_outside_close(unsigned id); /* its close button: closes the panel, or brings it back into the app */
+
 /* ---- windows and page structure ------------------------------------------ */
 
-MG_API void mg_window_position(float x, float y); /* next window, first use only */
+MG_API void mg_window_position(float x, float y); /* next window, first use only. Beyond the app window it starts as a separate window */
 MG_API int  mg_window_begin(const char* title, float width, float height, unsigned flags);
 MG_API void mg_window_end(void); /* always call, even when begin returned 0 */
 MG_API int  mg_window_controls(void); /* minimize and close buttons; 1 when close was clicked */
@@ -183,7 +208,7 @@ MG_API void mg_split_next(void);
 MG_API void mg_split_end(void);
 
 /* ---- docking -----------------------------------------------------------------
- * Panels are tabs that people drag to rearrange, split or float. mg_state_save keeps the layout. */
+ * Panels are tabs that people drag to rearrange, split or float, also out of the app window. mg_state_save keeps the layout. */
 
 MG_API void mg_dock_begin(const char* id, float height); /* height 0 = fill */
 /* open: NULL = no close button. side: where it goes the first time. size: its share of the space, 0 = automatic.
@@ -332,7 +357,7 @@ MG_API int  mg_stat_primitives(void);
 /* All file paths are UTF-8. */
 MG_API int  mg_state_save(const char* path); /* every control's value, keyed by its place in the UI */
 MG_API int  mg_state_load(const char* path); /* a control takes its value the next time it is shown */
-MG_API int  mg_screenshot(const char* path); /* PNG of the frame that ends next */
+MG_API int  mg_screenshot(const char* path); /* PNG of the frame that ends next. Separate windows of the app become name-1.png, name-2.png ... */
 
 /* ---- fonts, icons, images --------------------------------------------------------- */
 

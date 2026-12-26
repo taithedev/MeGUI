@@ -4,6 +4,8 @@
 #include <cstdlib>
 namespace ui = megui;
 
+static ui::Dock inspector_side = ui::Dock::Right;
+
 static int selected = 3;
 static float pos[3] = {0, 4.5f, -12}, rough = .35f, metal = .8f, tint[4] = {.36f, .56f, .97f, 1};
 static bool visible = true, cast = true, playing = false;
@@ -83,7 +85,7 @@ static void frame() {
                     ui::badge("Frame time", "6.4 ms", ui::Level::Success);
                     ui::plot_line("ms", ms, 0, 0, 90);
                 });
-                ui::dock_panel("Inspector", "sliders", ui::Dock::Right, .25f, [] {
+                ui::dock_panel("Inspector", "sliders", inspector_side, .25f, [] {
                     static std::string name = "Crate";
                     ui::input("Name", name);
                     ui::toggle("Visible", visible);
@@ -116,6 +118,7 @@ static void frame() {
 int main(int argc, char** argv) {
     const char* shot = argc > 2 && !std::strcmp(argv[1], "--shot") ? argv[2] : nullptr;
     bool drag = argc > 3 && !std::strcmp(argv[3], "--drag"); // show a panel being moved
+    if (argc > 3 && !std::strcmp(argv[3], "--windows")) inspector_side = ui::Dock::Outside; // start with a separate window
     if (!mg_app_open("Forge editor", 1200, 760, shot ? MG_APP_HIDDEN : 0)) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
     ui::theme("graphite");
     ui::bloom(.5f);

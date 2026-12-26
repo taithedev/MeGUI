@@ -1,4 +1,5 @@
 // MeGUI inside a plain Win32 and Direct3D 11 program, without GLFW.
+// Drag the window over the edge: outside_begin and outside_end give it a desktop window of its own.
 //   megui_direct3d11                    run it
 //   megui_direct3d11 --shot out.bmp     render one frame without a window, on any computer
 #define WIN32_LEAN_AND_MEAN
@@ -6,8 +7,10 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <d3d11.h>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <vector>
 #include <megui.hpp>
 namespace ui = megui;
 
@@ -16,6 +19,11 @@ static ID3D11DeviceContext* context;
 static IDXGISwapChain* chain;
 static ID3D11RenderTargetView* target;
 static int width = 960, height = 620;
+
+// One desktop window for everything that left the app: panels, menus and tooltips.
+struct Outside { unsigned id; HWND window; IDXGISwapChain* chain; ID3D11RenderTargetView* target; int w, h; };
+static std::vector<Outside> outside;
+static HWND app;
 
 static void view_target() {
     ID3D11Texture2D* back = nullptr;
@@ -34,7 +42,8 @@ static int key_code(WPARAM k) {
 }
 static LRESULT CALLBACK on_message(HWND w, UINT m, WPARAM a, LPARAM b) {
     switch (m) {
-    case WM_MOUSEMOVE: mg_input_mouse((float)GET_X_LPARAM(b), (float)GET_Y_LPARAM(b)); return 0;
+    case WM_MOUSEACTIVATE: if (w != app) return MA_NOACTIVATE; break; // the app window keeps the keyboard
+    case WM_CLOSE: for (auto& o : outside) if (o.window == w) { mg_outside_close(o.id); return 0; } break;
     case WM_LBUTTONDOWN: SetCapture(w); mg_input_button(0, 1); return 0;
     case WM_LBUTTONUP: ReleaseCapture(); mg_input_button(0, 0); return 0;
     case WM_RBUTTONDOWN: mg_input_button(1, 1); return 0;
@@ -44,7 +53,7 @@ static LRESULT CALLBACK on_message(HWND w, UINT m, WPARAM a, LPARAM b) {
     case WM_KEYUP: mg_input_key(key_code(a), 0, mods()); return 0;
     case WM_CHAR: mg_input_char((unsigned)a); return 0;
     case WM_SIZE:
-        if (chain && a != SIZE_MINIMIZED) {
+        if (w == app && chain && a != SIZE_MINIMIZED) {
             width = LOWORD(b); height = HIWORD(b);
             if (target) target->Release();
             target = nullptr;
@@ -52,9 +61,81 @@ static LRESULT CALLBACK on_message(HWND w, UINT m, WPARAM a, LPARAM b) {
             view_target();
         }
         return 0;
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY: if (w == app) PostQuitMessage(0); return 0;
     }
     return DefWindowProcA(w, m, a, b);
+}
+
+// Before a frame: where the app and the monitors are, and which window the mouse is in.
+static void outside_begin() {
+    std::vector<float> monitors;
+    EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM p) -> BOOL {
+        MONITORINFO i{}; i.cbSize = sizeof i;
+        GetMonitorInfoA(m, &i);
+        const RECT& r = i.rcWork;
+        for (LONG v : {r.left, r.top, r.right - r.left, r.bottom - r.top}) ((std::vector<float>*)p)->push_back((float)v);
+        return TRUE;
+    }, (LPARAM)&monitors);
+    POINT origin{0, 0}, mouse;
+    ClientToScreen(app, &origin);
+    mg_outside_frame((float)origin.x, (float)origin.y, monitors.data(), (int)monitors.size() / 4);
+    if (!GetCursorPos(&mouse)) return;
+    HWND under = WindowFromPoint(mouse);
+    unsigned id = 0;
+    for (auto& o : outside) if (o.window == under) id = o.id;
+    mg_outside_mouse(id);
+    if (id || under == app || GetCapture()) mg_input_mouse((float)(mouse.x - origin.x), (float)(mouse.y - origin.y));
+    else mg_input_mouse(-1e6f, -1e6f);
+}
+static void outside_release(Outside& o) {
+    if (o.target) o.target->Release();
+    if (o.chain) o.chain->Release();
+    DestroyWindow(o.window);
+}
+static bool outside_view(Outside& o) {
+    ID3D11Texture2D* back = nullptr;
+    if (FAILED(o.chain->GetBuffer(0, __uuidof(ID3D11Texture2D), (void**)&back))) return false;
+    device->CreateRenderTargetView(back, nullptr, &o.target);
+    back->Release();
+    return o.target != nullptr;
+}
+// After a frame: one window for each entry, with its picture.
+static void outside_end() {
+    IDXGIDevice* dxgi = nullptr; IDXGIAdapter* adapter = nullptr; IDXGIFactory* factory = nullptr;
+    device->QueryInterface(__uuidof(IDXGIDevice), (void**)&dxgi);
+    dxgi->GetAdapter(&adapter);
+    adapter->GetParent(__uuidof(IDXGIFactory), (void**)&factory);
+    std::vector<Outside> now;
+    for (int i = 0; i < mg_outside_count(); i++) {
+        mg_outside e;
+        mg_outside_get(i, &e);
+        const int x = (int)std::floor(e.x + .5f), y = (int)std::floor(e.y + .5f), w = e.pixel_width, h = e.pixel_height;
+        Outside o{e.id, nullptr, nullptr, nullptr, w, h};
+        for (auto& q : outside) if (q.id == e.id) { o = q; q.id = 0; }
+        bool fresh = !o.window;
+        if (fresh) {
+            o.window = CreateWindowExA(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | (e.kind != MG_OUTSIDE_WINDOW ? WS_EX_TOPMOST : 0), "megui", e.title, WS_POPUP, x, y, w, h, app, nullptr, GetModuleHandle(nullptr), nullptr);
+            DXGI_SWAP_CHAIN_DESC s{};
+            s.BufferCount = 2; s.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; s.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; s.OutputWindow = o.window; s.SampleDesc.Count = 1; s.Windowed = TRUE; s.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+            if (!o.window || FAILED(factory->CreateSwapChain(device, &s, &o.chain)) || !outside_view(o)) { outside_release(o); continue; }
+        } else if (o.w != w || o.h != h) {
+            o.target->Release(); o.target = nullptr;
+            o.chain->ResizeBuffers(0, (UINT)w, (UINT)h, DXGI_FORMAT_UNKNOWN, 0);
+            o.w = w; o.h = h;
+            if (!outside_view(o)) { outside_release(o); continue; }
+        }
+        const float black[4] = {0, 0, 0, 1};
+        context->OMSetRenderTargets(1, &o.target, nullptr);
+        context->ClearRenderTargetView(o.target, black);
+        mg_outside_render(i);
+        SetWindowPos(o.window, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+        o.chain->Present(0, 0);
+        if (fresh) ShowWindow(o.window, SW_SHOWNOACTIVATE);
+        now.push_back(o);
+    }
+    for (auto& q : outside) if (q.id) outside_release(q);
+    outside.swap(now);
+    factory->Release(); adapter->Release(); dxgi->Release();
 }
 
 static void frame() {
@@ -123,12 +204,12 @@ int main(int argc, char** argv) {
         RegisterClassA(&c);
         RECT r{0, 0, width, height};
         AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
-        HWND w = CreateWindowA("megui", "MeGUI on Direct3D 11", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, nullptr, nullptr, c.hInstance, nullptr);
+        app = CreateWindowA("megui", "MeGUI on Direct3D 11", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, r.right - r.left, r.bottom - r.top, nullptr, nullptr, c.hInstance, nullptr);
         DXGI_SWAP_CHAIN_DESC s{};
-        s.BufferCount = 2; s.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; s.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; s.OutputWindow = w; s.SampleDesc.Count = 1; s.Windowed = TRUE; s.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+        s.BufferCount = 2; s.BufferDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM; s.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; s.OutputWindow = app; s.SampleDesc.Count = 1; s.Windowed = TRUE; s.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
         if (FAILED(D3D11CreateDeviceAndSwapChain(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, 0, nullptr, 0, D3D11_SDK_VERSION, &s, &chain, &device, nullptr, &context))) return 1;
         view_target();
-        ShowWindow(w, SW_SHOW);
+        ShowWindow(app, SW_SHOW);
     }
     if (!mg_embed_init_d3d11(device, context)) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
     ui::theme("ocean");
@@ -147,13 +228,16 @@ int main(int argc, char** argv) {
         const float black[4] = {0, 0, 0, 1};
         context->OMSetRenderTargets(1, &target, nullptr);
         context->ClearRenderTargetView(target, black);
+        if (!shot) outside_begin();
         mg_frame_begin((float)width, (float)height, 1, dt);
         frame();
         mg_frame_end();
+        if (!shot) outside_end();
         if (shot && n == 60) { ok = save_bitmap(shot); break; }
         if (chain) chain->Present(1, 0);
     }
     mg_embed_shutdown();
+    for (auto& o : outside) outside_release(o);
     if (target) target->Release();
     if (chain) chain->Release();
     context->Release(); device->Release();

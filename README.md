@@ -56,11 +56,12 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | ![Crimson](docs/previews/crimson.png) `crimson`, code editor and log | ![Eclipse](docs/previews/eclipse.png) `eclipse` window effect |
 | ![Rose](docs/previews/rose.png) `rose`, every input control | ![Emerald](docs/previews/emerald.png) `emerald`, dashboard |
 | ![Editor](docs/previews/editor.png) `graphite`, a game editor | ![Light](docs/previews/light.png) `light` |
-| ![Motion](docs/previews/motion.png) `violet`, animation, bloom and the `waves` background | ![Docking](docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
-| ![Grid](docs/previews/grid.png) `ocean` with the `grid` background | ![Burst](docs/previews/burst.png) Button effects and a confetti burst |
-| ![Color picker](docs/previews/color.png) Color picker | ![Loader](docs/previews/loader.png) Loading screen, theme `lunar` |
+| ![Separate windows](docs/previews/windows.png) A panel dragged out of the app is its own desktop window | ![Docking](docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
+| ![Motion](docs/previews/motion.png) `violet`, animation, bloom and the `waves` background | ![Grid](docs/previews/grid.png) `ocean` with the `grid` background |
+| ![Burst](docs/previews/burst.png) Button effects and a confetti burst | ![Color picker](docs/previews/color.png) Color picker |
+| ![Loader](docs/previews/loader.png) Loading screen, theme `lunar` | ![Ocean](docs/previews/ocean.png) `ocean` |
 
-- **Structure:** windows, docking, three sidebar styles, header, menus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
+- **Structure:** windows, docking, panels as separate desktop windows, three sidebar styles, header, menus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
 - **Controls:** toggle, checkbox, radio, slider, range, number, combo, multi-select, text input, password, code editor, key binding, color picker, buttons, drag and drop
 - **Data:** line and bar charts, gauges, stat tiles, sortable tables, trees, logs, lists with a million rows
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
@@ -81,11 +82,11 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | Saving values | `save_state` and `load_state` cover every control and the dock layout | Window layout only, values are up to you |
 | Settings search | `filter("text")` hides what does not match | Helper type, applied by hand |
 | Docking | Tabs, splits, floating panels | Yes, in the docking branch |
-| Panels in separate OS windows | **Not available** | Yes, in the docking branch |
+| Panels as separate desktop windows | Yes. A separate window holds tabs, not splits | Yes, in the docking branch, also with splits |
 | Renderers included | OpenGL 3.3 and Direct3D 11. Others through `mg_draw_data` and the supplied shaders | Many, including Vulkan, Metal and DirectX 12 |
 | Track record | New | Used in production for over ten years |
 
-Choose Dear ImGui if you need panels in separate OS windows or a ready-made Vulkan, Metal or DirectX 12 renderer.
+Choose Dear ImGui if you need splits inside separate windows, or a ready-made Vulkan, Metal or DirectX 12 renderer.
 
 ## Common tasks
 
@@ -141,6 +142,17 @@ ui::dock("workspace", [&] {
 ```
 
 Drag a tab onto a button to dock it, onto a tab strip to join it, or anywhere else to float it.
+
+**Separate windows**
+
+Drag a panel or a floating window over the edge of the app and it becomes a desktop window of its own, on any monitor. Its menus and tooltips can be larger than it is. Drop it inside the app or on a docking target to bring it back. `save_state` remembers where it was.
+
+```cpp
+ui::dock_panel("Inspector", "sliders", ui::Dock::Outside, 0, inspector);  // starts as a separate window
+mg_app_open("My app", 1200, 760, MG_APP_SINGLE_WINDOW);                    // or keep everything inside
+```
+
+Wayland does not let programs place their windows, so everything stays inside there. This has been tested on Windows. On Linux (X11) and macOS it is new.
 
 **A page with navigation**
 
@@ -205,6 +217,20 @@ mg_embed_init_d3d11(device, context);   // then use mg_frame_begin and mg_frame_
 ```
 
 [`examples/direct3d11.cpp`](examples/direct3d11.cpp) is a complete Win32 program. For Vulkan, Metal or an engine, call `mg_embed_init(NULL)`, draw what `mg_draw_data()` returns, and start from the GLSL or HLSL in `mg_shader_source()`. `include/megui.h` describes the format.
+
+Panels can leave your program too. You create the desktop windows, MeGUI says where they go and draws them:
+
+```cpp
+mg_outside_frame(app_x, app_y, monitors, monitor_count);  // before mg_frame_begin
+/* mg_frame_begin, your UI, mg_frame_end */
+mg_outside w;
+for (int i = 0; mg_outside_get(i, &w); i++) {
+    bind_target(window_for(w.id, w.x, w.y, w.width, w.height));
+    mg_outside_render(i);
+}
+```
+
+The Direct3D example does this in about 90 lines of Win32.
 
 ## Good to know
 
