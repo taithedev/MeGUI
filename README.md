@@ -1,6 +1,6 @@
 # MeGUI
 
-A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, liquid glass, 264 icons, sound, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in.
+A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, liquid glass, 913 icons, sound, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in.
 
 ![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
 
@@ -11,14 +11,16 @@ A modern GUI library for tools, games and dashboards. It looks finished from the
 | Language | Branch | Start |
 |---|---|---|
 | ⭐ **Rust** | [`rust`](https://github.com/taithedev/MeGUI/tree/rust) | Cargo git dependency |
-| ⭐ **C++17** and C | [`cpp`](https://github.com/taithedev/MeGUI/tree/cpp) | CMake `FetchContent` |
-| C#, .NET 8+ | [`csharp`](https://github.com/taithedev/MeGUI/tree/csharp) | Add the project to your solution |
+| ⭐ **C++17** and C | [`cpp`](https://github.com/taithedev/MeGUI/tree/cpp) | CMake `FetchContent`, or NuGet for Visual Studio |
+| C#, .NET 8+ | [`csharp`](https://github.com/taithedev/MeGUI/tree/csharp) | NuGet, or add the project to your solution |
 | Python 3.10+ | [`python`](https://github.com/taithedev/MeGUI/tree/python) | `pip install` from GitHub |
 | JavaScript and TypeScript, Node.js 18+ | [`javascript`](https://github.com/taithedev/MeGUI/tree/javascript) | `npm install` from GitHub |
 | Java 22+ | [`java`](https://github.com/taithedev/MeGUI/tree/java) | Maven |
 | Lua 5.1 to 5.4, LuaJIT | [`lua`](https://github.com/taithedev/MeGUI/tree/lua) | `bin/megui.exe your.lua` |
 
 Each branch has a guide, examples and tests. All of them share one core, so they look the same and have the same controls and effects. A Roblox (Luau) version is in progress and not published yet.
+
+**Visual Studio:** the [releases](https://github.com/taithedev/MeGUI/releases) have a NuGet package for C++ (`MeGUI.Cpp`) and one for C# (`MeGUI.Net`). The guides of both branches say how to add them.
 
 Using another language? Any language that can call C can use the functions in [`megui.h`](https://github.com/taithedev/MeGUI/blob/cpp/include/megui.h).
 
@@ -40,8 +42,9 @@ The examples rendered every picture.
 
 | | |
 |---|---|
+| ![Glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/glass.png) Glass you can tune | ![Light glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid-light.png) `liquid light` with tiles, chips, rings and a tab bar |
 | ![Styles](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/styles.png) `liquid light`, corners and styles of your own | ![Motion](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/motion.png) Animation, bloom and effects |
-| ![Icons](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/icons.png) 264 icons | ![Sounds](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/sounds.png) Built-in sounds and a visualizer |
+| ![Icons](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/icons.png) 913 icons | ![Sounds](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/sounds.png) Built-in sounds and a visualizer |
 | ![Nodes](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png) Node editor with controls inside the nodes | ![Timeline](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/timeline.png) Timeline, curves, knobs and vectors |
 | ![Charts](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/charts.png) Charts you pan and zoom | ![Table](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/table.png) Tables with controls and movable columns |
 | ![Command palette](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/palette.png) Command palette on Ctrl+K | ![Frost](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/frost.png) `frost` glass |
