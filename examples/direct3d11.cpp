@@ -3,7 +3,6 @@
 //   megui_direct3d11                    run it
 //   megui_direct3d11 --shot out.bmp     render one frame without a window, on any computer
 #define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
 #include <windows.h>
 #include <windowsx.h>
 #include <d3d11.h>

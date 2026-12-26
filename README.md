@@ -46,12 +46,15 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking) and, on Windows, `megui_direct3d11`.
+This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette) and, on Windows, `megui_direct3d11`.
 
 ## What you get
 
 | | |
 |---|---|
+| ![Nodes](docs/previews/nodes.png) Node editor with controls inside the nodes | ![Timeline](docs/previews/timeline.png) Timeline, curves, knobs and vectors |
+| ![Charts](docs/previews/charts.png) Charts you pan and zoom, donut, heatmap | ![Table](docs/previews/table.png) Tables with controls. Columns resize, reorder and hide |
+| ![Command palette](docs/previews/palette.png) Command palette on Ctrl+K | ![Notes](docs/previews/notes.png) Markdown, dates, suggestions, vertical sliders |
 | ![Violet](docs/previews/violet.png) `violet`, stacked sidebar, `snow` and `lights` | ![Frost](docs/previews/frost.png) `frost`, glass that blurs what is behind it |
 | ![Crimson](docs/previews/crimson.png) `crimson`, code editor and log | ![Eclipse](docs/previews/eclipse.png) `eclipse` window effect |
 | ![Rose](docs/previews/rose.png) `rose`, every input control | ![Emerald](docs/previews/emerald.png) `emerald`, dashboard |
@@ -61,9 +64,10 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | ![Burst](docs/previews/burst.png) Button effects and a confetti burst | ![Color picker](docs/previews/color.png) Color picker |
 | ![Loader](docs/previews/loader.png) Loading screen, theme `lunar` | ![Ocean](docs/previews/ocean.png) `ocean` |
 
-- **Structure:** windows, docking, panels as separate desktop windows, three sidebar styles, header, menus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
-- **Controls:** toggle, checkbox, radio, slider, range, number, combo, multi-select, text input, password, code editor, key binding, color picker, buttons, drag and drop
-- **Data:** line and bar charts, gauges, stat tiles, sortable tables, trees, logs, lists with a million rows
+- **Structure:** windows, docking, panels as separate desktop windows, three sidebar styles, header, menus and submenus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
+- **Controls:** toggle, checkbox, radio, slider, range, number, vectors, knob, vertical slider, combo, multi-select, date, text input, suggestions, password, code editor, key binding, color picker, buttons, drag and drop
+- **Tools:** node editor, zoomable canvas, curve editor, timeline, command palette, undo and redo for every control, Markdown, inspector, theme editor
+- **Data:** line, area, bar and scatter charts with zoom and a legend, donut, heatmap, gauges, stat tiles, tables with resizable, movable and hideable columns and controls in cells, selecting many rows, trees, logs, lists with a million rows
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
 - **Motion:** 7 easing curves, springs, keyframes, entrance transitions, staggered page changes
 - **Effects:** bloom, 13 animated backgrounds, your own shader backgrounds, button and text effects, confetti
@@ -74,6 +78,12 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | | MeGUI | Dear ImGui |
 |---|---|---|
 | Default look | Themes, icons, shadows, glass and animation built in | A plain debug look that you style yourself |
+| Charts, node editor, timeline, curve editor | Built in | Separate projects, such as ImPlot and imnodes |
+| Undo and redo | `undo_keys()` covers every control | Inside text fields only |
+| Command palette, date picker, Markdown | Built in | Separate projects |
+| Table columns | Resize, reorder, hide, sort, remembered | The same, plus frozen rows and more sizing rules |
+| Gamepad | Yes | Yes |
+| Tools for developers | Inspector and theme editor | Metrics and debugger, style editor. More detailed |
 | Animation | Easing, springs, keyframes, transitions | Not included |
 | Bloom and backgrounds | Built in, plus your own shaders | Not included |
 | Page layout | Sidebar, header, cards and columns built in | You position these yourself |
@@ -179,6 +189,63 @@ ui::settings([&] { ui::slider("Offset", offset, 0, 4); });
 ui::context_menu("view", [&] { if (ui::button("Reset")) offset = 0; });
 ```
 
+**Charts**
+
+```cpp
+ui::chart("sales", 220, [&] {
+    ui::axis_x("Day");
+    ui::series(ui::Series::Area, "Visits", visits);     // std::vector<float>. Also Line, Bars, Scatter
+    ui::series(ui::Series::Line, "Orders", orders);
+});
+ui::donut("traffic", {"Search", "Direct", "Mail"}, {46, 28, 9});
+```
+
+Drag to pan, use the wheel to zoom, double-click to fit. On a page that scrolls, hold Ctrl to zoom.
+
+**Tables with controls, and selecting many rows**
+
+```cpp
+static std::vector<unsigned char> chosen(items.size());
+ui::table("items", {"Name", "Price", "Active"}, 0, [&](ui::Sort) {
+    for (int i = 0; i < (int)items.size(); i++) {
+        bool clicked = ui::table_row(chosen[i]);
+        ui::multi_select("items", clicked, i, chosen);   // Ctrl+click, Shift+click, Ctrl+A
+        ui::cell(items[i].name);
+        ui::cell_control([&] { ui::number("##price", items[i].price); });
+        ui::cell_control([&] { ui::toggle("##active", items[i].active); });
+    }
+});
+```
+
+People drag a header to move a column, drag its edge to resize it, and right-click it to hide columns.
+
+**Node editor**
+
+```cpp
+ui::nodes("graph", 0, [&] {
+    for (Node& n : list) {
+        n.deleted = ui::node(n.id, n.name, "layers", n.x, n.y, 190, [&] {
+            ui::pin_in(n.id * 10, "In");
+            ui::slider("Amount", n.amount, 0, 1);                // any control
+            ui::pin_out(n.id * 10 + 1, "Out");
+        });
+    }
+    for (Link& l : links) ui::link(l.id, l.from, l.to);
+}, [&](int from, int to) { links.push_back({next++, from, to}); });   // the user connected two pins
+```
+
+`ui::canvas` gives you the same zoomable area without the nodes, `ui::curve` edits a curve, and `ui::timeline` holds tracks with clips and keys. [`examples/studio.cpp`](examples/studio.cpp) uses all of them.
+
+**Commands and undo**
+
+```cpp
+ui::undo_keys();                                 // Ctrl+Z and Ctrl+Y for every control
+ui::palette("Type a command", [&] {              // opens with Ctrl+K
+    if (ui::command("Save", "save", "Ctrl+S")) save();
+});
+ui::inspector(show_inspector);                   // speed, shapes and a picker for controls
+```
+
 **Save and restore**
 
 ```cpp
@@ -235,7 +302,8 @@ The Direct3D example does this in about 90 lines of Win32.
 
 ## Good to know
 
-- Keyboard: Tab and Shift+Tab move, Space and Enter activate, arrows adjust sliders, Esc closes popups, Ctrl+F focuses the search field.
+- Keyboard: Tab and Shift+Tab move, arrow keys move to the nearest control, Space and Enter activate, Left and Right adjust sliders, Esc closes popups, Ctrl+F focuses the search field, Ctrl+K opens the command palette.
+- Gamepad: the D-pad or left stick moves, A activates, B goes back. `MG_APP_NO_GAMEPAD` turns it off. In your own program, call `mg_input_gamepad`.
 - Double-click a slider's number to type a value.
 - Call MeGUI from one thread.
 - The built-in font covers Latin, Greek and Cyrillic. For other scripts call `mg_font_fallback("path/to/font.ttf")`. Right-to-left and complex text shaping are not supported.

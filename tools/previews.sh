@@ -21,4 +21,12 @@ wait
 "$s" --shot "$o/grid.png" --theme ocean --page 2 --back grid &
 "$s" --shot "$o/burst.png" --theme ocean --page 5 --back grid --click 337,455 --frames 62 &
 wait
+"$b/megui_studio" --shot "$o/nodes.png" 0 violet &
+"$b/megui_studio" --shot "$o/timeline.png" 1 graphite &
+"$b/megui_studio" --shot "$o/charts.png" 2 emerald &
+"$b/megui_studio" --shot "$o/table.png" 3 ocean &
+wait
+"$b/megui_studio" --shot "$o/notes.png" 4 light &
+"$b/megui_studio" --shot "$o/palette.png" 2 rose 0 0 0 "o" &
+wait
 # windows.png: "megui_editor --shot app.png --windows" writes app.png and app-1.png, put together on a background by hand.

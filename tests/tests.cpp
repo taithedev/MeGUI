@@ -1,5 +1,6 @@
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
 #include "../src/internal.h"
+#include <array>
 #include <filesystem>
 #include <functional>
 #include <random>
@@ -21,7 +22,9 @@ static void type(const Ui& ui, const char* s) { while (*s) mg_input_char((unsign
 static Ui page(Ui body) {
     return [body] { mg_window_begin("Test", 600, 500, 0); mg_content_begin(); body(); mg_content_end(); mg_window_end(); };
 }
+static const char* only = "";
 static void test(const char* name, const std::function<void()>& f) {
+    if (!strstr(name, only)) return;
     printf("%s\n", name);
     if (!mg_embed_init(nullptr)) { printf("  FAILED to start: %s\n", mg_error()); failed++; return; }
     f();
@@ -30,7 +33,8 @@ static void test(const char* name, const std::function<void()>& f) {
     mg_embed_shutdown();
 }
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc > 1) only = argv[1];
     setvbuf(stdout, nullptr, _IONBF, 0);
     test("toggle and checkbox", [] {
         int a = 0, b = 1, changes = 0; Rect ra, rb;
@@ -596,6 +600,303 @@ int main() {
         }
         CHECK(!pinned || most > 150); // the UI was really on screen
         CHECK(f >= 0 && f <= 1 && lo <= hi && n >= 0 && n <= 9 && num >= -5 && num <= 5 && c >= 0 && c < 4 && ratio > 0 && ratio < 1 && strlen(s) < 64 && strlen(area) < 2048);
+    });
+    test("table columns: resize, reorder, hide, reset, save", [] {
+        const char* heads[] = {"One", "Two", "Three"};
+        Rect head;
+        Ui ui = page([&] { mg_table_begin("t", heads, 3, 0); head = g->last.r; for (int i = 0; i < 5; i++) { mg_table_row(0); mg_table_cell("a"); mg_table_cell("b"); mg_table_cell("c"); } mg_table_end(); });
+        settle(ui);
+        auto x = g->table.x, w = g->table.w;
+        float y = 0;
+        for (auto& f : g->tables) CHECK(f.second.weight.size() == 3);
+        y = g->table.row.y - g->table.height * 4 - 17; // the middle of the header
+        auto drag = [&](float from, float to) { mg_input_mouse(from, y); frame(ui); mg_input_button(0, 1); frame(ui); for (int i = 1; i <= 8; i++) { mg_input_mouse(from + (to - from) * i / 8, y); frame(ui); } mg_input_button(0, 0); frame(ui); };
+        drag(x[1], x[1] + 60);
+        CHECK(fabsf(g->table.w[0] - w[0] - 60) < 2 && fabsf(g->table.w[1] - w[1] + 60) < 2 && fabsf(g->table.w[2] - w[2]) < 1);
+        drag(x[1], x[1] - 900); CHECK(g->table.w[0] > 20);
+        x = g->table.x; w = g->table.w;
+        drag(x[2] + 30, x[1] + 10);
+        CHECK(g->table.x[2] < g->table.x[1]); // moved in front of the second
+        int c, d; mg_table_sort(&c, &d); CHECK(c == -1); // moving is not sorting
+        press(ui, g->table.x[1] + 20, y); mg_table_sort(&c, &d); CHECK(c == 1 && d == 0);
+        CHECK(mg_state_save("table.state"));
+        press(ui, g->table.x[0] + 20, y, 1); settle(ui, 12);
+        CHECK(!g->popups.empty());
+        Rect p = g->popups.back()->r;
+        press(ui, p.cx(), p.y + 24); settle(ui, 5);
+        CHECK(g->table.w[0] == 0 && g->table.w[1] > 0);
+        press(ui, p.cx(), p.y + 24); settle(ui, 5); CHECK(g->table.w[0] > 0);
+        press(ui, p.cx(), p.b() - 20); settle(ui, 20);
+        CHECK(g->table.x[0] < g->table.x[1] && g->table.x[1] < g->table.x[2] && fabsf(g->table.w[1] - g->table.w[2]) < 1);
+        CHECK(mg_state_load("table.state")); settle(ui, 3);
+        CHECK(g->table.x[2] < g->table.x[1]); mg_table_sort(&c, &d); CHECK(c == 1);
+        for (auto bad : {"9a;0,1,0;1,1,0;2,1,0", "0a;0,1,0;0,1,0;2,1,0", "0a;0,nan,0;1,1,0;2,1,0", "0a;0,1,1;1,1,1;2,1,1", "x", "0a"}) { // damaged files change nothing
+            for (auto& s : g->saved) if (s.second.v.type == 's') g->pending[s.second.path] = [&] { Value v; v.type = 's'; v.s = bad; return v; }();
+            settle(ui, 2); CHECK(g->table.x[2] < g->table.x[1] && g->table.w[0] > 0);
+        }
+    });
+    test("controls inside table cells", [] {
+        const char* heads[] = {"Name", "On", "Value"};
+        int on[4] = {}, clicked = -1; float v[4] = {1, 2, 3, 4}; Rect r[4], rows[4];
+        Ui ui = page([&] { mg_table_begin("t", heads, 3, 0); mg_table_row_height(40); for (int i = 0; i < 4; i++) { if (mg_table_row(0)) clicked = i; rows[i] = g->last.r; mg_table_cell("a"); if (mg_table_cell_begin()) { mg_toggle("##on", &on[i]); r[i] = g->last.r; mg_table_cell_end(); } if (mg_table_cell_begin()) { mg_vector("##v", &v[i], 1, 1, "%.0f"); mg_table_cell_end(); } } mg_table_end(); });
+        settle(ui);
+        CHECK(rows[0].h == 40);
+        press(ui, r[2].cx(), r[2].cy()); CHECK(on[2] && !on[1] && !on[3] && clicked == -1);
+        press(ui, rows[1].x + 20, rows[1].cy()); CHECK(clicked == 1);
+        CHECK(!mg_can_undo()); // rows move, so cells are not part of undo
+    });
+    test("selecting many items", [] {
+        unsigned char sel[10] = {}; Rect r[10]; int changes = 0;
+        Ui ui = page([&] { for (int i = 0; i < 10; i++) { int c = mg_selectable(("Item " + std::to_string(i)).c_str(), "", sel[i]); r[i] = g->last.r; changes += mg_multi_select("list", c, i, sel, 10); } });
+        settle(ui);
+        auto count = [&] { int n = 0; for (auto s : sel) n += s; return n; };
+        auto with = [&](int i, int mods) { mg_input_key(mods & 1 ? 340 : 341, 1, mods); press(ui, r[i].cx(), r[i].cy()); mg_input_key(mods & 1 ? 340 : 341, 0, 0); frame(ui); };
+        press(ui, r[2].cx(), r[2].cy()); CHECK(sel[2] && count() == 1);
+        with(5, 1); CHECK(sel[2] && sel[3] && sel[4] && sel[5] && count() == 4);
+        with(0, 1); CHECK(sel[0] && sel[2] && !sel[3] && count() == 3); // from the same start
+        with(8, 2); CHECK(sel[8] && count() == 4);
+        with(8, 2); CHECK(!sel[8] && count() == 3);
+        press(ui, r[7].cx(), r[7].cy()); CHECK(sel[7] && count() == 1);
+        key(ui, 'A', 2); CHECK(count() == 10);
+        CHECK(changes > 0);
+    });
+    test("chart: fit, zoom, pan, reset, legend", [] {
+        std::vector<float> y(200), z(200); for (int i = 0; i < 200; i++) { y[(size_t)i] = sinf(i * .1f); z[(size_t)i] = 5; }
+        Rect r; float pool[8] = {NAN, 1, INFINITY, 2, NAN, 3, 4, NAN};
+        Ui ui = page([&] { mg_chart_begin("c", 240, 0); mg_chart_series(MG_CHART_LINE, "A", nullptr, y.data(), 200); mg_chart_series(MG_CHART_AREA, "B", nullptr, z.data(), 200); mg_chart_end(); r = g->last.r;
+            mg_chart_begin("odd", 120, 0); mg_chart_series(MG_CHART_BARS, "", nullptr, pool, 8); mg_chart_series(MG_CHART_SCATTER, "", pool, pool, 8); mg_chart_end(); mg_chart_begin("none", 100, 0); mg_chart_end(); });
+        settle(ui);
+        auto shapes = [&] { settle(ui, 3); return g->out.v.size(); };
+        mg_input_mouse(5, 5); size_t full = shapes();
+        mg_input_mouse(r.cx(), r.cy());
+        mg_input_scroll(0, -1); settle(ui, 20); mg_input_mouse(5, 5); CHECK(shapes() >= full); // the wheel belongs to a page that scrolls
+        mg_input_mouse(r.cx(), r.cy()); mg_input_scroll(0, 9); settle(ui, 20);
+        mg_input_key(341, 1, 2); for (int i = 0; i < 6; i++) { mg_input_scroll(0, 2); frame(ui); } mg_input_key(341, 0, 0);
+        mg_input_mouse(5, 5); size_t zoomed = shapes(); CHECK(zoomed < full); // fewer lines are in view
+        mg_input_mouse(r.cx(), r.cy()); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse(r.cx() + 150, r.cy()); frame(ui); mg_input_button(0, 0); frame(ui);
+        mg_input_mouse(5, 5); CHECK(shapes() < full);
+        press(ui, r.cx(), r.cy()); press(ui, r.cx(), r.cy()); // double-click
+        mg_input_mouse(5, 5); CHECK(shapes() == full);
+        press(ui, r.x + 12, r.y + 13); mg_input_mouse(5, 5); CHECK(shapes() < full);
+        press(ui, r.x + 12, r.y + 13); mg_input_mouse(5, 5); CHECK(shapes() == full);
+        std::vector<float> big(200000); for (size_t i = 0; i < big.size(); i++) big[i] = (float)(i % 977);
+        Ui b = page([&] { mg_chart_begin("big", 200, 0); mg_chart_series(MG_CHART_LINE, "A", nullptr, big.data(), 200000); mg_chart_end(); });
+        settle(b, 2); CHECK(g->out.v.size() < 6000); // one column of pixels, a few lines
+    });
+    test("canvas: zoom at the mouse, pan, controls inside", [] {
+        float x = 0, y = 0, z = 1, v = .5f; int t = 0; Rect r, in; float mx = 0, my = 0, cz = 1;
+        Ui ui = page([&] { mg_canvas_begin("c", 300, &x, &y, &z); mg_canvas_item(100, 80, 160); mg_toggle("T", &t); in = g->last.r; cz = g->cz; mg_slider_float("S", &v, 0, 1, "%.2f"); mg_canvas_mouse(&mx, &my); mg_canvas_end(); r = g->last.r; });
+        settle(ui);
+        press(ui, in.cx(), in.cy()); CHECK(t == 1);
+        mg_input_mouse(r.x + 200, r.y + 100); frame(ui); float wx = mx, wy = my;
+        CHECK(fabsf(wx - 200) < 2 && fabsf(wy - 100) < 2);
+        for (int i = 0; i < 4; i++) { mg_input_scroll(0, 1); frame(ui); }
+        settle(ui, 3);
+        CHECK(z > 1.3f && fabsf(mx - wx) < 2 && fabsf(my - wy) < 2); // the point under the mouse stays
+        press(ui, in.cx() * cz, in.cy() * cz); CHECK(t == 0); // hits match at any zoom
+        CHECK(g->cz == 1 && g->scale == 1); // back to normal outside
+        float x0 = x;
+        mg_input_mouse(r.x + 200, r.y + 200); frame(ui); mg_input_button(2, 1); frame(ui); mg_input_mouse(r.x + 150, r.y + 200); frame(ui); mg_input_button(2, 0); frame(ui);
+        CHECK(fabsf(x - x0 - 50 / z) < 1);
+        x = NAN; y = INFINITY; z = -5; settle(ui, 2); CHECK(std::isfinite(x) && std::isfinite(y) && z >= .25f);
+    });
+    test("nodes: move, connect, select, delete, undo", [] {
+        float ax = 0, ay = 0, bx = 300, by = 0; Rect ra, rb; bool hasA = true, linked = false; int from = 0, to = 0, made = 0; float v = .5f; Rect rs;
+        Ui ui = page([&] { mg_nodes_begin("n", 400);
+            if (hasA) { mg_node_begin(1, "A", "", &ax, &ay, 160); mg_slider_float("V", &v, 0, 1, "%.2f"); rs = g->last.r; mg_node_output(10, "Out", 0); if (mg_node_end()) hasA = false; ra = g->last.r; }
+            mg_node_begin(2, "B", "", &bx, &by, 160); mg_node_input(20, "In", 0); mg_node_end(); rb = g->last.r;
+            if (linked && mg_node_link(1, 10, 20)) linked = false;
+            if (mg_nodes_end(&from, &to)) { made++; linked = true; } });
+        settle(ui);
+        auto drag = [&](float x0, float y0, float x1, float y1) { mg_input_mouse(x0, y0); frame(ui); mg_input_button(0, 1); frame(ui); for (int i = 1; i <= 6; i++) { mg_input_mouse(x0 + (x1 - x0) * i / 6, y0 + (y1 - y0) * i / 6); frame(ui); } mg_input_button(0, 0); settle(ui, 2); };
+        drag(ra.x + 30, ra.y + 15, ra.x + 70, ra.y + 75); CHECK(fabsf(ax - 40) < 1 && fabsf(ay - 60) < 1 && bx == 300);
+        mg_undo(); settle(ui, 2); CHECK(ax == 0 && ay == 0);
+        mg_redo(); settle(ui, 2); CHECK(fabsf(ax - 40) < 1);
+        press(ui, rs.x + rs.w * .9f, rs.y + 29); CHECK(v > .85f && fabsf(ax - 40) < 1); // a control inside
+        drag(ra.r(), ra.b() - 23, rb.x + 3, rb.y + 52); CHECK(made == 1 && from == 10 && to == 20 && linked);
+        drag(ra.r(), ra.b() - 23, rb.x + 3, rb.y + 52); CHECK(made == 1); // not twice
+        float lx = (ra.r() + rb.x) / 2, ly = (ra.b() - 23 + rb.y + 52) / 2;
+        press(ui, lx, ly); key(ui, 261); settle(ui, 2); CHECK(!linked && hasA);
+        drag(ra.r(), ra.b() - 23, rb.x + 3, rb.y + 52); CHECK(linked && made == 2);
+        drag(rb.x + 1, rb.y + 52, rb.x + 40, rb.b() + 120); CHECK(!linked); // pulled off and dropped
+        press(ui, ra.x + 30, ra.y + 15); CHECK(mg_node_selected(1) && !mg_node_selected(2));
+        key(ui, 'A', 2); CHECK(mg_node_selected(1) && mg_node_selected(2));
+        press(ui, rb.cx(), rb.b() + 100); CHECK(!mg_node_selected(1) && !mg_node_selected(2));
+        drag(ra.x - 12, ra.b() + 30, ra.x + 40, ra.b() - 5); CHECK(mg_node_selected(1) && !mg_node_selected(2)); // a box
+        key(ui, 261); settle(ui, 3); CHECK(!hasA);
+    });
+    test("curve: shape, add, move, remove, undo", [] {
+        float p[16] = {0, 0, 1, 1}; int n = 2; Rect r;
+        CHECK(mg_curve_at(p, 2, 0) == 0 && mg_curve_at(p, 2, 1) == 1 && fabsf(mg_curve_at(p, 2, .5f) - .5f) < .01f);
+        float s[] = {0, 0, .4f, .9f, .6f, .9f, 1, .2f}; float prev = -1; bool ok = true;
+        for (int i = 0; i <= 40; i++) { float v = mg_curve_at(s, 4, i / 100.f); ok = ok && v >= prev - 1e-5f && v <= .9001f; prev = v; } CHECK(ok); // never overshoots
+        CHECK(mg_curve_at(nullptr, 0, 1) == 0 && mg_curve_at(s, 4, -3) == 0 && fabsf(mg_curve_at(s, 4, 9) - .2f) < 1e-5f);
+        Ui ui = page([&] { mg_curve("C", p, &n, 8, 160); r = g->last.r; });
+        settle(ui);
+        press(ui, r.cx(), r.y + 40); press(ui, r.cx(), r.y + 40); CHECK(n == 3 && fabsf(p[2] - .5f) < .02f && p[3] > .7f);
+        mg_input_mouse(r.cx(), r.y + 40); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse(r.cx() + 50, r.y + 100); frame(ui); mg_input_button(0, 0); frame(ui);
+        CHECK(p[2] > .55f && p[3] < .5f);
+        mg_undo(); settle(ui, 2); CHECK(n == 3 && fabsf(p[2] - .5f) < .02f && p[3] > .7f);
+        mg_undo(); settle(ui, 2); CHECK(n == 2 && p[2] == 1);
+        mg_redo(); settle(ui, 2); CHECK(n == 3);
+        press(ui, r.cx(), r.y + 40, 1); CHECK(n == 2);
+        n = 0; settle(ui, 2); CHECK(n == 2);
+    });
+    test("timeline: time, clips, keys", [] {
+        float t = 0, a = 2, b = 4, k = 6; Rect r, rc, rk;
+        Ui ui = page([&] { mg_timeline_begin("tl", &t, 10, 200); mg_timeline_track("T", ""); mg_timeline_clip("Clip", &a, &b, 0); rc = g->last.r; mg_timeline_track("K", ""); mg_timeline_key("k", &k); rk = g->last.r; mg_timeline_end(); r = g->last.r; });
+        settle(ui);
+        auto drag = [&](float x0, float y0, float x1) { mg_input_mouse(x0, y0); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse((x0 + x1) / 2, y0); frame(ui); mg_input_mouse(x1, y0); frame(ui); mg_input_button(0, 0); frame(ui); };
+        float unit = rc.w / 2;
+        drag(rc.cx(), rc.cy(), rc.cx() + unit); CHECK(fabsf(a - 3) < .05f && fabsf(b - 5) < .05f);
+        drag(rc.r() - 2, rc.cy(), rc.r() - 2 + unit * 2); CHECK(fabsf(a - 3) < .05f && fabsf(b - 7) < .05f);
+        drag(rc.cx(), rc.cy(), rc.cx() + 5000); CHECK(fabsf(b - 10) < .01f && fabsf(b - a - 4) < .05f); // stays inside, keeps its length
+        drag(rk.cx(), rk.cy(), rk.cx() - unit); CHECK(fabsf(k - 5) < .05f);
+        mg_undo(); settle(ui, 2); CHECK(fabsf(k - 6) < .01f);
+        press(ui, rk.cx(), r.y + 12); CHECK(fabsf(t - 6) < .1f);
+        float w = rc.w; mg_input_mouse(rk.cx(), r.y + 12); mg_input_scroll(0, 3); frame(ui); settle(ui, 3); CHECK(rc.w > w * 1.3f);
+    });
+    test("vector, knob, vertical slider", [] {
+        float v[3] = {1, 2, 3}, k = .5f, s = .5f; Rect rv, rk, rs;
+        Ui ui = page([&] { mg_vector("##V", v, 3, .1f, "%.2f"); rv = g->last.r; mg_knob("K", &k, 0, 1, "%.2f"); rk = g->last.r; mg_slider_vertical("S", &s, 0, 10, 200, "%.1f"); rs = g->last.r; });
+        settle(ui);
+        mg_input_mouse(rv.cx(), rv.cy()); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse(rv.cx() + 30, rv.cy()); frame(ui); mg_input_button(0, 0); frame(ui);
+        CHECK(fabsf(v[1] - 3) < .01f && v[0] == 1 && v[2] == 3);
+        press(ui, rv.x + 60, rv.cy()); settle(ui, 2); key(ui, 'A', 2); type(ui, "7.5"); key(ui, 257); settle(ui, 2); CHECK(fabsf(v[0] - 7.5f) < .001f);
+        mg_undo(); settle(ui, 2); CHECK(v[0] == 1);
+        mg_undo(); settle(ui, 2); CHECK(fabsf(v[1] - 2) < .01f);
+        mg_input_mouse(rk.cx(), rk.y + 38); frame(ui); mg_input_button(0, 1); frame(ui); mg_input_mouse(rk.cx(), rk.y + 4); frame(ui); mg_input_button(0, 0); frame(ui); CHECK(k > .65f && k < .75f);
+        press(ui, rs.cx(), rs.y + 32); CHECK(s > 9.5f);
+        press(ui, rs.cx(), rs.b() - 34); CHECK(s < .5f);
+    });
+    test("date", [] {
+        int y = 2024, m = 2, d = 31; Rect r; int changes = 0;
+        Ui ui = page([&] { changes += mg_date("Day", &y, &m, &d); r = g->last.r; });
+        settle(ui); CHECK(changes == 0);
+        press(ui, r.cx(), r.cy()); settle(ui, 12); CHECK(g->popups.size() == 1);
+        Rect p = g->popups.back()->r;
+        float gx = p.x + 6, cw = (p.w - 12) / 7; // 1 February 2024 was a Thursday
+        press(ui, gx + cw * 3.5f, p.b() - 6 - 6 * 32 + 16); settle(ui, 12);
+        CHECK(y == 2024 && m == 2 && d == 1 && g->popups.empty() && changes == 1);
+        press(ui, r.cx(), r.cy()); settle(ui, 12); p = g->popups.back()->r;
+        press(ui, p.x + 24, p.y + 22); press(ui, p.x + 24, p.y + 22); settle(ui, 3); // two months back
+        press(ui, gx + cw * 4.5f, p.b() - 6 - 6 * 32 + 16); settle(ui, 3); CHECK(y == 2023 && m == 12 && d == 1); // a Friday
+        mg_undo(); settle(ui, 2); CHECK(y == 2024 && m == 2 && d == 1);
+    });
+    test("suggestions", [] {
+        char s[32] = ""; const char* items[] = {"Berlin", "Bern", "Rome", "Paris"}; Rect r;
+        Ui ui = page([&] { mg_input_suggest("City", s, sizeof s, "", items, 4); r = g->last.r; });
+        settle(ui);
+        press(ui, r.cx(), r.b() - 10); type(ui, "ber"); settle(ui, 3); CHECK(!g->popups.empty());
+        key(ui, 264); key(ui, 257); settle(ui, 3); CHECK(!strcmp(s, "Berlin") || !strcmp(s, "Bern")); CHECK(g->popups.empty());
+        std::string first = s;
+        key(ui, 'A', 2); type(ui, "pa"); settle(ui, 3); CHECK(!g->popups.empty());
+        if (!g->popups.empty()) { Rect p = g->popups.back()->r; press(ui, p.cx(), p.y + 20); settle(ui, 3); } CHECK(!strcmp(s, "Paris"));
+        key(ui, 'A', 2); type(ui, "zzz"); settle(ui, 3); CHECK(g->popups.empty() && !strcmp(s, "zzz"));
+    });
+    test("submenus and check items", [] {
+        int on = 0, ran = 0; Rect rm, rs, ri, rc;
+        Ui ui = page([&] { if (mg_menu_begin("File")) { mg_menu_item("New", "", ""); mg_menu_check("Grid", &on, ""); rc = g->last.r; int o = mg_submenu_begin("More", ""); if (o) { ran += mg_menu_item("Deep", "", ""); ri = g->last.r; mg_submenu_end(); } mg_menu_end(); } });
+        settle(ui);
+        float mx = 0, my = 0;
+        for (auto& w : g->windows) (void)w;
+        Ui probe = page([&] { mg_menu_begin("File") ? mg_menu_end() : void(); rm = g->last.r; }); frame(probe); mx = rm.cx(); my = rm.cy();
+        press(ui, mx, my); settle(ui, 12); CHECK(g->popups.size() == 1);
+        press(ui, rc.cx(), rc.cy()); settle(ui, 12); CHECK(on == 1 && g->popups.empty());
+        press(ui, mx, my); settle(ui, 12);
+        mg_input_mouse(rc.cx(), rc.cy() + 32); settle(ui, 30); CHECK(g->popups.size() == 2); // opens by pointing
+        press(ui, ri.cx(), ri.cy()); settle(ui, 12); CHECK(ran == 1 && g->popups.empty()); // and closes all the way
+    });
+    test("command palette", [] {
+        int a = 0, b = 0, c = 0; Ui body = page([] { mg_text("x"); });
+        Ui ui = [&] { body(); if (mg_palette_begin("")) { a += mg_palette_item("Open file", "", ""); b += mg_palette_item("Save file", "", "Ctrl+S"); c += mg_palette_item("Quit", "", ""); mg_palette_end(); } };
+        settle(ui);
+        key(ui, 'K', 2); settle(ui, 10); CHECK(g->popups.size() == 1);
+        type(ui, "sv"); key(ui, 257); settle(ui, 5); CHECK(b == 1 && a == 0 && c == 0 && g->popups.empty());
+        mg_palette_open(); settle(ui, 10); key(ui, 264); key(ui, 264); key(ui, 257); settle(ui, 5); CHECK(c == 1 && b == 1);
+        mg_palette_open(); settle(ui, 5); type(ui, "zzzz"); key(ui, 257); settle(ui, 3); CHECK(a + b + c == 2 && !g->popups.empty());
+        key(ui, 256); settle(ui, 5); CHECK(g->popups.empty() && a + b + c == 2);
+        mg_palette_open(); settle(ui, 5); CHECK(g->popups.size() == 1); // opens again
+    });
+    test("markdown", [] {
+        std::string link; Rect r;
+        Ui ui = page([&] { if (const char* l = mg_markdown("# Title\n\nSome **bold** and `code` with a [link](https://a.b/c).\n- one\n- two\n1. first\n> quote\n\n---\n```\nint x = 1;\n```\n")) link = l; r = g->last.r; });
+        settle(ui); CHECK(g->out.v.size() > 60);
+        float px = 0, py = 0;
+        for (float y = 0; y < 700 && !px; y += 4) for (float x = 0; x < 900; x += 6) { mg_input_mouse(x, y); if (y > 90 && y < 330) { frame(ui); if (g->cursor == 2) { px = x; py = y; break; } } }
+        CHECK(px > 0); press(ui, px + 3, py + 2); CHECK(link == "https://a.b/c");
+        for (auto bad : {"", "**", "`", "[", "[a](", "[a]", "```", "#", "- ", "1.", ">", "\\", "*a **b* c**", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "\xff\xfe"}) { Ui u = page([&] { mg_markdown(bad); }); settle(u, 2); }
+    });
+    test("undo and redo for every control", [] {
+        int t = 0, c = 0; float f = 50; char s[32] = "a"; Rect rt, rf, rs; const char* items[] = {"x", "y"};
+        Ui ui = page([&] { mg_undo_keys(); mg_toggle("T", &t); rt = g->last.r; mg_slider_float("F", &f, 0, 100, "%.0f"); rf = g->last.r; mg_combo("C", &c, items, 2); mg_input_text("S", s, sizeof s, "", 0); rs = g->last.r; });
+        settle(ui); CHECK(!mg_can_undo() && !mg_undo());
+        press(ui, rt.cx(), rt.cy());
+        mg_input_mouse(rf.x + rf.w * .2f, rf.y + 29); frame(ui); mg_input_button(0, 1); frame(ui); for (int i = 0; i < 5; i++) { mg_input_mouse(rf.x + rf.w * (.2f + i * .1f), rf.y + 29); frame(ui); } mg_input_button(0, 0); frame(ui);
+        CHECK(t == 1 && fabsf(f - 60) < 2);
+        key(ui, 'Z', 2); settle(ui, 2); CHECK(f == 50 && t == 1); // the whole drag is one step
+        key(ui, 'Z', 2); settle(ui, 2); CHECK(t == 0 && !mg_can_undo());
+        key(ui, 'Y', 2); settle(ui, 2); CHECK(t == 1); key(ui, 'Z', 3); settle(ui, 2); CHECK(fabsf(f - 60) < 2 && !mg_can_redo());
+        t = 0; settle(ui, 2); CHECK(!mg_can_redo()); // changes made by the program are not steps
+        int depth = (int)g->undo.size(); f = 10; settle(ui, 2); CHECK((int)g->undo.size() == depth);
+        press(ui, rs.cx(), rs.b() - 10); type(ui, "bcd"); key(ui, 256); press(ui, 5, 690); settle(ui, 2);
+        std::string typed = s; CHECK(typed.size() == 4);
+        key(ui, 'Z', 2); settle(ui, 2); CHECK(!strcmp(s, "a"));
+        press(ui, rt.cx(), rt.cy()); CHECK(!mg_can_redo()); // a new change ends redo
+    });
+    test("gamepad", [] {
+        int a = 0, b = 0; float v = .5f; Rect rb;
+        Ui ui = page([&] { mg_toggle("A", &a); mg_toggle("B", &b); rb = g->last.r; mg_slider_float("V", &v, 0, 1, "%.2f"); });
+        settle(ui);
+        auto pad = [&](unsigned m, float x = 0, float y = 0) { mg_input_gamepad(m, x, y); frame(ui); mg_input_gamepad(0, 0, 0); frame(ui); };
+        pad(MG_PAD_DOWN); CHECK(g->focus != 0);
+        pad(MG_PAD_ACCEPT); CHECK(a == 1 && b == 0);
+        pad(0, 0, 1); pad(MG_PAD_ACCEPT); CHECK(a == 1 && b == 1);
+        pad(MG_PAD_DOWN); pad(MG_PAD_RIGHT); CHECK(v > .5f);
+        float was = v; for (int i = 0; i < 60; i++) { mg_input_gamepad(MG_PAD_RIGHT, 0, 0); frame(ui); } mg_input_gamepad(0, 0, 0); frame(ui); CHECK(v > was + .05f); // repeats while held
+        pad(MG_PAD_UP); pad(MG_PAD_ACCEPT); CHECK(b == 0);
+    });
+    test("inspector and theme editor", [] {
+        int open = 1, t = 0; Rect r; Ui body = page([&] { mg_toggle("Me", &t); r = g->last.r; mg_theme_editor(); });
+        Ui ui = [&] { body(); mg_inspector(&open); };
+        settle(ui, 40); CHECK(open == 1 && g->out.v.size() > 200);
+        Ui closed = [&] { body(); int no = 0; mg_inspector(&no); }; settle(closed, 3); CHECK(!g->inspect);
+        CHECK(!mg_can_undo());
+    });
+    test("random input on the new controls", [] {
+        std::mt19937 rng(11); auto rnd = [&](int n) { return (int)(rng() % (unsigned)n); };
+        float x = 0, y = 0, z = 1, p[24] = {0, 0, 1, 1}, now = 1, a = 1, b = 3, k = 5, v[4] = {}, kn = .5f, nx[4] = {0, 220, 440, 100}, ny[4] = {0, 40, 0, 200}, ch[50]; int n = 2, Y = 2024, M_ = 2, D = 29, on[6] = {}, pg = 0, insp = 0; char s[32] = "";
+        unsigned char sel[6] = {}; const char* heads[] = {"A", "B", "C"}; const char* sug[] = {"alpha", "beta", "gamma"}; bool alive[4] = {true, true, true, true}; std::vector<std::array<int, 3>> links;
+        for (int i = 0; i < 50; i++) ch[i] = sinf(i * .3f);
+        int next = 1;
+        Ui ui = [&] {
+            mg_undo_keys(); mg_window_begin("F", 700, 600, 0); mg_content_begin();
+            if (pg == 0) { mg_nodes_begin("n", 0); for (int i = 0; i < 4; i++) if (alive[i]) { mg_node_begin(i, "N", "cube", &nx[i], &ny[i], 170); mg_node_input(i * 2 + 10, "I", 0); mg_curve("c", p, &n, 12, 90); mg_combo("Pick", &on[0], sug, 3); mg_node_output(i * 2 + 11, "O", 0); if (mg_node_end()) alive[i] = false; }
+                for (size_t i = 0; i < links.size();) if (mg_node_link(links[i][0], links[i][1], links[i][2])) links.erase(links.begin() + (long)i); else i++;
+                int f, t; if (mg_nodes_end(&f, &t)) links.push_back({next++, f, t}); if (mg_item_right_clicked()) mg_popup_open("cx"); if (mg_popup_begin("cx", 180)) { mg_menu_item("Q", "", ""); if (mg_submenu_begin("S", "")) { mg_menu_item("W", "", ""); mg_submenu_end(); } mg_popup_end(); } }
+            if (pg == 1) { mg_timeline_begin("t", &now, 9, 200); mg_timeline_track("A", ""); mg_timeline_clip("c", &a, &b, 0); mg_timeline_key("k", &k); mg_timeline_end(); mg_vector("V", v, 4, .1f, "%.2f"); mg_knob("K", &kn, 0, 1, "%.2f"); mg_slider_vertical("S", &kn, 0, 1, 120, "%.2f"); mg_date("D", &Y, &M_, &D); mg_input_suggest("G", s, 32, "", sug, 3); }
+            if (pg == 2) { mg_table_begin("tb", heads, 3, 220); for (int i = 0; i < 6; i++) { mg_multi_select("m", mg_table_row(sel[i]), i, sel, 6); mg_table_cell("x"); if (mg_table_cell_begin()) { mg_toggle("##o", &on[i]); mg_table_cell_end(); } mg_table_cell("z"); } mg_table_end(); mg_chart_begin("c", 150, 0); mg_chart_series(rnd(4), "S", nullptr, ch, 50); mg_chart_end(); mg_heatmap("h", ch, 5, 10, 0, 0, 80); mg_donut("d", sug, v, 3, 120); mg_canvas_begin("cv", 160, &x, &y, &z); mg_canvas_item(10, 10, 150); mg_combo("In", &on[1], sug, 3); mg_canvas_end(); }
+            if (pg == 3) { mg_theme_editor(); mg_markdown("# A\n[b](c) **d**"); }
+            mg_content_end(); mg_window_end(); mg_inspector(&insp);
+            if (mg_palette_begin("")) { mg_palette_item("One", "", ""); mg_palette_item("Two", "", "Ctrl+T"); mg_palette_end(); } };
+        const int keys[] = {256, 257, 258, 259, 261, 262, 263, 264, 265, 268, 'A', 'K', 'Z', 'Y', 32};
+        for (int i = 0; i < 24000; i++) {
+            int q = rnd(12);
+            if (q < 4) mg_input_mouse((float)rnd(900), (float)rnd(700));
+            if (q == 4 || q == 5) mg_input_button(rnd(9) ? 0 : 1 + rnd(2), rnd(2));
+            if (q == 6) mg_input_scroll(0, (float)rnd(7) - 3);
+            if (q == 7) mg_input_key(keys[rnd(15)], 1, rnd(6));
+            if (q == 8) mg_input_char((unsigned)(32 + rnd(90)));
+            if (q == 9) mg_input_gamepad((unsigned)rnd(256) & (unsigned)rnd(256), 0, 0);
+            if (rnd(250) == 0) pg = rnd(4);
+            if (rnd(600) == 0) { insp = rnd(2); for (auto& l : alive) l = true; }
+            if (rnd(500) == 0) for (int j = 0; j < 4; j++) { nx[j] = (float)rnd(600); ny[j] = (float)rnd(400); }
+            frame(ui, rnd(30) ? 1.f / 60 : .3f);
+            for (auto& o : g->out.v) if (!std::isfinite(o.rect[0] + o.rect[1] + o.rect[2] + o.rect[3])) { CHECK(!"non-finite geometry"); return; }
+            if (g->cz != 1 || g->scale0 != g->scale || g->plain || g->block) { CHECK(!"state left open"); return; }
+        }
+        CHECK(n >= 2 && n <= 12 && a <= b && a >= 0 && b <= 9.01f && now >= 0 && now <= 9 && M_ >= 1 && M_ <= 12 && D >= 1 && D <= 31 && z >= .25f && z <= 4 && kn >= 0 && kn <= 1);
+        for (int i = 1; i < n; i++) CHECK(p[i * 2] >= p[i * 2 - 2]);
     });
     printf("\n%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;

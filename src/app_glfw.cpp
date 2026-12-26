@@ -287,6 +287,19 @@ int mg_app_begin(void) {
     } else { moving = false; sizing = 0; }
 
     outs_begin(content_scale(), hidden);
+    if (!hidden && !(appFlags & MG_APP_NO_GAMEPAD) && any_focus()) {
+        unsigned b = 0;
+        float px = 0, py = 0;
+        for (int j = GLFW_JOYSTICK_1; j <= GLFW_JOYSTICK_4; j++) {
+            GLFWgamepadstate p;
+            if (!glfwJoystickIsGamepad(j) || !glfwGetGamepadState(j, &p)) continue;
+            const int map[][2] = {{GLFW_GAMEPAD_BUTTON_A, MG_PAD_ACCEPT}, {GLFW_GAMEPAD_BUTTON_B, MG_PAD_BACK}, {GLFW_GAMEPAD_BUTTON_DPAD_UP, MG_PAD_UP}, {GLFW_GAMEPAD_BUTTON_DPAD_DOWN, MG_PAD_DOWN}, {GLFW_GAMEPAD_BUTTON_DPAD_LEFT, MG_PAD_LEFT}, {GLFW_GAMEPAD_BUTTON_DPAD_RIGHT, MG_PAD_RIGHT}, {GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER, MG_PAD_NEXT}, {GLFW_GAMEPAD_BUTTON_LEFT_BUMPER, MG_PAD_PREVIOUS}};
+            for (auto& m : map) if (p.buttons[m[0]]) b |= (unsigned)m[1];
+            if (fabsf(p.axes[0]) > fabsf(px)) px = p.axes[0];
+            if (fabsf(p.axes[1]) > fabsf(py)) py = p.axes[1];
+        }
+        mg_input_gamepad(b, px, py);
+    }
     float s = content_scale(), lw = ww / s, lh = wh / s;
     double now = glfwGetTime();
     float dt = hidden ? 1.f / 60 : (float)(now - last); // off-screen frames advance at a fixed rate
