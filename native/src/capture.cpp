@@ -40,12 +40,7 @@ static bool write_png(const char* path, const std::vector<u8>& px, int w, int h)
     for (int s = 24; s >= 0; s -= 8) z.push_back((u8)(((b << 16) | a) >> s));
     u32 table[256];
     for (u32 n = 0; n < 256; n++) { u32 c = n; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; table[n] = c; }
-#if defined(_WIN32)
-    FILE* f = nullptr;
-    if (fopen_s(&f, path, "wb")) return false;
-#else
-    FILE* f = fopen(path, "wb");
-#endif
+    FILE* f = open_file(path, "wb");
     if (!f) return false;
     auto chunk = [&](const char* t, const u8* d, size_t n) {
         std::vector<u8> o;
