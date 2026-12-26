@@ -534,6 +534,8 @@ static void card_head(const char* title, const char* ic, int* enabled, bool isPa
             Hit h = onGear ? Hit() : hit(id, hr);
             click = h.click;
             if (click) *enabled = !*enabled;
+            v = (float)*enabled;
+            persist(id, 'f', 1, &v, nullptr);
             float a = anim(id, 0, *enabled ? 1.f : 0.f, 18);
             Col off = mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .1f);
             if (a > 0) shadow(sw, 9.5f, 9, fade(T(MG_COL_ACCENT), .5f * a * M(MG_METRIC_GLOW)));
@@ -704,7 +706,7 @@ int mg_menu_begin(const char* label) {
     bool open = popup_is_open(id);
     Hit h = hit(id, r);
     // With one menu open, pointing at its neighbor switches to it.
-    bool other = !open && g->popLevel == 0 && g->popups.size() == 1 && g->popups[0]->menu;
+    bool other = !open && g->popLevel == 0 && !g->popups.empty() && g->popups[0]->menu;
     if (h.click || (other && h.hover)) { popup_open(id, false); g->popups.back()->menu = true; open = true; }
     float v = anim(id, 0, open || h.hover ? 1.f : 0.f);
     if (v > 0) rect(r, fr, fade(T(MG_COL_TEXT), .08f * v));
@@ -728,7 +730,11 @@ int mg_menu_item(const char* label, const char* ic, const char* shortcut) {
     text_fit(r.x + 32, r.cy(), r.w - 40 - sw, fs, 0, T(MG_COL_TEXT), label, label_end(label));
     focus_ring(h, r, fr);
     g->last = {id, r, h.hover, h.hover && g->pressed[1]};
-    if (h.click) mg_popup_close();
+    // Resting on another item closes an open submenu.
+    State& q = st(id);
+    q.a[3] = h.hover ? q.a[3] + g->dt : 0;
+    if (q.a[3] > .22f && g->popups.size() > (size_t)g->popLevel && g->popups[(size_t)g->popLevel]->sub) g->popups.resize((size_t)g->popLevel);
+    if (h.click) close_menus();
     return h.click;
 }
 

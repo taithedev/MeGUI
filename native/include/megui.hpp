@@ -121,6 +121,11 @@ inline bool slider(const char* label, float& v, float lo, float hi, const char* 
 inline bool slider(const char* label, int& v, int lo, int hi, const char* format = "%d") { return mg_slider_int(label, &v, lo, hi, format) != 0; }
 inline bool range(const char* label, float& a, float& b, float lo, float hi, const char* format = "%.0f") { return mg_range(label, &a, &b, lo, hi, format) != 0; }
 inline bool number(const char* label, float& v, float step = 1, float lo = -1e9f, float hi = 1e9f, const char* format = "%.0f") { return mg_number(label, &v, step, lo, hi, format) != 0; }
+inline bool vec(const char* label, float* v, int n, float step = .1f, const char* format = "%.2f") { return mg_vector(label, v, n, step, format) != 0; }
+template <int N> bool vec(const char* label, float (&v)[N], float step = .1f, const char* format = "%.2f") { static_assert(N <= 4, "1 to 4 numbers"); return mg_vector(label, v, N, step, format) != 0; }
+inline bool knob(const char* label, float& v, float lo, float hi, const char* format = "%.2f") { return mg_knob(label, &v, lo, hi, format) != 0; }
+inline bool slider_vertical(const char* label, float& v, float lo, float hi, float height = 160, const char* format = "%.2f") { return mg_slider_vertical(label, &v, lo, hi, height, format) != 0; }
+inline bool date(const char* label, int& year, int& month, int& day) { return mg_date(label, &year, &month, &day) != 0; }
 inline bool combo(const char* label, int& current, const Items& items) { return mg_combo(label, &current, items.data(), items.size()) != 0; }
 inline bool multi_combo(const char* label, unsigned& mask, const Items& items) { return mg_multi_combo(label, &mask, items.data(), items.size()) != 0; }
 inline bool keybind(const char* label, int& key) { return mg_keybind(label, &key) != 0; }
@@ -139,6 +144,7 @@ template <class F> bool edit(std::string& s, size_t room, F&& f) {
 }
 inline bool search(const char* id, std::string& s, const char* hint = "Search") { return detail::edit(s, 512, [&](char* b, int n) { return mg_search(id, b, n, hint); }); }
 inline bool input(const char* label, std::string& s, const char* hint = "", unsigned flags = 0) { return detail::edit(s, 4096, [&](char* b, int n) { return mg_input_text(label, b, n, hint, flags); }); }
+inline bool input_suggest(const char* label, std::string& s, const Items& items, const char* hint = "") { return detail::edit(s, 4096, [&](char* b, int n) { return mg_input_suggest(label, b, n, hint, items.data(), items.size()); }); }
 inline bool text_area(const char* id, std::string& s, float height = 0, unsigned flags = 0) { return detail::edit(s, 65536, [&](char* b, int n) { return mg_text_area(id, b, n, height, flags); }); }
 
 // ---- text and feedback ---------------------------------------------------------------
@@ -148,6 +154,8 @@ inline void text(const std::string& s) { mg_text(s.c_str()); }
 inline void muted(const char* s) { mg_text_muted(s); }
 inline void colored(const char* s, mg_color_t c) { mg_text_colored(s, c); }
 inline void heading(const char* s) { mg_heading(s); }
+inline const char* markdown(const char* s) { return mg_markdown(s); } // the address of the clicked link, or nullptr
+inline const char* markdown(const std::string& s) { return mg_markdown(s.c_str()); }
 inline void badge(const char* label, const char* value, Level l = Level::Info) { mg_badge(label, value, (int)l); }
 inline void separator() { mg_separator(); }
 inline void space(float h) { mg_space(h); }
@@ -173,12 +181,56 @@ inline bool table_row(bool selected = false) { return mg_table_row(selected) != 
 inline void cell(const char* s) { mg_table_cell(s); }
 inline void cell(const std::string& s) { mg_table_cell(s.c_str()); }
 inline void cell_badge(const char* s, Level l) { mg_table_cell_badge(s, (int)l); }
+template <class F> void cell_control(F&& f) { if (mg_table_cell_begin()) { f(); mg_table_cell_end(); } } // any control inside a cell
+inline void table_row_height(float h) { mg_table_row_height(h); }
+// Ctrl+click, Shift+click and Ctrl+A. selected holds one byte for each item.
+inline bool multi_select(const char* id, bool clicked, int index, std::vector<unsigned char>& selected) { return mg_multi_select(id, clicked, index, selected.data(), (int)selected.size()) != 0; }
 template <class F> void log(const char* id, float height, F&& f) { mg_log_begin(id, height); f(); mg_log_end(); }
 inline void log_line(Level l, const char* time, const char* s) { mg_log_line((int)l, time, s); }
 inline void stat(const char* label, const char* value, const char* change = "", Level l = Level::Success, const std::vector<float>& history = {}) { mg_stat(label, value, change, (int)l, history.data(), (int)history.size()); }
 inline void plot_line(const char* id, const std::vector<float>& v, float lo = 0, float hi = 0, float height = 130) { mg_plot_line(id, v.data(), (int)v.size(), lo, hi, height); }
 inline void plot_bars(const char* id, const std::vector<float>& v, float lo = 0, float hi = 0, float height = 130) { mg_plot_bars(id, v.data(), (int)v.size(), lo, hi, height); }
 inline void gauge(const char* label, const char* value, float k) { mg_gauge(label, value, k); }
+
+enum class Series { Line, Area, Bars, Scatter };
+inline constexpr unsigned ChartFixed = MG_CHART_FIXED, ChartNoLegend = MG_CHART_NO_LEGEND;
+template <class F> void chart(const char* id, float height, unsigned flags, F&& f) { mg_chart_begin(id, height, flags); f(); mg_chart_end(); }
+template <class F> void chart(const char* id, float height, F&& f) { chart(id, height, 0u, f); }
+inline void axis_x(const char* label, float lo = 0, float hi = 0, const char* format = "") { mg_chart_axis(0, label, lo, hi, format); }
+inline void axis_y(const char* label, float lo = 0, float hi = 0, const char* format = "") { mg_chart_axis(1, label, lo, hi, format); }
+inline void series(Series kind, const char* name, const std::vector<float>& y) { mg_chart_series((int)kind, name, nullptr, y.data(), (int)y.size()); }
+inline void series(Series kind, const char* name, const std::vector<float>& x, const std::vector<float>& y) { mg_chart_series((int)kind, name, x.data(), y.data(), (int)(std::min)(x.size(), y.size())); }
+inline void series_color(mg_color_t c) { mg_chart_color(c); } // for the next series
+inline void donut(const char* id, const Items& names, const std::vector<float>& v, float height = 170) { mg_donut(id, names.data(), v.data(), (std::min)(names.size(), (int)v.size()), height); }
+inline void heatmap(const char* id, const std::vector<float>& v, int rows, int columns, float height = 0, float lo = 0, float hi = 0) { if ((int)v.size() >= rows * columns) mg_heatmap(id, v.data(), rows, columns, lo, hi, height); }
+
+// ---- canvas, nodes, curves, timeline --------------------------------------------------------
+
+struct View { float x = 0, y = 0, zoom = 1; };
+template <class F> void canvas(const char* id, float height, View& v, F&& f) { mg_canvas_begin(id, height, &v.x, &v.y, &v.zoom); f(); mg_canvas_end(); }
+template <class F> void canvas_item(float x, float y, float width, F&& f) { mg_canvas_item(x, y, width); f(); }
+// Node editor: call node() for each node, then link() for each link, inside nodes().
+// connected(from, to) runs when the user joins two pins.
+template <class F, class C> void nodes(const char* id, float height, F&& f, C&& connected) { mg_nodes_begin(id, height); f(); int a = 0, b = 0; if (mg_nodes_end(&a, &b)) connected(a, b); }
+template <class F> bool node(int id, const char* title, const char* icon, float& x, float& y, float width, F&& f) { mg_node_begin(id, title, icon, &x, &y, width); f(); return mg_node_end() != 0; } // true: the user deleted it
+inline void pin_in(int pin, const char* label, mg_color_t c = 0) { mg_node_input(pin, label, c); }
+inline void pin_out(int pin, const char* label, mg_color_t c = 0) { mg_node_output(pin, label, c); }
+inline bool link(int id, int from, int to) { return mg_node_link(id, from, to) != 0; } // true: the user removed it
+inline bool node_selected(int id) { return mg_node_selected(id) != 0; }
+inline void nodes_fit() { mg_nodes_fit(); }
+// points holds x, y pairs from 0 to 1.
+inline bool curve(const char* label, std::vector<float>& points, float height = 150) {
+    int n = (int)points.size() / 2, room = (std::max)(32, n + 1); // room for points that are added or restored
+    points.resize((size_t)room * 2);
+    bool c = mg_curve(label, points.data(), &n, room, height) != 0;
+    points.resize((size_t)n * 2);
+    return c;
+}
+inline float curve_at(const std::vector<float>& points, float x) { return mg_curve_at(points.data(), (int)points.size() / 2, x); }
+template <class F> bool timeline(const char* id, float& time, float length, float height, F&& f) { bool c = mg_timeline_begin(id, &time, length, height) != 0; f(); mg_timeline_end(); return c; }
+inline void track(const char* label, const char* icon = "") { mg_timeline_track(label, icon); }
+inline bool clip(const char* label, float& start, float& end, mg_color_t c = 0) { return mg_timeline_clip(label, &start, &end, c) != 0; }
+inline bool key(const char* id, float& time) { return mg_timeline_key(id, &time) != 0; }
 
 // ---- popups --------------------------------------------------------------------------------
 
@@ -192,6 +244,13 @@ template <class F> void context_menu(const char* id, F&& f) { if (mg_item_right_
 
 template <class F> void menu(const char* label, F&& f) { if (mg_menu_begin(label)) { f(); mg_menu_end(); } }
 inline bool menu_item(const char* label, const char* icon = "", const char* shortcut = "") { return mg_menu_item(label, icon, shortcut) != 0; }
+inline bool menu_check(const char* label, bool& v, const char* shortcut = "") { int i = v; bool c = mg_menu_check(label, &i, shortcut) != 0; v = i != 0; return c; }
+template <class F> void submenu(const char* label, const char* icon, F&& f) { if (mg_submenu_begin(label, icon)) { f(); mg_submenu_end(); } }
+template <class F> void submenu(const char* label, F&& f) { submenu(label, "", f); }
+// Everything your app can do, searchable. Ctrl+K opens it. Call it every frame, outside windows.
+template <class F> void palette(const char* hint, F&& f) { if (mg_palette_begin(hint)) { f(); mg_palette_end(); } }
+inline bool command(const char* label, const char* icon = "", const char* shortcut = "") { return mg_palette_item(label, icon, shortcut) != 0; }
+inline void open_palette() { mg_palette_open(); }
 inline bool drag_source(const char* type, int payload, const char* label) { return mg_drag_source(type, payload, label) != 0; }
 inline bool drop_target(const char* type, int& payload) { return mg_drop_target(type, &payload) != 0; }
 // Only the visible items are drawn, so a million rows cost the same as twenty. f(index)
@@ -237,5 +296,11 @@ template <class F> void scope(const char* id, F&& f) { mg_push_id(id); f(); mg_p
 inline void filter(const std::string& s) { mg_filter(s.c_str()); }
 inline bool save_state(const char* path) { return mg_state_save(path) != 0; }
 inline bool load_state(const char* path) { return mg_state_load(path) != 0; }
+
+inline bool undo() { return mg_undo() != 0; }
+inline bool redo() { return mg_redo() != 0; }
+inline void undo_keys() { mg_undo_keys(); } // Ctrl+Z and Ctrl+Y for every control
+inline void inspector(bool& open) { int o = open; mg_inspector(&o); open = o != 0; }
+inline bool theme_editor() { return mg_theme_editor() != 0; }
 
 } // namespace megui

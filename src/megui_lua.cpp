@@ -111,6 +111,7 @@ int run(lua_State* L) {
     if (option(L, 4, "hidden")) flags |= MG_APP_HIDDEN;
     if (option(L, 4, "power_save")) flags |= MG_APP_POWER_SAVE;
     if (option(L, 4, "single_window")) flags |= MG_APP_SINGLE_WINDOW;
+    if (option(L, 4, "no_gamepad")) flags |= MG_APP_NO_GAMEPAD;
     if (!mg_app_open(title, w, h, flags)) return luaL_error(L, "MeGUI: %s", mg_error());
     running = true;
     int bad = 0;
@@ -441,6 +442,243 @@ int list_(lua_State* L) {
     return bad ? lua_error(L) : 0;
 }
 
+// ---- number fields, dates, suggestions ---------------------------------------------------------------
+
+// Returns the exact number that was given when nothing changed.
+int same_number(lua_State* L, int i, float v, float was, int r) { if (v == was) { lua_pushvalue(L, i); lua_pushboolean(L, r); return 2; } return number_result(L, v, r); }
+// (label, {x, y, z}) -> changed. Updates the table.
+int vector(lua_State* L) {
+    const char *label = str(L, 1), *format = opt(L, 4, "%.2f");
+    float step = optnum(L, 3, .1), v[4] = {}, was[4];
+    luaL_checktype(L, 2, LUA_TTABLE);
+    int n = (int)lua_rawlen(L, 2);
+    if (n < 1 || n > 4) return luaL_argerror(L, 2, "1 to 4 numbers");
+    for (int i = 0; i < n; i++) { lua_rawgeti(L, 2, i + 1); v[i] = (float)lua_tonumber(L, -1); lua_pop(L, 1); }
+    memcpy(was, v, sizeof v);
+    int r = mg_vector(label, v, n, step, format);
+    for (int i = 0; i < n; i++) if (v[i] != was[i]) { lua_pushnumber(L, v[i]); lua_rawseti(L, 2, i + 1); }
+    return boolean(L, r);
+}
+int knob(lua_State* L) { float v = num(L, 2), was = v; int r = mg_knob(str(L, 1), &v, num(L, 3), num(L, 4), opt(L, 5, "%.2f")); return same_number(L, 2, v, was, r); }
+int slider_vertical(lua_State* L) { float v = num(L, 2), was = v; int r = mg_slider_vertical(str(L, 1), &v, num(L, 3), num(L, 4), optnum(L, 5, 160), opt(L, 6, "%.2f")); return same_number(L, 2, v, was, r); }
+int date(lua_State* L) {
+    int y = integer(L, 2), m = integer(L, 3), d = integer(L, 4), r = mg_date(str(L, 1), &y, &m, &d);
+    lua_pushinteger(L, y);
+    lua_pushinteger(L, m);
+    lua_pushinteger(L, d);
+    lua_pushboolean(L, r);
+    return 4;
+}
+int input_suggest(lua_State* L) {
+    int cap, n;
+    const char *label = str(L, 1), *hint = opt(L, 4);
+    const char** items = list(L, 3, &n);
+    char* b = buffer(L, 2, 4096, &cap);
+    return text_result(L, 2, b, mg_input_suggest(label, b, cap, hint, items, n));
+}
+
+// ---- charts, and tables with controls -----------------------------------------------------------------
+
+int chart(lua_State* L) {
+    int fn = find_function(L, 2);
+    unsigned flags = fn > 3 ? (option(L, 3, "fixed") ? MG_CHART_FIXED : 0u) | (option(L, 3, "no_legend") ? MG_CHART_NO_LEGEND : 0u) : 0u;
+    mg_chart_begin(str(L, 1), before_num(L, 2, fn, 220), flags);
+    return body(L, fn, mg_chart_end);
+}
+int axis(lua_State* L, int which) { mg_chart_axis(which, opt(L, 1), optnum(L, 2, 0), optnum(L, 3, 0), opt(L, 4)); return 0; }
+int axis_x(lua_State* L) { return axis(L, 0); }
+int axis_y(lua_State* L) { return axis(L, 1); }
+// (kind, name, y [, x [, color]])
+int series(lua_State* L) {
+    static const char* const KINDS[] = {"line", "area", "bars", "scatter", nullptr};
+    int kind = luaL_checkoption(L, 1, nullptr, KINDS), n, across;
+    const char* name = str(L, 2);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    lua_settop(L, 5); // the copies below go on top
+    const float *y = floats(L, 3, &n), *x = floats(L, 4, &across);
+    if (x && across < n) n = across;
+    if (!lua_isnoneornil(L, 5)) mg_chart_color(color(L, 5));
+    mg_chart_series(kind, name, x, y, n);
+    return 0;
+}
+// (id, {{"Name", 12}, ...} [, height])
+int donut(lua_State* L) {
+    const char* id = str(L, 1);
+    float h = optnum(L, 3, 170);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    int n = (int)lua_rawlen(L, 2);
+    auto items = (const char**)lua_newuserdata(L, sizeof(char*) * (size_t)(n + 1));
+    auto v = (float*)lua_newuserdata(L, sizeof(float) * (size_t)(n + 1));
+    for (int i = 0; i < n; i++) {
+        lua_rawgeti(L, 2, i + 1);
+        if (!lua_istable(L, -1)) return luaL_error(L, "part %d must be a table with a name and a number", i + 1);
+        lua_rawgeti(L, -1, 1);
+        lua_rawgeti(L, -2, 2);
+        if (lua_type(L, -2) != LUA_TSTRING || !lua_isnumber(L, -1)) return luaL_error(L, "part %d must be a table with a name and a number", i + 1);
+        items[i] = lua_tostring(L, -2);
+        v[i] = (float)lua_tonumber(L, -1);
+        lua_pop(L, 3);
+    }
+    mg_donut(id, items, v, n, h);
+    return 0;
+}
+// (id, { {row}, {row} } [, height, min, max])
+int heatmap(lua_State* L) {
+    const char* id = str(L, 1);
+    float h = optnum(L, 3, 0), lo = optnum(L, 4, 0), hi = optnum(L, 5, 0);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    int rows = (int)lua_rawlen(L, 2), across = 0;
+    if (rows) { lua_rawgeti(L, 2, 1); luaL_checktype(L, -1, LUA_TTABLE); across = (int)lua_rawlen(L, -1); lua_pop(L, 1); }
+    auto v = (float*)lua_newuserdata(L, sizeof(float) * ((size_t)rows * (size_t)across + 1));
+    for (int r = 0; r < rows; r++) {
+        lua_rawgeti(L, 2, r + 1);
+        if (!lua_istable(L, -1) || (int)lua_rawlen(L, -1) != across) return luaL_error(L, "every row needs the same length");
+        for (int c = 0; c < across; c++) { lua_rawgeti(L, -1, c + 1); v[r * across + c] = (float)lua_tonumber(L, -1); lua_pop(L, 1); }
+        lua_pop(L, 1);
+    }
+    mg_heatmap(id, v, rows, across, lo, hi, h);
+    return 0;
+}
+int cell_control(lua_State* L) { luaL_checktype(L, 1, LUA_TFUNCTION); return mg_table_cell_begin() ? body(L, 1, mg_table_cell_end) : 0; }
+int table_row_height(lua_State* L) { mg_table_row_height(num(L, 1)); return 0; }
+// (id, clicked, index, selected, count) -> changed. Updates selected[index] = true or nil.
+int multi_select(lua_State* L) {
+    static struct { unsigned id; double time; } asked[32] = {};
+    const char* id = str(L, 1);
+    int clicked = lua_toboolean(L, 2), index = integer(L, 3) - 1, n = integer(L, 5);
+    luaL_checktype(L, 4, LUA_TTABLE);
+    if (n < 0) n = 0;
+    unsigned h = 2166136261u;
+    for (const char* c = id; *c; c++) h = (h ^ (unsigned char)*c) * 16777619u;
+    auto& last = asked[h % 32];
+    double now = mg_time() + 1; // 0 is an empty slot
+    if (!clicked && last.id == h && last.time == now) return boolean(L, false); // once a frame is enough for Ctrl+A
+    last.id = h;
+    last.time = now;
+    auto flags = (unsigned char*)lua_newuserdata(L, (size_t)n + 1);
+    for (int i = 0; i < n; i++) { lua_rawgeti(L, 4, i + 1); flags[i] = lua_toboolean(L, -1) ? 1 : 0; lua_pop(L, 1); }
+    int r = mg_multi_select(id, clicked, index, flags, n);
+    if (r) for (int i = 0; i < n; i++) { if (flags[i]) lua_pushboolean(L, 1); else lua_pushnil(L); lua_rawseti(L, 4, i + 1); }
+    return boolean(L, r);
+}
+
+// ---- canvas, nodes, curves, timeline --------------------------------------------------------------------
+
+// (id, [height,] view, fn). Updates view.x, view.y and view.zoom.
+int canvas(lua_State* L) {
+    const char* id = str(L, 1);
+    int fn = find_function(L, 3), t = fn - 1;
+    float h = t > 2 ? optnum(L, 2, 0) : 0, v[3] = {0, 0, 1};
+    const char* const F[] = {"x", "y", "zoom"};
+    luaL_checktype(L, t, LUA_TTABLE);
+    for (int i = 0; i < 3; i++) { lua_getfield(L, t, F[i]); if (lua_isnumber(L, -1)) v[i] = (float)lua_tonumber(L, -1); lua_pop(L, 1); }
+    mg_canvas_begin(id, h, &v[0], &v[1], &v[2]);
+    body(L, fn, mg_canvas_end);
+    for (int i = 0; i < 3; i++) { lua_pushnumber(L, v[i]); lua_setfield(L, t, F[i]); }
+    return 0;
+}
+int two_numbers(lua_State* L, float a, float b) { lua_pushnumber(L, a); lua_pushnumber(L, b); return 2; }
+int canvas_item(lua_State* L) { mg_canvas_item(num(L, 1), num(L, 2), num(L, 3)); return 0; }
+int canvas_point(lua_State* L) { float a = 0, b = 0; mg_canvas_point(num(L, 1), num(L, 2), &a, &b); return two_numbers(L, a, b); }
+int canvas_mouse(lua_State* L) { float a = 0, b = 0; mg_canvas_mouse(&a, &b); return two_numbers(L, a, b); }
+int link_from, link_to, link_made, node_gone;
+void nodes_end() { link_made = mg_nodes_end(&link_from, &link_to); }
+void node_end() { node_gone = mg_node_end(); }
+// (id, [height,] fn) -> from, to
+int nodes(lua_State* L) {
+    int fn = find_function(L, 2);
+    mg_nodes_begin(str(L, 1), before_num(L, 2, fn, 0));
+    body(L, fn, nodes_end);
+    if (!link_made) return 0;
+    lua_pushinteger(L, link_from);
+    lua_pushinteger(L, link_to);
+    return 2;
+}
+// (node, title, icon, x, y, [width,] fn) -> x, y, deleted
+int node(lua_State* L) {
+    int n = integer(L, 1), fn = find_function(L, 6);
+    const char *title = str(L, 2), *icon = opt(L, 3);
+    float x = num(L, 4), y = num(L, 5), wasx = x, wasy = y;
+    mg_node_begin(n, title, icon, &x, &y, before_num(L, 6, fn, 190));
+    body(L, fn, node_end);
+    if (x == wasx) lua_pushvalue(L, 4); else lua_pushnumber(L, x);
+    if (y == wasy) lua_pushvalue(L, 5); else lua_pushnumber(L, y);
+    lua_pushboolean(L, node_gone);
+    return 3;
+}
+unsigned optcolor(lua_State* L, int i) { return lua_isnoneornil(L, i) ? 0u : color(L, i); }
+int node_input(lua_State* L) { mg_node_input(integer(L, 1), str(L, 2), optcolor(L, 3)); return 0; }
+int node_output(lua_State* L) { mg_node_output(integer(L, 1), str(L, 2), optcolor(L, 3)); return 0; }
+int node_link(lua_State* L) { return boolean(L, mg_node_link(integer(L, 1), integer(L, 2), integer(L, 3))); }
+int node_selected(lua_State* L) { return boolean(L, mg_node_selected(integer(L, 1))); }
+int nodes_fit(lua_State*) { mg_nodes_fit(); return 0; }
+// Reads { {x, y}, {x, y} } with room for more.
+float* points(lua_State* L, int i, int* n, int* room) {
+    luaL_checktype(L, i, LUA_TTABLE);
+    *n = (int)lua_rawlen(L, i);
+    *room = *n < 31 ? 32 : *n + 1;
+    auto v = (float*)lua_newuserdata(L, sizeof(float) * 2 * (size_t)*room);
+    for (int k = 0; k < *n; k++) {
+        lua_rawgeti(L, i, k + 1);
+        if (!lua_istable(L, -1)) luaL_error(L, "point %d must be a table with x and y", k + 1);
+        for (int c = 0; c < 2; c++) { lua_rawgeti(L, -1, c + 1); v[k * 2 + c] = (float)lua_tonumber(L, -1); lua_pop(L, 1); }
+        lua_pop(L, 1);
+    }
+    return v;
+}
+// (label, { {x, y}, ... } [, height]) -> changed. Updates the table.
+int curve(lua_State* L) {
+    const char* label = str(L, 1);
+    float h = optnum(L, 3, 150);
+    int n, room;
+    float* v = points(L, 2, &n, &room);
+    int was = n, r = mg_curve(label, v, &n, room, h);
+    if (r) {
+        for (int k = 0; k < n; k++) {
+            lua_createtable(L, 2, 0);
+            for (int c = 0; c < 2; c++) { lua_pushnumber(L, v[k * 2 + c]); lua_rawseti(L, -2, c + 1); }
+            lua_rawseti(L, 2, k + 1);
+        }
+        for (int k = was; k > n; k--) { lua_pushnil(L); lua_rawseti(L, 2, k); }
+    }
+    return boolean(L, r);
+}
+int curve_at(lua_State* L) { int n, room; float x = num(L, 2); const float* v = points(L, 1, &n, &room); lua_pushnumber(L, mg_curve_at(v, n, x)); return 1; }
+// (id, time, length, [height,] fn) -> time, changed
+int timeline(lua_State* L) {
+    int fn = find_function(L, 4);
+    float t = num(L, 2), was = t;
+    int r = mg_timeline_begin(str(L, 1), &t, num(L, 3), before_num(L, 4, fn, 0));
+    body(L, fn, mg_timeline_end);
+    return same_number(L, 2, t, was, r);
+}
+int track(lua_State* L) { mg_timeline_track(str(L, 1), opt(L, 2)); return 0; }
+// (label, start, end [, color]) -> start, end, changed
+int clip(lua_State* L) {
+    float a = num(L, 2), b = num(L, 3);
+    int r = mg_timeline_clip(str(L, 1), &a, &b, optcolor(L, 4));
+    if (r) two_numbers(L, a, b); else { lua_pushvalue(L, 2); lua_pushvalue(L, 3); }
+    lua_pushboolean(L, r);
+    return 3;
+}
+int track_key(lua_State* L) { float t = num(L, 2), was = t; int r = mg_timeline_key(str(L, 1), &t); return same_number(L, 2, t, was, r); }
+
+// ---- commands, undo, Markdown, developer tools ------------------------------------------------------------
+
+int submenu(lua_State* L) { int fn = find_function(L, 2); return mg_submenu_begin(str(L, 1), before(L, 2, fn)) ? body(L, fn, mg_submenu_end) : 0; }
+int menu_check(lua_State* L) { int v = lua_toboolean(L, 2), r = mg_menu_check(str(L, 1), &v, opt(L, 3)); lua_pushboolean(L, v); lua_pushboolean(L, r); return 2; }
+int palette(lua_State* L) { int fn = find_function(L, 1); return mg_palette_begin(before(L, 1, fn)) ? body(L, fn, mg_palette_end) : 0; }
+int command(lua_State* L) { return boolean(L, mg_palette_item(str(L, 1), opt(L, 2), opt(L, 3))); }
+int open_palette(lua_State*) { mg_palette_open(); return 0; }
+int undo(lua_State* L) { return boolean(L, mg_undo()); }
+int redo(lua_State* L) { return boolean(L, mg_redo()); }
+int can_undo(lua_State* L) { return boolean(L, mg_can_undo()); }
+int can_redo(lua_State* L) { return boolean(L, mg_can_redo()); }
+int undo_keys(lua_State*) { mg_undo_keys(); return 0; }
+int markdown(lua_State* L) { lua_pushstring(L, mg_markdown(str(L, 1))); return 1; } // nil without a link
+int inspector(lua_State* L) { int v = lua_isnoneornil(L, 1) || lua_toboolean(L, 1); mg_inspector(&v); return boolean(L, v); }
+int theme_editor(lua_State* L) { return boolean(L, mg_theme_editor()); }
+
 // ---- animation and effects ------------------------------------------------------------------------
 
 int easing(lua_State* L, int i, const char* d = "out") {
@@ -551,9 +789,10 @@ int test_frame(lua_State* L) { mg_frame_begin(800, 600, 1, 1 / 60.f); return bod
 int test_mouse(lua_State* L) { mg_input_mouse(num(L, 1), num(L, 2)); return 0; }
 int test_button(lua_State* L) { mg_input_button(integer(L, 1), lua_toboolean(L, 2)); return 0; }
 int test_key(lua_State* L) { mg_input_key(integer(L, 1), lua_toboolean(L, 2), (int)luaL_optnumber(L, 3, 0)); return 0; }
+int test_gamepad(lua_State* L) { mg_input_gamepad((unsigned)integer(L, 1), optnum(L, 2, 0), optnum(L, 3, 0)); return 0; }
 int test_char(lua_State* L) { mg_input_char((unsigned)integer(L, 1)); return 0; }
 
-const luaL_Reg TEST[] = {{"start", test_start}, {"stop", test_stop}, {"frame", test_frame}, {"mouse", test_mouse}, {"button", test_button}, {"key", test_key}, {"char", test_char}, {nullptr, nullptr}};
+const luaL_Reg TEST[] = {{"start", test_start}, {"stop", test_stop}, {"frame", test_frame}, {"mouse", test_mouse}, {"button", test_button}, {"key", test_key}, {"char", test_char}, {"gamepad", test_gamepad}, {nullptr, nullptr}};
 #define F(n) {#n, n}
 const luaL_Reg FUNCS[] = {
 #ifndef MEGUI_LUA_NO_APP
@@ -565,6 +804,9 @@ const luaL_Reg FUNCS[] = {
     F(text), F(muted), F(heading), F(badge), F(separator), F(space), F(describe), F(tooltip), F(progress), F(spinner), F(notify), F(loading), F(table), F(table_row), F(cell), F(log), F(log_line), F(stat), F(plot_line), F(plot_bars), F(gauge),
     F(settings), F(open_popup), F(popup), F(open_modal), F(modal), F(close_popup), F(context_menu),
     F(dock), F(dock_panel), F(dock_show), F(dock_reset), F(menu), F(menu_item), F(drag_source), F(drop_target), {"list", list_},
+    F(vector), F(knob), F(slider_vertical), F(date), F(input_suggest), F(chart), F(axis_x), F(axis_y), F(series), F(donut), F(heatmap), F(cell_control), F(table_row_height), F(multi_select),
+    F(canvas), F(canvas_item), F(canvas_point), F(canvas_mouse), F(nodes), F(node), F(node_input), F(node_output), F(node_link), F(node_selected), F(nodes_fit), F(curve), F(curve_at), F(timeline), F(track), F(clip), F(track_key),
+    F(submenu), F(menu_check), F(palette), F(command), F(open_palette), F(undo), F(redo), F(can_undo), F(can_redo), F(undo_keys), F(markdown), F(inspector), F(theme_editor),
     F(animate), F(animate_color), F(spring), F(ease), F(loop), F(pulse), F(keyframes), F(motion), F(replay), F(page_motion), F(group), F(bloom), F(emission), F(effect), F(burst), F(text_effect), F(register_effect),
     F(theme), F(themes), F(icons), F(accent), F(zoom), F(background), F(window_effect), F(animations), F(disabled), F(id), F(filter), F(item_hovered), F(shortcut), F(key_name), {"time", time_}, F(fps), F(stats),
     F(save_state), F(load_state), F(screenshot), F(font), F(font_fallback), F(register_icon), F(item), F(mouse), F(draw_rect), F(draw_line), F(draw_circle), F(draw_text), F(draw_icon), F(text_width),

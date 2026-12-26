@@ -78,6 +78,7 @@ static void focus_init(u64 id, const std::string& s, bool multi, bool all) {
     n.sel = all ? 0 : n.cur;
     if (multi) n.cur = n.sel = 0;
     g->edit = std::move(n);
+    g->session++;
     g->focusVisible = false;
 }
 
@@ -259,6 +260,7 @@ static void code_line(float x, float cy, float size, int face, const char* s, co
         p = q;
     }
 }
+void code_text(float x, float cy, float size, const char* s, const char* e) { code_line(x, cy, size, 2, s, e); }
 
 bool edit_area(u64 id, const Rect& r, char* buf, int cap, unsigned flags) {
     bool code = (flags & MG_TEXT_CODE) != 0;

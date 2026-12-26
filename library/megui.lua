@@ -15,14 +15,14 @@
 
 ---@class megui
 ---@field version string
----@field test table Headless mode for tests: start, stop, frame, mouse, button, key, char.
+---@field test table Headless mode for tests: start, stop, frame, mouse, button, key, char, gamepad.
 local ui = {}
 
 ---Opens a window and calls `frame` until it is closed. The options can be left out.
 ---@param title string
 ---@param width integer
 ---@param height integer
----@param options { system_frame: boolean?, fixed_size: boolean?, no_vsync: boolean?, hidden: boolean?, power_save: boolean?, single_window: boolean? }
+---@param options { system_frame: boolean?, fixed_size: boolean?, no_vsync: boolean?, hidden: boolean?, power_save: boolean?, single_window: boolean?, no_gamepad: boolean? }
 ---@param frame fun()
 ---@overload fun(title: string, width: integer, height: integer, frame: fun())
 function ui.run(title, width, height, options, frame) end
@@ -559,5 +559,237 @@ function ui.text_effect(text, effect, size) end
 ---@return boolean ok
 ---@return string? error
 function ui.register_effect(name, shader) end
+
+---1 to 4 numbers, such as a position. Drag sideways, or click to type. Updates the table.
+---@param label string
+---@param values number[]
+---@param step? number
+---@param format? string
+---@return boolean changed
+function ui.vector(label, values, step, format) end
+---@param label string
+---@param value number
+---@param min number
+---@param max number
+---@param format? string
+---@return number value
+---@return boolean changed
+function ui.knob(label, value, min, max, format) end
+---@param label string
+---@param value number
+---@param min number
+---@param max number
+---@param height? number
+---@param format? string
+---@return number value
+---@return boolean changed
+function ui.slider_vertical(label, value, min, max, height, format) end
+---@param label string
+---@param year integer
+---@param month integer
+---@param day integer
+---@return integer year
+---@return integer month
+---@return integer day
+---@return boolean changed
+function ui.date(label, year, month, day) end
+---A text field that offers matching items while people type.
+---@param label string
+---@param text string
+---@param items string[]
+---@param hint? string
+---@return string text
+---@return boolean changed
+function ui.input_suggest(label, text, items, hint) end
+
+---Axes, a legend and a tooltip around the `series` the function adds. Drag to pan, wheel to zoom (with Ctrl on pages that scroll), double-click to fit.
+---@param id string
+---@param height number
+---@param options { fixed: boolean?, no_legend: boolean? }
+---@param build fun()
+---@overload fun(id: string, build: fun())
+---@overload fun(id: string, height: number, build: fun())
+function ui.chart(id, height, options, build) end
+---Equal min and max fit the data.
+---@param label? string
+---@param min? number
+---@param max? number
+---@param format? string
+function ui.axis_x(label, min, max, format) end
+---@param label? string
+---@param min? number
+---@param max? number
+---@param format? string
+function ui.axis_y(label, min, max, format) end
+---Without `x` the values are at 0, 1, 2 and so on. The color is picked for you.
+---@param kind "line"|"area"|"bars"|"scatter"
+---@param name string
+---@param y number[]
+---@param x? number[]
+---@param color? integer
+function ui.series(kind, name, y, x, color) end
+---@param id string
+---@param parts { [1]: string, [2]: number }[]
+---@param height? number
+function ui.donut(id, parts, height) end
+---Rows with the same length. Equal min and max fit the data.
+---@param id string
+---@param rows number[][]
+---@param height? number
+---@param min? number
+---@param max? number
+function ui.heatmap(id, rows, height, min, max) end
+---A table cell with a control in it.
+---@param build fun()
+function ui.cell_control(build) end
+---For the rows that follow.
+---@param height number
+function ui.table_row_height(height) end
+---Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item:
+---`ui.multi_select("files", ui.table_row(chosen[i]), i, chosen, #files)`. Updates the table.
+---@param id string
+---@param clicked boolean
+---@param index integer
+---@param selected table<integer, boolean>
+---@param count integer
+---@return boolean changed
+function ui.multi_select(id, clicked, index, selected, count) end
+
+---An endless area people pan and zoom. Any control works inside, see `canvas_item`. Updates the view. Height 0 fills the space left.
+---@param id string
+---@param height number
+---@param view { x: number?, y: number?, zoom: number? }
+---@param build fun()
+---@overload fun(id: string, view: table, build: fun())
+function ui.canvas(id, height, view, build) end
+---Places what follows on the canvas.
+function ui.canvas_item(x, y, width) end
+---Turns a canvas position into one for the `draw_` functions.
+---@return number x
+---@return number y
+function ui.canvas_point(x, y) end
+---@return number x
+---@return number y
+function ui.canvas_mouse() end
+---A node editor: add each `node`, then each `node_link`. Returns the pins the user connected.
+---@param id string
+---@param height number
+---@param build fun()
+---@return integer? from
+---@return integer? to
+---@overload fun(id: string, build: fun()): integer?, integer?
+function ui.nodes(id, height, build) end
+---Pins and any controls. `x, y, deleted = ui.node(1, "Mix", "layers", x, y, 180, function() ... end)`
+---@param node integer
+---@param title string
+---@param icon string
+---@param x number
+---@param y number
+---@param width number
+---@param build fun()
+---@return number x
+---@return number y
+---@return boolean deleted by the user
+---@overload fun(node: integer, title: string, icon: string, x: number, y: number, build: fun()): number, number, boolean
+function ui.node(node, title, icon, x, y, width, build) end
+---@param pin integer
+---@param label string
+---@param color? integer
+function ui.node_input(pin, label, color) end
+---@param pin integer
+---@param label string
+---@param color? integer
+function ui.node_output(pin, label, color) end
+---@param link integer
+---@param from integer
+---@param to integer
+---@return boolean removed by the user: remove it from your list
+function ui.node_link(link, from, to) end
+---@param node integer
+---@return boolean
+function ui.node_selected(node) end
+---Right after `nodes`: shows every node.
+function ui.nodes_fit() end
+---Pairs of x and y from 0 to 1, sorted by x. Double-click adds one, right-click removes one. Updates the table.
+---@param label string
+---@param points number[][]
+---@param height? number
+---@return boolean changed
+function ui.curve(label, points, height) end
+---@param points number[][]
+---@param x number
+---@return number
+function ui.curve_at(points, x) end
+---Times are seconds. Add `track`, `clip` and `track_key`.
+---@param id string
+---@param time number
+---@param length number
+---@param height number
+---@param build fun()
+---@return number time
+---@return boolean changed
+---@overload fun(id: string, time: number, length: number, build: fun()): number, boolean
+function ui.timeline(id, time, length, height, build) end
+---@param label string
+---@param icon? string
+function ui.track(label, icon) end
+---@param label string
+---@param from number
+---@param to number
+---@param color? integer
+---@return number from
+---@return number to
+---@return boolean changed
+function ui.clip(label, from, to, color) end
+---@param id string
+---@param time number
+---@return number time
+---@return boolean changed
+function ui.track_key(id, time) end
+
+---A menu inside a menu or popup.
+---@param label string
+---@param icon string
+---@param build fun()
+---@overload fun(label: string, build: fun())
+function ui.submenu(label, icon, build) end
+---@param label string
+---@param value boolean
+---@param shortcut? string
+---@return boolean value
+---@return boolean changed
+function ui.menu_check(label, value, shortcut) end
+---A searchable list of everything your app can do. Ctrl+K opens it. Call it every frame, outside windows, and add a `command` for each entry.
+---@param hint string
+---@param build fun()
+---@overload fun(build: fun())
+function ui.palette(hint, build) end
+---@param label string
+---@param icon? string
+---@param shortcut? string
+---@return boolean chosen run it
+function ui.command(label, icon, shortcut) end
+function ui.open_palette() end
+---Takes back the last drag, click or stretch of typing. The control then reports a change.
+---@return boolean done
+function ui.undo() end
+---@return boolean done
+function ui.redo() end
+---@return boolean
+function ui.can_undo() end
+---@return boolean
+function ui.can_redo() end
+---Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z for every control. Call it every frame.
+function ui.undo_keys() end
+---@param text string
+---@return string? link the address of a link that was clicked
+function ui.markdown(text) end
+---A window with speed, shapes and a picker for controls. Call it outside other windows.
+---@param open? boolean
+---@return boolean open
+function ui.inspector(open) end
+---Controls for every color and size of the theme, and a button that copies them as code.
+---@return boolean changed
+function ui.theme_editor() end
 
 return ui

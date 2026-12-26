@@ -15,7 +15,7 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.3.0", "version")
+check(ui.version == "1.4.0", "version")
 check(#ui.themes() == 10 and #ui.icons() >= 70, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
@@ -91,6 +91,48 @@ check(ui.register_effect("mine", "x") == true, "register effect")
 check(not pcall(frame, function() ui.list("l", 100, 5, 20, function() error("stop") end) end), "errors leave a list")
 check(not pcall(frame, function() ui.motion("m", "sideways", function() end) end), "bad motion")
 
+-- charts, nodes, curves, the timeline, commands and undo
+local d = { on = false, x = 5, y = 6, chosen = { [2] = true }, view = {}, points = { { 0, 0 }, { 1, 1 } }, v = { 1, 2, 3 }, time = 1, from = 1, to = 3, key = 2, city = "Rome", ran = 0 }
+local under
+local function tools()
+  ui.undo_keys()
+  d.on = ui.toggle("On", d.on)
+  under = ui.item("under", 0, 1)
+  ui.chart("c", 120, { no_legend = true }, function() ui.axis_x("Day"); ui.axis_y(); ui.series("area", "A", { 1, 4, 2 }); ui.series("scatter", "B", { 3, 1 }, { 0, 2 }, 0xFF0000FF) end)
+  ui.donut("d", { { "X", 1 }, { "Y", 2 } }, 100)
+  ui.heatmap("h", { { 0, 1 }, { 2, 3 } }, 40)
+  ui.table("t2", { "A", "B" }, function() for i = 1, 3 do ui.multi_select("t2", ui.table_row(d.chosen[i]), i, d.chosen, 3); ui.cell("x"); ui.cell_control(function() check(ui.knob("##k", 0.1, 0, 1) == 0.1, "knob") end) end end)
+  local from = ui.nodes("n", 200, function()
+    local gone
+    d.x, d.y, gone = ui.node(1, "One", "cube", d.x, d.y, 150, function() ui.node_output(10, "Out") end)
+    check(not gone and not ui.node_link(1, 10, 20) and not ui.node_selected(1), "node")
+  end)
+  check(from == nil, "nothing connected")
+  ui.canvas("v", 100, d.view, function() ui.canvas_item(10, 10, 80); ui.text("x"); ui.canvas_point(1, 1); ui.canvas_mouse() end)
+  check(not ui.curve("Curve", d.points, 80), "curve")
+  d.time = ui.timeline("tl", d.time, 10, 100, function() ui.track("T"); d.from, d.to = ui.clip("C", d.from, d.to); d.key = ui.track_key("k", d.key) end)
+  ui.vector("V", d.v); ui.slider_vertical("S", 0.5, 0, 1, 100)
+  local y, m, day = ui.date("D", 2026, 12, 31); check(y == 2026 and m == 12 and day == 31, "date")
+  d.city = ui.input_suggest("City", d.city, { "Rome", "Oslo" })
+  check(ui.markdown("# Hi\n[a](b)") == nil, "no link clicked")
+  ui.theme_editor()
+end
+run(5, tools)
+click(under.x + under.w - 15, under.y - 24, tools)
+check(d.on and ui.can_undo() and ui.undo(), "undo has a step")
+run(1, tools)
+check(not d.on and ui.can_redo(), "undo reaches the control")
+check(d.x == 5 and d.y == 6 and d.chosen[2] and not d.chosen[1] and d.view.zoom == 1 and d.time == 1 and d.from == 1 and d.to == 3 and d.key == 2 and d.v[3] == 3 and d.city == "Rome", "nothing changes on its own")
+check(math.abs(ui.curve_at(d.points, 0.5) - 0.5) < 0.01, "curve_at")
+local function commands() t.frame(function() ui.palette(function() if ui.command("Alpha") then d.ran = d.ran + 1 end; if ui.command("Beta") then d.ran = d.ran + 10 end end); check(ui.inspector(), "inspector") end) end
+ui.open_palette()
+for _ = 1, 3 do commands() end
+for c in ("bet"):gmatch(".") do t.char(c:byte()) end
+commands(); t.key(257, true)
+for _ = 1, 3 do commands() end
+t.key(257, false)
+check(d.ran == 10, "command palette")
+
 -- mistakes are Lua errors, and the UI keeps working
 local ok, err = pcall(frame, function() ui.card("C", function() ui.row(2, function() error("on purpose") end) end) end)
 check(not ok and tostring(err):find("on purpose"), "errors pass through")
@@ -99,6 +141,10 @@ for name, bad in pairs {
   ["not a function"] = function() ui.card("C", "icon") end,
   ["bad level"] = function() ui.notify("loud", "x") end,
   ["bad items"] = function() ui.combo("c", 1, { {} }) end,
+  ["bad rows"] = function() ui.heatmap("h", { { 1, 2 }, { 3 } }) end,
+  ["bad parts"] = function() ui.donut("d", { X = 1, "Y" }) end,
+  ["bad points"] = function() ui.curve("c", { 1, 2 }) end,
+  ["no view"] = function() ui.canvas("c", 100, function() end) end,
   ["bad number"] = function() ui.slider("s", "x", 0, 1) end,
 } do check(not pcall(frame, bad), name) end
 for _, name in ipairs { "content", "header", "row", "columns", "disabled", "id" } do pcall(frame, function() ui[name]("1") end) end

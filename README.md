@@ -130,6 +130,37 @@ local scale = ui.spring("scale", hovered and 1.1 or 1)
 
 There are also menus (`ui.menu`), drag and drop (`ui.drag_source`, `ui.drop_target`), lists that only draw visible rows (`ui.list`) and shader backgrounds of your own (`ui.register_effect`).
 
+**Charts, nodes, commands and undo**
+
+![Node editor](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png)
+
+```lua
+ui.undo_keys()                                           -- Ctrl+Z and Ctrl+Y for every control
+ui.palette("Type a command", function()                  -- opens with Ctrl+K
+  if ui.command("Save", "save", "Ctrl+S") then save() end
+end)
+
+ui.chart("sales", function()                             -- drag to pan, wheel to zoom
+  ui.axis_x("Day")
+  ui.series("area", "Visits", visits)                    -- line, area, bars, scatter
+end)
+ui.donut("traffic", { { "Search", 46 }, { "Direct", 28 } })
+
+local from, to = ui.nodes("graph", function()
+  for _, n in ipairs(nodes) do
+    n.x, n.y, n.deleted = ui.node(n.id, n.name, "layers", n.x, n.y, function()
+      ui.node_input(n.id * 10, "In")
+      n.amount = ui.slider("Amount", n.amount, 0, 1)     -- any control
+      ui.node_output(n.id * 10 + 1, "Out")
+    end)
+  end
+  for i, l in ipairs(links) do ui.node_link(i, l.from, l.to) end
+end)
+if from then links[#links + 1] = { from = from, to = to } end
+```
+
+Also new: `canvas`, `curve`, `timeline`, `heatmap`, `cell_control`, `multi_select`, `date`, `knob`, `vector`, `input_suggest`, `submenu`, `markdown`, `inspector` and `theme_editor`.
+
 **Save and restore every control**
 
 ```lua
@@ -141,6 +172,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 
 ## Good to know
 
+- Keyboard and gamepad: Tab, the arrow keys or the D-pad move, Space, Enter or A activate, Esc or B goes back. `no_gamepad = true` in `ui.run` turns the gamepad off.
 - Autocomplete: add the `library` folder to `Lua.workspace.library` in the Lua language server.
 - An error in your code closes the window and shows the file and line.
 - `ui.test` runs the UI without a window, for tests. See `tests/tests.lua`.
