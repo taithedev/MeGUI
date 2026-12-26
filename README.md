@@ -110,10 +110,37 @@ const scale = ui.spring("scale", hovered ? 1.1 : 1);
 **Look**
 
 ```js
-ui.theme("violet");       // ocean violet rose frost crimson eclipse lunar emerald graphite light
+ui.theme("violet");       // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
 ui.accent(0x22C55EFF);    // 0xRRGGBBAA
-ui.background("aurora");  // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+ui.background("aurora");  // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Glass, sound and styles of your own**
+
+![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
+
+```js
+ui.theme("liquid");                        // windows, menus, switches and tabs are glass
+ui.button("Glass", "glass", "sparkles");   // or a single button, with any theme
+ui.glass("player", 56, () => {             // a bar of glass
+  if (ui.iconButton("play", "play")) ui.play("click");
+});
+
+ui.customize({ windowRadius: 28 });        // the whole app
+ui.styled({ accent: 0xFF7A3DFF, buttonRadius: 4 }, () => ui.button("Only this one"));
+ui.corners(22, 4, 22, 4);                  // of the next window, card or button
+ui.button("Leaf");
+ui.saveTheme("mine.txt");                  // and loadTheme reads it back
+
+ui.uiSounds(0.5);                          // the controls make sounds
+ui.play("success");                        // 20 are built in
+ui.createTone("beep", "triangle", 440, 880, 0.1);
+const hum = ui.play("beep", { volume: 0.8, pan: -1, repeat: true });
+ui.stopSound(hum, 0.3);
+ui.visualizer("spectrum");
+```
+
+The glass bends whatever is behind it, so give the app a background. `themeEditor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
 
 **Charts, nodes, commands and undo**
 

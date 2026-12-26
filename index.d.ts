@@ -1,11 +1,11 @@
 /** Colors are 0xRRGGBBAA. Icons are names, listed by `icons()`. */
 export type Level = "info" | "success" | "warning" | "error";
-export type ButtonStyle = "default" | "accent" | "ghost" | "danger";
+export type ButtonStyle = "default" | "accent" | "ghost" | "danger" | "glass";
 export type Side = "center" | "left" | "right" | "top" | "bottom" | "below" | "float" | "outside";
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "elastic" | "bounce";
 export type Motion = "fade" | "up" | "down" | "left" | "right" | "zoom" | "pop";
 export type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
-export interface WindowOptions { move?: boolean; resize?: boolean; shadow?: boolean }
+export interface WindowOptions { move?: boolean; resize?: boolean; shadow?: boolean; /** Liquid glass with any theme. */ glass?: boolean }
 export interface DockOptions { side?: Side; size?: number; open?: boolean }
 export interface AppOptions {
   /** Uses the title bar of the system. */
@@ -20,6 +20,8 @@ export interface AppOptions {
   singleWindow?: boolean;
   /** Gamepads move the focus. On unless you turn it off. */
   gamepad?: boolean;
+  /** A borderless window with square corners. */
+  square?: boolean;
 }
 export interface Item { x: number; y: number; width: number; height: number; hovered: boolean; held: boolean; clicked: boolean; rightClicked: boolean }
 export interface Screen {
@@ -345,3 +347,56 @@ export function drawCircle(x: number, y: number, radius: number, rgba: number): 
 export function drawText(x: number, y: number, size: number, rgba: number, text: string | number, bold?: boolean): void;
 export function drawIcon(x: number, y: number, size: number, rgba: number, icon: string): void;
 export function textWidth(text: string | number, size: number, bold?: boolean): number;
+
+export type Metric = "windowRadius" | "cardRadius" | "fieldRadius" | "fontSize" | "rowHeight" | "padding" | "gap" | "glass" | "glow" | "solid" | "smoothing" | "borderWidth" | "shadow" | "popupRadius" | "buttonRadius" | "switchRadius" | "checkRadius" | "knobRadius" | "knobSize" | "trackHeight" | "scrollbar" | "headerHeight" | "iconStroke" | "motionSpeed" | "bounce" | "liquid" | "glassBlur" | "glassRefraction" | "glassDispersion" | "glassHighlight" | "glassDepth" | "glassLight";
+export type ThemeColor = "background" | "background2" | "window" | "sidebar" | "card" | "field" | "border" | "text" | "textDim" | "textFaint" | "accent" | "accent2" | "onAccent" | "danger" | "success" | "warning" | "shadow";
+export type SoundEvent = "hover" | "type" | "slide" | "click" | "tab" | "on" | "off" | "open" | "close" | "info" | "success" | "warning" | "error";
+export type Wave = "sine" | "triangle" | "square" | "saw" | "noise";
+/** Colors as 0xRRGGBBAA, and sizes. */
+export type Styles = { [K in Metric | ThemeColor]?: number };
+export interface Playback { volume?: number; pitch?: number; /** -1 is left, 1 is right. */ pan?: number }
+/** Changes the theme until the next change. */
+export function customize(changes: Styles): void;
+/** Changes the look of only what the function draws. */
+export function styled(changes: Styles, build: () => void): void;
+/** Every color and size of the theme now. */
+export function styles(): Required<Styles>;
+/** Keeps the current look as a theme with this name. */
+export function addTheme(name: string): boolean;
+/** Writes the look to a small text file. */
+export function saveTheme(path: string): boolean;
+export function loadTheme(path: string): boolean;
+/** The radii of the next window, card, button or shape. */
+export function corners(topLeft: number, topRight: number, bottomRight: number, bottomLeft: number): void;
+/** A sheet of liquid glass. With a height, its controls stand in one line, like a toolbar. */
+export function glass(id: string, build: () => void): void;
+export function glass(id: string, height: number, build: () => void): void;
+export function drawGlass(x: number, y: number, width: number, height: number, radius: number, tint: number): void;
+/** Two shapes (x, y, width, height) that flow together like drops when they are closer than blend. */
+export function drawGlassPair(a: ArrayLike<number>, b: ArrayLike<number>, radius: number, blend: number, tint: number): void;
+/** Only the light on the edge of glass. */
+export function drawRim(x: number, y: number, width: number, height: number, radius: number, strength?: number): void;
+/** The controls play sounds. 0 is off, which is how it starts. */
+export function uiSounds(volume: number): void;
+/** Another sound for something people do. An empty name is silence. */
+export function uiSound(event: SoundEvent, sound: string): void;
+/** What happened in the last frame, for your own audio engine. */
+export function uiEvent(): SoundEvent | null;
+/** Plays a built-in sound or one of your own. Returns its number, or 0 if there is no such sound. */
+export function play(sound: string, options?: Playback & { repeat?: boolean }): number;
+export function setSound(number: number, options: Playback): void;
+/** Number 0 stops everything. */
+export function stopSound(number?: number, fadeSeconds?: number): void;
+export function isPlaying(number?: number): boolean;
+export function soundVolume(volume: number): void;
+/** A WAV file: its path or its bytes. */
+export function loadSound(name: string, wav: string | Uint8Array): boolean;
+/** Samples from -1 to 1. With 2 channels: left, right, left, right. */
+export function createSound(name: string, samples: ArrayLike<number>, channels?: number, rate?: number): boolean;
+/** A tone that slides from one pitch to another and fades away. */
+export function createTone(name: string, wave: Wave, fromHz: number, toHz: number, seconds: number, volume?: number): boolean;
+export function soundLevel(): { left: number; right: number };
+/** From low to high, each 0 to 1. */
+export function soundSpectrum(bands?: number): Float32Array;
+/** Bars that move with the sound. */
+export function visualizer(id: string, bands?: number, height?: number): void;

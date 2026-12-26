@@ -11,12 +11,16 @@ export const native = loaded.exports;
 export const version = native.mg_version();
 
 const LEVELS = { info: 0, success: 1, warning: 2, error: 3 };
-const STYLES = { default: 0, accent: 1, ghost: 2, danger: 3 };
+const STYLES = { default: 0, accent: 1, ghost: 2, danger: 3, glass: 4 };
 const SIDEBARS = { full: 0, stacked: 1, icons: 2 };
 const SIDES = { center: 0, left: 1, right: 2, top: 3, bottom: 4, below: 5, float: 6, outside: 7 };
 const EASES = { linear: 0, in: 1, out: 2, inOut: 3, back: 4, elastic: 5, bounce: 6 };
 const MOTIONS = { fade: 0, up: 1, down: 2, left: 3, right: 4, zoom: 5, pop: 6 };
 const SERIES = { line: 0, area: 1, bars: 2, scatter: 3 };
+const METRICS = { windowRadius: 0, cardRadius: 1, fieldRadius: 2, fontSize: 3, rowHeight: 4, padding: 5, gap: 6, glass: 7, glow: 8, solid: 9, smoothing: 10, borderWidth: 11, shadow: 12, popupRadius: 13, buttonRadius: 14, switchRadius: 15, checkRadius: 16, knobRadius: 17, knobSize: 18, trackHeight: 19, scrollbar: 20, headerHeight: 21, iconStroke: 22, motionSpeed: 23, bounce: 24, liquid: 25, glassBlur: 26, glassRefraction: 27, glassDispersion: 28, glassHighlight: 29, glassDepth: 30, glassLight: 31 };
+const COLORS = { background: 0, background2: 1, window: 2, sidebar: 3, card: 4, field: 5, border: 6, text: 7, textDim: 8, textFaint: 9, accent: 10, accent2: 11, onAccent: 12, danger: 13, success: 14, warning: 15, shadow: 16 };
+const EVENTS = { hover: 0, type: 1, slide: 2, click: 3, tab: 4, on: 5, off: 6, open: 7, close: 8, info: 9, success: 10, warning: 11, error: 12 };
+const WAVES = { sine: 0, triangle: 1, square: 2, saw: 3, noise: 4 };
 const pick = (options, name) => {
   if (!Object.hasOwn(options, name)) throw new TypeError(`"${name}" is not one of ${Object.keys(options).join(", ")}`);
   return options[name];
@@ -75,10 +79,10 @@ function claim() {
 /** Opens a window and calls the function for every frame. The promise ends when the window closes. Timers, fetch and other events keep working. */
 export async function open(title, width, height, options, frame) {
   [options, frame] = late([options, frame]);
-  const { systemFrame = false, fixedSize = false, vsync = true, hidden = false, powerSave = false, singleWindow = false, gamepad = true } = options ?? {};
+  const { systemFrame = false, fixedSize = false, vsync = true, hidden = false, powerSave = false, singleWindow = false, gamepad = true, square = false } = options ?? {};
   body(frame, "open");
   claim();
-  start(native.mg_app_open(title, width, height, (systemFrame ? 0 : 3) | (fixedSize ? 4 : 0) | (vsync ? 0 : 8) | (hidden ? 16 : 0) | (powerSave ? 32 : 0) | (singleWindow ? 64 : 0) | (gamepad ? 0 : 128)));
+  start(native.mg_app_open(title, width, height, (systemFrame ? 0 : 3) | (fixedSize ? 4 : 0) | (vsync ? 0 : 8) | (hidden ? 16 : 0) | (powerSave ? 32 : 0) | (singleWindow ? 64 : 0) | (gamepad ? 0 : 128) | (square ? 256 : 0)));
   try {
     while (native.mg_app_begin()) {
       frame();
@@ -116,9 +120,9 @@ export function headless(width = 800, height = 600) {
 /** Fills the app, or floats inside it when you give a size. */
 export function window(title, width, height, options, build) {
   [width, height, options, build] = late([width, height, options, build]);
-  const { move = true, resize = true, shadow = true } = options ?? {};
+  const { move = true, resize = true, shadow = true, glass: liquid = false } = options ?? {};
   const fn = body(build, "window");
-  const open = native.mg_window_begin(title, width ?? 0, height ?? 0, (width > 0 ? 0 : 1) | (move ? 0 : 2) | (resize ? 0 : 4) | (shadow ? 0 : 8));
+  const open = native.mg_window_begin(title, width ?? 0, height ?? 0, (width > 0 ? 0 : 1) | (move ? 0 : 2) | (resize ? 0 : 4) | (shadow ? 0 : 8) | (liquid ? 16 : 0));
   run(open ? fn : () => {}, native.mg_window_end);
 }
 /** Where the next floating window first appears. */
@@ -571,3 +575,54 @@ export function drawCircle(x, y, radius, rgba) { native.mg_draw_circle(x, y, rad
 export function drawText(x, y, size, rgba, text, bold = false) { native.mg_draw_text(x, y, size, bold ? 1 : 0, rgba, text); }
 export function drawIcon(x, y, size, rgba, icon) { native.mg_draw_icon(x, y, size, rgba, icon); }
 export function textWidth(text, size, bold = false) { return native.mg_text_width(text, size, bold ? 1 : 0); }
+
+// ---- styles, glass and sound --------------------------------------------------------------
+
+const change = (changes, metric, color) => {
+  const all = Object.entries(changes);
+  for (const [name] of all) if (!Object.hasOwn(METRICS, name)) pick(COLORS, name);
+  for (const [name, value] of all) Object.hasOwn(METRICS, name) ? metric(METRICS[name], value) : color(COLORS[name], value);
+  return all.length;
+};
+/** Changes the theme until the next change: customize({ accent: 0xFF8800FF, cardRadius: 20 }) */
+export function customize(changes) { change(changes, native.mg_theme_metric, native.mg_theme_color); }
+/** Changes the look of only what the function draws. */
+export function styled(changes, build) { body(build, "styled"); const n = change(changes, native.mg_style_metric, native.mg_style_color); run(build, () => native.mg_style_pop(n)); }
+/** Every color and size of the theme now. */
+export function styles() {
+  const all = {};
+  for (const [name, i] of Object.entries(COLORS)) all[name] = native.mg_theme_color_get(i);
+  for (const [name, i] of Object.entries(METRICS)) all[name] = native.mg_theme_metric_get(i);
+  return all;
+}
+export function addTheme(name) { return native.mg_theme_add(name) !== 0; }
+export function saveTheme(path) { return native.mg_theme_save(path) !== 0; }
+export function loadTheme(path) { return native.mg_theme_load(path) !== 0; }
+export function corners(topLeft, topRight, bottomRight, bottomLeft) { native.mg_corners(topLeft, topRight, bottomRight, bottomLeft); }
+export function glass(...args) {
+  const [id, height, build] = args.length < 3 ? [args[0], 0, args[1]] : args;
+  body(build, "glass");
+  native.mg_glass_begin(id, height ?? 0);
+  run(build, native.mg_glass_end);
+}
+export function drawGlass(x, y, width, height, radius, tint) { native.mg_draw_glass(x, y, width, height, radius, tint); }
+export function drawGlassPair(a, b, radius, blend, tint) {
+  if (a.length !== 4 || b.length !== 4) throw new TypeError("each shape needs x, y, width and height");
+  native.mg_draw_glass_pair(Float32Array.from(a), Float32Array.from(b), radius, blend, tint);
+}
+export function drawRim(x, y, width, height, radius, strength = 1) { native.mg_draw_rim(x, y, width, height, radius, strength); }
+
+export function uiSounds(volume) { native.mg_ui_sounds(volume); }
+export function uiSound(event, sound) { native.mg_ui_sound(pick(EVENTS, event), sound); }
+export function uiEvent() { return Object.keys(EVENTS)[native.mg_ui_event()] ?? null; }
+export function play(sound, { volume = 1, pitch = 1, pan = 0, repeat = false } = {}) { return (repeat ? native.mg_sound_loop : native.mg_sound_play)(sound, volume, pitch, pan); }
+export function setSound(number, { volume = 1, pitch = 1, pan = 0 } = {}) { native.mg_sound_set(number, volume, pitch, pan); }
+export function stopSound(number = 0, fade = 0) { native.mg_sound_stop(number, fade); }
+export function isPlaying(number = 0) { return native.mg_sound_playing(number) !== 0; }
+export function soundVolume(volume) { native.mg_sound_volume(volume); }
+export function loadSound(name, wav) { return (typeof wav === "string" ? native.mg_sound_load(name, wav) : native.mg_sound_load_memory(name, wav, wav.length)) !== 0; }
+export function createSound(name, samples, channels = 1, rate = 48000) { const s = Float32Array.from(samples); return channels > 0 && native.mg_sound_create(name, s, Math.floor(s.length / channels), channels, rate) !== 0; }
+export function createTone(name, wave, fromHz, toHz, seconds, volume = 1) { return native.mg_sound_tone(name, pick(WAVES, wave), fromHz, toHz, seconds, volume) !== 0; }
+export function soundLevel() { native.mg_sound_level(f32, f32b); return { left: f32[0], right: f32b[0] }; }
+export function soundSpectrum(bands = 32) { const v = new Float32Array(bands); native.mg_sound_spectrum(v, bands); return v; }
+export function visualizer(id, bands = 32, height = 64) { native.mg_visualizer(id, bands, height); }

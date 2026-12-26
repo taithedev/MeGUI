@@ -38,21 +38,23 @@ typedef unsigned int mg_color_t; /* 0xRRGGBBAA */
 /* ---- enums ------------------------------------------------------------ */
 
 enum mg_app_flags {
-    MG_APP_BORDERLESS  = 1, /* no OS title bar; drag the UI header to move */
-    MG_APP_TRANSPARENT = 2, /* see-through framebuffer, for rounded borderless windows */
+    MG_APP_BORDERLESS  = 1, /* no OS title bar; drag the UI header to move. Its corners are cut to MG_METRIC_WINDOW_RADIUS */
+    MG_APP_TRANSPARENT = 2, /* the desktop shows through wherever nothing is drawn. Borderless windows have it already */
     MG_APP_FIXED_SIZE  = 4,
     MG_APP_NO_VSYNC    = 8,
     MG_APP_HIDDEN      = 16, /* off-screen rendering */
     MG_APP_POWER_SAVE  = 32, /* sleep while nothing moves */
     MG_APP_SINGLE_WINDOW = 64, /* panels and floating windows cannot leave the app window */
-    MG_APP_NO_GAMEPAD  = 128 /* gamepads do not move the focus */
+    MG_APP_NO_GAMEPAD  = 128, /* gamepads do not move the focus */
+    MG_APP_SQUARE      = 256 /* a borderless window with square corners */
 };
 
 enum mg_window_flags {
     MG_WINDOW_FILL      = 1, /* cover the whole app surface */
     MG_WINDOW_NO_MOVE   = 2,
     MG_WINDOW_NO_RESIZE = 4,
-    MG_WINDOW_NO_SHADOW = 8
+    MG_WINDOW_NO_SHADOW = 8,
+    MG_WINDOW_GLASS     = 16 /* liquid glass with any theme */
 };
 
 enum mg_sidebar_style {
@@ -61,7 +63,7 @@ enum mg_sidebar_style {
     MG_SIDEBAR_ICONS   = 2  /* icons only, label as tooltip */
 };
 
-enum mg_button_style { MG_BUTTON_DEFAULT = 0, MG_BUTTON_ACCENT = 1, MG_BUTTON_GHOST = 2, MG_BUTTON_DANGER = 3 };
+enum mg_button_style { MG_BUTTON_DEFAULT = 0, MG_BUTTON_ACCENT = 1, MG_BUTTON_GHOST = 2, MG_BUTTON_DANGER = 3, MG_BUTTON_GLASS = 4 };
 enum mg_level { MG_INFO = 0, MG_SUCCESS = 1, MG_WARNING = 2, MG_ERROR = 3 };
 
 enum mg_text_flags {
@@ -88,6 +90,12 @@ enum mg_motion_kind { MG_MOTION_FADE = 0, MG_MOTION_UP = 1, MG_MOTION_DOWN = 2, 
 
 enum mg_item_state { MG_ITEM_HOVERED = 1, MG_ITEM_HELD = 2, MG_ITEM_CLICKED = 4, MG_ITEM_RIGHT_CLICKED = 8 };
 
+/* Things people do in the UI, see mg_ui_sound. */
+enum mg_sound_event {
+    MG_SOUND_HOVER = 0, MG_SOUND_TYPE, MG_SOUND_SLIDE, MG_SOUND_CLICK, MG_SOUND_TAB, MG_SOUND_ON, MG_SOUND_OFF, MG_SOUND_OPEN, MG_SOUND_CLOSE,
+    MG_SOUND_INFO, MG_SOUND_SUCCESS, MG_SOUND_WARNING, MG_SOUND_ERROR, MG_SOUND_EVENT_COUNT
+};
+
 enum mg_theme_color_slot {
     MG_COL_BACKGROUND = 0, MG_COL_BACKGROUND2, MG_COL_WINDOW, MG_COL_SIDEBAR, MG_COL_CARD, MG_COL_FIELD,
     MG_COL_BORDER, MG_COL_TEXT, MG_COL_TEXT_DIM, MG_COL_TEXT_FAINT, MG_COL_ACCENT, MG_COL_ACCENT2,
@@ -99,6 +107,29 @@ enum mg_theme_metric_slot {
     MG_METRIC_ROW_HEIGHT, MG_METRIC_PADDING, MG_METRIC_GAP,
     MG_METRIC_GLASS, /* 0 = solid, 1 = blur what is behind windows */
     MG_METRIC_GLOW,  /* 0 = flat, 1 = accent glow around active controls */
+    MG_METRIC_SOLID,          /* 1 = the selected tab and page are filled with the accent color */
+    MG_METRIC_SMOOTHING,      /* corners: 0 = part of a circle, 1 = the continuous curve of macOS */
+    MG_METRIC_BORDER_WIDTH,
+    MG_METRIC_SHADOW,         /* size and strength of window shadows; 0 = none */
+    MG_METRIC_POPUP_RADIUS,   /* radii below 0 follow the other sizes */
+    MG_METRIC_BUTTON_RADIUS,
+    MG_METRIC_SWITCH_RADIUS,
+    MG_METRIC_CHECK_RADIUS,
+    MG_METRIC_KNOB_RADIUS,
+    MG_METRIC_KNOB_SIZE,
+    MG_METRIC_TRACK_HEIGHT,   /* sliders and progress bars */
+    MG_METRIC_SCROLLBAR,      /* width; 0 = hidden */
+    MG_METRIC_HEADER_HEIGHT,
+    MG_METRIC_ICON_STROKE,    /* line width of icons drawn at 24 pixels */
+    MG_METRIC_MOTION_SPEED,   /* 2 = twice as fast */
+    MG_METRIC_BOUNCE,         /* 0 = moving parts stop dead, 1 = they swing */
+    MG_METRIC_LIQUID,         /* 1 = windows, menus and moving parts are liquid glass */
+    MG_METRIC_GLASS_BLUR,       /* of liquid glass, 0 = clear, 1 = frosted */
+    MG_METRIC_GLASS_REFRACTION, /* how much its edge bends what is behind */
+    MG_METRIC_GLASS_DISPERSION, /* color fringes at the edge */
+    MG_METRIC_GLASS_HIGHLIGHT,  /* light on the rim */
+    MG_METRIC_GLASS_DEPTH,      /* width of the bent edge */
+    MG_METRIC_GLASS_LIGHT,      /* where the light comes from, in degrees: 0 = right, 90 = below. Below 0 it follows the mouse */
     MG_METRIC_COUNT
 };
 
@@ -124,6 +155,14 @@ MG_API int  mg_embed_init_d3d11(void* device, void* context); /* ID3D11Device an
  * Afterwards set your own descriptor heaps, root signature, pipeline, targets and viewport again. */
 MG_API int  mg_embed_init_d3d12(void* device, void* queue);
 MG_API void mg_d3d12_target(void* list, void* resource, int format); /* DXGI_FORMAT of the view, such as an _SRGB one. 0 = the format of the resource */
+/* Vulkan 1.0 or newer. frames = how many frames your program lets the GPU work on at once; before you record a frame, the one that many frames
+ * ago must have finished. get_instance_proc_addr is vkGetInstanceProcAddr, or NULL to find the loader by itself.
+ * Before each mg_frame_end and each mg_outside_render, call mg_vulkan_target with a VkCommandBuffer that is recording, outside a render pass,
+ * and the VkImage and VkImageView to draw to. The image needs the usages COLOR_ATTACHMENT and TRANSFER_SRC and is in the layout
+ * COLOR_ATTACHMENT_OPTIMAL, before and after. Submit the commands before mg_embed_shutdown, which waits for the GPU.
+ * Afterwards bind your own pipeline, descriptor sets, vertex buffers and dynamic state again. Custom effects need the shaderc library. */
+MG_API int  mg_embed_init_vulkan(void* instance, void* physical_device, void* device, void* queue, void* get_instance_proc_addr, int frames);
+MG_API void mg_vulkan_target(void* command_buffer, unsigned long long image, unsigned long long view, int format, int width, int height, int samples); /* format = the VkFormat of the view */
 MG_API void mg_embed_shutdown(void);
 MG_API void mg_frame_begin(float width, float height, float scale, float dt);
 MG_API void mg_frame_end(void);
@@ -152,7 +191,8 @@ typedef struct mg_draw_list {
     int width, height;          /* target size in pixels */
     float time, bloom, bloom_radius;
 } mg_draw_list;
-enum mg_shader { MG_SHADER_GLSL_VERTEX = 0, MG_SHADER_GLSL_FRAGMENT = 1, MG_SHADER_GLSL_POST_VERTEX = 2, MG_SHADER_GLSL_POST_FRAGMENT = 3, MG_SHADER_HLSL = 4, MG_SHADER_HLSL_POST = 5 };
+enum mg_shader { MG_SHADER_GLSL_VERTEX = 0, MG_SHADER_GLSL_FRAGMENT = 1, MG_SHADER_GLSL_POST_VERTEX = 2, MG_SHADER_GLSL_POST_FRAGMENT = 3, MG_SHADER_HLSL = 4, MG_SHADER_HLSL_POST = 5,
+    MG_SHADER_VULKAN_VERTEX = 6, MG_SHADER_VULKAN_FRAGMENT = 7, MG_SHADER_VULKAN_POST_VERTEX = 8, MG_SHADER_VULKAN_POST_FRAGMENT = 9 }; /* the last four are GLSL 4.50 */
 MG_API const mg_draw_list* mg_draw_data(void);
 MG_API const char* mg_shader_source(int shader); /* HLSL entry points are vs and ps. The post shader does blur and bloom */
 
@@ -373,10 +413,30 @@ MG_API void mg_accent(mg_color_t color, mg_color_t gradient_end);
 MG_API void mg_theme_color(int slot, mg_color_t color);
 MG_API void mg_theme_metric(int slot, float value);
 MG_API mg_color_t mg_theme_color_get(int slot);
+MG_API float mg_theme_metric_get(int slot);
+MG_API int  mg_theme_add(const char* name); /* keep the current look as a theme with that name */
+MG_API int  mg_theme_save(const char* path); /* a small text file that is easy to edit */
+MG_API int  mg_theme_load(const char* path); /* 0 if it cannot be read. Lines left out keep their value */
+/* Change the look of only what follows, then take it back. What is left at the end of a frame is taken back by itself. */
+MG_API void mg_style_color(int slot, mg_color_t color);
+MG_API void mg_style_metric(int slot, float value);
+MG_API void mg_style_pop(int count); /* the last count changes */
+MG_API void mg_corners(float top_left, float top_right, float bottom_right, float bottom_left); /* radii of the next window, card, button or mg_draw_* shape */
 MG_API void mg_zoom(float factor);
 /* none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name */
-MG_API void mg_background(const char* effect);
+MG_API void mg_background(const char* effect); /* behind everything. Call it every frame */
 MG_API void mg_window_effect(const char* effect, float opacity);
+
+/* ---- liquid glass --------------------------------------------------------------
+ * Glass bends, blurs and tints everything already drawn behind it, also in your own scene when MeGUI is embedded.
+ * The themes "liquid" and "liquid light" use it everywhere. The MG_METRIC_GLASS_* sizes shape it. tint: 0xRRGGBBAA, its alpha is how strong. */
+
+MG_API void mg_draw_glass(float x, float y, float w, float h, float radius, mg_color_t tint);
+/* Two shapes that flow together like drops when they are closer than blend. x, y, w, h each. */
+MG_API void mg_draw_glass_pair(const float* a, const float* b, float radius, float blend, mg_color_t tint);
+MG_API void mg_draw_rim(float x, float y, float w, float h, float radius, float strength); /* only the light on the edge */
+MG_API void mg_glass_begin(const char* id, float height); /* a sheet of glass. height: controls in one line, like a toolbar; 0: below each other */
+MG_API void mg_glass_end(void);
 
 /* ---- animation -----------------------------------------------------------------
  * Ids are strings, scoped like labels. A value starts at its first target, then moves whenever the target changes. */
@@ -406,6 +466,32 @@ MG_API void mg_text_effect(const char* text, const char* effect, float size); /*
 /* Your own background: vec3 effect(vec2 uv, float aspect, float time). uv is 0..1 down and 0..aspect across.
  * Use BACK, BACK2, ACCENT, MOUSE, hash, vnoise, fbm. 0 = did not compile, see mg_error. Then use its name like a built-in one. */
 MG_API int  mg_effect_register(const char* name, const char* shader_code);
+
+/* ---- sound -------------------------------------------------------------------------
+ * Plays through the system's output, from any number of sounds at once. Built in: hover, type, tick, click, tab, on, off, open, close, info,
+ * success, warning, error, pop, drop, whoosh, chime, glass, camera, alarm. A sound of your own with the same name takes its place. */
+
+enum mg_wave { MG_WAVE_SINE = 0, MG_WAVE_TRIANGLE = 1, MG_WAVE_SQUARE = 2, MG_WAVE_SAW = 3, MG_WAVE_NOISE = 4 };
+MG_API void mg_ui_sounds(float volume); /* controls play sounds; 0 = off, which is how it starts */
+MG_API void mg_ui_sound(int event, const char* sound); /* another sound for one mg_sound_event; "" = none, NULL = the usual one */
+MG_API int  mg_ui_event(void); /* what happened in the last frame as an mg_sound_event, or -1: for your own audio engine */
+MG_API const char* mg_sound_event_name(int event);
+MG_API int  mg_sound_load(const char* name, const char* path); /* a WAV file: 8, 16, 24 or 32 bit, or float */
+MG_API int  mg_sound_load_memory(const char* name, const void* data, int size); /* the bytes of a WAV file */
+MG_API int  mg_sound_create(const char* name, const float* samples, int frames, int channels, int rate); /* 1 or 2 channels, -1 to 1 */
+MG_API int  mg_sound_tone(const char* name, int wave, float from_hz, float to_hz, float seconds, float volume); /* a tone that slides and fades away */
+MG_API int  mg_sound_play(const char* name, float volume, float pitch, float pan); /* pitch 1 = as it is, pan -1 left to 1 right. Returns its number, 0 = no such sound */
+MG_API int  mg_sound_loop(const char* name, float volume, float pitch, float pan); /* until mg_sound_stop */
+MG_API void mg_sound_set(int number, float volume, float pitch, float pan); /* while it plays */
+MG_API void mg_sound_stop(int number, float fade_seconds); /* number 0 = everything */
+MG_API int  mg_sound_playing(int number); /* 0 = anything */
+MG_API void mg_sound_volume(float volume); /* of everything */
+MG_API void mg_sound_level(float* left, float* right); /* how loud it is now, 0 to 1 */
+MG_API void mg_sound_spectrum(float* bands, int count); /* 0 to 1 for each, from low to high */
+MG_API void mg_visualizer(const char* id, int bands, float height); /* bars that move with the sound */
+/* Instead of opening the system's output, hand the sound to your own engine: call mg_sound_mix from its audio thread. */
+MG_API void mg_sound_external(int enabled);
+MG_API void mg_sound_mix(float* stereo, int frames, int rate); /* left, right, left, right ... */
 
 /* ---- utilities ----------------------------------------------------------------- */
 

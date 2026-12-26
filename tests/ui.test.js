@@ -163,9 +163,61 @@ test("mistakes are errors, and the UI keeps working", () => {
   assert.ok(ui.stats().primitives > 5);
 });
 
+test("styles and glass", () => {
+  const file = join(tmpdir(), "megui-js-theme.txt");
+  draw(() => {
+    ui.customize({ accent: 0x112233FF, glassLight: 45 });
+    const before = ui.styles();
+    ui.styled({ accent: 0xFF8800FF, buttonRadius: 3 }, () => {
+      assert.deepEqual([ui.styles().accent, ui.styles().buttonRadius], [0xFF8800FF, 3]);
+      ui.button("Styled", "glass");
+    });
+    assert.deepEqual(ui.styles(), before);
+    assert.throws(() => ui.styled({ accent: 1, nonsense: 2 }, () => {}), /nonsense/);
+    assert.throws(() => ui.styled({ accent: 1 }, () => { throw new Error("on purpose"); }), /on purpose/);
+    assert.deepEqual(ui.styles(), before);
+    assert.ok(ui.addTheme("mine") && ui.saveTheme(file) && ui.theme("liquid") && ui.styles().liquid === 1);
+    assert.ok(ui.loadTheme(file) && ui.styles().accent === 0x112233FF);
+    ui.corners(12, 0, 12, 0);
+    ui.glass("bar", 48, () => ui.button("In glass"));
+    ui.glass("sheet", () => ui.text("Text"));
+    ui.drawGlass(10, 10, 80, 40, 20, 0xFFFFFF20);
+    ui.drawGlassPair([10, 10, 40, 40], [55, 10, 40, 40], 20, 16, 0);
+    ui.drawRim(10, 10, 80, 40, 20);
+  });
+  rmSync(file, { force: true });
+});
+
+test("sounds", () => {
+  const mix = new Float32Array(9600), heard = [];
+  let on = false, a;
+  draw(() => {
+    ui.native.mg_sound_external(1);
+    ui.uiSounds(1);
+    assert.equal(ui.play("no such sound"), 0);
+    assert.ok(ui.createSound("mine", new Array(4800).fill(0.5)) && ui.createTone("beep", "triangle", 440, 880, 0.1));
+    assert.ok(!ui.loadSound("bad", new Uint8Array(20)) && !ui.loadSound("bad", "no such file"));
+    const voice = ui.play("mine", { pan: -1, repeat: true });
+    ui.native.mg_sound_mix(mix, 4800, 48000);
+    assert.ok(ui.isPlaying(voice) && mix[2000] > 0.1 && Math.abs(mix[2001]) < 0.01);
+    const level = ui.soundLevel();
+    assert.ok(level.left > level.right);
+    assert.equal(ui.soundSpectrum(16).length, 16);
+    ui.setSound(voice, { volume: 0.5 });
+    ui.stopSound();
+    ui.uiSound("click", "beep");
+    ui.visualizer("v");
+  });
+  const build = () => { heard.push(ui.uiEvent()); a = ui.item("a", 0, 10); on = ui.toggle("Toggle", on); };
+  draw(build, 30);
+  click(a.x + 20, a.y + 30, build);
+  draw(build);
+  assert.ok(on && heard.includes("on"), String(heard));
+});
+
 test("names and types", () => {
-  assert.equal(ui.themes().length, 10);
-  assert.ok(ui.icons().includes("home"));
+  assert.equal(ui.themes().length, 12);
+  assert.ok(ui.icons().length >= 200 && ui.icons().includes("home"));
   assert.ok(ui.theme("violet") && !ui.theme("nope"));
   assert.equal(ui.keyName(70), "F");
   assert.equal(ui.version, JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);

@@ -230,7 +230,8 @@ int mg_app_open(const char* title, int w, int h, unsigned flags) {
     glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
     glfwWindowHint(GLFW_SCALE_TO_MONITOR, flags & MG_APP_HIDDEN ? GLFW_FALSE : GLFW_TRUE);
     glfwWindowHint(GLFW_DECORATED, flags & MG_APP_BORDERLESS ? GLFW_FALSE : GLFW_TRUE);
-    glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, flags & MG_APP_TRANSPARENT ? GLFW_TRUE : GLFW_FALSE);
+    const bool round = flags & MG_APP_BORDERLESS && !(flags & MG_APP_SQUARE);
+    glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, round || flags & MG_APP_TRANSPARENT ? GLFW_TRUE : GLFW_FALSE);
     glfwWindowHint(GLFW_RESIZABLE, flags & MG_APP_FIXED_SIZE ? GLFW_FALSE : GLFW_TRUE);
     appFlags = flags;
     win = glfwCreateWindow(std::max(64, w), std::max(64, h), title ? title : "MeGUI", nullptr, nullptr);
@@ -238,7 +239,9 @@ int mg_app_open(const char* title, int w, int h, unsigned flags) {
     glfwMakeContextCurrent(win);
     glfwSwapInterval(flags & (MG_APP_NO_VSYNC | MG_APP_HIDDEN) ? 0 : 1);
     if (!create([](const char* n) { return (void*)glfwGetProcAddress(n); }, false)) { std::string e = g_error; close_all(); g_error = e; return 0; }
-    g->rounded = (flags & MG_APP_BORDERLESS) && (flags & MG_APP_TRANSPARENT) && glfwGetWindowAttrib(win, GLFW_TRANSPARENT_FRAMEBUFFER);
+    sound_quiet((flags & MG_APP_HIDDEN) != 0);
+    g->borderless = (flags & MG_APP_BORDERLESS) != 0;
+    g->rounded = round && glfwGetWindowAttrib(win, GLFW_TRANSPARENT_FRAMEBUFFER);
     const int shapes[] = {GLFW_ARROW_CURSOR, GLFW_IBEAM_CURSOR, GLFW_POINTING_HAND_CURSOR, GLFW_RESIZE_EW_CURSOR, GLFW_RESIZE_NS_CURSOR, GLFW_RESIZE_NWSE_CURSOR};
     for (int i = 0; i < 6; i++) cursors[i] = glfwCreateStandardCursor(shapes[i]);
     curCursor = -1;
@@ -311,7 +314,7 @@ int mg_app_begin(void) {
 
 void mg_app_end(void) {
     if (!win || !g) return;
-    Col bg = g->rounded ? Col{0, 0, 0, 0} : g->th.c[MG_COL_BACKGROUND];
+    Col bg = appFlags & MG_APP_TRANSPARENT ? Col{0, 0, 0, 0} : g->th.c[MG_COL_BACKGROUND];
     gl_clear(bg.r, bg.g, bg.b, bg.a);
     frame_end();
     outs_end((appFlags & MG_APP_HIDDEN) != 0);

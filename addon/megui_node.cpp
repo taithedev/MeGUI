@@ -96,6 +96,7 @@ template <> struct Arg<const float*> : Data<const float, ARRAY_FLOAT32> {};
 template <> struct Arg<char*> : Data<char, ARRAY_UINT8> {};
 template <> struct Arg<unsigned char*> : Data<unsigned char, ARRAY_UINT8> {};
 template <> struct Arg<const unsigned char*> : Data<const unsigned char, ARRAY_UINT8> {};
+template <> struct Arg<const void*> : Data<const void, ARRAY_UINT8> {};
 template <> struct Arg<const char* const*> {
     std::vector<std::string> text;
     std::vector<const char*> v;
@@ -133,7 +134,7 @@ template <class R, class... A, R (*F)(A...)> struct Call<F> {
     }
     static napi_value call(napi_env e, napi_callback_info info) { return run(e, info, std::index_sequence_for<A...>()); }
 };
-int mg_headless() { return mg_embed_init(nullptr); }
+int mg_headless() { const int ok = mg_embed_init(nullptr); if (ok) mg_sound_external(1); return ok; } // tests stay silent
 
 struct Entry { const char* name; napi_callback call; };
 const Entry FUNCTIONS[] = {
