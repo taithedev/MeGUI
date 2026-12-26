@@ -29,7 +29,9 @@ jobs:
       - run: >
           cmake -S native -B build ${{ matrix.options }} -DCMAKE_BUILD_TYPE=Release -DMEGUI_SHARED=ON -DMEGUI_OUTPUT_NAME=megui_native
           -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-      - run: cmake --build build --config Release --parallel
+      - run: |
+          cmake --build build --config Release --parallel 2>&1 | tee log.txt || {
+            grep -A3 -E "error|rror:" log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
       - run: |
           mkdir out
           for f in build/libmegui_native.so build/libmegui_native.dylib build/Release/megui_native.dll; do if [ -e $f ]; then cp -L $f out/; fi; done
