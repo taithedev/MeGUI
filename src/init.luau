@@ -622,14 +622,11 @@ function Window:_cover(frame: GuiObject, on: boolean)
 			BackgroundColor3 = function(t)
 				return if t.cardT > 0.5 then t.window else t.card
 			end,
-			BackgroundTransparency = function()
-				return 1
+			BackgroundTransparency = function(t)
+				return if t.cardT > 0.5 then 0.75 else 0.45
 			end,
 		})
-		self.painter._bound[cover].BackgroundTransparency = function()
-			return 0.45
-		end
-		self.painter:update(cover, 0.2)
+		Util.corner(8).Parent = cover
 	elseif not on and cover then
 		cover:Destroy()
 	end
