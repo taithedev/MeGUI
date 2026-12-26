@@ -250,6 +250,11 @@ public final class UI {
     public static void title(String title) { title(title, ""); }
     public static void title(String title, String subtitle) { mg_title(c(title), c(subtitle)); }
     public static int tabs(String id, int current, List<String> items) { return whole(current, v -> mg_tabs(c(id), c(items), items.size(), v)); }
+    /** Floats over the bottom of the window, on glass. Call it after the content. */
+    public static int tabBar(String id, int current, List<String> items, List<String> icons) {
+        if (icons.size() != items.size()) throw new IllegalArgumentException("one icon for each item");
+        return whole(current, v -> mg_tab_bar(c(id), c(items), c(icons), items.size(), v));
+    }
     public static boolean iconButton(String id, String icon, String tooltip) { return did(mg_icon_button(c(id), c(icon), c(tooltip))); }
     public static void footer(String left, String right) { mg_footer(c(left), c(right)); }
     /** The scrolling page area. */
@@ -342,6 +347,12 @@ public final class UI {
     public static boolean button(String label) { return button(label, Style.DEFAULT, ""); }
     public static boolean button(String label, Style style) { return button(label, style, ""); }
     public static boolean button(String label, Style style, String icon) { return did(mg_button_ex(c(label), c(icon), style.ordinal())); }
+    /** A large switch with an icon, for a row of them. */
+    public static boolean tile(String label, String detail, String icon, boolean value) { return whole(i(value), v -> mg_tile(c(label), c(detail), c(icon), v)) != 0; }
+    /** Stars, up to {@code most}. */
+    public static int rating(String label, int value, int most) { return whole(value, v -> mg_rating(c(label), v, most)); }
+    /** A field that opens all icons, with a search. */
+    public static String iconPicker(String label, String icon) { return edit(icon, 64, n -> mg_icon_picker(c(label), editor, n)); }
     public static boolean toggle(String label, boolean value) { return whole(i(value), v -> mg_toggle(c(label), v)) != 0; }
     public static boolean checkbox(String label, boolean value) { return whole(i(value), v -> mg_checkbox(c(label), v)) != 0; }
     public static <T> T radio(String label, T current, T value) { return choose(current, value, v -> mg_radio(c(label), v, 1)); }
@@ -368,10 +379,17 @@ public final class UI {
     }
     /** Any of up to 32 items, as a set of their names. */
     public static Set<String> multiCombo(String label, Set<String> chosen, List<String> items) {
+        return some(chosen, items, v -> mg_multi_combo(c(label), v, c(items), items.size()));
+    }
+    /** Small switches that wrap, up to 32. */
+    public static Set<String> chips(String label, Set<String> chosen, List<String> items) {
+        return some(chosen, items, v -> mg_chips(c(label), c(items), items.size(), v));
+    }
+    private static Set<String> some(Set<String> chosen, List<String> items, java.util.function.ToIntFunction<MemorySegment> control) {
         if (items.size() > 32) throw new IllegalArgumentException("at most 32 items");
         int before = 0;
         for (int i = 0; i < items.size(); i++) if (chosen.contains(items.get(i))) before |= 1 << i;
-        int now = whole(before, v -> mg_multi_combo(c(label), v, c(items), items.size()));
+        int now = whole(before, control);
         if (now == before) return chosen;
         Set<String> result = new LinkedHashSet<>();
         for (int i = 0; i < items.size(); i++) if ((now >>> i & 1) != 0) result.add(items.get(i));
@@ -521,6 +539,10 @@ public final class UI {
     public static void seriesXY(Series kind, String name, double[] x, double[] y) { mg_chart_series(kind.ordinal(), c(name), c(x), c(y), Math.min(x.length, y.length)); }
     /** For the next series. */
     public static void seriesColor(int rgba) { mg_chart_color(rgba); }
+    /** Rings like those of a fitness watch, up to 6. 1 is a full round, more than 1 goes around again. */
+    public static void rings(String id, Map<String, ? extends Number> parts, double height) {
+        mg_rings(c(id), c(List.copyOf(parts.keySet())), c(parts.values().stream().mapToDouble(Number::doubleValue).toArray()), parts.size(), f(height));
+    }
     /** Use a {@link java.util.LinkedHashMap} to choose the order. */
     public static void donut(String id, Map<String, ? extends Number> parts, double height) {
         mg_donut(c(id), c(List.copyOf(parts.keySet())), c(parts.values().stream().mapToDouble(Number::doubleValue).toArray()), parts.size(), f(height));

@@ -425,6 +425,11 @@ public final class Native {
         try { return (int) mg_tabs_.invokeExact(id, items, count, current); } catch (Throwable error) { throw failed(error); }
     }
 
+    private static final MethodHandle mg_tab_bar_ = find("mg_tab_bar", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
+    public static int mg_tab_bar(MemorySegment id, MemorySegment items, MemorySegment icons, int count, MemorySegment current) {
+        try { return (int) mg_tab_bar_.invokeExact(id, items, icons, count, current); } catch (Throwable error) { throw failed(error); }
+    }
+
     private static final MethodHandle mg_search_ = find("mg_search", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
     public static int mg_search(MemorySegment id, MemorySegment buffer, int capacity, MemorySegment hint) {
         try { return (int) mg_search_.invokeExact(id, buffer, capacity, hint); } catch (Throwable error) { throw failed(error); }
@@ -573,6 +578,21 @@ public final class Native {
     private static final MethodHandle mg_checkbox_ = find("mg_checkbox", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
     public static int mg_checkbox(MemorySegment label, MemorySegment value) {
         try { return (int) mg_checkbox_.invokeExact(label, value); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_tile_ = find("mg_tile", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS));
+    public static int mg_tile(MemorySegment label, MemorySegment detail, MemorySegment icon, MemorySegment value) {
+        try { return (int) mg_tile_.invokeExact(label, detail, icon, value); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_chips_ = find("mg_chips", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
+    public static int mg_chips(MemorySegment label, MemorySegment items, int count, MemorySegment mask) {
+        try { return (int) mg_chips_.invokeExact(label, items, count, mask); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_rating_ = find("mg_rating", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+    public static int mg_rating(MemorySegment label, MemorySegment value, int most) {
+        try { return (int) mg_rating_.invokeExact(label, value, most); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_radio_ = find("mg_radio", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
@@ -858,6 +878,11 @@ public final class Native {
     private static final MethodHandle mg_donut_ = find("mg_donut", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_FLOAT));
     public static void mg_donut(MemorySegment id, MemorySegment names, MemorySegment values, int count, float height) {
         try { mg_donut_.invokeExact(id, names, values, count, height); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_rings_ = find("mg_rings", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, JAVA_INT, JAVA_FLOAT));
+    public static void mg_rings(MemorySegment id, MemorySegment names, MemorySegment values, int count, float height) {
+        try { mg_rings_.invokeExact(id, names, values, count, height); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_heatmap_ = find("mg_heatmap", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT, JAVA_INT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT));
@@ -1528,6 +1553,11 @@ public final class Native {
     private static final MethodHandle mg_icon_register_ = find("mg_icon_register", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
     public static void mg_icon_register(MemorySegment name, MemorySegment svg_path) {
         try { mg_icon_register_.invokeExact(name, svg_path); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_icon_picker_ = find("mg_icon_picker", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+    public static int mg_icon_picker(MemorySegment label, MemorySegment icon, int capacity) {
+        try { return (int) mg_icon_picker_.invokeExact(label, icon, capacity); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_icon_count_ = find("mg_icon_count", FunctionDescriptor.of(JAVA_INT));

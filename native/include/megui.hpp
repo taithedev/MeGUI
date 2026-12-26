@@ -78,6 +78,7 @@ template <class F> void header(F&& f) { mg_header_begin(); f(); mg_header_end();
 inline void header_right() { mg_header_right(); }
 inline void title(const char* t, const char* sub = "") { mg_title(t, sub); }
 inline bool tabs(const char* id, int& current, const Items& items) { return mg_tabs(id, items.data(), items.size(), &current) != 0; }
+inline bool tab_bar(const char* id, int& current, const Items& items, const Items& icons = std::vector<std::string>()) { return mg_tab_bar(id, items.data(), icons.size() >= items.size() ? icons.data() : nullptr, items.size(), &current) != 0; }
 inline bool icon_button(const char* id, const char* icon, const char* tip = "") { return mg_icon_button(id, icon, tip) != 0; }
 inline void footer(const char* left, const char* right = "") { mg_footer(left, right); }
 template <class F> void content(F&& f) { mg_content_begin(); f(); mg_content_end(); }
@@ -116,6 +117,9 @@ inline void dock_reset(const char* id) { mg_dock_reset(id); }
 inline bool button(const char* label, Button style = Button::Default, const char* icon = "") { return mg_button_ex(label, icon, (int)style) != 0; }
 inline bool toggle(const char* label, bool& v) { int i = v; bool c = mg_toggle(label, &i) != 0; v = i != 0; return c; }
 inline bool checkbox(const char* label, bool& v) { int i = v; bool c = mg_checkbox(label, &i) != 0; v = i != 0; return c; }
+inline bool tile(const char* label, const char* icon, bool& v, const char* detail = "") { int i = v; bool c = mg_tile(label, detail, icon, &i) != 0; v = i != 0; return c; }
+inline bool chips(const char* label, unsigned& mask, const Items& items) { return mg_chips(label, items.data(), items.size(), &mask) != 0; }
+inline bool rating(const char* label, int& stars, int most = 5) { return mg_rating(label, &stars, most) != 0; }
 inline bool radio(const char* label, int& current, int value) { return mg_radio(label, &current, value) != 0; }
 inline bool slider(const char* label, float& v, float lo, float hi, const char* format = "%.2f") { return mg_slider_float(label, &v, lo, hi, format) != 0; }
 inline bool slider(const char* label, int& v, int lo, int hi, const char* format = "%d") { return mg_slider_int(label, &v, lo, hi, format) != 0; }
@@ -144,6 +148,7 @@ template <class F> bool edit(std::string& s, size_t room, F&& f) {
 }
 inline bool search(const char* id, std::string& s, const char* hint = "Search") { return detail::edit(s, 512, [&](char* b, int n) { return mg_search(id, b, n, hint); }); }
 inline bool input(const char* label, std::string& s, const char* hint = "", unsigned flags = 0) { return detail::edit(s, 4096, [&](char* b, int n) { return mg_input_text(label, b, n, hint, flags); }); }
+inline bool icon_picker(const char* label, std::string& icon) { return detail::edit(icon, 64, [&](char* b, int n) { return mg_icon_picker(label, b, n); }); }
 inline bool input_suggest(const char* label, std::string& s, const Items& items, const char* hint = "") { return detail::edit(s, 4096, [&](char* b, int n) { return mg_input_suggest(label, b, n, hint, items.data(), items.size()); }); }
 inline bool text_area(const char* id, std::string& s, float height = 0, unsigned flags = 0) { return detail::edit(s, 65536, [&](char* b, int n) { return mg_text_area(id, b, n, height, flags); }); }
 
@@ -202,6 +207,7 @@ inline void series(Series kind, const char* name, const std::vector<float>& y) {
 inline void series(Series kind, const char* name, const std::vector<float>& x, const std::vector<float>& y) { mg_chart_series((int)kind, name, x.data(), y.data(), (int)(std::min)(x.size(), y.size())); }
 inline void series_color(mg_color_t c) { mg_chart_color(c); } // for the next series
 inline void donut(const char* id, const Items& names, const std::vector<float>& v, float height = 170) { mg_donut(id, names.data(), v.data(), (std::min)(names.size(), (int)v.size()), height); }
+inline void rings(const char* id, const Items& names, const std::vector<float>& v, float height = 130) { mg_rings(id, names.data(), v.data(), (std::min)(names.size(), (int)v.size()), height); }
 inline void heatmap(const char* id, const std::vector<float>& v, int rows, int columns, float height = 0, float lo = 0, float hi = 0) { if ((int)v.size() >= rows * columns) mg_heatmap(id, v.data(), rows, columns, lo, hi, height); }
 
 // ---- canvas, nodes, curves, timeline --------------------------------------------------------

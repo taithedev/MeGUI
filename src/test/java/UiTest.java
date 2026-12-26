@@ -171,6 +171,9 @@ public class UiTest {
             a = item("under", 0, 1);
             chart("c", 120, () -> { axisX("Day"); series(Series.AREA, "A", 1, 4, 2); seriesColor(0xFF0000FF); seriesXY(Series.SCATTER, "B", new double[] {0, 2}, new double[] {3, 1}); });
             donut("d", Map.of("X", 1, "Y", 2), 100);
+            rings("r", Map.of("A", 1.2, "B", .5), 100);
+            same(chips("Chips", Set.of("A", "C"), List.of("A", "B", "C")), Set.of("A", "C"), "chips");
+            same(List.of(tile("Wi-Fi", "Home", "wifi", true), rating("Stars", 3, 5), iconPicker("Icon", "home"), tabBar("bar", 1, List.of("Home", "You"), List.of("home", "user"))), List.of(true, 3, "home", 1), "tile, rating, icon and tab bar");
             heatmap("h", new double[][] {{0, 1}, {2, 3}}, 40);
             table("t", List.of("A", "B"), 0, sort -> { for (int i = 0; i < 3; i++) { chosen = multiSelect("t", tableRow(chosen.contains(i)), i, chosen, 3); cell("x"); cellControl(() -> same(knob("##k", 0.5, 0, 1, "%.2f"), 0.5, "knob")); } });
             check(nodes("n", 200, () -> {
@@ -267,7 +270,7 @@ public class UiTest {
         check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.6.0", "version");
+        same(version(), "1.7.0", "version");
     }
 
     public static void main(String[] args) {

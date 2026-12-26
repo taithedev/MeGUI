@@ -43,7 +43,7 @@ To use it in your own Maven project, run `mvn install` here, then add:
 <dependency>
   <groupId>io.github.taithedev</groupId>
   <artifactId>megui</artifactId>
-  <version>1.6.0</version>
+  <version>1.7.0</version>
 </dependency>
 ```
 
@@ -139,6 +139,23 @@ visualizer("spectrum", 32, 64);
 ```
 
 The glass bends whatever is behind it, so give the app a background. `themeEditor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
+
+**Phone-style controls, and 913 icons**
+
+```java
+row(2, () -> {
+    wifi = tile("Wi-Fi", "Home", "wifi", wifi);              // large switches
+    focus = tile("Focus", "", "moon", focus);
+});
+genres = chips("Genres", genres, List.of("Calm", "Party", "Sleep"));
+stars = rating("Your rating", stars, 5);
+rings("activity", Map.of("Move", 0.8, "Stand", 0.5), 130);   // 1 is a full round
+cover = iconPicker("Cover", cover);                          // all icons, with a search
+button("Saved", Style.DEFAULT, "folder+check");              // any icon with a sign on it
+page = tabBar("bar", page, List.of("Home", "Music"), List.of("home", "music")); // after the content
+```
+
+The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
 
 **Charts, nodes, commands and undo**
 
