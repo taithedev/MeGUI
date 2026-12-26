@@ -15,8 +15,7 @@ jobs:
           - { rid: win-arm64, os: windows-2022, options: -A ARM64 }
           - { rid: linux-x64, os: ubuntu-22.04 }
           - { rid: linux-arm64, os: ubuntu-22.04-arm }
-          - { rid: osx-arm64, os: macos-latest, options: -DCMAKE_OSX_ARCHITECTURES=arm64 }
-          - { rid: osx-x64, os: macos-latest, options: -DCMAKE_OSX_ARCHITECTURES=x86_64 }
+          - { rid: osx, os: macos-latest, options: '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' } # one library for both kinds of Mac
     runs-on: ${{ matrix.os }}
     defaults:
       run:

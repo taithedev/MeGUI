@@ -122,7 +122,7 @@ public static unsafe class Ui
         string os = OperatingSystem.IsWindows() ? "win" : OperatingSystem.IsMacOS() ? "osx" : "linux";
         string file = OperatingSystem.IsWindows() ? "megui_native.dll" : OperatingSystem.IsMacOS() ? "libmegui_native.dylib" : "libmegui_native.so";
         string rid = $"{os}-{RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant()}";
-        foreach (string p in new[] { Path.Combine(AppContext.BaseDirectory, file), Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native", file) })
+        foreach (string p in new[] { Path.Combine(AppContext.BaseDirectory, file), Path.Combine(AppContext.BaseDirectory, "runtimes", rid, "native", file), Path.Combine(AppContext.BaseDirectory, "runtimes", os, "native", file) }) // the library for Macs holds both kinds
             if (File.Exists(p) && NativeLibrary.TryLoad(p, out nint h)) return h;
         return 0; // fall back to the system search
     }
