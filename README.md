@@ -1,8 +1,8 @@
 # MeGUI
 
-A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in.
+A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, liquid glass, 264 icons, sound, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in.
 
-![Animation, bloom and effects](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/motion.png)
+![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
 
 ## Pick your language
 
@@ -40,6 +40,8 @@ The examples rendered every picture.
 
 | | |
 |---|---|
+| ![Styles](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/styles.png) `liquid light`, corners and styles of your own | ![Motion](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/motion.png) Animation, bloom and effects |
+| ![Icons](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/icons.png) 264 icons | ![Sounds](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/sounds.png) Built-in sounds and a visualizer |
 | ![Nodes](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png) Node editor with controls inside the nodes | ![Timeline](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/timeline.png) Timeline, curves, knobs and vectors |
 | ![Charts](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/charts.png) Charts you pan and zoom | ![Table](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/table.png) Tables with controls and movable columns |
 | ![Command palette](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/palette.png) Command palette on Ctrl+K | ![Frost](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/frost.png) `frost` glass |
@@ -55,6 +57,8 @@ The examples rendered every picture.
 | Built in | MeGUI | [Dear ImGui](https://github.com/ocornut/imgui) |
 |---|---|---|
 | Themes, icons, shadows and glass | Yes | You style it yourself |
+| Liquid glass that bends what is behind it | Yes | No |
+| Sound, also for the controls | Yes | No |
 | Animation, springs and transitions | Yes | No |
 | Bloom, animated backgrounds, your own shader effects | Yes | No |
 | Charts, node editor, timeline, curve editor | Yes | Separate projects, such as ImPlot and imnodes |
@@ -64,12 +68,12 @@ The examples rendered every picture.
 | Gamepad | Yes | Yes |
 | Page layout, settings search, saved values | Yes | You write these |
 | Docking | Yes | Yes, in the docking branch |
-| Direct3D 11, Direct3D 12 and OpenGL | Yes | Yes |
+| Vulkan, Direct3D 11, Direct3D 12 and OpenGL | Yes | Yes |
 | Panels as separate desktop windows, with tabs and splits | Yes | Yes, in the docking branch |
-| Vulkan and Metal | Connect them yourself | Yes |
+| Metal | Connect it yourself | Yes |
 | Track record | New | Over ten years in production |
 
-Choose MeGUI for a polished look with little code. Choose Dear ImGui if you need a ready-made Vulkan or Metal renderer, or its long track record. The [C++ guide](https://github.com/taithedev/MeGUI/tree/cpp#how-it-differs-from-dear-imgui) has the full comparison.
+Choose MeGUI for a polished look with little code. Choose Dear ImGui if you need a ready-made Metal renderer or its long track record. The [C++ guide](https://github.com/taithedev/MeGUI/tree/cpp#how-it-differs-from-dear-imgui) has the full comparison.
 
 ## License
 
