@@ -305,6 +305,10 @@ bool start(std::string& err) {
 
 } // namespace
 
+bool direct3d_shaders_ready() {
+    for (const char* t : {"vs_4_0", "ps_4_0", "vs_5_0", "ps_5_0"}) if (!find_ready(main_source(MG_SHADER_NO_EFFECT), t) || !find_ready(post_source(), t)) return false;
+    return true;
+}
 bool d3d11_init(void* device, void* context, std::string& err) {
     if (!device || !context) { err = "A Direct3D 11 device and context are required"; return false; }
     dev = (ID3D11Device*)device; ctx = (ID3D11DeviceContext*)context;

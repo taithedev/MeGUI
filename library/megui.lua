@@ -196,6 +196,46 @@ function ui.combo(label, current, items) end
 ---@param items string[]
 ---@return boolean changed
 function ui.multi_combo(label, set, items) end
+---Small switches that wrap, up to 32. Keeps `set[item] = true` for every one that is on.
+---@param label string
+---@param set table<string, boolean>
+---@param items string[]
+---@return boolean changed
+function ui.chips(label, set, items) end
+---A large switch with an icon, for a row of them.
+---@param label string
+---@param value boolean
+---@param icon string
+---@param detail? string
+---@return boolean value
+---@return boolean changed
+function ui.tile(label, value, icon, detail) end
+---Stars. `most` is 5 if left out.
+---@param label string
+---@param value integer
+---@param most? integer
+---@return integer value
+---@return boolean changed
+function ui.rating(label, value, most) end
+---A field that opens all icons, with a search.
+---@param label string
+---@param icon string
+---@return string icon
+---@return boolean changed
+function ui.icon_picker(label, icon) end
+---Floats over the bottom of the window, on glass. Call it after the content.
+---@param id string
+---@param current integer
+---@param items string[]
+---@param icons string[]
+---@return integer current
+---@return boolean changed
+function ui.tab_bar(id, current, items, icons) end
+---Rings like those of a fitness watch, up to 6. 1 is a full round, more than 1 goes around again.
+---@param id string
+---@param parts { [1]: string, [2]: number }[]
+---@param height? number
+function ui.rings(id, parts, height) end
 ---@param label string
 ---@param key integer A key code, or -(button + 1) for a mouse button. 0 is none.
 ---@return integer key

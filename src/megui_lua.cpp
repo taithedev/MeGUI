@@ -287,8 +287,32 @@ int pick(lua_State* L, int (*f)(const char*, const char* const*, int, int*)) {
 int combo_order(const char* l, const char* const* items, int n, int* cur) { return mg_combo(l, cur, items, n); }
 int combo(lua_State* L) { return pick(L, combo_order); }
 int tabs(lua_State* L) { return pick(L, mg_tabs); }
+// (id, current, items, icons) -> current, changed
+int tab_bar(lua_State* L) {
+    int n, k;
+    const char** items = list(L, 3, &n);
+    const char** icons = list(L, 4, &k);
+    if (k != n) return luaL_argerror(L, 4, "one icon for each item");
+    int at = integer(L, 2) - 1, r = mg_tab_bar(str(L, 1), items, icons, n, &at);
+    lua_pushinteger(L, at + 1);
+    lua_pushboolean(L, r);
+    return 2;
+}
+// (label, value, icon [, detail]) -> value, changed
+int tile(lua_State* L) {
+    int v = lua_toboolean(L, 2), r = mg_tile(str(L, 1), opt(L, 4), str(L, 3), &v);
+    lua_pushboolean(L, v);
+    lua_pushboolean(L, r);
+    return 2;
+}
+int rating(lua_State* L) {
+    int v = integer(L, 2), r = mg_rating(str(L, 1), &v, (int)luaL_optnumber(L, 3, 5));
+    lua_pushinteger(L, v);
+    lua_pushboolean(L, r);
+    return 2;
+}
 // (label, set, items) -> changed. Updates set[item] = true or nil.
-int multi_combo(lua_State* L) {
+template <class F> int some(lua_State* L, F&& control) {
     const char* label = str(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     int n;
@@ -297,10 +321,12 @@ int multi_combo(lua_State* L) {
     unsigned mask = 0;
     for (int i = 0; i < n; i++) { lua_getfield(L, 2, items[i]); if (lua_toboolean(L, -1)) mask |= 1u << i; lua_pop(L, 1); }
     unsigned was = mask;
-    int r = mg_multi_combo(label, &mask, items, n);
+    int r = control(label, &mask, items, n);
     for (int i = 0; i < n; i++) if ((mask ^ was) >> i & 1) { if (mask >> i & 1) lua_pushboolean(L, 1); else lua_pushnil(L); lua_setfield(L, 2, items[i]); }
     return boolean(L, r);
 }
+int multi_combo(lua_State* L) { return some(L, mg_multi_combo); }
+int chips(lua_State* L) { return some(L, [](const char* l, unsigned* m, const char* const* i, int n) { return mg_chips(l, i, n, m); }); }
 int keybind(lua_State* L) {
     int k = (int)luaL_optnumber(L, 2, 0), r = mg_keybind(str(L, 1), &k);
     lua_pushinteger(L, k);
@@ -471,6 +497,12 @@ int date(lua_State* L) {
     lua_pushboolean(L, r);
     return 4;
 }
+int icon_picker(lua_State* L) {
+    int cap;
+    const char* label = str(L, 1);
+    char* b = buffer(L, 2, 64, &cap);
+    return text_result(L, 2, b, mg_icon_picker(label, b, cap));
+}
 int input_suggest(lua_State* L) {
     int cap, n;
     const char *label = str(L, 1), *hint = opt(L, 4);
@@ -504,7 +536,7 @@ int series(lua_State* L) {
     return 0;
 }
 // (id, {{"Name", 12}, ...} [, height])
-int donut(lua_State* L) {
+template <class F> int parts(lua_State* L, F&& control) {
     const char* id = str(L, 1);
     float h = optnum(L, 3, 170);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -521,9 +553,11 @@ int donut(lua_State* L) {
         v[i] = (float)lua_tonumber(L, -1);
         lua_pop(L, 3);
     }
-    mg_donut(id, items, v, n, h);
+    control(id, items, v, n, h);
     return 0;
 }
+int donut(lua_State* L) { return parts(L, mg_donut); }
+int rings(lua_State* L) { return parts(L, mg_rings); }
 // (id, { {row}, {row} } [, height, min, max])
 int heatmap(lua_State* L) {
     const char* id = str(L, 1);
@@ -885,7 +919,7 @@ const luaL_Reg FUNCS[] = {
 #endif
     F(window), F(window_position), F(window_controls), F(sidebar), F(sidebar_bottom), F(brand), F(nav_group), F(nav), F(leaf), F(radio), F(tree), F(profile),
     F(header), F(header_right), F(title), F(icon_button), F(footer), F(content), F(columns), F(next_column), F(row), F(card), F(card_toggle), F(panel), F(scroll), F(split),
-    F(button), F(toggle), F(checkbox), F(slider), F(slider_int), F(range), F(number), F(combo), F(tabs), F(multi_combo), F(keybind), {"color", color_control}, F(selectable), F(search), F(input), F(text_area),
+    F(button), F(toggle), F(checkbox), F(slider), F(slider_int), F(range), F(number), F(combo), F(tabs), F(tab_bar), F(tile), F(chips), F(rating), F(icon_picker), F(rings), F(multi_combo), F(keybind), {"color", color_control}, F(selectable), F(search), F(input), F(text_area),
     F(text), F(muted), F(heading), F(badge), F(separator), F(space), F(describe), F(tooltip), F(progress), F(spinner), F(notify), F(loading), F(table), F(table_row), F(cell), F(log), F(log_line), F(stat), F(plot_line), F(plot_bars), F(gauge),
     F(settings), F(open_popup), F(popup), F(open_modal), F(modal), F(close_popup), F(context_menu),
     F(dock), F(dock_panel), F(dock_show), F(dock_reset), F(menu), F(menu_item), F(drag_source), F(drop_target), {"list", list_},

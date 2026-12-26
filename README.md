@@ -132,6 +132,23 @@ ui.visualizer("spectrum")
 
 The glass bends whatever is behind it, so give the app a background. `theme_editor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
 
+**Phone-style controls, and 913 icons**
+
+```lua
+ui.row(2, function()
+  wifi = ui.tile("Wi-Fi", wifi, "wifi", "Home")               -- large switches
+  focus = ui.tile("Focus", focus, "moon")
+end)
+ui.chips("Genres", genres, { "Calm", "Party", "Sleep" })      -- genres.Calm == true
+stars = ui.rating("Your rating", stars)
+ui.rings("activity", { { "Move", 0.8 }, { "Stand", 0.5 } })   -- 1 is a full round
+cover = ui.icon_picker("Cover", cover)                        -- all icons, with a search
+ui.button("Saved", "default", "folder+check")                 -- any icon with a sign on it
+page = ui.tab_bar("bar", page, { "Home", "Music" }, { "home", "music" }) -- after the content
+```
+
+The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
+
 **Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 
 ```lua
