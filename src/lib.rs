@@ -34,7 +34,31 @@ impl std::error::Error for Error {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Level { #[default] Info, Success, Warning, Error }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ButtonStyle { #[default] Default, Accent, Ghost, Danger }
+pub enum ButtonStyle { #[default] Default, Accent, Ghost, Danger, /// Liquid glass.
+    Glass }
+/// A color of the theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThemeColor { Background, Background2, Window, Sidebar, Card, Field, Border, Text, TextDim, TextFaint, Accent, Accent2, OnAccent, Danger, Success, Warning, Shadow }
+/// A size of the theme. See `MG_METRIC_*` in `native/include/megui.h` for what each one does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Metric { WindowRadius, CardRadius, FieldRadius, FontSize, RowHeight, Padding, Gap, Glass, Glow, Solid, Smoothing, BorderWidth, Shadow, PopupRadius, ButtonRadius, SwitchRadius, CheckRadius, KnobRadius, KnobSize, TrackHeight, Scrollbar, HeaderHeight, IconStroke, MotionSpeed, Bounce, Liquid, GlassBlur, GlassRefraction, GlassDispersion, GlassHighlight, GlassDepth, GlassLight }
+/// One change of the look, for [`Ui::styled`] and [`Ui::customize`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Style { /// `0xRRGGBBAA`
+    Color(ThemeColor, u32), Metric(Metric, f32) }
+/// What people do in the UI, see [`Ui::ui_sounds`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SoundEvent { Hover, Type, Slide, Click, Tab, On, Off, Open, Close, Info, Success, Warning, Error }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Wave { #[default] Sine, Triangle, Square, Saw, Noise }
+/// A sound that is playing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Voice(c_int);
+/// How a sound is played. The default is as it was recorded.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Play { pub volume: f32, pub pitch: f32, /// -1 is left, 1 is right.
+    pub pan: f32, pub repeat: bool }
+impl Default for Play { fn default() -> Self { Self { volume: 1.0, pitch: 1.0, pan: 0.0, repeat: false } } }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SidebarStyle { #[default] Full, Stacked, Icons }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,7 +85,8 @@ impl TextOptions {
 
 /// Options for floating windows.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct WindowOptions { pub fixed_position: bool, pub fixed_size: bool, pub no_shadow: bool }
+pub struct WindowOptions { pub fixed_position: bool, pub fixed_size: bool, pub no_shadow: bool, /// Liquid glass with any theme.
+    pub glass: bool }
 
 /// A place on screen for a widget you draw yourself.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -145,6 +170,9 @@ fn edit(value: &mut String, room: usize, f: impl FnOnce(*mut c_char, c_int) -> c
     changed
 }
 
+/// Fills `stereo` (left, right, left, right) with the next piece of sound. May be called from any thread, see [`Ui::external_sound`].
+pub fn sound_mix(stereo: &mut [f32], rate: u32) { unsafe { sys::mg_sound_mix(stereo.as_mut_ptr(), (stereo.len() / 2) as c_int, rate as c_int) } }
+
 /// The core has one global context, so only one app can exist at a time.
 static BUSY: AtomicBool = AtomicBool::new(false);
 struct Context { close: unsafe extern "C" fn() }
@@ -193,6 +221,7 @@ impl App {
     /// Gamepads do not move the focus.
     pub fn no_gamepad(self) -> Self { self.with(sys::MG_APP_NO_GAMEPAD) }
     /// Panels and floating windows cannot leave the app window.
+    pub fn square_corners(self) -> Self { self.with(sys::MG_APP_SQUARE) }
     pub fn single_window(self) -> Self { self.with(sys::MG_APP_SINGLE_WINDOW) }
 
     pub fn run(self, mut frame: impl FnMut(&Ui)) -> Result<(), Error> {
@@ -272,6 +301,22 @@ impl Embedded {
     /// `list` must be an open `ID3D12GraphicsCommandList*` and `resource` an `ID3D12Resource*` in the render target state. Both must stay valid until the drawing is done.
     #[cfg(windows)]
     pub unsafe fn d3d12_target(&mut self, list: *mut c_void, resource: *mut c_void, format: i32) { sys::mg_d3d12_target(list, resource, format) }
+    /// Draws with Vulkan 1.0 or newer. Call [`vulkan_target`](Self::vulkan_target) before every [`frame`](Self::frame) and [`outside_render`](Self::outside_render).
+    /// `frames` is how many frames your program lets the GPU work on at once. `get_instance_proc_addr` is `vkGetInstanceProcAddr`, or null to find the loader.
+    ///
+    /// # Safety
+    /// The handles must be a valid `VkInstance`, `VkPhysicalDevice`, `VkDevice` and `VkQueue` of it, used only from this thread. Before a frame is recorded, the one `frames` ago must have
+    /// finished on the GPU, and all commands must have been submitted before this value is dropped.
+    pub unsafe fn new_vulkan(instance: *mut c_void, physical_device: *mut c_void, device: *mut c_void, queue: *mut c_void, get_instance_proc_addr: *mut c_void, frames: i32) -> Result<Self, Error> {
+        Ok(Self { _context: Context::open(sys::mg_embed_shutdown, || sys::mg_embed_init_vulkan(instance, physical_device, device, queue, get_instance_proc_addr, frames))?, ui: Ui::new() })
+    }
+    /// Where the next frame or separate window is drawn. `format` is the `VkFormat` of the view.
+    ///
+    /// # Safety
+    /// `command_buffer` must be recording, outside a render pass. `image` and `view` are a `VkImage` and `VkImageView` with the usages COLOR_ATTACHMENT and TRANSFER_SRC, in the layout
+    /// COLOR_ATTACHMENT_OPTIMAL. All must stay valid until the GPU has finished the drawing.
+    #[allow(clippy::too_many_arguments)]
+    pub unsafe fn vulkan_target(&mut self, command_buffer: *mut c_void, image: u64, view: u64, format: i32, width: i32, height: i32, samples: i32) { sys::mg_vulkan_target(command_buffer, image, view, format, width, height, samples) }
     /// What the last frame drew, for a renderer of your own. Start with [`headless`](Self::headless) and use the shaders from [`shader_source`].
     pub fn draw_data(&mut self) -> &sys::mg_draw_list { unsafe { &*sys::mg_draw_data() } }
     /// Builds and draws one frame. `seconds` is the time since the last one.
@@ -344,6 +389,7 @@ impl Ui {
         if options.fixed_position { flags |= sys::MG_WINDOW_NO_MOVE }
         if options.fixed_size { flags |= sys::MG_WINDOW_NO_RESIZE }
         if options.no_shadow { flags |= sys::MG_WINDOW_NO_SHADOW }
+        if options.glass { flags |= sys::MG_WINDOW_GLASS }
         if unsafe { sys::mg_window_begin(c(title).as_ptr(), width, height, flags as u32) } != 0 { build() }
         unsafe { sys::mg_window_end() }
     }
@@ -803,6 +849,86 @@ impl Ui {
     pub fn icons(&self) -> Vec<String> { unsafe { (0..sys::mg_icon_count()).map(|i| text(sys::mg_icon_name(i))).collect() } }
     pub fn accent(&self, rgba: u32) { unsafe { sys::mg_accent(rgba, rgba) } }
     pub fn accent_gradient(&self, from: u32, to: u32) { unsafe { sys::mg_accent(from, to) } }
+    /// Changes the theme until the next change.
+    pub fn customize(&self, changes: &[Style]) {
+        for s in changes { match *s { Style::Color(c, v) => unsafe { sys::mg_theme_color(c as c_int, v) }, Style::Metric(m, v) => unsafe { sys::mg_theme_metric(m as c_int, v) } } }
+    }
+    /// Changes the look of only what `build` draws.
+    pub fn styled(&self, changes: &[Style], build: impl FnOnce()) {
+        for s in changes { match *s { Style::Color(c, v) => unsafe { sys::mg_style_color(c as c_int, v) }, Style::Metric(m, v) => unsafe { sys::mg_style_metric(m as c_int, v) } } }
+        build();
+        unsafe { sys::mg_style_pop(changes.len() as c_int) }
+    }
+    pub fn metric(&self, metric: Metric) -> f32 { unsafe { sys::mg_theme_metric_get(metric as c_int) } }
+    pub fn color_of(&self, color: ThemeColor) -> u32 { unsafe { sys::mg_theme_color_get(color as c_int) } }
+    /// Keeps the current look as a theme with this name.
+    pub fn add_theme(&self, name: &str) -> bool { unsafe { sys::mg_theme_add(c(name).as_ptr()) != 0 } }
+    /// Writes the look to a small text file.
+    pub fn save_theme(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_theme_save(path(file.as_ref()).as_ptr()) != 0 } }
+    pub fn load_theme(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_theme_load(path(file.as_ref()).as_ptr()) != 0 } }
+    /// The radii of the next window, card, button or shape.
+    pub fn corners(&self, top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) { unsafe { sys::mg_corners(top_left, top_right, bottom_right, bottom_left) } }
+
+    /// A sheet of liquid glass. With a height, its controls stand in one line, like a toolbar. Height 0 puts them below each other.
+    pub fn glass(&self, id: &str, height: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_glass_begin(c(id).as_ptr(), height) };
+        build();
+        unsafe { sys::mg_glass_end() }
+    }
+    pub fn draw_glass(&self, x: f32, y: f32, width: f32, height: f32, radius: f32, tint: u32) { unsafe { sys::mg_draw_glass(x, y, width, height, radius, tint) } }
+    /// Two shapes, each x, y, width and height, that flow together like drops when they are closer than `blend`.
+    pub fn draw_glass_pair(&self, a: [f32; 4], b: [f32; 4], radius: f32, blend: f32, tint: u32) { unsafe { sys::mg_draw_glass_pair(a.as_ptr(), b.as_ptr(), radius, blend, tint) } }
+    /// Only the light on the edge of glass.
+    pub fn draw_rim(&self, x: f32, y: f32, width: f32, height: f32, radius: f32, strength: f32) { unsafe { sys::mg_draw_rim(x, y, width, height, radius, strength) } }
+
+    /// The controls play sounds. 0 is off, which is how it starts.
+    pub fn ui_sounds(&self, volume: f32) { unsafe { sys::mg_ui_sounds(volume) } }
+    /// Another sound for something people do. An empty name is silence.
+    pub fn ui_sound(&self, event: SoundEvent, sound: &str) { unsafe { sys::mg_ui_sound(event as c_int, c(sound).as_ptr()) } }
+    /// What happened in the last frame, for your own audio engine.
+    pub fn ui_event(&self) -> Option<SoundEvent> {
+        use SoundEvent::*;
+        [Hover, Type, Slide, Click, Tab, On, Off, Open, Close, Info, Success, Warning, Error].get(unsafe { sys::mg_ui_event() } as usize).copied()
+    }
+    /// Plays a built-in sound or one of your own. `None` if there is no sound with this name.
+    pub fn play(&self, sound: &str) -> Option<Voice> { self.play_with(sound, Play::default()) }
+    pub fn play_with(&self, sound: &str, how: Play) -> Option<Voice> {
+        let (name, start) = (c(sound), if how.repeat { sys::mg_sound_loop } else { sys::mg_sound_play });
+        match unsafe { start(name.as_ptr(), how.volume, how.pitch, how.pan) } { 0 => None, n => Some(Voice(n)) }
+    }
+    /// Changes a sound while it plays.
+    pub fn set_sound(&self, voice: Voice, volume: f32, pitch: f32, pan: f32) { unsafe { sys::mg_sound_set(voice.0, volume, pitch, pan) } }
+    pub fn stop_sound(&self, voice: Voice, fade_seconds: f32) { unsafe { sys::mg_sound_stop(voice.0, fade_seconds) } }
+    pub fn stop_all_sounds(&self, fade_seconds: f32) { unsafe { sys::mg_sound_stop(0, fade_seconds) } }
+    pub fn is_playing(&self, voice: Voice) -> bool { unsafe { sys::mg_sound_playing(voice.0) != 0 } }
+    pub fn sound_volume(&self, volume: f32) { unsafe { sys::mg_sound_volume(volume) } }
+    /// A WAV file.
+    pub fn load_sound(&self, name: &str, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_sound_load(c(name).as_ptr(), path(file.as_ref()).as_ptr()) != 0 } }
+    /// The bytes of a WAV file, for example from `include_bytes!`.
+    pub fn load_sound_bytes(&self, name: &str, wav: &[u8]) -> bool { unsafe { sys::mg_sound_load_memory(c(name).as_ptr(), wav.as_ptr().cast(), wav.len() as c_int) != 0 } }
+    /// Samples from -1 to 1. With 2 channels: left, right, left, right.
+    pub fn create_sound(&self, name: &str, samples: &[f32], channels: u16, rate: u32) -> bool {
+        channels > 0 && unsafe { sys::mg_sound_create(c(name).as_ptr(), samples.as_ptr(), (samples.len() / channels as usize) as c_int, channels as c_int, rate as c_int) != 0 }
+    }
+    /// A tone that slides from one pitch to another and fades away.
+    pub fn create_tone(&self, name: &str, wave: Wave, from_hz: f32, to_hz: f32, seconds: f32, volume: f32) -> bool { unsafe { sys::mg_sound_tone(c(name).as_ptr(), wave as c_int, from_hz, to_hz, seconds, volume) != 0 } }
+    /// How loud the left and right side are now.
+    pub fn sound_level(&self) -> (f32, f32) {
+        let (mut l, mut r) = (0.0, 0.0);
+        unsafe { sys::mg_sound_level(&mut l, &mut r) };
+        (l, r)
+    }
+    /// From low to high, each 0 to 1.
+    pub fn sound_spectrum(&self, bands: usize) -> Vec<f32> {
+        let mut v = vec![0.0; bands];
+        unsafe { sys::mg_sound_spectrum(v.as_mut_ptr(), bands as c_int) };
+        v
+    }
+    /// Bars that move with the sound.
+    pub fn visualizer(&self, id: &str, bands: i32, height: f32) { unsafe { sys::mg_visualizer(c(id).as_ptr(), bands, height) } }
+    /// Hands the sound to your own engine instead of the system's output. Then call [`sound_mix`] from its audio thread.
+    pub fn external_sound(&self, enabled: bool) { unsafe { sys::mg_sound_external(enabled as c_int) } }
+
     pub fn zoom(&self, factor: f32) { unsafe { sys::mg_zoom(factor) } }
     /// none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name.
     pub fn background(&self, effect: &str) { unsafe { sys::mg_background(c(effect).as_ptr()) } }

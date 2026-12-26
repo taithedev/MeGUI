@@ -74,10 +74,39 @@ ui.modal("delete", "Delete this file?", 380.0, || {
 **Look**
 
 ```rust
-ui.theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light
+ui.theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
 ui.accent(0x22C55EFF);     // 0xRRGGBBAA
-ui.background("aurora");   // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+ui.background("aurora");   // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Glass, sound and styles of your own**
+
+![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
+
+```rust
+ui.theme("liquid");                                      // windows, menus, switches and tabs are glass
+ui.button_styled("Glass", ButtonStyle::Glass, "sparkles"); // or a single button, with any theme
+ui.glass("player", 56.0, || {                            // a bar of glass
+    if ui.icon_button("play", "play", "Play") { ui.play("click"); }
+});
+
+ui.customize(&[Style::Metric(Metric::WindowRadius, 28.0)]);   // the whole app
+ui.styled(&[Style::Color(ThemeColor::Accent, 0xFF7A3DFF), Style::Metric(Metric::ButtonRadius, 4.0)], || {
+    ui.button("Only this one");
+});
+ui.corners(22.0, 4.0, 22.0, 4.0);                        // of the next window, card or button
+ui.button("Leaf");
+ui.save_theme("mine.txt");                               // and load_theme reads it back
+
+ui.ui_sounds(0.5);                                       // the controls make sounds
+ui.play("success");                                      // 20 are built in
+ui.create_tone("beep", Wave::Triangle, 440.0, 880.0, 0.1, 0.5);
+let hum = ui.play_with("beep", Play { pan: -1.0, repeat: true, ..Play::default() });
+if let Some(hum) = hum { ui.stop_sound(hum, 0.3); }
+ui.visualizer("spectrum", 32, 64.0);
+```
+
+The glass bends whatever is behind it, so give the app a background. `theme_editor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
 
 **Docking.** People drag the tabs to move, split or float the panels, also out of the app window:
 
@@ -149,7 +178,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 App::new("My app", 1100, 760).system_frame().power_save().run(|ui| { /* ... */ })
 ```
 
-**Inside your own program**, use `Embedded::new(loader)` for OpenGL 3.3 or `Embedded::new_d3d11(device, context)` for Direct3D 11 or `Embedded::new_d3d12(device, queue)` for Direct3D 12 (call `d3d12_target` before every frame), and turn off the default features. `Embedded::headless()` runs without a GPU, for tests or for a renderer of your own: draw what `draw_data()` returns with the shaders from `megui::shader_source`.
+**Inside your own program**, use `Embedded::new(loader)` for OpenGL 3.3, `Embedded::new_d3d11(device, context)` for Direct3D 11, `Embedded::new_d3d12(device, queue)` for Direct3D 12 or `Embedded::new_vulkan(...)` for Vulkan (call `d3d12_target` or `vulkan_target` before every frame), and turn off the default features. `Embedded::headless()` runs without a GPU, for tests or for a renderer of your own: draw what `draw_data()` returns with the shaders from `megui::shader_source`.
 
 ## Good to know
 

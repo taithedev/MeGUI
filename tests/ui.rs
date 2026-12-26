@@ -1,5 +1,5 @@
 //! Headless tests for the Rust layer. The core has its own suite on the cpp branch.
-use megui::{Direction, Dock, Ease, Embedded, Level, Motion, OutsideKind, Series, TextOptions, Ui, WindowOptions};
+use megui::{ButtonStyle, Direction, Dock, Ease, Embedded, Level, Metric, Motion, OutsideKind, Play, Series, SoundEvent, Style, TextOptions, ThemeColor, Ui, Wave, WindowOptions};
 use std::sync::{Mutex, MutexGuard};
 
 /// The core is a singleton, so tests take turns.
@@ -177,8 +177,8 @@ fn separate_windows() {
 fn names() {
     let (_turn, mut e) = start();
     frame(&mut e, &mut |ui| {
-        assert_eq!(ui.themes().len(), 10);
-        assert!(ui.icons().iter().any(|i| i == "home"));
+        assert_eq!(ui.themes().len(), 12);
+        assert!(ui.icons().len() >= 200 && ui.icons().iter().any(|i| i == "home"));
         assert!(ui.theme("violet") && !ui.theme("nope"));
         assert_eq!(ui.key_name(70), "F");
     });
@@ -233,4 +233,68 @@ fn tools() {
     e.key(257, true, 0);
     for _ in 0..3 { frame(&mut e, &mut |ui| commands(ui, &mut ran)); }
     assert_eq!(ran, 10);
+}
+
+#[test]
+fn styles_and_glass() {
+    let (_turn, mut e) = start();
+    let file = std::env::temp_dir().join("megui-rust-theme.txt");
+    frame(&mut e, &mut |ui| {
+        ui.customize(&[Style::Color(ThemeColor::Accent, 0x112233FF), Style::Metric(Metric::GlassLight, 45.0)]);
+        assert_eq!((ui.color_of(ThemeColor::Accent), ui.metric(Metric::GlassLight)), (0x112233FF, 45.0));
+        let before = ui.metric(Metric::ButtonRadius);
+        ui.styled(&[Style::Color(ThemeColor::Accent, 0xFF8800FF), Style::Metric(Metric::ButtonRadius, 3.0)], || {
+            assert_eq!((ui.color_of(ThemeColor::Accent), ui.metric(Metric::ButtonRadius)), (0xFF8800FF, 3.0));
+            ui.button("Styled");
+        });
+        assert_eq!((ui.color_of(ThemeColor::Accent), ui.metric(Metric::ButtonRadius)), (0x112233FF, before));
+        assert!(ui.add_theme("mine") && ui.save_theme(&file) && ui.theme("liquid") && ui.metric(Metric::Liquid) == 1.0);
+        assert!(ui.load_theme(&file) && ui.color_of(ThemeColor::Accent) == 0x112233FF);
+        ui.corners(12.0, 0.0, 12.0, 0.0);
+        ui.glass("bar", 48.0, || { ui.button_styled("Glass", ButtonStyle::Glass, "star"); });
+        ui.draw_glass(10.0, 10.0, 80.0, 40.0, 20.0, 0xFFFFFF20);
+        ui.draw_glass_pair([10.0, 10.0, 40.0, 40.0], [55.0, 10.0, 40.0, 40.0], 20.0, 16.0, 0);
+        ui.draw_rim(10.0, 10.0, 80.0, 40.0, 20.0, 1.0);
+    });
+    let _ = std::fs::remove_file(file);
+}
+
+#[test]
+fn sounds() {
+    let (_turn, mut e) = start();
+    let mut mix = vec![0.0f32; 2 * 4800];
+    let mut on = false;
+    let mut at = (0.0, 0.0);
+    let mut heard = Vec::new();
+    frame(&mut e, &mut |ui| {
+        ui.external_sound(true);
+        ui.ui_sounds(1.0);
+        assert!(ui.play("no such sound").is_none());
+        assert!(ui.create_sound("mine", &[0.5; 4800], 1, 48000) && ui.create_tone("beep", Wave::Triangle, 440.0, 880.0, 0.1, 0.5));
+        assert!(!ui.load_sound_bytes("bad", b"not a sound") && !ui.create_sound("bad", &[0.0; 4], 0, 48000));
+        let voice = ui.play_with("mine", Play { pan: -1.0, repeat: true, ..Play::default() }).unwrap();
+        assert!(ui.is_playing(voice));
+        megui::sound_mix(&mut mix, 48000);
+        assert!(mix[2000] > 0.1 && mix[2001].abs() < 0.01);
+        assert!(ui.sound_level().0 > ui.sound_level().1);
+        assert_eq!(ui.sound_spectrum(16).len(), 16);
+        ui.set_sound(voice, 0.5, 1.0, 0.0);
+        ui.stop_all_sounds(0.0);
+        megui::sound_mix(&mut mix, 48000);
+        assert!(!ui.is_playing(voice));
+        ui.visualizer("v", 24, 60.0);
+    });
+    let mut build = |ui: &Ui| {
+        heard.extend(ui.ui_event());
+        let i = ui.item("a", 0.0, 10.0);
+        at = (i.x + 20.0, i.y + i.height + 20.0);
+        ui.toggle("Toggle", &mut on);
+    };
+    for _ in 0..30 { frame(&mut e, &mut build); }
+    let _ = &mut build;
+    let to = at;
+    let mut build = |ui: &Ui| { heard.extend(ui.ui_event()); ui.item("a", 0.0, 10.0); ui.toggle("Toggle", &mut on); };
+    click(&mut e, to.0, to.1, &mut build);
+    frame(&mut e, &mut build);
+    assert!(heard.contains(&SoundEvent::On), "{heard:?}");
 }
