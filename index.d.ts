@@ -18,6 +18,8 @@ export interface AppOptions {
   powerSave?: boolean;
   /** Panels and floating windows cannot leave the app window. */
   singleWindow?: boolean;
+  /** Gamepads move the focus. On unless you turn it off. */
+  gamepad?: boolean;
 }
 export interface Item { x: number; y: number; width: number; height: number; hovered: boolean; held: boolean; clicked: boolean; rightClicked: boolean }
 export interface Screen {
@@ -29,6 +31,8 @@ export interface Screen {
   /** GLFW key codes. Mods: 1 Shift, 2 Ctrl, 4 Alt, 8 Super. */
   key(key: number, down: boolean, mods?: number): void;
   type(text: string): void;
+  /** The buttons that are down: 1 accept, 2 back, 4 up, 8 down, 16 left, 32 right, 64 next, 128 previous. */
+  gamepad(buttons: number, x?: number, y?: number): void;
   close(): void;
 }
 /** The C API, one to one. See native/include/megui.h. */
@@ -177,6 +181,90 @@ export function modal(id: string, title: string, width: number, build: () => voi
 export function closePopup(): void;
 /** A right-click menu for the previous item. */
 export function contextMenu(id: string, build: () => void): void;
+
+/** 1 to 4 numbers, such as a position. Drag sideways, or click to type. */
+export function vector(label: string, values: readonly number[], step?: number, format?: string): readonly number[];
+export function knob(label: string, value: number, min: number, max: number, format?: string): number;
+export function sliderVertical(label: string, value: number, min: number, max: number, height?: number, format?: string): number;
+/** A date such as `"2026-12-31"`. */
+export function date(label: string, value: string): string;
+/** A text field that offers matching items while people type. */
+export function inputSuggest(label: string, text: string, items: readonly string[], hint?: string): string;
+
+/** Axes, a legend and a tooltip around the `series` the function adds. Drag to pan, wheel to zoom (with Ctrl on pages that scroll), double-click to fit. */
+export function chart(id: string, build: () => void): void;
+export function chart(id: string, options: { height?: number; fixed?: boolean; legend?: boolean }, build: () => void): void;
+/** Equal min and max fit the data. */
+export function axisX(label?: string, options?: { min?: number; max?: number; format?: string }): void;
+export function axisY(label?: string, options?: { min?: number; max?: number; format?: string }): void;
+/** Without `x` the values are at 0, 1, 2 and so on. The color is picked for you. */
+export function series(kind: "line" | "area" | "bars" | "scatter", name: string, y: ArrayLike<number>, options?: { x?: ArrayLike<number>; rgba?: number }): void;
+/** `ui.donut("traffic", { Search: 46, Direct: 28 })` */
+export function donut(id: string, parts: Record<string, number>, height?: number): void;
+/** Rows with the same length. Equal min and max fit the data. */
+export function heatmap(id: string, rows: readonly (readonly number[])[], options?: { height?: number; min?: number; max?: number }): void;
+/** A table cell with a control in it. */
+export function cellControl(build: () => void): void;
+/** For the rows that follow. */
+export function tableRowHeight(height: number): void;
+/** Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item: `chosen = ui.multiSelect("files", ui.tableRow(chosen.has(i)), i, chosen, files.length)` */
+export function multiSelect(id: string, clicked: boolean, index: number, selected: ReadonlySet<number>, count: number): ReadonlySet<number>;
+
+/** What part of a canvas is visible: the point in its top left corner, and the zoom. */
+export interface View { x: number; y: number; zoom: number }
+/** An endless area people pan and zoom. Any control works inside, see `canvasItem`. Returns the new view. Height 0 fills the space left. */
+export function canvas(id: string, height: number, view: View, build: () => void): View;
+/** Places what follows on the canvas. */
+export function canvasItem(x: number, y: number, width: number): void;
+/** Turns a canvas position into one for the draw functions. */
+export function canvasPoint(x: number, y: number): { x: number; y: number };
+export function canvasMouse(): { x: number; y: number };
+/** A node editor: add each `node`, then each `nodeLink`. Returns the pins the user connected. */
+export function nodes(id: string, height: number, build: () => void): { from: number; to: number } | undefined;
+/** Pins and any controls. Returns the new place, and whether the user deleted it. */
+export function node(node: number, title: string, icon: string, x: number, y: number, width: number, build: () => void): { x: number; y: number; deleted: boolean };
+/** Color 0 is the accent. */
+export function nodeInput(pin: number, label: string, rgba?: number): void;
+export function nodeOutput(pin: number, label: string, rgba?: number): void;
+/** True when the user removed it: remove it from your list. */
+export function nodeLink(link: number, from: number, to: number): boolean;
+export function nodeSelected(node: number): boolean;
+/** Right after `nodes`: shows every node. */
+export function nodesFit(): void;
+export type Points = readonly (readonly [x: number, y: number])[];
+/** Pairs of x and y from 0 to 1, sorted by x. Double-click adds one, right-click removes one. */
+export function curve(label: string, points: Points, height?: number): Points;
+export function curveAt(points: Points, x: number): number;
+/** Times are seconds. Add `track`, `clip` and `trackKey`. Returns the new time. */
+export function timeline(id: string, time: number, length: number, height: number, build: () => void): number;
+export function track(label: string, icon?: string): void;
+/** `[start, end] = ui.clip("Intro", start, end)` */
+export function clip(label: string, start: number, end: number, rgba?: number): [start: number, end: number];
+export function trackKey(id: string, time: number): number;
+
+/** A menu inside a menu or popup. */
+export function submenu(label: string, build: () => void): void;
+export function submenu(label: string, icon: string, build: () => void): void;
+export function menuCheck(label: string, value: boolean, shortcut?: string): boolean;
+/** A searchable list of everything your app can do. Ctrl+K opens it. Call it every frame, outside windows, and add a `command` for each entry. */
+export function palette(build: () => void): void;
+export function palette(hint: string, build: () => void): void;
+/** True when it was chosen: run it. */
+export function command(label: string, icon?: string, shortcut?: string): boolean;
+export function openPalette(): void;
+/** Takes back the last drag, click or stretch of typing. The control then reports a change. False if there was nothing to undo. */
+export function undo(): boolean;
+export function redo(): boolean;
+export function canUndo(): boolean;
+export function canRedo(): boolean;
+/** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z for every control. Call it every frame. */
+export function undoKeys(): void;
+/** Returns the address of a link that was clicked. */
+export function markdown(text: string): string | undefined;
+/** A window with speed, shapes and a picker for controls. Call it outside other windows. Returns whether it is still open. */
+export function inspector(open?: boolean): boolean;
+/** Controls for every color and size of the theme, and a button that copies them as code. */
+export function themeEditor(): boolean;
 
 /** Follows the target smoothly. Call it every frame with the same id. */
 export function animate(id: string, target: number, seconds?: number, easing?: Ease): number;

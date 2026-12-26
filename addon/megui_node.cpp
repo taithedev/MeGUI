@@ -94,6 +94,7 @@ template <> struct Arg<unsigned*> : Data<unsigned, ARRAY_UINT32> {};
 template <> struct Arg<float*> : Data<float, ARRAY_FLOAT32> {};
 template <> struct Arg<const float*> : Data<const float, ARRAY_FLOAT32> {};
 template <> struct Arg<char*> : Data<char, ARRAY_UINT8> {};
+template <> struct Arg<unsigned char*> : Data<unsigned char, ARRAY_UINT8> {};
 template <> struct Arg<const unsigned char*> : Data<const unsigned char, ARRAY_UINT8> {};
 template <> struct Arg<const char* const*> {
     std::vector<std::string> text;

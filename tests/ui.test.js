@@ -35,6 +35,50 @@ test("controls write back", () => {
   assert.equal(page, other);
 });
 
+test("tools", () => {
+  const points = [[0, 0], [1, 1]], v3 = [1, 2, 3];
+  let on = false, under, ran = 0, view = { x: 0, y: 0, zoom: 1 }, chosen = new Set([1]), box = { x: 5, y: 6, deleted: false };
+  const build = () => {
+    ui.undoKeys();
+    on = ui.toggle("On", on);
+    under = ui.item("under", 0, 1);
+    ui.chart("c", { height: 120 }, () => { ui.axisX("Day"); ui.series("area", "A", [1, 4, 2]); ui.series("scatter", "B", [3, 1], { x: [0, 2], rgba: 0xff0000ff }); });
+    ui.donut("d", { X: 1, Y: 2 }, 100);
+    ui.heatmap("h", [[0, 1], [2, 3]], { height: 40 });
+    ui.table("t", ["A", "B"], () => { for (let i = 0; i < 3; i++) { chosen = ui.multiSelect("t", ui.tableRow(chosen.has(i)), i, chosen, 3); ui.cell("x"); ui.cellControl(() => assert.equal(ui.knob("##k", 0.1, 0, 1), 0.1)); } });
+    assert.equal(ui.nodes("n", 200, () => {
+      box = ui.node(1, "One", "cube", box.x, box.y, 150, () => ui.nodeOutput(10, "Out"));
+      assert(!ui.nodeLink(1, 10, 20) && !ui.nodeSelected(1));
+    }), undefined);
+    view = ui.canvas("v", 100, view, () => { ui.canvasItem(10, 10, 80); ui.text("x"); ui.canvasPoint(1, 1); ui.canvasMouse(); });
+    assert.equal(ui.curve("Curve", points, 80), points);
+    assert.equal(ui.timeline("tl", 1.1, 10, 100, () => { ui.track("T"); assert.deepEqual(ui.clip("C", 1.1, 3), [1.1, 3]); assert.equal(ui.trackKey("k", 2), 2); }), 1.1);
+    assert.equal(ui.vector("V", v3), v3);
+    ui.sliderVertical("S", 0.5, 0, 1, 100);
+    assert.equal(ui.date("D", "2026-12-31"), "2026-12-31");
+    assert.equal(ui.inputSuggest("City", "Rome", ["Rome", "Oslo"]), "Rome");
+    assert.equal(ui.markdown("# Hi\n[a](b)"), undefined);
+    ui.themeEditor();
+  };
+  draw(build, 5);
+  click(under.x + under.width - 15, under.y - 24, build);
+  assert(on && ui.canUndo() && ui.undo());
+  draw(build);
+  assert(!on && ui.canRedo());
+  assert.deepEqual([box, view, [...chosen]], [{ x: 5, y: 6, deleted: false }, { x: 0, y: 0, zoom: 1 }, [1]]);
+  assert(Math.abs(ui.curveAt(points, 0.5) - 0.5) < 0.01);
+  let look;
+  const commands = () => screen.frame(() => { ui.palette(() => { if (ui.command("Alpha")) ran++; if (ui.command("Beta")) ran += 10; }); look = ui.inspector(); });
+  ui.openPalette();
+  for (let i = 0; i < 3; i++) commands();
+  screen.type("bet");
+  commands();
+  screen.key(257, true);
+  for (let i = 0; i < 3; i++) commands();
+  assert.deepEqual([ran, look], [10, true]);
+  assert.throws(() => draw(() => ui.date("D", "31.12.2026")), TypeError);
+});
+
 test("drawing changes nothing", () => {
   const tint = [0.1, 0.2, 0.3, 0.4], chosen = ["a", "c"];
   draw(() => {

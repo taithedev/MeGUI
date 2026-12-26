@@ -71,9 +71,38 @@ float anim(u64 id, int slot, float target, float speed) {
 // ---- interaction -----------------------------------------------------------------
 
 bool disabled() { return !g->disabled.empty() && g->disabled.back(); }
-bool mouse_in(const Rect& r) { return g->layer == g->hoverLayer && r.has(g->mx, g->my) && g->clips.back().has(g->mx, g->my); }
+bool mouse_in(const Rect& r) { return !g->block && g->layer == g->hoverLayer && r.has(g->mx, g->my) && g->clips.back().has(g->mx, g->my); }
 
 static u64 top_layer() { return g->popups.empty() ? 0 : POPUP_LAYER + g->popups.size() - 1; }
+
+void view_zoom(float z) {
+    Ctx& c = *g;
+    c.cz = z;
+    c.scale = c.scale0 * z;
+    c.mx = c.mx0 / z; c.my = c.my0 / z;
+    c.lastClickX = c.lcx0 / z; c.lastClickY = c.lcy0 / z;
+}
+static void navigate(int key) {
+    Ctx& c = *g;
+    const Ctx::Foc* at = nullptr;
+    for (auto& f : c.focusOrder) if (f.id == c.focus) at = &f;
+    if (!at) { if (!c.focusOrder.empty()) { c.focus = c.focusOrder[0].id; c.focusVisible = c.navFocus = c.navJump = true; } return; }
+    bool side = key == 262 || key == 263, fwd = key == 262 || key == 264;
+    const Rect& a = at->r;
+    float best = 1e30f;
+    u64 to = 0;
+    for (auto& f : c.focusOrder) {
+        const Rect& r = f.r;
+        float along = side ? r.cx() - a.cx() : r.cy() - a.cy();
+        if (f.id == c.focus || (fwd ? along : -along) < 3) continue;
+        float gap = std::max(0.f, side ? (fwd ? r.x - a.r() : a.x - r.r()) : (fwd ? r.y - a.b() : a.y - r.b()));
+        float off = std::max(0.f, side ? std::max(r.y - a.b(), a.y - r.b()) : std::max(r.x - a.r(), a.x - r.r()));
+        if (side && off > 0) continue; // left and right stay on the same line
+        float score = gap + off * 3 + fabsf(along) * .1f + (side ? fabsf(r.cy() - a.cy()) : fabsf(r.x - a.x)) * .05f;
+        if (score < best) { best = score; to = f.id; }
+    }
+    if (to) { c.focus = to; c.focusVisible = c.navFocus = c.navJump = true; c.idleFrames = 0; c.animating = true; }
+}
 
 bool take_key(int key, int mods, bool any) {
     if (g->keyCapture) return false;
@@ -86,12 +115,16 @@ Hit hit(u64 id, const Rect& r, bool focusable, int button) {
     Hit h;
     if (disabled()) return h;
     bool in = mouse_in(r);
-    if (focusable && (g->popups.empty() || g->layer == top_layer())) g->focusOrder.push_back({id});
+    if (focusable && (g->popups.empty() || g->layer == top_layer())) g->focusOrder.push_back({id, {r.x * g->cz, r.y * g->cz, r.w * g->cz, r.h * g->cz}});
     h.hover = in && (g->active == 0 || g->active == id);
+    if (g->inspect && in) {
+        g->inspId = id; g->inspR = {r.x * g->cz, r.y * g->cz, r.w * g->cz, r.h * g->cz};
+        g->inspPath = g->curPath + g->lastLabel;
+    }
     if (in && g->active == 0 && g->pressed[button]) {
         g->active = id;
         g->pressClaimed = true;
-        g->focusVisible = false;
+        g->focusVisible = g->navFocus = false;
         g->focus = focusable ? id : 0;
     }
     if (g->active == id) {
@@ -133,6 +166,9 @@ Rect alloc(float w, float h) {
         if (w <= 0) w = 120;
         r = {l.x, l.y + (l.h - h) * .5f, w, h};
         l.x += w + l.gap;
+        break;
+    case Flow::Cell:
+        r = {l.x, l.y + (l.h - h) * .5f, w > 0 ? std::min(w, l.w) : l.w, h};
         break;
     case Flow::Cells: {
         float cw = (l.w - l.gap * (l.cols - 1)) / l.cols;
@@ -229,8 +265,18 @@ void popup_open(u64 id, bool modal) {
 }
 bool popup_is_open(u64 id) { return g->popups.size() > (size_t)g->popLevel && g->popups[(size_t)g->popLevel]->id == id; }
 
-bool popup_begin(u64 id, const Rect& a, float width, float maxH) {
+void close_menus() {
+    int i = g->popLevel - 1;
+    for (; i > 0 && g->popups[(size_t)i]->sub; i--) g->popups[(size_t)i]->opened = -1;
+    if (i >= 0) g->popups[(size_t)i]->opened = -1;
+}
+
+bool popup_begin(u64 id, const Rect& anchor, float width, float maxH, bool side) {
     if (!popup_is_open(id)) return false;
+    // Popups of a zoomed canvas keep their normal size.
+    float cz = g->cz;
+    Rect a{anchor.x * cz, anchor.y * cz, anchor.w * cz, anchor.h * cz};
+    if (cz != 1) { width = std::max(width * cz, std::min(width, 180.f)); view_zoom(1); }
     Popup& p = *g->popups[(size_t)g->popLevel];
     float pad = p.modal ? 18.f : 6.f;
     Scroll& s = g->scrolls[hash(id, "pop")];
@@ -244,7 +290,10 @@ bool popup_begin(u64 id, const Rect& a, float width, float maxH) {
     width = std::min(width, in.w - 16);
     h = std::min(h, in.h - 16);
     Rect r{a.x, a.b() + 6, width, h};
-    if (p.modal) {
+    if (side) {
+        r.x = a.r() + 5; r.y = a.y - 6;
+        if (r.r() > in.r() - 8 && a.x - 5 - width > in.x + 8) r.x = a.x - 5 - width;
+    } else if (p.modal) {
         const Rect& c = out && home.w < FAR_AWAY ? home : in;
         r = {c.cx() - width * .5f, c.cy() - h * .5f, width, h};
     } else if (r.b() > in.b() - 8 && a.y - 6 - h > in.y + 8) r.y = a.y - 6 - h;
@@ -259,7 +308,8 @@ bool popup_begin(u64 id, const Rect& a, float width, float maxH) {
     r.y += (1 - p.t) * -6;
     p.r = r;
     p.frame = g->frame;
-    g->layers.push_back({g->layer, g->dl, g->popLevel, g->alpha, true, g->clips.size(), g->lay.size(), g->ids.size(), g->outside});
+    g->layers.push_back({g->layer, g->dl, g->popLevel, g->alpha, true, g->clips.size(), g->lay.size(), g->ids.size(), g->outside, cz, g->block, g->plain});
+    g->block = g->plain = false;
     g->layer = POPUP_LAYER + (u64)g->popLevel;
     g->popLevel++;
     g->dl = &p.dl;
@@ -288,7 +338,8 @@ void popup_end() {
     g->layers.pop_back();
     g->clips.resize(l.clips);
     g->disabled.pop_back();
-    g->layer = l.layer; g->dl = l.dl; g->popLevel = l.popups; g->alpha = l.alpha; g->outside = l.outside;
+    g->layer = l.layer; g->dl = l.dl; g->popLevel = l.popups; g->alpha = l.alpha; g->outside = l.outside; g->block = l.block; g->plain = l.plain;
+    if (l.cz != g->cz) view_zoom(l.cz);
 }
 
 // ---- formatting ----------------------------------------------------------------------
@@ -349,10 +400,30 @@ const char* clipboard_get() {
 }
 void clipboard_set(const std::string& s) { g->clip = s; if (g->clipSet) g->clipSet(s.c_str()); }
 
-// Call right after widget_id. Applies a loaded value once, then keeps the latest one.
+static bool same(const Value& a, char type, int n, const float* f, const std::string* s) {
+    if (type == 's') return a.s == *s;
+    for (int i = 0; i < n && i < 4; i++) if (a.f[i] != f[i]) return false;
+    return true;
+}
+static void record(u64 id, const Saved& v, int n, const float* f, const std::string* s) {
+    auto& u = g->undo;
+    Value to = v.v;
+    if (v.v.type == 's') to.s = *s; else for (int i = 0; i < n && i < 4; i++) to.f[i] = f[i];
+    g->redo.clear();
+    bool typing = g->edit.id && g->focus == g->edit.id;
+    for (size_t i = u.size(); i-- > 0 && (u[i].gesture == g->gesture || (i + 1 == u.size() && typing && v.v.type == 's' && u[i].session == g->session));)
+        if (u[i].id == id) { u[i].to = to; return; } // one drag or one stretch of typing is one step
+    if (u.size() >= 1000) u.erase(u.begin(), u.begin() + 100);
+    u.push_back({id, v.path, v.v, to, g->gesture, g->session});
+}
+
+// Call right after widget_id, and again after the control changed the value.
+// Applies a loaded value once, then keeps the latest one. The second call is what makes undo work.
 bool persist(u64 id, char type, int n, float* f, std::string* s) {
+    if (g->plain) return false;
     bool changed = false;
-    if (!g->pending.empty()) {
+    Saved& v = g->saved[id];
+    if (v.frame != g->frame && !g->pending.empty()) {
         std::string path = g->curPath + g->lastLabel;
         if (g->lastDup) path += "#" + std::to_string(g->lastDup);
         auto it = g->pending.find(path);
@@ -364,12 +435,12 @@ bool persist(u64 id, char type, int n, float* f, std::string* s) {
             g->pending.erase(it);
         }
     }
-    Saved& v = g->saved[id];
     if (v.path.empty()) {
         v.path = g->curPath + g->lastLabel;
         if (g->lastDup) v.path += "#" + std::to_string(g->lastDup);
         v.v.type = type; v.v.n = n;
-    }
+    } else if (v.frame == g->frame && !same(v.v, type, n, f, s)) record(id, v, n, f, s);
+    v.frame = g->frame;
     if (type == 's') { if (v.v.s != *s) v.v.s = *s; }
     else for (int i = 0; i < n && i < 4; i++) v.v.f[i] = f[i];
     return changed;
@@ -413,6 +484,10 @@ static void draw_overlay() {
     g->alpha = 1;
     g->dl = &g->every;
     g->clips.assign(1, everywhere());
+    if (g->inspect && g->inspId) {
+        rect(g->inspR, 3, fade(T(MG_COL_ACCENT), .18f));
+        border(g->inspR, 3, 1.5f, T(MG_COL_ACCENT2));
+    }
     draw_bursts();
     if (g->dragOn && !g->dragLabel.empty()) drag_tag(g->dragLabel.c_str(), nullptr);
     g->dl = &g->over;
@@ -518,7 +593,7 @@ void surface_moved(u32 id, const Rect& r) {
 
 // ---- frame -----------------------------------------------------------------------------------
 
-static void append(DrawList& out, const DrawList& d) {
+void append_list(DrawList& out, const DrawList& d) {
     int base = (int)out.v.size();
     out.v.insert(out.v.end(), d.v.begin(), d.v.end());
     for (Cmd c : d.cmds) {
@@ -535,7 +610,8 @@ void frame_begin(float w, float h, float scale, float dt) {
     Ctx& c = *g;
     c.zoom = clampf(c.zoom, .4f, 4);
     c.fbw = (int)(w * scale + .5f); c.fbh = (int)(h * scale + .5f);
-    c.scale = scale * c.zoom;
+    c.scale = c.scale0 = scale * c.zoom;
+    c.cz = 1; c.block = c.plain = false;
     c.w = w / c.zoom; c.h = h / c.zoom;
     c.dt = clampf(dt, 0, .1f);
     c.time += c.dt;
@@ -549,7 +625,9 @@ void frame_begin(float w, float h, float scale, float dt) {
     c.groups.clear();
     c.cursor = 0;
     c.hasJump = false;
-    c.focusJump = false;
+    c.focusJump = c.navJump;
+    c.navJump = false;
+    if (c.pressed[0] || c.pressed[1] || !c.keys.empty()) c.gesture++;
     c.pressClaimed = false;
     c.tooltip.clear();
     c.desc.clear();
@@ -609,10 +687,13 @@ void frame_begin(float w, float h, float scale, float dt) {
             for (int i = 0; i < n; i++) if (c.focusOrder[(size_t)i].id == c.focus) { at = i; break; }
             at = at < 0 ? (back ? n - 1 : 0) : (at + (back ? n - 1 : 1)) % n;
             c.focus = c.focusOrder[(size_t)at].id;
-            c.focusVisible = c.focusJump = true;
+            c.focusVisible = c.focusJump = c.navFocus = true;
         }
     }
     c.focusOrder.clear();
+    c.mx0 = c.mx; c.my0 = c.my; c.lcx0 = c.lastClickX; c.lcy0 = c.lastClickY;
+    c.inspShown = c.inspect ? c.inspId : 0; c.inspPathShown = c.inspPath; c.inspId = 0;
+    views_frame();
 
     c.back.clear(); c.over.clear(); c.out.clear(); c.every.clear(); c.tip.clear(); c.tag.clear();
     c.outside = false;
@@ -634,29 +715,33 @@ void frame_end() {
     Ctx& c = *g;
     if (!c.inFrame) return;
     c.inFrame = false;
+    if (c.cz != 1) view_zoom(1);
+    c.block = c.plain = false;
     if (c.active && c.activeFrame < c.frame) c.active = 0;
-    if (c.pressed[0] && !c.pressClaimed) { c.focus = 0; c.focusVisible = false; }
+    if (c.navFocus && !c.keyCapture)
+        for (auto& k : c.keys) if (!k.mods && k.key >= 262 && k.key <= 265) { navigate(k.key); break; }
+    if (c.pressed[0] && !c.pressClaimed) { c.focus = 0; c.focusVisible = c.navFocus = false; }
     for (size_t i = 0; i < c.popups.size(); i++)
         if (c.popups[i]->frame < c.frame || c.popups[i]->opened < 0) { c.popups.resize(i); break; }
     if (c.keyCapture && c.capFrame < c.frame) c.keyCapture = false;
     draw_overlay();
     if (c.dragOn) { c.animating = true; if (!c.down[0]) c.dragOn = false; }
-    append(c.out, c.back);
+    append_list(c.out, c.back);
     c.surfaces.clear();
     auto leave = [&](u64 id, int kind, const Rect& r, const DrawList& d, const std::string& title) {
         float x = floorf(r.x * c.scale + .5f), y = floorf(r.y * c.scale + .5f);
         Surface s{surface_id(id), kind, r, std::max(1, (int)ceilf(r.w * c.scale - .01f)), std::max(1, (int)ceilf(r.h * c.scale - .01f)), {}, title};
-        append(s.dl, d);
-        if (kind == MG_OUTSIDE_WINDOW) append(s.dl, c.every);
+        append_list(s.dl, d);
+        if (kind == MG_OUTSIDE_WINDOW) append_list(s.dl, c.every);
         transform(s.dl, 0, 0, 0, -x / c.scale, -y / c.scale, 1, 1, everywhere());
         c.surfaces.push_back(std::move(s));
     };
-    for (auto& w : c.windows) if (w->frame == c.frame) { if (w->outside) leave(w->id, MG_OUTSIDE_WINDOW, w->r, w->dl, w->title); else append(c.out, w->dl); }
-    for (auto& p : c.popups) { if (!p->outside) append(c.out, p->dl); else if (p->ready) leave(popup_surface(*p), MG_OUTSIDE_POPUP, p->r, p->dl, ""); }
+    for (auto& w : c.windows) if (w->frame == c.frame) { if (w->outside) leave(w->id, MG_OUTSIDE_WINDOW, w->r, w->dl, w->title); else append_list(c.out, w->dl); }
+    for (auto& p : c.popups) { if (!p->outside) append_list(c.out, p->dl); else if (p->ready) leave(popup_surface(*p), MG_OUTSIDE_POPUP, p->r, p->dl, ""); }
     if (!c.tip.v.empty()) leave(2, MG_OUTSIDE_LABEL, c.tipR, c.tip, "");
     if (!c.tag.v.empty()) leave(4, MG_OUTSIDE_LABEL, c.tagR, c.tag, "");
-    append(c.out, c.every);
-    append(c.out, c.over);
+    append_list(c.out, c.every);
+    append_list(c.out, c.over);
     c.drawCalls = (int)c.out.cmds.size();
     c.prims = (int)c.out.v.size();
     bool there = !c.mouseSurface;
@@ -692,6 +777,9 @@ void destroy() {
     if (!g) return;
     if (g->rd) g->rd->shutdown();
     fonts_shutdown();
+    views_clear();
+    charts_clear();
+    extra_clear();
     delete g;
     g = nullptr;
 }
@@ -702,7 +790,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.3.0"; }
+const char* mg_version(void) { return "1.4.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -824,7 +912,7 @@ float mg_time(void) { return g ? g->time : 0; }
 float mg_fps(void) { return g ? g->fps : 0; }
 int mg_stat_draw_calls(void) { return g ? g->drawCalls : 0; }
 int mg_stat_primitives(void) { return g ? g->prims : 0; }
-void mg_zoom(float f) { if (g) { float z = clampf(f, .4f, 4), k = g->zoom / z; if (k == 1) return; g->mx *= k; g->my *= k; outside_rects([&](Rect& r) { r.x *= k; r.y *= k; }); g->zoom = z; } }
+void mg_zoom(float f) { if (g) { float z = clampf(f, .4f, 4), k = g->zoom / z; if (k == 1) return; g->mx *= k; g->my *= k; g->mx0 *= k; g->my0 *= k; outside_rects([&](Rect& r) { r.x *= k; r.y *= k; }); g->zoom = z; } }
 void mg_animations(int e) { if (g) g->animOn = e != 0; }
 void mg_mouse(float* x, float* y) { if (x) *x = g ? g->mx : 0; if (y) *y = g ? g->my : 0; }
 void mg_tooltip(const char* t) { if (g && t && g->last.hover && g->active == 0) { if (g->tipId != g->last.id) { g->tipId = g->last.id; g->tipTimer = 0; } g->tooltip = t; } }
@@ -851,7 +939,7 @@ int mg_state_save(const char* path) {
     FILE* f = open_file(path, "wb");
     if (!f) return 0;
     std::vector<std::pair<std::string, const Value*>> all;
-    for (auto& kv : g->saved) all.push_back({kv.second.path, &kv.second.v});
+    for (auto& kv : g->saved) if (!g->pending.count(kv.second.path)) all.push_back({kv.second.path, &kv.second.v});
     for (auto& kv : g->pending) all.push_back({kv.first, &kv.second}); // loaded but not shown yet
     std::sort(all.begin(), all.end(), [](auto& a, auto& b) { return a.first < b.first; });
     fputs("megui-state 1\n", f);
@@ -876,6 +964,7 @@ int mg_state_load(const char* path) {
     fclose(f);
     if (all.compare(0, 14, "megui-state 1\n") != 0) return 0;
     size_t p = 14;
+    g->undo.clear(); g->redo.clear();
     while (p < all.size()) {
         size_t e = all.find('\n', p);
         if (e == std::string::npos) e = all.size();

@@ -16,6 +16,7 @@ const SIDEBARS = { full: 0, stacked: 1, icons: 2 };
 const SIDES = { center: 0, left: 1, right: 2, top: 3, bottom: 4, below: 5, float: 6, outside: 7 };
 const EASES = { linear: 0, in: 1, out: 2, inOut: 3, back: 4, elastic: 5, bounce: 6 };
 const MOTIONS = { fade: 0, up: 1, down: 2, left: 3, right: 4, zoom: 5, pop: 6 };
+const SERIES = { line: 0, area: 1, bars: 2, scatter: 3 };
 const pick = (options, name) => {
   if (!Object.hasOwn(options, name)) throw new TypeError(`"${name}" is not one of ${Object.keys(options).join(", ")}`);
   return options[name];
@@ -74,10 +75,10 @@ function claim() {
 /** Opens a window and calls the function for every frame. The promise ends when the window closes. Timers, fetch and other events keep working. */
 export async function open(title, width, height, options, frame) {
   [options, frame] = late([options, frame]);
-  const { systemFrame = false, fixedSize = false, vsync = true, hidden = false, powerSave = false, singleWindow = false } = options ?? {};
+  const { systemFrame = false, fixedSize = false, vsync = true, hidden = false, powerSave = false, singleWindow = false, gamepad = true } = options ?? {};
   body(frame, "open");
   claim();
-  start(native.mg_app_open(title, width, height, (systemFrame ? 0 : 3) | (fixedSize ? 4 : 0) | (vsync ? 0 : 8) | (hidden ? 16 : 0) | (powerSave ? 32 : 0) | (singleWindow ? 64 : 0)));
+  start(native.mg_app_open(title, width, height, (systemFrame ? 0 : 3) | (fixedSize ? 4 : 0) | (vsync ? 0 : 8) | (hidden ? 16 : 0) | (powerSave ? 32 : 0) | (singleWindow ? 64 : 0) | (gamepad ? 0 : 128)));
   try {
     while (native.mg_app_begin()) {
       frame();
@@ -105,6 +106,7 @@ export function headless(width = 800, height = 600) {
     scroll(x, y) { native.mg_input_scroll(x, y); },
     key(key, down, mods = 0) { native.mg_input_key(key, down ? 1 : 0, mods); },
     type(text) { for (const ch of text) native.mg_input_char(ch.codePointAt(0)); },
+    gamepad(buttons, x = 0, y = 0) { native.mg_input_gamepad(buttons, x, y); },
     close() { if (running) { running = false; native.mg_embed_shutdown(); } },
   };
 }
@@ -326,6 +328,153 @@ export function contextMenu(id, build) {
   if (native.mg_item_right_clicked()) openPopup(id);
   popup(id, 190, build);
 }
+
+// ---- number fields, dates, suggestions -------------------------------------
+
+/** 1 to 4 numbers. Drag sideways, or click to type. */
+export function vector(label, values, step = 0.1, format = "%.2f") {
+  const v = Float32Array.from(values), before = v.slice();
+  return did(native.mg_vector(label, v, Math.min(v.length, 4), step, format)) ? values.map((x, i) => (v[i] === before[i] ? x : v[i])) : values;
+}
+export function knob(label, value, min, max, format = "%.2f") { return float(value, (v) => native.mg_knob(label, v, min, max, format)); }
+export function sliderVertical(label, value, min, max, height = 160, format = "%.2f") { return float(value, (v) => native.mg_slider_vertical(label, v, min, max, height, format)); }
+/** A date such as "2026-12-31". */
+export function date(label, value) {
+  const found = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value);
+  if (!found) throw new TypeError(`"${value}" is not a date like "2026-12-31"`);
+  const y = Int32Array.of(found[1]), m = Int32Array.of(found[2]), d = Int32Array.of(found[3]);
+  if (!did(native.mg_date(label, y, m, d))) return value;
+  return `${String(y[0]).padStart(4, "0")}-${String(m[0]).padStart(2, "0")}-${String(d[0]).padStart(2, "0")}`;
+}
+/** A text field that offers matching items while people type. */
+export function inputSuggest(label, text, items, hint = "") { return edit(text, 4096, (b) => native.mg_input_suggest(label, b, b.length, hint, items, items.length)); }
+
+// ---- charts, and tables with controls --------------------------------------
+
+/** Axes, a legend and a tooltip around the series the function adds. */
+export function chart(id, options, build) {
+  [options, build] = late([options, build]);
+  const fn = body(build, "chart"), { height = 220, fixed = false, legend = true } = options ?? {};
+  native.mg_chart_begin(id, height, (fixed ? 1 : 0) | (legend ? 0 : 2));
+  run(fn, native.mg_chart_end);
+}
+export function axisX(label = "", { min = 0, max = 0, format = "" } = {}) { native.mg_chart_axis(0, label, min, max, format); }
+export function axisY(label = "", { min = 0, max = 0, format = "" } = {}) { native.mg_chart_axis(1, label, min, max, format); }
+/** Without x the values are at 0, 1, 2 and so on. */
+export function series(kind, name, y, { x, rgba } = {}) {
+  const type = pick(SERIES, kind);
+  if (rgba !== undefined) native.mg_chart_color(rgba);
+  native.mg_chart_series(type, name, x ? Float32Array.from(x) : null, Float32Array.from(y), x ? Math.min(x.length, y.length) : y.length);
+}
+/** `ui.donut("traffic", { Search: 46, Direct: 28 })` */
+export function donut(id, parts, height = 170) { const names = Object.keys(parts); native.mg_donut(id, names, Float32Array.from(Object.values(parts)), names.length, height); }
+/** Rows with the same length. */
+export function heatmap(id, rows, { height = 0, min = 0, max = 0 } = {}) {
+  const across = rows[0]?.length ?? 0;
+  if (rows.some((r) => r.length !== across)) throw new RangeError("every row needs the same length");
+  native.mg_heatmap(id, Float32Array.from(rows.flatMap((r) => [...r])), rows.length, across, min, max, height);
+}
+/** A table cell with a control in it. */
+export function cellControl(build) { const fn = body(build, "cellControl"); if (native.mg_table_cell_begin()) run(fn, native.mg_table_cell_end); }
+/** For the rows that follow. */
+export function tableRowHeight(height) { native.mg_table_row_height(height); }
+const asked = new Map();
+/** Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item. */
+export function multiSelect(id, clicked, index, selected, count) {
+  const now = native.mg_time();
+  if (!clicked && asked.get(id) === now) return selected; // once a frame is enough for Ctrl+A
+  asked.set(id, now);
+  const flags = new Uint8Array(Math.max(1, count));
+  for (const i of selected) if (i < count) flags[i] = 1;
+  if (!did(native.mg_multi_select(id, clicked ? 1 : 0, index, flags, count))) return selected;
+  const next = new Set();
+  for (let i = 0; i < count; i++) if (flags[i]) next.add(i);
+  return next;
+}
+
+// ---- canvas, nodes, curves, timeline ---------------------------------------
+
+/** An endless area people pan and zoom. Any control works inside. Returns the new view. */
+export function canvas(id, height, view, build) {
+  const fn = body(build, "canvas");
+  const x = Float32Array.of(view.x), y = Float32Array.of(view.y), zoom = Float32Array.of(view.zoom); // the core writes them at the end
+  native.mg_canvas_begin(id, height, x, y, zoom);
+  run(fn, native.mg_canvas_end);
+  return { x: x[0], y: y[0], zoom: zoom[0] };
+}
+/** Places what follows on the canvas. */
+export function canvasItem(x, y, width) { native.mg_canvas_item(x, y, width); }
+/** Turns a canvas position into one for the draw functions. */
+export function canvasPoint(x, y) { native.mg_canvas_point(x, y, f32, f32b); return { x: f32[0], y: f32b[0] }; }
+export function canvasMouse() { native.mg_canvas_mouse(f32, f32b); return { x: f32[0], y: f32b[0] }; }
+/** A node editor: add each `node`, then each `nodeLink`. Returns the pins the user connected. */
+export function nodes(id, height, build) {
+  const fn = body(build, "nodes");
+  let made = 0;
+  native.mg_nodes_begin(id, height);
+  run(fn, () => { made = native.mg_nodes_end(i32, second); });
+  return made ? { from: i32[0], to: second[0] } : undefined;
+}
+/** Pins and any controls. Returns the new place, and whether the user deleted it. */
+export function node(node, title, icon, x, y, width, build) {
+  const fn = body(build, "node");
+  f32[0] = x; f32b[0] = y;
+  const a = f32[0], b = f32b[0];
+  native.mg_node_begin(node, title, icon, f32, f32b, width);
+  const result = { x: f32[0] === a ? x : f32[0], y: f32b[0] === b ? y : f32b[0], deleted: false };
+  run(fn, () => { result.deleted = native.mg_node_end() !== 0; });
+  return result;
+}
+export function nodeInput(pin, label, rgba = 0) { native.mg_node_input(pin, label, rgba); }
+export function nodeOutput(pin, label, rgba = 0) { native.mg_node_output(pin, label, rgba); }
+/** True when the user removed it: remove it from your list. */
+export function nodeLink(link, from, to) { return native.mg_node_link(link, from, to) !== 0; }
+export function nodeSelected(node) { return native.mg_node_selected(node) !== 0; }
+/** Right after `nodes`: shows every node. */
+export function nodesFit() { native.mg_nodes_fit(); }
+/** Pairs of x and y from 0 to 1, sorted by x. Double-click adds one, right-click removes one. */
+export function curve(label, points, height = 150) {
+  const room = Math.max(32, points.length + 1), v = new Float32Array(room * 2);
+  points.forEach(([x, y], i) => { v[i * 2] = x; v[i * 2 + 1] = y; });
+  i32[0] = points.length;
+  if (!did(native.mg_curve(label, v, i32, room, height))) return points;
+  return Array.from({ length: i32[0] }, (_, i) => [v[i * 2], v[i * 2 + 1]]);
+}
+export function curveAt(points, x) { return native.mg_curve_at(Float32Array.from(points.flat()), points.length, x); }
+/** Times are seconds. Add `track`, `clip` and `trackKey`. Returns the new time. */
+export function timeline(id, time, length, height, build) {
+  const fn = body(build, "timeline"), value = float(time, (v) => native.mg_timeline_begin(id, v, length, height));
+  run(fn, native.mg_timeline_end);
+  return value;
+}
+export function track(label, icon = "") { native.mg_timeline_track(label, icon); }
+/** `[start, end] = ui.clip("Intro", start, end)` */
+export function clip(label, start, end, rgba = 0) { f32[0] = start; f32b[0] = end; return did(native.mg_timeline_clip(label, f32, f32b, rgba)) ? [f32[0], f32b[0]] : [start, end]; }
+export function trackKey(id, time) { return float(time, (v) => native.mg_timeline_key(id, v)); }
+
+// ---- commands, undo, Markdown, developer tools -----------------------------
+
+/** A menu inside a menu or popup. */
+export function submenu(label, icon, build) { [icon, build] = late([icon, build]); const fn = body(build, "submenu"); if (native.mg_submenu_begin(label, icon ?? "")) run(fn, native.mg_submenu_end); }
+export function menuCheck(label, value, shortcut = "") { i32[0] = value ? 1 : 0; did(native.mg_menu_check(label, i32, shortcut)); return i32[0] !== 0; }
+/** A searchable list of everything your app can do. Ctrl+K opens it. Call it every frame, outside windows. */
+export function palette(hint, build) { [hint, build] = late([hint, build]); const fn = body(build, "palette"); if (native.mg_palette_begin(hint ?? "")) run(fn, native.mg_palette_end); }
+/** True when it was chosen: run it. */
+export function command(label, icon = "", shortcut = "") { return native.mg_palette_item(label, icon, shortcut) !== 0; }
+export function openPalette() { native.mg_palette_open(); }
+/** Takes back the last drag, click or stretch of typing. The control then reports a change. False if there was nothing to undo. */
+export function undo() { return native.mg_undo() !== 0; }
+export function redo() { return native.mg_redo() !== 0; }
+export function canUndo() { return native.mg_can_undo() !== 0; }
+export function canRedo() { return native.mg_can_redo() !== 0; }
+/** Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z for every control. Call it every frame. */
+export function undoKeys() { native.mg_undo_keys(); }
+/** Returns the address of a link that was clicked. */
+export function markdown(text) { return native.mg_markdown(text) || undefined; }
+/** A window with speed, shapes and a picker for controls. Call it outside other windows. Returns whether it is still open. */
+export function inspector(open = true) { i32[0] = open ? 1 : 0; native.mg_inspector(i32); return i32[0] !== 0; }
+/** Controls for every color and size of the theme, and a button that copies them as code. */
+export function themeEditor() { return did(native.mg_theme_editor()); }
 
 // ---- animation and effects -------------------------------------------------
 

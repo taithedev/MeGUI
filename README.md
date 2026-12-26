@@ -115,6 +115,37 @@ ui.accent(0x22C55EFF);    // 0xRRGGBBAA
 ui.background("aurora");  // aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
 
+**Charts, nodes, commands and undo**
+
+![Node editor](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nodes.png)
+
+```js
+ui.undoKeys();                                           // Ctrl+Z and Ctrl+Y for every control
+ui.palette("Type a command", () => {                     // opens with Ctrl+K
+  if (ui.command("Save", "save", "Ctrl+S")) save();
+});
+
+ui.chart("sales", () => {                                // drag to pan, wheel to zoom
+  ui.axisX("Day");
+  ui.series("area", "Visits", visits);                   // line, area, bars, scatter
+});
+ui.donut("traffic", { Search: 46, Direct: 28 });
+
+const link = ui.nodes("graph", 0, () => {
+  for (const n of nodes) {
+    Object.assign(n, ui.node(n.id, n.name, "layers", n.x, n.y, 190, () => {   // x, y, deleted
+      ui.nodeInput(n.id * 10, "In");
+      n.amount = ui.slider("Amount", n.amount, 0, 1);    // any control
+      ui.nodeOutput(n.id * 10 + 1, "Out");
+    }));
+  }
+  links.forEach((l, i) => ui.nodeLink(i, l.from, l.to));
+});
+if (link) links.push(link);
+```
+
+Also new: `canvas`, `curve`, `timeline`, `heatmap`, `cellControl`, `multiSelect`, `date`, `knob`, `vector`, `inputSuggest`, `submenu`, `markdown`, `inspector` and `themeEditor`.
+
 **Save and restore every control**
 
 ```js
@@ -126,6 +157,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 
 ## Good to know
 
+- Keyboard and gamepad: Tab, the arrow keys or the D-pad move, Space, Enter or A activate, Esc or B goes back. `gamepad: false` in `open` turns the gamepad off.
 - This is for desktop programs in Node.js. It does not run inside a web page.
 - For the lowest latency or a small program without Node.js, use [Rust](https://github.com/taithedev/MeGUI/tree/rust) or [C++](https://github.com/taithedev/MeGUI/tree/cpp), the recommended languages.
 - Long work inside the frame function freezes the window. Use a worker for it.

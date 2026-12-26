@@ -3,15 +3,12 @@
 
 using namespace mg;
 
-namespace {
+namespace mg {
 
-struct Row { u64 id; Rect r; float cy; std::string desc; };
-
-float fsz() { return M(MG_METRIC_FONT_SIZE); }
 Col level_col(int l) { return l == MG_SUCCESS ? T(MG_COL_SUCCESS) : l == MG_WARNING ? T(MG_COL_WARNING) : l == MG_ERROR ? T(MG_COL_DANGER) : T(MG_COL_ACCENT2); }
 
 // Reserves a labelled row. Returns false when the filter hides it.
-bool row(const char* label, float h, Row& o, float maxText = 0) {
+bool row(const char* label, float h, Row& o, float maxText) {
     if (!g || g->lay.empty() || filtered(label)) return false;
     o.id = widget_id(label);
     o.desc.swap(g->desc);
@@ -31,10 +28,10 @@ bool row(const char* label, float h, Row& o, float maxText = 0) {
         text(o.r.x, o.r.y + h + (i + .5f) * (fsz() + 1) - 3, fsz() - 2, 0, T(MG_COL_TEXT_FAINT), lines[i].first, lines[i].second);
     return true;
 }
-void set_last(u64 id, const Rect& r, bool hover, float ctl = 0) {
+void set_last(u64 id, const Rect& r, bool hover, float ctl) {
     g->last.id = id; g->last.r = r; g->last.hover = hover; g->last.right = hover && g->pressed[1]; g->last.ctl = ctl; g->last.gear = ctl > 0;
 }
-bool on_gear(u64 id, float ctl, float y, float h) {
+static bool on_gear(u64 id, float ctl, float y, float h) {
     if (st(id).gear < g->frame - 1) return false;
     return Rect{ctl - 28, y, 24, h}.has(g->mx, g->my);
 }
@@ -45,7 +42,7 @@ void field(const Rect& r, float hv, float on) {
 }
 
 // Track with a filled part and knobs. lo/hi are 0..1.
-void track(u64 id, const Rect& t, float lo, float hi, bool range, const Hit& h, int hot) {
+static void track(u64 id, const Rect& t, float lo, float hi, bool range, const Hit& h, int hot) {
     float cy = t.cy(), th = 5;
     Rect bg{t.x, cy - th / 2, t.w, th};
     rect(bg, th / 2, mix(T(MG_COL_FIELD), T(MG_COL_TEXT), .07f));
@@ -97,7 +94,7 @@ bool value_text(u64 id, const Rect& r, const std::string& shown, float cur, floa
     return false;
 }
 
-int slider(const char* label, float* v, float lo, float hi, const char* f, bool integer) {
+static int slider(const char* label, float* v, float lo, float hi, const char* f, bool integer) {
     Row o;
     if (!row(label, 38, o)) return 0;
     if (hi < lo) std::swap(lo, hi);
@@ -108,8 +105,8 @@ int slider(const char* label, float* v, float lo, float hi, const char* f, bool 
     if (h.held || h.click) *v = lerpf(lo, hi, clampf((g->mx - t.x) / std::max(1.f, t.w), 0, 1));
     if (h.focus) {
         float step = integer ? 1.f : (hi - lo) / 100;
-        if (take_key(263) || take_key(264)) *v -= step;
-        if (take_key(262) || take_key(265)) *v += step;
+        if (take_key(263)) *v -= step;
+        if (take_key(262)) *v += step;
     }
     float typed;
     std::string s = integer ? fmt_int(f, (int)lroundf(*v)) : fmt_float(f, *v);
@@ -127,7 +124,7 @@ int slider(const char* label, float* v, float lo, float hi, const char* f, bool 
     return ch;
 }
 
-void rgb_hsv(float r, float gg, float b, float& h, float& s, float& v) {
+static void rgb_hsv(float r, float gg, float b, float& h, float& s, float& v) {
     float mx = std::max(r, std::max(gg, b)), mn = std::min(r, std::min(gg, b)), d = mx - mn;
     v = mx;
     s = mx > 0 ? d / mx : 0;
@@ -135,7 +132,7 @@ void rgb_hsv(float r, float gg, float b, float& h, float& s, float& v) {
     h = mx == r ? fmodf((gg - b) / d + 6, 6.f) : mx == gg ? (b - r) / d + 2 : (r - gg) / d + 4;
     h /= 6;
 }
-void hsv_rgb(float h, float s, float v, float& r, float& gg, float& b) {
+static void hsv_rgb(float h, float s, float v, float& r, float& gg, float& b) {
     auto f = [&](float n) { float k = fmodf(n + h * 6, 6.f); return v - v * s * clampf(std::min(k, 4 - k), 0, 1); };
     r = f(5); gg = f(3); b = f(1);
 }
@@ -154,14 +151,13 @@ bool option(const char* label, bool on, bool multi, int i) {
 }
 
 // Shared by combo and multi_combo: the closed field. Returns whether the list is open.
-bool combo_field(const char* label, const std::string& value, Row& o, Rect& f) {
+static bool combo_field(const char* label, const std::string& value, Row& o, Rect& f) {
     f = o.r;
     f.h = 34;
     Hit h = hit(o.id, f);
     u64 pid = hash(o.id, "list");
     bool open = popup_is_open(pid);
     if (h.click) { popup_open(pid, false); open = true; }
-    if (h.focus && take_key(264)) { popup_open(pid, false); open = true; }
     float hv = anim(o.id, 0, h.hover ? 1.f : 0.f), a = anim(o.id, 1, open ? 1.f : 0.f);
     field(f, hv, a);
     float lw = std::min(text_w(label, label_end(label), fsz(), 0), f.w * .55f);
@@ -174,7 +170,7 @@ bool combo_field(const char* label, const std::string& value, Row& o, Rect& f) {
     return open;
 }
 
-int press_button(const char* label, const char* ic, int style) {
+static int press_button(const char* label, const char* ic, int style) {
     Row o;
     if (!row(label, 34, o)) return 0;
     Rect r = o.r;
@@ -208,7 +204,25 @@ int press_button(const char* label, const char* ic, int style) {
     return h.click;
 }
 
-} // namespace
+float pill_w(const char* s) { return text_w(s, nullptr, fsz() - 1.5f, 1) + 16; }
+void pill(float x, float cy, const char* s, int level) {
+    Col c = level_col(level);
+    Rect r{x, cy - 10, pill_w(s), 20};
+    rect(r, 7, fade(c, .15f));
+    text_center(r, fsz() - 1.5f, 1, mix(c, T(MG_COL_TEXT), .2f), s);
+}
+
+void bounds(const float* v, int n, float& lo, float& hi) {
+    if (lo < hi) return;
+    lo = 1e30f; hi = -1e30f;
+    for (int i = 0; i < n; i++) if (std::isfinite(v[i])) { lo = std::min(lo, v[i]); hi = std::max(hi, v[i]); }
+    if (lo > hi) { lo = 0; hi = 1; }
+    float p = (hi - lo) * .12f;
+    if (p <= 0) p = 1;
+    lo -= p; hi += p;
+}
+
+} // namespace mg
 
 extern "C" {
 
@@ -220,6 +234,7 @@ int mg_button_ex(const char* l, const char* ic, int style) { return press_button
 int mg_toggle(const char* label, int* v) {
     Row o;
     if (!v || !label || !row(label, 28, o, 44)) return 0;
+    if (top().flow == Flow::Cell && label_end(label) == label) o.r.w = std::min(o.r.w, 34.f);
     float f = (float)*v;
     int ch = persist(o.id, 'f', 1, &f, nullptr);
     if (ch) *v = f != 0;
@@ -242,6 +257,7 @@ int mg_toggle(const char* label, int* v) {
 int mg_checkbox(const char* label, int* v) {
     Row o;
     if (!v || !label || !row(label, 28, o, 30)) return 0;
+    if (top().flow == Flow::Cell && label_end(label) == label) o.r.w = std::min(o.r.w, 19.f);
     float f = (float)*v;
     int ch = persist(o.id, 'f', 1, &f, nullptr);
     if (ch) *v = f != 0;
@@ -263,8 +279,11 @@ int mg_radio(const char* label, int* cur, int value) {
     Row o;
     if (!cur || !label || !row(label, 26, o)) return 0;
     Hit h = hit(o.id, o.r);
-    int ch = h.click && *cur != value;
-    if (ch) *cur = value;
+    float f = (float)*cur;
+    int ch = persist(o.id, 'f', 1, &f, nullptr);
+    if (ch) *cur = (int)f;
+    if (h.click && *cur != value) { *cur = value; f = (float)value; ch = 1; }
+    persist(o.id, 'f', 1, &f, nullptr);
     float a = anim(o.id, 0, *cur == value ? 1.f : 0.f, 20), hv = anim(o.id, 1, h.hover ? 1.f : 0.f), cx = o.r.x + 9;
     Rect c{cx - 8.5f, o.cy - 8.5f, 17, 17};
     if (a > 0) shadow(c, 8.5f, 8, fade(T(MG_COL_ACCENT), .45f * a * M(MG_METRIC_GLOW)));
@@ -303,7 +322,7 @@ int mg_range(const char* label, float* a, float* b, float lo, float hi, const ch
     if (h.focus) {
         float d = (take_key(262) ? 1.f : 0.f) - (take_key(263) ? 1.f : 0.f);
         if (d != 0) v[hot] = hot == 0 ? clampf(v[0] + d * span / 100, lo, v[1]) : clampf(v[1] + d * span / 100, v[0], hi);
-        if (take_key(264) || take_key(265)) s.a[2] = hot ? 0.f : 1.f;
+        if (h.click && !g->pressed[0] && !g->released[0]) s.a[2] = hot ? 0.f : 1.f; // Space or Enter: the other knob
     }
     std::string tx = fmt_float(f, v[0]) + " - " + fmt_float(f, v[1]);
     float w = text_w(tx.c_str(), nullptr, fsz() - .5f, 0);
@@ -353,7 +372,7 @@ int mg_number(const char* label, float* v, float step, float lo, float hi, const
         Hit h = hit(o.id, m);
         if (h.hover) g->cursor = 1;
         if (h.click) { g->numId = nid; g->numStart = true; snprintf(g->numBuf, sizeof g->numBuf, "%g", (double)*v); g->animating = true; }
-        if (h.focus) { if (take_key(265)) *v += step; if (take_key(264)) *v -= step; }
+        if (h.focus) { if (take_key(262)) *v += step; if (take_key(263)) *v -= step; }
         text_center(m, fsz(), 0, T(MG_COL_TEXT), fmt_float(f, *v).c_str());
         focus_ring(h, b, M(MG_METRIC_FIELD_RADIUS));
     }
@@ -617,13 +636,6 @@ void mg_separator(void) {
     rect({r.x, floorf(r.cy()), r.w, 1}, 0, T(MG_COL_BORDER));
 }
 void mg_space(float h) { if (g && g->lay.size()) { Layout& l = top(); if (l.flow == Flow::H) l.x += h; else l.y += h; } }
-static float pill_w(const char* s) { return text_w(s, nullptr, fsz() - 1.5f, 1) + 16; }
-static void pill(float x, float cy, const char* s, int level) {
-    Col c = level_col(level);
-    Rect r{x, cy - 10, pill_w(s), 20};
-    rect(r, 7, fade(c, .15f));
-    text_center(r, fsz() - 1.5f, 1, mix(c, T(MG_COL_TEXT), .2f), s);
-}
 void mg_badge(const char* label, const char* value, int level) {
     Row o;
     if (!label || !value || !row(label, 26, o)) return;
@@ -738,86 +750,6 @@ void mg_tree_end(void) {
 }
 int mg_tree_leaf(const char* label, const char* ic, int* sel, int value) { bool o; return g && tree_row(label, ic, sel, value, false, o); }
 
-// ---- table --------------------------------------------------------------------------------------------------------
-
-int mg_table_begin(const char* label, const char* const* heads, int n, float h) {
-    if (!g || g->lay.empty() || !heads || n <= 0) return 0;
-    auto& t = g->table;
-    t.id = widget_id(label);
-    t.cols = n; t.cell = 0; t.rows = 0; t.visible = false; t.selected = false;
-    Rect r = alloc(0, 30);
-    Table& s = g->tables[t.id];
-    t.x.assign((size_t)n, 0); t.w.assign((size_t)n, 0);
-    float unit = r.w / (n + .5f), x = r.x;
-    for (int i = 0; i < n; i++) { t.x[(size_t)i] = x; t.w[(size_t)i] = i ? unit : unit * 1.5f; x += t.w[(size_t)i]; }
-    rect(r, M(MG_METRIC_FIELD_RADIUS), fade(T(MG_COL_TEXT), .045f));
-    int ch = 0;
-    for (int i = 0; i < n; i++) {
-        Rect c{t.x[(size_t)i], r.y, t.w[(size_t)i], r.h};
-        Hit k = hit(hash(t.id, std::to_string(i).c_str()), c);
-        if (k.click) {
-            if (s.sort != i) { s.sort = i; s.desc = false; } else if (!s.desc) s.desc = true; else { s.sort = -1; s.desc = false; }
-            ch = 1;
-        }
-        float w = text_fit(c.x + 10, c.cy(), c.w - 26, fsz() - 1.5f, 1, k.hover || s.sort == i ? T(MG_COL_TEXT) : T(MG_COL_TEXT_FAINT), heads[i]);
-        if (s.sort == i) icon(s.desc ? "chevron-down" : "chevron-up", c.x + 18 + w, c.cy(), 11, T(MG_COL_ACCENT2));
-        focus_ring(k, c.inset(2), 5);
-    }
-    t.scroll = h > 0;
-    if (t.scroll) {
-        Layout& l = top();
-        l.y -= l.gap;
-        Rect b = alloc(0, std::max(30.f, h - 30));
-        scroll_begin(t.id, b, 0, 0, false);
-        top().y += 2;
-    } else { Layout l = top(); lay_push(Flow::V, {l.x, l.y - l.gap + 2, l.w, l.h}, 0); }
-    return ch;
-}
-void mg_table_sort(int* c, int* d) {
-    if (!g) return;
-    Table& s = g->tables[g->table.id];
-    if (c) *c = s.sort;
-    if (d) *d = s.desc;
-}
-int mg_table_row(int sel) {
-    if (!g || !g->table.cols) return 0;
-    auto& t = g->table;
-    t.row = alloc(0, 31);
-    t.cell = 0;
-    t.selected = sel != 0;
-    int n = t.rows++;
-    const Rect& c = g->clips.back();
-    t.visible = t.row.b() > c.y && t.row.y < c.b(); // off-screen rows cost almost nothing
-    if (!t.visible) return 0;
-    char b[16];
-    snprintf(b, sizeof b, "r%d", n);
-    u64 id = hash(t.id, b);
-    Hit h = hit(id, t.row, false);
-    if (sel) rect(t.row, 6, fade(T(MG_COL_ACCENT), .2f)); else if (h.hover) rect(t.row, 6, fade(T(MG_COL_TEXT), .045f));
-    rect({t.row.x + 6, t.row.b() - .5f, t.row.w - 12, .5f}, 0, T(MG_COL_BORDER));
-    set_last(id, t.row, h.hover);
-    return h.click;
-}
-void mg_table_cell(const char* s) {
-    if (!g) return;
-    auto& t = g->table;
-    size_t i = (size_t)t.cell++;
-    if (!t.visible || i >= t.x.size()) return;
-    text_fit(t.x[i] + 10, t.row.cy(), t.w[i] - 14, fsz() - .5f, 0, i == 0 || t.selected ? T(MG_COL_TEXT) : T(MG_COL_TEXT_DIM), s);
-}
-void mg_table_cell_badge(const char* s, int level) {
-    if (!g) return;
-    auto& t = g->table;
-    size_t i = (size_t)t.cell++;
-    if (t.visible && i < t.x.size() && s) pill(t.x[i] + 8, t.row.cy(), s, level);
-}
-void mg_table_end(void) {
-    if (!g || !g->table.cols) return;
-    g->table.cols = 0;
-    if (g->table.scroll) scroll_end();
-    else { float y = top().y; lay_pop(); top().y = y + top().gap; }
-}
-
 // ---- log ---------------------------------------------------------------------------------------------------------------
 
 void mg_log_begin(const char* label, float h) {
@@ -842,15 +774,6 @@ void mg_log_end(void) { if (g) scroll_end(); }
 
 // ---- charts ----------------------------------------------------------------------------------------------------------------
 
-static void bounds(const float* v, int n, float& lo, float& hi) {
-    if (lo < hi) return;
-    lo = 1e30f; hi = -1e30f;
-    for (int i = 0; i < n; i++) if (std::isfinite(v[i])) { lo = std::min(lo, v[i]); hi = std::max(hi, v[i]); }
-    if (lo > hi) { lo = 0; hi = 1; }
-    float p = (hi - lo) * .12f;
-    if (p <= 0) p = 1;
-    lo -= p; hi += p;
-}
 static void curve(const Rect& r, const float* v, int n, float lo, float hi, Col c, float t) {
     if (n < 2) return;
     int m = std::min(n, std::max(2, (int)(r.w / 2)));
