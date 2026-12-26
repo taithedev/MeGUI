@@ -1,0 +1,528 @@
+//! A modern immediate-mode GUI that looks finished by default.
+//!
+//! ```no_run
+//! let (mut on, mut volume) = (true, 0.6);
+//! megui::run("Hello", 460, 380, |ui| {
+//!     ui.window("Hello", || ui.content(|| {
+//!         ui.card_toggle("Sound", "volume", &mut on, || {
+//!             ui.slider("Volume", &mut volume, 0.0..=1.0);
+//!         });
+//!     }));
+//! }).unwrap();
+//! ```
+//!
+//! Colors are `0xRRGGBBAA`. Icons are names, listed by [`Ui::icons`].
+
+use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::marker::PhantomData;
+use std::ops::RangeInclusive;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+pub mod sys;
+
+/// Why MeGUI could not start.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error(String);
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+impl std::error::Error for Error {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Level { #[default] Info, Success, Warning, Error }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ButtonStyle { #[default] Default, Accent, Ghost, Danger }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SidebarStyle { #[default] Full, Stacked, Icons }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Direction { SideBySide, Stacked }
+
+/// Options for text fields.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TextOptions { pub password: bool, pub read_only: bool, pub line_numbers: bool, pub code: bool }
+impl TextOptions {
+    pub const PASSWORD: Self = Self { password: true, read_only: false, line_numbers: false, code: false };
+    pub const CODE: Self = Self { password: false, read_only: false, line_numbers: true, code: true };
+    fn bits(self) -> u32 { self.password as u32 | (self.read_only as u32) << 1 | (self.line_numbers as u32) << 2 | (self.code as u32) << 3 }
+}
+
+/// Options for floating windows.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct WindowOptions { pub fixed_position: bool, pub fixed_size: bool, pub no_shadow: bool }
+
+/// A place on screen for a widget you draw yourself.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Item { pub x: f32, pub y: f32, pub width: f32, pub height: f32, pub hovered: bool, pub held: bool, pub clicked: bool, pub right_clicked: bool }
+
+/// An image made with [`Ui::create_texture`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Texture(u32);
+
+/// A number a slider can edit: `f32` or `i32`.
+pub trait SliderValue: Copy {
+    #[doc(hidden)]
+    fn slide(label: &str, value: &mut Self, range: RangeInclusive<Self>, format: Option<&str>) -> bool;
+}
+impl SliderValue for f32 {
+    fn slide(label: &str, value: &mut Self, range: RangeInclusive<Self>, format: Option<&str>) -> bool {
+        unsafe { sys::mg_slider_float(c(label).as_ptr(), value, *range.start(), *range.end(), c(format.unwrap_or("%.2f")).as_ptr()) != 0 }
+    }
+}
+impl SliderValue for i32 {
+    fn slide(label: &str, value: &mut Self, range: RangeInclusive<Self>, format: Option<&str>) -> bool {
+        unsafe { sys::mg_slider_int(c(label).as_ptr(), value, *range.start(), *range.end(), c(format.unwrap_or("%d")).as_ptr()) != 0 }
+    }
+}
+
+/// Text for C. Anything after a NUL is dropped.
+fn c(s: &str) -> CString {
+    CString::new(s.split('\0').next().unwrap_or("")).unwrap_or_default()
+}
+fn text(p: *const c_char) -> String {
+    if p.is_null() { String::new() } else { unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned() }
+}
+fn path(p: &Path) -> CString { c(&p.to_string_lossy()) }
+fn list<R>(items: &[&str], f: impl FnOnce(*const *const c_char, c_int) -> R) -> R {
+    let owned: Vec<CString> = items.iter().map(|s| c(s)).collect();
+    let pointers: Vec<*const c_char> = owned.iter().map(|s| s.as_ptr()).collect();
+    f(pointers.as_ptr(), pointers.len() as c_int)
+}
+fn flag(value: &mut bool, f: impl FnOnce(*mut c_int) -> c_int) -> bool {
+    let mut v = *value as c_int;
+    let changed = f(&mut v) != 0;
+    *value = v != 0;
+    changed
+}
+/// Lets C choose one of any comparable values.
+fn choice<T: PartialEq>(current: &mut T, value: T, f: impl FnOnce(*mut c_int, c_int) -> c_int) -> bool {
+    let mut v = (*current == value) as c_int;
+    let before = v;
+    let result = f(&mut v, 1) != 0;
+    if before == 0 && v == 1 { *current = value; }
+    result
+}
+fn index(current: &mut usize, f: impl FnOnce(*mut c_int) -> c_int) -> bool {
+    let before = (*current).min(c_int::MAX as usize) as c_int;
+    let mut v = before;
+    let changed = f(&mut v) != 0;
+    if v != before { *current = v.max(0) as usize; }
+    changed
+}
+fn edit(value: &mut String, room: usize, f: impl FnOnce(*mut c_char, c_int) -> c_int) -> bool {
+    let mut buffer = c(value).into_bytes_with_nul();
+    buffer.resize(buffer.len() + room, 0);
+    let changed = f(buffer.as_mut_ptr().cast(), buffer.len() as c_int) != 0;
+    if changed {
+        let end = buffer.iter().position(|&b| b == 0).unwrap_or(0);
+        *value = String::from_utf8_lossy(&buffer[..end]).into_owned();
+    }
+    changed
+}
+
+/// The core has one global context, so only one app can exist at a time.
+static BUSY: AtomicBool = AtomicBool::new(false);
+struct Context { close: unsafe extern "C" fn() }
+impl Context {
+    fn open(close: unsafe extern "C" fn(), start: impl FnOnce() -> c_int) -> Result<Self, Error> {
+        if BUSY.swap(true, Ordering::Acquire) { return Err(Error("MeGUI is already running".into())); }
+        if start() == 0 {
+            let error = Error(text(unsafe { sys::mg_error() }));
+            BUSY.store(false, Ordering::Release);
+            return Err(error);
+        }
+        Ok(Self { close })
+    }
+}
+impl Drop for Context {
+    fn drop(&mut self) {
+        unsafe { (self.close)() };
+        BUSY.store(false, Ordering::Release);
+    }
+}
+
+/// Opens a borderless window and calls `frame` until it is closed. Use [`App`] for more options.
+#[cfg(feature = "app")]
+pub fn run(title: &str, width: i32, height: i32, frame: impl FnMut(&Ui)) -> Result<(), Error> {
+    App::new(title, width, height).run(frame)
+}
+
+/// An app window.
+#[cfg(feature = "app")]
+#[derive(Debug, Clone)]
+pub struct App { title: String, width: i32, height: i32, flags: c_int }
+#[cfg(feature = "app")]
+impl App {
+    pub fn new(title: &str, width: i32, height: i32) -> Self {
+        Self { title: title.into(), width, height, flags: sys::MG_APP_BORDERLESS | sys::MG_APP_TRANSPARENT }
+    }
+    fn with(mut self, flag: c_int) -> Self { self.flags |= flag; self }
+    /// Uses the title bar of the system.
+    pub fn system_frame(mut self) -> Self { self.flags &= !(sys::MG_APP_BORDERLESS | sys::MG_APP_TRANSPARENT); self }
+    pub fn fixed_size(self) -> Self { self.with(sys::MG_APP_FIXED_SIZE) }
+    pub fn no_vsync(self) -> Self { self.with(sys::MG_APP_NO_VSYNC) }
+    /// Renders off-screen.
+    pub fn hidden(self) -> Self { self.with(sys::MG_APP_HIDDEN) }
+    /// Sleeps while nothing on screen changes.
+    pub fn power_save(self) -> Self { self.with(sys::MG_APP_POWER_SAVE) }
+
+    pub fn run(self, mut frame: impl FnMut(&Ui)) -> Result<(), Error> {
+        let _context = Context::open(sys::mg_app_close, || unsafe { sys::mg_app_open(c(&self.title).as_ptr(), self.width, self.height, self.flags as u32) })?;
+        let ui = Ui::new();
+        while unsafe { sys::mg_app_begin() } != 0 {
+            frame(&ui);
+            unsafe { sys::mg_app_end() };
+        }
+        Ok(())
+    }
+}
+
+/// Loads an OpenGL function by name.
+pub type GlLoader = unsafe extern "C" fn(*const c_char) -> *mut c_void;
+
+/// MeGUI inside your own program, or without any screen for tests.
+pub struct Embedded { ui: Ui, _context: Context }
+impl Embedded {
+    /// Runs without a GPU or a window. Useful for tests.
+    pub fn headless() -> Result<Self, Error> {
+        Ok(Self { _context: Context::open(sys::mg_embed_shutdown, || unsafe { sys::mg_embed_init(None) })?, ui: Ui::new() })
+    }
+    /// Draws into the current OpenGL 3.3 context.
+    ///
+    /// # Safety
+    /// An OpenGL 3.3 context must be current here, in every [`frame`](Self::frame) and when this is dropped,
+    /// and `loader` must return valid functions for it.
+    pub unsafe fn new(loader: GlLoader) -> Result<Self, Error> {
+        Ok(Self { _context: Context::open(sys::mg_embed_shutdown, || sys::mg_embed_init(Some(loader)))?, ui: Ui::new() })
+    }
+    /// Builds and draws one frame. `seconds` is the time since the last one.
+    pub fn frame<R>(&mut self, width: f32, height: f32, scale: f32, seconds: f32, build: impl FnOnce(&Ui) -> R) -> R {
+        unsafe { sys::mg_frame_begin(width, height, scale, seconds) };
+        let result = build(&self.ui);
+        unsafe { sys::mg_frame_end() };
+        result
+    }
+    pub fn mouse(&mut self, x: f32, y: f32) { unsafe { sys::mg_input_mouse(x, y) } }
+    /// 0 is left, 1 is right, 2 is middle.
+    pub fn mouse_button(&mut self, button: i32, down: bool) { unsafe { sys::mg_input_button(button, down as c_int) } }
+    pub fn scroll(&mut self, x: f32, y: f32) { unsafe { sys::mg_input_scroll(x, y) } }
+    /// GLFW key codes. `mods`: 1 Shift, 2 Ctrl, 4 Alt, 8 Super.
+    pub fn key(&mut self, key: i32, down: bool, mods: i32) { unsafe { sys::mg_input_key(key, down as c_int, mods) } }
+    pub fn char(&mut self, ch: char) { unsafe { sys::mg_input_char(ch as u32) } }
+    /// Whether the mouse is over MeGUI, so your program should ignore it.
+    pub fn wants_mouse(&self) -> bool { unsafe { sys::mg_wants_mouse() != 0 } }
+    pub fn wants_keyboard(&self) -> bool { unsafe { sys::mg_wants_keyboard() != 0 } }
+}
+
+/// Everything you can put on screen. You get one inside [`run`] and [`Embedded::frame`].
+///
+/// Methods that take a closure draw its contents inside that part. Methods that return `bool` report a change or a click.
+pub struct Ui { _single_thread: PhantomData<*const ()> }
+
+/// Structure.
+impl Ui {
+    fn new() -> Self { Self { _single_thread: PhantomData } }
+
+    /// A window that fills the app.
+    pub fn window(&self, title: &str, build: impl FnOnce()) {
+        if unsafe { sys::mg_window_begin(c(title).as_ptr(), 0.0, 0.0, sys::MG_WINDOW_FILL as u32) } != 0 { build() }
+        unsafe { sys::mg_window_end() }
+    }
+    /// A window you can move and resize inside the app.
+    pub fn floating_window(&self, title: &str, width: f32, height: f32, options: WindowOptions, build: impl FnOnce()) {
+        let mut flags = 0;
+        if options.fixed_position { flags |= sys::MG_WINDOW_NO_MOVE }
+        if options.fixed_size { flags |= sys::MG_WINDOW_NO_RESIZE }
+        if options.no_shadow { flags |= sys::MG_WINDOW_NO_SHADOW }
+        if unsafe { sys::mg_window_begin(c(title).as_ptr(), width, height, flags as u32) } != 0 { build() }
+        unsafe { sys::mg_window_end() }
+    }
+    /// Where the next floating window first appears.
+    pub fn window_position(&self, x: f32, y: f32) { unsafe { sys::mg_window_position(x, y) } }
+    /// Minimize and close buttons. True when close was clicked.
+    pub fn window_controls(&self) -> bool { unsafe { sys::mg_window_controls() != 0 } }
+    pub fn sidebar(&self, build: impl FnOnce()) { self.sidebar_styled(SidebarStyle::Full, 0.0, build) }
+    /// Width 0 is automatic.
+    pub fn sidebar_styled(&self, style: SidebarStyle, width: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_sidebar_begin(style as c_int, width) };
+        build();
+        unsafe { sys::mg_sidebar_end() }
+    }
+    /// Pins what follows to the bottom of the sidebar.
+    pub fn sidebar_bottom(&self) { unsafe { sys::mg_sidebar_bottom() } }
+    pub fn brand(&self, title: &str, subtitle: &str, icon: &str) { unsafe { sys::mg_brand(c(title).as_ptr(), c(subtitle).as_ptr(), c(icon).as_ptr()) } }
+    pub fn nav_group(&self, label: &str) { unsafe { sys::mg_nav_group(c(label).as_ptr()) } }
+    /// A navigation entry that sets `current` to `value`. Works with your own enum.
+    pub fn nav<T: PartialEq>(&self, label: &str, icon: &str, current: &mut T, value: T) -> bool {
+        choice(current, value, |p, v| unsafe { sys::mg_nav_item(c(label).as_ptr(), c(icon).as_ptr(), p, v) })
+    }
+    pub fn profile(&self, name: &str, detail: &str) -> bool { unsafe { sys::mg_profile(c(name).as_ptr(), c(detail).as_ptr()) != 0 } }
+    pub fn header(&self, build: impl FnOnce()) {
+        unsafe { sys::mg_header_begin() };
+        build();
+        unsafe { sys::mg_header_end() }
+    }
+    /// Aligns what follows in the header to the right.
+    pub fn header_right(&self) { unsafe { sys::mg_header_right() } }
+    pub fn title(&self, title: &str, subtitle: &str) { unsafe { sys::mg_title(c(title).as_ptr(), c(subtitle).as_ptr()) } }
+    pub fn tabs(&self, id: &str, current: &mut usize, items: &[&str]) -> bool {
+        list(items, |p, n| index(current, |v| unsafe { sys::mg_tabs(c(id).as_ptr(), p, n, v) }))
+    }
+    pub fn icon_button(&self, id: &str, icon: &str, tooltip: &str) -> bool { unsafe { sys::mg_icon_button(c(id).as_ptr(), c(icon).as_ptr(), c(tooltip).as_ptr()) != 0 } }
+    pub fn footer(&self, left: &str, right: &str) { unsafe { sys::mg_footer(c(left).as_ptr(), c(right).as_ptr()) } }
+    /// The scrolling page area.
+    pub fn content(&self, build: impl FnOnce()) {
+        unsafe { sys::mg_content_begin() };
+        build();
+        unsafe { sys::mg_content_end() }
+    }
+    /// Call [`next_column`](Self::next_column) between columns.
+    pub fn columns(&self, count: i32, build: impl FnOnce()) {
+        unsafe { sys::mg_columns_begin(count) };
+        build();
+        unsafe { sys::mg_columns_end() }
+    }
+    pub fn next_column(&self) { unsafe { sys::mg_column_next() } }
+    /// The next items share one line equally.
+    pub fn row(&self, count: i32, build: impl FnOnce()) {
+        unsafe { sys::mg_row_begin(count) };
+        build();
+        unsafe { sys::mg_row_end() }
+    }
+    pub fn card(&self, title: &str, icon: &str, build: impl FnOnce()) {
+        unsafe { sys::mg_card_begin(c(title).as_ptr(), c(icon).as_ptr()) };
+        build();
+        unsafe { sys::mg_card_end() }
+    }
+    /// A card with a switch in its header. Its controls dim while it is off.
+    pub fn card_toggle(&self, title: &str, icon: &str, enabled: &mut bool, build: impl FnOnce()) {
+        flag(enabled, |v| unsafe { sys::mg_card_toggle_begin(c(title).as_ptr(), c(icon).as_ptr(), v) });
+        build();
+        unsafe { sys::mg_card_end() }
+    }
+    /// A card with a fixed height that scrolls. Height 0 fills the space left.
+    pub fn panel(&self, title: &str, icon: &str, height: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_panel_begin(c(title).as_ptr(), c(icon).as_ptr(), height) };
+        build();
+        unsafe { sys::mg_panel_end() }
+    }
+    pub fn scroll(&self, id: &str, height: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_scroll_begin(c(id).as_ptr(), height) };
+        build();
+        unsafe { sys::mg_scroll_end() }
+    }
+    /// Two panes with a divider the user can drag. Height 0 fills the space left.
+    pub fn split(&self, id: &str, direction: Direction, ratio: &mut f32, height: f32, first: impl FnOnce(), second: impl FnOnce()) {
+        unsafe { sys::mg_split_begin(c(id).as_ptr(), (direction == Direction::Stacked) as c_int, ratio, height) };
+        first();
+        unsafe { sys::mg_split_next() };
+        second();
+        unsafe { sys::mg_split_end() }
+    }
+}
+
+/// Controls.
+impl Ui {
+    pub fn button(&self, label: &str) -> bool { self.button_styled(label, ButtonStyle::Default, "") }
+    pub fn button_styled(&self, label: &str, style: ButtonStyle, icon: &str) -> bool { unsafe { sys::mg_button_ex(c(label).as_ptr(), c(icon).as_ptr(), style as c_int) != 0 } }
+    pub fn toggle(&self, label: &str, value: &mut bool) -> bool { flag(value, |v| unsafe { sys::mg_toggle(c(label).as_ptr(), v) }) }
+    pub fn checkbox(&self, label: &str, value: &mut bool) -> bool { flag(value, |v| unsafe { sys::mg_checkbox(c(label).as_ptr(), v) }) }
+    pub fn radio<T: PartialEq>(&self, label: &str, current: &mut T, value: T) -> bool { choice(current, value, |p, v| unsafe { sys::mg_radio(c(label).as_ptr(), p, v) }) }
+    /// Works with `f32` and `i32`.
+    pub fn slider<T: SliderValue>(&self, label: &str, value: &mut T, range: RangeInclusive<T>) -> bool { T::slide(label, value, range, None) }
+    /// `format` is a C format with one number, such as `"%.0f%%"`.
+    pub fn slider_format<T: SliderValue>(&self, label: &str, value: &mut T, range: RangeInclusive<T>, format: &str) -> bool { T::slide(label, value, range, Some(format)) }
+    pub fn range(&self, label: &str, low: &mut f32, high: &mut f32, limits: RangeInclusive<f32>, format: &str) -> bool {
+        unsafe { sys::mg_range(c(label).as_ptr(), low, high, *limits.start(), *limits.end(), c(format).as_ptr()) != 0 }
+    }
+    pub fn number(&self, label: &str, value: &mut f32, step: f32, limits: RangeInclusive<f32>, format: &str) -> bool {
+        unsafe { sys::mg_number(c(label).as_ptr(), value, step, *limits.start(), *limits.end(), c(format).as_ptr()) != 0 }
+    }
+    pub fn combo(&self, label: &str, current: &mut usize, items: &[&str]) -> bool {
+        list(items, |p, n| index(current, |v| unsafe { sys::mg_combo(c(label).as_ptr(), v, p, n) }))
+    }
+    /// Any of up to 32 items, one bit each.
+    pub fn multi_combo(&self, label: &str, mask: &mut u32, items: &[&str]) -> bool { list(items, |p, n| unsafe { sys::mg_multi_combo(c(label).as_ptr(), mask, p, n) != 0 }) }
+    /// A key code, or `-(button + 1)` for a mouse button. 0 is none.
+    pub fn keybind(&self, label: &str, key: &mut i32) -> bool { unsafe { sys::mg_keybind(c(label).as_ptr(), key) != 0 } }
+    /// Red, green, blue and alpha from 0 to 1.
+    pub fn color(&self, label: &str, rgba: &mut [f32; 4]) -> bool { unsafe { sys::mg_color(c(label).as_ptr(), rgba.as_mut_ptr()) != 0 } }
+    pub fn selectable(&self, label: &str, icon: &str, selected: bool) -> bool { unsafe { sys::mg_selectable(c(label).as_ptr(), c(icon).as_ptr(), selected as c_int) != 0 } }
+    pub fn search(&self, id: &str, value: &mut String, hint: &str) -> bool { edit(value, 512, |p, n| unsafe { sys::mg_search(c(id).as_ptr(), p, n, c(hint).as_ptr()) }) }
+    pub fn input(&self, label: &str, value: &mut String, hint: &str) -> bool { self.input_with(label, value, hint, TextOptions::default()) }
+    pub fn input_with(&self, label: &str, value: &mut String, hint: &str, options: TextOptions) -> bool {
+        edit(value, 4096, |p, n| unsafe { sys::mg_input_text(c(label).as_ptr(), p, n, c(hint).as_ptr(), options.bits()) })
+    }
+    /// Several lines of text. Height 0 fills the space left.
+    pub fn text_area(&self, id: &str, value: &mut String, height: f32, options: TextOptions) -> bool {
+        edit(value, 65536, |p, n| unsafe { sys::mg_text_area(c(id).as_ptr(), p, n, height, options.bits()) })
+    }
+}
+
+/// Text, feedback and data.
+impl Ui {
+    pub fn text(&self, text: &str) { unsafe { sys::mg_text(c(text).as_ptr()) } }
+    pub fn muted(&self, text: &str) { unsafe { sys::mg_text_muted(c(text).as_ptr()) } }
+    pub fn text_colored(&self, text: &str, rgba: u32) { unsafe { sys::mg_text_colored(c(text).as_ptr(), rgba) } }
+    pub fn heading(&self, text: &str) { unsafe { sys::mg_heading(c(text).as_ptr()) } }
+    pub fn badge(&self, label: &str, value: &str, level: Level) { unsafe { sys::mg_badge(c(label).as_ptr(), c(value).as_ptr(), level as c_int) } }
+    pub fn separator(&self) { unsafe { sys::mg_separator() } }
+    pub fn space(&self, height: f32) { unsafe { sys::mg_space(height) } }
+    /// Small text under the next toggle, checkbox or slider.
+    pub fn describe(&self, text: &str) { unsafe { sys::mg_describe(c(text).as_ptr()) } }
+    /// Tooltip for the previous item.
+    pub fn tooltip(&self, text: &str) { unsafe { sys::mg_tooltip(c(text).as_ptr()) } }
+    pub fn progress(&self, label: &str, fraction: f32) { unsafe { sys::mg_progress(c(label).as_ptr(), fraction) } }
+    pub fn spinner(&self, size: f32) { unsafe { sys::mg_spinner(size) } }
+    pub fn notify(&self, level: Level, title: &str, text: &str) { unsafe { sys::mg_notify(level as c_int, c(title).as_ptr(), c(text).as_ptr(), 4.0) } }
+    /// A loading screen over the whole window. `None` means the progress is unknown.
+    pub fn loading(&self, title: &str, status: &str, fraction: Option<f32>) { unsafe { sys::mg_loading(c(title).as_ptr(), c(status).as_ptr(), fraction.unwrap_or(-1.0)) } }
+    /// A tree branch. `build` runs while it is open.
+    pub fn tree<T: PartialEq>(&self, label: &str, icon: &str, selected: &mut T, value: T, build: impl FnOnce(&mut T)) {
+        if choice(selected, value, |p, v| unsafe { sys::mg_tree_begin(c(label).as_ptr(), c(icon).as_ptr(), p, v) }) {
+            build(selected);
+            unsafe { sys::mg_tree_end() }
+        }
+    }
+    pub fn leaf<T: PartialEq>(&self, label: &str, icon: &str, selected: &mut T, value: T) -> bool {
+        choice(selected, value, |p, v| unsafe { sys::mg_tree_leaf(c(label).as_ptr(), c(icon).as_ptr(), p, v) })
+    }
+    /// `build` gets the column the user sorted by and whether it is descending. Sort your data, then add rows.
+    pub fn table(&self, id: &str, headers: &[&str], height: f32, build: impl FnOnce(Option<(usize, bool)>)) {
+        list(headers, |p, n| unsafe { sys::mg_table_begin(c(id).as_ptr(), p, n, height) });
+        let (mut column, mut descending) = (-1, 0);
+        unsafe { sys::mg_table_sort(&mut column, &mut descending) };
+        build(usize::try_from(column).ok().map(|i| (i, descending != 0)));
+        unsafe { sys::mg_table_end() }
+    }
+    /// Starts a row. True when it was clicked.
+    pub fn table_row(&self, selected: bool) -> bool { unsafe { sys::mg_table_row(selected as c_int) != 0 } }
+    pub fn cell(&self, text: &str) { unsafe { sys::mg_table_cell(c(text).as_ptr()) } }
+    pub fn cell_badge(&self, text: &str, level: Level) { unsafe { sys::mg_table_cell_badge(c(text).as_ptr(), level as c_int) } }
+    /// Add lines with [`log_line`](Self::log_line).
+    pub fn log(&self, id: &str, height: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_log_begin(c(id).as_ptr(), height) };
+        build();
+        unsafe { sys::mg_log_end() }
+    }
+    pub fn log_line(&self, level: Level, time: &str, text: &str) { unsafe { sys::mg_log_line(level as c_int, c(time).as_ptr(), c(text).as_ptr()) } }
+    pub fn stat(&self, label: &str, value: &str, change: &str, level: Level, history: &[f32]) {
+        unsafe { sys::mg_stat(c(label).as_ptr(), c(value).as_ptr(), c(change).as_ptr(), level as c_int, history.as_ptr(), history.len() as c_int) }
+    }
+    /// `None` fits the data.
+    pub fn plot_line(&self, id: &str, values: &[f32], limits: Option<(f32, f32)>, height: f32) {
+        let (low, high) = limits.unwrap_or_default();
+        unsafe { sys::mg_plot_line(c(id).as_ptr(), values.as_ptr(), values.len() as c_int, low, high, height) }
+    }
+    pub fn plot_bars(&self, id: &str, values: &[f32], limits: Option<(f32, f32)>, height: f32) {
+        let (low, high) = limits.unwrap_or_default();
+        unsafe { sys::mg_plot_bars(c(id).as_ptr(), values.as_ptr(), values.len() as c_int, low, high, height) }
+    }
+    pub fn gauge(&self, label: &str, value: &str, fraction: f32) { unsafe { sys::mg_gauge(c(label).as_ptr(), c(value).as_ptr(), fraction) } }
+}
+
+/// Popups.
+impl Ui {
+    /// A gear on the previous toggle, checkbox or card that opens more options.
+    pub fn settings(&self, build: impl FnOnce()) {
+        if unsafe { sys::mg_settings_begin() } != 0 { build(); unsafe { sys::mg_settings_end() } }
+    }
+    pub fn open_popup(&self, id: &str) { unsafe { sys::mg_popup_open(c(id).as_ptr()) } }
+    pub fn popup(&self, id: &str, width: f32, build: impl FnOnce()) {
+        if unsafe { sys::mg_popup_begin(c(id).as_ptr(), width) } != 0 { build(); unsafe { sys::mg_popup_end() } }
+    }
+    pub fn open_modal(&self, id: &str) { unsafe { sys::mg_modal_open(c(id).as_ptr()) } }
+    pub fn modal(&self, id: &str, title: &str, width: f32, build: impl FnOnce()) {
+        if unsafe { sys::mg_modal_begin(c(id).as_ptr(), c(title).as_ptr(), width) } != 0 { build(); unsafe { sys::mg_modal_end() } }
+    }
+    /// Closes the popup or modal this is called in.
+    pub fn close_popup(&self) { unsafe { sys::mg_popup_close() } }
+    /// A right-click menu for the previous item.
+    pub fn context_menu(&self, id: &str, build: impl FnOnce()) {
+        if unsafe { sys::mg_item_right_clicked() } != 0 { self.open_popup(id) }
+        self.popup(id, 190.0, build)
+    }
+}
+
+/// Look and utilities.
+impl Ui {
+    /// False if there is no theme with this name.
+    pub fn theme(&self, name: &str) -> bool { unsafe { sys::mg_theme(c(name).as_ptr()) != 0 } }
+    pub fn themes(&self) -> Vec<String> { unsafe { (0..sys::mg_theme_count()).map(|i| text(sys::mg_theme_name(i))).collect() } }
+    pub fn icons(&self) -> Vec<String> { unsafe { (0..sys::mg_icon_count()).map(|i| text(sys::mg_icon_name(i))).collect() } }
+    pub fn accent(&self, rgba: u32) { unsafe { sys::mg_accent(rgba, rgba) } }
+    pub fn accent_gradient(&self, from: u32, to: u32) { unsafe { sys::mg_accent(from, to) } }
+    pub fn zoom(&self, factor: f32) { unsafe { sys::mg_zoom(factor) } }
+    /// none, aurora, silk, eclipse, stars, particles, snow or lights.
+    pub fn background(&self, effect: &str) { unsafe { sys::mg_background(c(effect).as_ptr()) } }
+    pub fn window_effect(&self, effect: &str, opacity: f32) { unsafe { sys::mg_window_effect(c(effect).as_ptr(), opacity) } }
+    pub fn animations(&self, enabled: bool) { unsafe { sys::mg_animations(enabled as c_int) } }
+    pub fn disabled(&self, disabled: bool, build: impl FnOnce()) {
+        unsafe { sys::mg_disabled_begin(disabled as c_int) };
+        build();
+        unsafe { sys::mg_disabled_end() }
+    }
+    /// Keeps the state of equal labels apart, for example in a list.
+    pub fn id(&self, id: &str, build: impl FnOnce()) {
+        unsafe { sys::mg_push_id(c(id).as_ptr()) };
+        build();
+        unsafe { sys::mg_pop_id() }
+    }
+    /// Hides controls whose label does not contain the text. Empty turns it off.
+    pub fn filter(&self, text: &str) { unsafe { sys::mg_filter(c(text).as_ptr()) } }
+    pub fn item_hovered(&self) -> bool { unsafe { sys::mg_item_hovered() != 0 } }
+    /// `mods`: 1 Shift, 2 Ctrl, 4 Alt, 8 Super.
+    pub fn shortcut(&self, key: i32, mods: i32) -> bool { unsafe { sys::mg_shortcut(key, mods) != 0 } }
+    pub fn key_name(&self, key: i32) -> String { text(unsafe { sys::mg_key_name(key) }) }
+    pub fn time(&self) -> f32 { unsafe { sys::mg_time() } }
+    pub fn fps(&self) -> f32 { unsafe { sys::mg_fps() } }
+    pub fn draw_calls(&self) -> i32 { unsafe { sys::mg_stat_draw_calls() } }
+    pub fn primitives(&self) -> i32 { unsafe { sys::mg_stat_primitives() } }
+    /// Saves the value of every control except passwords.
+    pub fn save_state(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_state_save(path(file.as_ref()).as_ptr()) != 0 } }
+    /// Each control takes its value the next time it is shown.
+    pub fn load_state(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_state_load(path(file.as_ref()).as_ptr()) != 0 } }
+    /// Writes this frame to a PNG file.
+    pub fn screenshot(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_screenshot(path(file.as_ref()).as_ptr()) != 0 } }
+    /// Closes the app after this frame.
+    #[cfg(feature = "app")]
+    pub fn quit(&self) { unsafe { sys::mg_app_quit() } }
+    /// 24x24 SVG path data, drawn as a stroke.
+    pub fn register_icon(&self, name: &str, svg_path: &str) { unsafe { sys::mg_icon_register(c(name).as_ptr(), c(svg_path).as_ptr()) } }
+    pub fn font(&self, regular: impl AsRef<Path>, bold: impl AsRef<Path>) -> bool { unsafe { sys::mg_font(path(regular.as_ref()).as_ptr(), path(bold.as_ref()).as_ptr()) != 0 } }
+    /// Used for characters the main font lacks.
+    pub fn font_fallback(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_font_fallback(path(file.as_ref()).as_ptr()) != 0 } }
+
+    /// Needs 4 bytes for each pixel.
+    ///
+    /// # Panics
+    /// If `rgba` is shorter than `width * height * 4`.
+    pub fn create_texture(&self, rgba: &[u8], width: u16, height: u16) -> Texture {
+        assert!(rgba.len() >= width as usize * height as usize * 4, "needs width * height * 4 bytes");
+        Texture(unsafe { sys::mg_texture_create(rgba.as_ptr(), width as c_int, height as c_int) })
+    }
+    pub fn destroy_texture(&self, texture: Texture) { unsafe { sys::mg_texture_destroy(texture.0) } }
+    /// Width 0 fills the space.
+    pub fn image(&self, texture: Texture, width: f32, height: f32) { unsafe { sys::mg_image(texture.0, width, height) } }
+
+    /// Reserves space for a widget you draw yourself. Width 0 fills the space.
+    pub fn item(&self, id: &str, width: f32, height: f32) -> Item {
+        let mut r = [0.0f32; 4];
+        let state = unsafe { sys::mg_item(c(id).as_ptr(), width, height, r.as_mut_ptr()) };
+        let has = |bit| state & bit != 0;
+        Item { x: r[0], y: r[1], width: r[2], height: r[3], hovered: has(1), held: has(2), clicked: has(4), right_clicked: has(8) }
+    }
+    pub fn mouse(&self) -> (f32, f32) {
+        let (mut x, mut y) = (0.0, 0.0);
+        unsafe { sys::mg_mouse(&mut x, &mut y) };
+        (x, y)
+    }
+    pub fn draw_rect(&self, x: f32, y: f32, width: f32, height: f32, radius: f32, rgba: u32) { unsafe { sys::mg_draw_rect(x, y, width, height, radius, rgba) } }
+    pub fn draw_line(&self, from: (f32, f32), to: (f32, f32), thickness: f32, rgba: u32) { unsafe { sys::mg_draw_line(from.0, from.1, to.0, to.1, thickness, rgba) } }
+    pub fn draw_circle(&self, x: f32, y: f32, radius: f32, rgba: u32) { unsafe { sys::mg_draw_circle(x, y, radius, rgba) } }
+    pub fn draw_text(&self, x: f32, y: f32, size: f32, bold: bool, rgba: u32, text: &str) { unsafe { sys::mg_draw_text(x, y, size, bold as c_int, rgba, c(text).as_ptr()) } }
+    pub fn text_width(&self, text: &str, size: f32, bold: bool) -> f32 { unsafe { sys::mg_text_width(c(text).as_ptr(), size, bold as c_int) } }
+    pub fn draw_icon(&self, x: f32, y: f32, size: f32, rgba: u32, icon: &str) { unsafe { sys::mg_draw_icon(x, y, size, rgba, c(icon).as_ptr()) } }
+}

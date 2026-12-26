@@ -1,0 +1,19 @@
+[package]
+name = "megui"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.77"
+description = "A modern immediate-mode GUI that looks finished by default"
+license = "MIT"
+repository = "https://github.com/taithedev/MeGUI"
+readme = "README.md"
+keywords = ["gui", "ui", "imgui", "opengl"]
+categories = ["gui"]
+build = "build.rs"
+links = "megui"
+exclude = ["docs/"]
+
+[features]
+default = ["app"]
+# The ready-made window. Turn it off to draw inside your own OpenGL program.
+app = []
