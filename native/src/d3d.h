@@ -58,7 +58,7 @@ struct Compiler {
         return out;
     }
 };
-inline std::string main_source(const char* effect) { return std::string(MG_HLSL_PRELUDE MG_SHADER_HELPERS) + effect + MG_SHADER_EFFECTS + MG_SHADER_SHADE MG_HLSL_MAIN; }
-inline std::string post_source() { return MG_HLSL_POST_PRELUDE MG_SHADER_POST MG_HLSL_POST_MAIN; }
+inline std::string main_source(const char* effect) { return mg_join({MG_HLSL_TYPES, MG_HLSL_PRELUDE, MG_SHADER_HELPERS, effect, MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_HLSL_MAIN}); }
+inline std::string post_source() { return mg_join({MG_HLSL_TYPES, MG_HLSL_POST_PRELUDE, MG_SHADER_POST, MG_HLSL_POST_MAIN}); }
 
 } // namespace mg
