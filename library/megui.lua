@@ -427,4 +427,137 @@ function ui.draw_icon(x, y, size, rgba, icon) end
 ---@return number
 function ui.text_width(text, size, bold) end
 
+---An area with panels that people drag to rearrange.
+---@param id string
+---@param height? number 0 or nothing fills the space left
+---@param build fun()
+---@overload fun(id: string, build: fun())
+function ui.dock(id, height, build) end
+---@class megui.DockOptions
+---@field side? "center"|"left"|"right"|"top"|"bottom"|"below"|"float" where it goes the first time
+---@field size? number its share of the space
+---@field open? boolean give this to show a close button
+---@param title string
+---@param icon string
+---@param options megui.DockOptions
+---@param build fun()
+---@return boolean open
+---@overload fun(title: string, icon: string, build: fun()): boolean
+function ui.dock_panel(title, icon, options, build) end
+---Brings a panel's tab to the front.
+function ui.dock_show(dock, panel) end
+---Goes back to the starting layout.
+function ui.dock_reset(dock) end
+---A button that opens a menu. Fits in a header.
+---@param label string
+---@param build fun()
+function ui.menu(label, build) end
+---@param label string
+---@param icon? string
+---@param shortcut? string only shown, see ui.shortcut
+---@return boolean clicked
+function ui.menu_item(label, icon, shortcut) end
+---Lets people drag the previous item.
+---@param type string
+---@param payload integer
+---@param label? string
+---@return boolean dragging
+function ui.drag_source(type, payload, label) end
+---Lets the previous item accept a drag of this type.
+---@param type string
+---@return integer? payload when something was dropped
+function ui.drop_target(type) end
+---Calls the function only for the rows on screen, so a million cost the same as twenty.
+---@param id string
+---@param height number
+---@param count integer
+---@param row_height number
+---@param row fun(index: integer)
+function ui.list(id, height, count, row_height, row) end
+
+---@alias megui.Ease "linear"|"in"|"out"|"in_out"|"back"|"elastic"|"bounce"
+---@alias megui.Motion "fade"|"up"|"down"|"left"|"right"|"zoom"|"pop"
+
+---Follows the target smoothly. Call it every frame with the same id.
+---@param id string
+---@param target number
+---@param seconds? number
+---@param ease? megui.Ease
+---@return number
+function ui.animate(id, target, seconds, ease) end
+---@param id string
+---@param target integer 0xRRGGBBAA
+---@param seconds? number
+---@param ease? megui.Ease
+---@return integer
+function ui.animate_color(id, target, seconds, ease) end
+---@param id string
+---@param target number
+---@param stiffness? number
+---@param damping? number
+---@return number
+function ui.spring(id, target, stiffness, damping) end
+---@param ease megui.Ease
+---@param t number
+---@return number
+function ui.ease(ease, t) end
+---0 to 1, again and again.
+---@return number
+function ui.loop(seconds) end
+---0 to 1 and back.
+---@return number
+function ui.pulse(seconds) end
+---@param keys number[] time, value, time, value and so on
+---@param time number
+---@param ease? megui.Ease
+---@return number
+function ui.keyframes(keys, time, ease) end
+---What the function draws enters like this when it first appears, or appears again.
+---@param id string
+---@param kind megui.Motion
+---@param seconds? number
+---@param delay? number
+---@param build fun()
+---@overload fun(id: string, kind: megui.Motion, build: fun())
+function ui.motion(id, kind, seconds, delay, build) end
+function ui.replay(id) end
+---Cards enter one after another on every page change. Seconds 0 turns it off.
+---@param kind megui.Motion
+---@param seconds? number
+---@param stagger? number
+function ui.page_motion(kind, seconds, stagger) end
+---Moves, scales and fades what the function draws. Clicks still use the unmoved place.
+---@param x number
+---@param y number
+---@param scale number
+---@param opacity number
+---@param build fun()
+function ui.group(x, y, scale, opacity, build) end
+---Makes accent colors and effects glow. 0 is off and 1 is strong.
+---@param strength number
+---@param radius? number
+function ui.bloom(strength, radius) end
+---How much the next draw calls glow, from 0 to 1. Nothing is automatic.
+---@param amount? number
+function ui.emission(amount) end
+---On the previous item or card.
+---@param effect "glow"|"edge"|"shine"|"pulse"|"ripple"
+---@param strength? number
+function ui.effect(effect, strength) end
+---Plays once, at the mouse if you give no place.
+---@param kind "confetti"|"sparks"|"ring"
+---@param x? number
+---@param y? number
+function ui.burst(kind, x, y) end
+---@param text string
+---@param effect "shimmer"|"wave"|"rainbow"|"type"|"gradient"
+---@param size? number
+function ui.text_effect(text, effect, size) end
+---Adds a background of your own: vec3 effect(vec2 uv, float aspect, float time)
+---@param name string
+---@param shader string
+---@return boolean ok
+---@return string? error
+function ui.register_effect(name, shader) end
+
 return ui

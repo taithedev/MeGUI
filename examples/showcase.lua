@@ -97,7 +97,7 @@ end
 function pages.Scripts() s.script = ui.text_area("code", s.script, 0, { code = true, line_numbers = true }) end
 
 ui.run("MeGUI for Lua", 1100, 760, { system_frame = true, hidden = args["--shot"] ~= nil }, function()
-  if frame == 0 then ui.theme(args["--theme"] or "emerald") end
+  if frame == 0 then ui.theme(args["--theme"] or "emerald"); ui.bloom(0.6); ui.page_motion("up") end
   if args["--shot"] and frame == 60 then ui.screenshot(args["--shot"]) end
   if args["--shot"] and frame == 61 then ui.quit() end
   frame = frame + 1

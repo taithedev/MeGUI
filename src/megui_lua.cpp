@@ -403,6 +403,87 @@ int context_menu(lua_State* L) {
     return mg_popup_begin(id, 190) ? body(L, 2, mg_popup_end) : 0;
 }
 
+// ---- docking, menus, drag and drop, long lists --------------------------------------------------
+
+int dock(lua_State* L) { int fn = find_function(L, 2); mg_dock_begin(str(L, 1), before_num(L, 2, fn, 0)); return body(L, fn, mg_dock_end); }
+// (title, icon, { side, size, open }, fn) -> open
+int dock_panel(lua_State* L) {
+    static const char* const SIDES[] = {"center", "left", "right", "top", "bottom", "below", "float", nullptr};
+    const char *title = str(L, 1), *icon = opt(L, 2);
+    int fn = find_function(L, 2), side = 0, open = 1;
+    if (fn == 2) icon = "";
+    float size = 0;
+    bool closable = false;
+    if (fn > 3 && lua_istable(L, 3)) {
+        lua_getfield(L, 3, "side"); side = luaL_checkoption(L, -1, "center", SIDES); lua_pop(L, 1);
+        lua_getfield(L, 3, "size"); size = (float)lua_tonumber(L, -1); lua_pop(L, 1);
+        lua_getfield(L, 3, "open"); closable = !lua_isnil(L, -1); if (closable) open = lua_toboolean(L, -1); lua_pop(L, 1);
+    }
+    if (mg_dock_panel_begin(title, icon, closable ? &open : nullptr, side, size)) body(L, fn, mg_dock_panel_end);
+    return boolean(L, open != 0);
+}
+int dock_show(lua_State* L) { mg_dock_show(str(L, 1), str(L, 2)); return 0; }
+int dock_reset(lua_State* L) { mg_dock_reset(str(L, 1)); return 0; }
+int menu(lua_State* L) { const char* l = str(L, 1); luaL_checktype(L, 2, LUA_TFUNCTION); return mg_menu_begin(l) ? body(L, 2, mg_menu_end) : 0; }
+int menu_item(lua_State* L) { return boolean(L, mg_menu_item(str(L, 1), opt(L, 2), opt(L, 3))); }
+int drag_source(lua_State* L) { return boolean(L, mg_drag_source(str(L, 1), integer(L, 2), opt(L, 3))); }
+int drop_target(lua_State* L) { int v = 0; if (mg_drop_target(str(L, 1), &v)) lua_pushinteger(L, v); else lua_pushnil(L); return 1; }
+// (id, height, count, row_height, fn(i))
+int list_(lua_State* L) {
+    const char* id = str(L, 1);
+    float h = num(L, 2), rh = num(L, 4);
+    int n = integer(L, 3), a, b, bad = 0;
+    luaL_checktype(L, 5, LUA_TFUNCTION);
+    mg_list_begin(id, h, n, rh, &a, &b);
+    for (int i = a; i < b && !bad; i++) { lua_pushvalue(L, 5); lua_pushinteger(L, i + 1); bad = lua_pcall(L, 1, 0, 0); }
+    mg_list_end();
+    return bad ? lua_error(L) : 0;
+}
+
+// ---- animation and effects ------------------------------------------------------------------------
+
+int easing(lua_State* L, int i, const char* d = "out") {
+    static const char* const E[] = {"linear", "in", "out", "in_out", "back", "elastic", "bounce", nullptr};
+    return luaL_checkoption(L, i, d, E);
+}
+const char* const MOTIONS[] = {"fade", "up", "down", "left", "right", "zoom", "pop", nullptr};
+int animate(lua_State* L) { lua_pushnumber(L, mg_animate(str(L, 1), num(L, 2), optnum(L, 3, .25), easing(L, 4))); return 1; }
+int animate_color(lua_State* L) { lua_pushnumber(L, mg_animate_color(str(L, 1), color(L, 2), optnum(L, 3, .25), easing(L, 4))); return 1; }
+int spring(lua_State* L) { lua_pushnumber(L, mg_spring(str(L, 1), num(L, 2), optnum(L, 3, 200), optnum(L, 4, 18))); return 1; }
+int ease(lua_State* L) { lua_pushnumber(L, mg_ease(easing(L, 1), num(L, 2))); return 1; }
+int loop(lua_State* L) { lua_pushnumber(L, mg_loop(num(L, 1))); return 1; }
+int pulse(lua_State* L) { lua_pushnumber(L, mg_pulse(num(L, 1))); return 1; }
+// ({ time, value, time, value, ... }, time [, ease])
+int keyframes(lua_State* L) {
+    int n, e = easing(L, 3, "in_out");
+    float t = num(L, 2);
+    luaL_checktype(L, 1, LUA_TTABLE);
+    const float* v = floats(L, 1, &n);
+    lua_pushnumber(L, mg_keyframes(v, n / 2, t, e));
+    return 1;
+}
+// (id, kind, [seconds, [delay,]] fn)
+int motion(lua_State* L) {
+    const char* id = str(L, 1);
+    int kind = luaL_checkoption(L, 2, nullptr, MOTIONS), fn = find_function(L, 3);
+    mg_motion_begin(id, kind, before_num(L, 3, fn, .35f), before_num(L, 4, fn, 0));
+    return body(L, fn, mg_motion_end);
+}
+int replay(lua_State* L) { mg_motion_replay(str(L, 1)); return 0; }
+int page_motion(lua_State* L) { mg_page_motion(luaL_checkoption(L, 1, nullptr, MOTIONS), optnum(L, 2, .4), optnum(L, 3, .05)); return 0; }
+int group(lua_State* L) { float x = num(L, 1), y = num(L, 2), s = num(L, 3), o = num(L, 4); mg_group_begin(x, y, s, o); return body(L, 5, mg_group_end); }
+int bloom(lua_State* L) { mg_bloom(num(L, 1), optnum(L, 2, .6)); return 0; }
+int emission(lua_State* L) { mg_emission(optnum(L, 1, -1)); return 0; }
+int effect(lua_State* L) { mg_item_effect(str(L, 1), optnum(L, 2, 1)); return 0; }
+int burst(lua_State* L) { float x = 0, y = 0; mg_mouse(&x, &y); mg_burst(str(L, 1), optnum(L, 2, x), optnum(L, 3, y)); return 0; }
+int text_effect(lua_State* L) { mg_text_effect(str(L, 1), str(L, 2), optnum(L, 3, 0)); return 0; }
+int register_effect(lua_State* L) {
+    if (mg_effect_register(str(L, 1), str(L, 2))) return boolean(L, true);
+    lua_pushboolean(L, 0);
+    lua_pushstring(L, mg_error());
+    return 2;
+}
+
 // ---- look and utilities -------------------------------------------------------------------------
 
 int theme(lua_State* L) { return boolean(L, mg_theme(str(L, 1))); }
@@ -482,6 +563,8 @@ const luaL_Reg FUNCS[] = {
     F(button), F(toggle), F(checkbox), F(slider), F(slider_int), F(range), F(number), F(combo), F(tabs), F(multi_combo), F(keybind), {"color", color_control}, F(selectable), F(search), F(input), F(text_area),
     F(text), F(muted), F(heading), F(badge), F(separator), F(space), F(describe), F(tooltip), F(progress), F(spinner), F(notify), F(loading), F(table), F(table_row), F(cell), F(log), F(log_line), F(stat), F(plot_line), F(plot_bars), F(gauge),
     F(settings), F(open_popup), F(popup), F(open_modal), F(modal), F(close_popup), F(context_menu),
+    F(dock), F(dock_panel), F(dock_show), F(dock_reset), F(menu), F(menu_item), F(drag_source), F(drop_target), {"list", list_},
+    F(animate), F(animate_color), F(spring), F(ease), F(loop), F(pulse), F(keyframes), F(motion), F(replay), F(page_motion), F(group), F(bloom), F(emission), F(effect), F(burst), F(text_effect), F(register_effect),
     F(theme), F(themes), F(icons), F(accent), F(zoom), F(background), F(window_effect), F(animations), F(disabled), F(id), F(filter), F(item_hovered), F(shortcut), F(key_name), {"time", time_}, F(fps), F(stats),
     F(save_state), F(load_state), F(screenshot), F(font), F(font_fallback), F(register_icon), F(item), F(mouse), F(draw_rect), F(draw_line), F(draw_circle), F(draw_text), F(draw_icon), F(text_width),
     {nullptr, nullptr}};

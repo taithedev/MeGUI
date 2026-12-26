@@ -4,7 +4,6 @@
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
 
-namespace mg { bool save_shot(); }
 using namespace mg;
 
 static GLFWwindow* win = nullptr;

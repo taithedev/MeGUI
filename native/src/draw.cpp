@@ -526,18 +526,34 @@ static u32 pack(Col c) {
     return q(c.r) | (q(c.g) << 8) | (q(c.b) << 16) | (q(c.a * g->alpha) << 24);
 }
 
+u32 pack_color(Col c) { return pack(c); }
 static u32 pack_raw(Col c) { float a = g->alpha; g->alpha = 1; u32 v = pack(c); g->alpha = a; return v; } // ignores the global fade
 
+// Anything drawn in the accent color glows by itself, so controls need no extra code for bloom.
+static u32 glow_of(Kind k, Col c) {
+    if (g->bloom <= 0 || c.a <= 0) return 0;
+    float e = 0;
+    if (g->emit >= 0) e = k == K_BLUR || k == K_SHADOW ? 0.f : g->emit;
+    else if (k >= K_AURORA && k <= K_CUSTOM) e = 1;
+    else if (k == K_RECT || k == K_LINE || k == K_ARC || k == K_GLYPH) {
+        auto far = [](Col a, Col b) { return fabsf(a.r - b.r) + fabsf(a.g - b.g) + fabsf(a.b - b.b); };
+        Col a = T(MG_COL_ACCENT), b = T(MG_COL_ACCENT2);
+        e = clampf(1 - std::min(far(c, a), far(c, b)) * 3, 0, 1);
+        if (k == K_GLYPH) e = far(T(MG_COL_TEXT), b) < .5f ? 0.f : e * .6f;
+    }
+    if (e > 0) g->emitted = true;
+    return (u32)(e * 255 + .5f) << 8;
+}
+
 // The returned pointer is only valid until the next push.
-static Inst* push_tex(Kind k, const Rect& r, Col c0, unsigned tex, float grow) {
+static Inst* push_tex(Kind k, const Rect& r, Col c0, unsigned tex, float grow, int fx = 0) {
     DrawList& d = *g->dl;
     const Rect& cl = g->clips.back();
     if (r.x - grow > cl.r() || r.r() + grow < cl.x || r.y - grow > cl.b() || r.b() + grow < cl.y || cl.w <= 0 || cl.h <= 0) return nullptr;
     if (d.cmds.empty()) d.cmds.push_back({(int)d.v.size(), 0, false});
-    if (tex && d.cmds.back().tex != tex) {
-        if (d.cmds.back().tex == 0) d.cmds.back().tex = tex;
-        else d.cmds.push_back({(int)d.v.size(), tex, false});
-    }
+    Cmd& b = d.cmds.back();
+    if ((tex && b.tex && b.tex != tex) || (fx && b.fx && b.fx != fx)) d.cmds.push_back({(int)d.v.size(), tex, false, fx});
+    else { if (tex) b.tex = tex; if (fx) b.fx = fx; }
     d.v.emplace_back();
     Inst& i = d.v.back();
     memset(&i, 0, sizeof i);
@@ -545,36 +561,38 @@ static Inst* push_tex(Kind k, const Rect& r, Col c0, unsigned tex, float grow) {
     i.rect[0] = r.x * s; i.rect[1] = r.y * s; i.rect[2] = r.w * s; i.rect[3] = r.h * s;
     i.clip[0] = cl.x * s; i.clip[1] = cl.y * s; i.clip[2] = cl.r() * s; i.clip[3] = cl.b() * s;
     i.c0 = i.c1 = pack(c0);
-    i.corners = C_ALL;
+    i.corners = C_ALL | glow_of(k, c0) | (k == K_GLYPH || k == K_LINE || std::min(r.w, r.h) < 24 ? 1u << 16 : 0u);
     i.kind = (float)k;
     return &i;
 }
 Inst* push(Kind k, const Rect& r, Col c0) { return push_tex(k, r, c0, 0, 1); }
 
+static void round_only(Inst* i, int corners) { i->corners = (i->corners & ~15u) | (u32)corners; }
 static float rad(const Rect& r, float radius) { return std::max(0.f, std::min(radius, std::min(r.w, r.h) * .5f)) * g->scale; }
 
 void rect(const Rect& r, float radius, Col c, int corners) {
     if (c.a <= 0 || r.w <= 0 || r.h <= 0) return;
-    if (Inst* i = push(K_RECT, r, c)) { i->radius = rad(r, radius); i->corners = (u32)corners; }
+    if (Inst* i = push(K_RECT, r, c)) { i->radius = rad(r, radius); round_only(i, corners); }
 }
 void gradient(const Rect& r, float radius, Col a, Col b, bool vertical, int corners) {
     if (r.w <= 0 || r.h <= 0) return;
     if (Inst* i = push(K_RECT, r, a)) {
-        i->c1 = pack(b); i->radius = rad(r, radius); i->corners = (u32)corners;
+        i->c1 = pack(b); i->radius = rad(r, radius); round_only(i, corners);
         i->uv[vertical ? 1 : 0] = 1;
     }
 }
 void panel(const Rect& r, float radius, Col fill, Col edge, int corners) {
     if (r.w <= 0 || r.h <= 0) return;
     if (Inst* i = push(K_RECT, r, fill)) {
-        i->radius = rad(r, radius); i->corners = (u32)corners; i->c2 = pack(edge);
+        i->radius = rad(r, radius); round_only(i, corners); i->c2 = pack(edge);
         i->border = std::max(1.f, floorf(g->scale));
     }
 }
 void border(const Rect& r, float radius, float t, Col c, int corners) {
     if (c.a <= 0 || r.w <= 0 || r.h <= 0) return;
-    if (Inst* i = push(K_RECT, r, {c.r, c.g, c.b, 0})) {
-        i->radius = rad(r, radius); i->corners = (u32)corners; i->c2 = pack(c); i->border = t * g->scale;
+    if (Inst* i = push(K_RECT, r, c)) {
+        i->c0 = i->c1 = 0;
+        i->radius = rad(r, radius); round_only(i, corners); i->c2 = pack(c); i->border = t * g->scale;
     }
 }
 void shadow(const Rect& r, float radius, float blur, Col c, bool hollow) {
@@ -597,7 +615,7 @@ void arc(float x, float y, float r, float t, float a0, float a1, Col c0, Col c1)
 }
 void blur_behind() { g->dl->cmds.push_back({(int)g->dl->v.size(), 0, true}); }
 void blur_rect(const Rect& r, float radius, Col tint, int corners) {
-    if (Inst* i = push(K_BLUR, r, tint)) { i->c0 = pack_raw(tint); i->c1 = pack({0, 0, 0, 1}); i->radius = rad(r, radius); i->corners = (u32)corners; }
+    if (Inst* i = push(K_BLUR, r, tint)) { i->c0 = pack_raw(tint); i->c1 = pack({0, 0, 0, 1}); i->radius = rad(r, radius); round_only(i, corners); }
 }
 
 void clip_push(const Rect& r) { g->clips.push_back(intersect(r, g->clips.back())); }
@@ -618,11 +636,14 @@ void effect(const char* name, const Rect& r, float radius, float op) {
     g->effects = true;
     float t = g->animOn ? g->time : 0;
     Col acc = T(MG_COL_ACCENT2), txt = T(MG_COL_TEXT);
-    int kind = !strcmp(name, "aurora") ? K_AURORA : !strcmp(name, "silk") ? K_SILK : !strcmp(name, "eclipse") ? K_ECLIPSE : 0;
+    int kind = !strcmp(name, "aurora") ? K_AURORA : !strcmp(name, "silk") ? K_SILK : !strcmp(name, "eclipse") ? K_ECLIPSE
+             : !strcmp(name, "waves") ? K_WAVES : !strcmp(name, "grid") ? K_GRID : !strcmp(name, "nebula") ? K_NEBULA : 0;
+    int fx = 0;
+    if (!kind) for (size_t i = 0; i < g->customFx.size(); i++) if (g->customFx[i] == name) { kind = K_CUSTOM; fx = (int)i + 1; }
     if (kind) {
-        if (Inst* i = push((Kind)kind, r, fade(T(MG_COL_BACKGROUND), op))) {
+        if (Inst* i = push_tex((Kind)kind, r, fade(T(MG_COL_BACKGROUND), op), 0, 1, fx)) {
             i->c1 = pack(fade(T(MG_COL_BACKGROUND2), op)); i->c2 = pack(fade(acc, op));
-            i->radius = rad(r, radius); i->uv[0] = t;
+            i->radius = rad(r, radius); i->uv[0] = t; i->uv[1] = (g->mx - r.x) / r.h; i->uv[2] = (g->my - r.y) / r.h;
         }
         return;
     }
@@ -657,6 +678,30 @@ void effect(const char* name, const Rect& r, float radius, float op) {
             float y = r.y - 6 + wrapf(rnd(i, 4) + t * .045f * z) * (r.h + 12);
             circle(x, y, .7f + z * 1.5f, fade(mix(txt, hex(0xFFFFFFFF), .6f), op * z * .6f));
         }
+    } else if (!strcmp(name, "rain")) {
+        int n = std::min(220, (int)(area / 4200));
+        for (int i = 0; i < n; i++) {
+            float z = .3f + rnd(i, 1) * .7f, len = 10 + 22 * z, p = wrapf(rnd(i, 2) + t * (.55f + .75f * z));
+            float x = r.x + rnd(i, 3) * (r.w + 60) - p * 50, y = r.y - len + p * (r.h + len * 2);
+            line(x, y - len, x - len * .09f, y, .6f + .7f * z, fade(mix(txt, acc, .55f), op * z * .3f));
+        }
+    } else if (!strcmp(name, "fireflies")) {
+        int n = std::min(46, std::max(8, (int)(area / 16000)));
+        for (int i = 0; i < n; i++) {
+            float a = t * (.12f + .2f * rnd(i, 1)) + rnd(i, 2) * 6.28f, x = r.x + (rnd(i, 3) + .05f * cosf(a * 1.7f)) * r.w, y = r.y + (rnd(i, 4) + .07f * sinf(a * 2.3f)) * r.h;
+            float v = .5f + .5f * sinf(t * (.7f + rnd(i, 5)) + rnd(i, 6) * 6.28f);
+            v *= v;
+            shadow({x - 1.5f, y - 1.5f, 3, 3}, 1.5f, 9, fade(acc, op * v * .55f));
+            circle(x, y, 1.2f + rnd(i, 7), fade(mix(acc, hex(0xFFFFFFFF), .3f * v), op * (.15f + .85f * v)));
+        }
+    } else if (!strcmp(name, "confetti")) {
+        const Col cs[4] = {T(MG_COL_ACCENT), acc, T(MG_COL_SUCCESS), T(MG_COL_WARNING)};
+        int n = std::min(120, (int)(area / 7000));
+        for (int i = 0; i < n; i++) {
+            float z = .5f + .5f * rnd(i, 1), x = r.x + wrapf(rnd(i, 2) + sinf(t * .7f + i) * .015f) * r.w, y = r.y - 10 + wrapf(rnd(i, 3) + t * .09f * z) * (r.h + 20);
+            float s = t * (1.5f + 3 * rnd(i, 4)) + i, len = 3.2f * z, dx = cosf(s) * len, dy = sinf(s * .8f) * len;
+            line(x - dx, y - dy, x + dx, y + dy, 3 * z, fade(cs[i % 4], op * .8f));
+        }
     } else if (!strcmp(name, "lights")) {
         float seg = 190, y0 = r.y + 3;
         int spans = std::max(1, (int)(r.w / seg + .5f));
@@ -672,7 +717,10 @@ void effect(const char* name, const Rect& r, float radius, float op) {
             float a = .45f + .55f * (.5f + .5f * sinf(t * 1.7f + i * 1.9f));
             Col c = i % 3 == 0 ? acc : i % 3 == 1 ? T(MG_COL_ACCENT) : hex(0xFFE2B0FF);
             shadow({x - 3, y - 3, 6, 8}, 3, 9, fade(c, a * op * .9f));
+            float em = g->emit;
+            g->emit = a;
             rect({x - 2, y - 3.5f, 4, 7}, 2, fade(mix(c, hex(0xFFFFFFFF), .35f), op * (.4f + .6f * a)));
+            g->emit = em;
         }
     }
     clip_pop();

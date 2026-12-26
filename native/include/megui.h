@@ -69,6 +69,14 @@ enum mg_text_flags {
     MG_TEXT_CODE         = 8  /* text area only: highlight keywords, strings, numbers, comments */
 };
 
+enum mg_dock_side {
+    MG_DOCK_CENTER = 0, MG_DOCK_LEFT = 1, MG_DOCK_RIGHT = 2, MG_DOCK_TOP = 3, MG_DOCK_BOTTOM = 4,
+    MG_DOCK_BELOW = 5, /* under the panel before it */
+    MG_DOCK_FLOAT = 6
+};
+enum mg_easing { MG_EASE_LINEAR = 0, MG_EASE_IN = 1, MG_EASE_OUT = 2, MG_EASE_IN_OUT = 3, MG_EASE_BACK = 4, MG_EASE_ELASTIC = 5, MG_EASE_BOUNCE = 6 };
+enum mg_motion_kind { MG_MOTION_FADE = 0, MG_MOTION_UP = 1, MG_MOTION_DOWN = 2, MG_MOTION_LEFT = 3, MG_MOTION_RIGHT = 4, MG_MOTION_ZOOM = 5, MG_MOTION_POP = 6 };
+
 enum mg_item_state { MG_ITEM_HOVERED = 1, MG_ITEM_HELD = 2, MG_ITEM_CLICKED = 4, MG_ITEM_RIGHT_CLICKED = 8 };
 
 enum mg_theme_color_slot {
@@ -96,10 +104,11 @@ MG_API void* mg_app_handle(void); /* GLFWwindow* */
 MG_API const char* mg_error(void);
 MG_API const char* mg_version(void);
 
-/* ---- embed: use MeGUI inside your own OpenGL 3.3+ program ----------------- */
+/* ---- embed: use MeGUI inside your own OpenGL 3.3+ or Direct3D 11 program ---- */
 
 typedef void* (*mg_gl_loader)(const char* name);
-MG_API int  mg_embed_init(mg_gl_loader loader); /* NULL = headless, for tests */
+MG_API int  mg_embed_init(mg_gl_loader loader); /* NULL = headless: for tests, or to draw it yourself with mg_draw_data */
+MG_API int  mg_embed_init_d3d11(void* device, void* context); /* ID3D11Device and ID3D11DeviceContext; draws to the bound render target */
 MG_API void mg_embed_shutdown(void);
 MG_API void mg_frame_begin(float width, float height, float scale, float dt);
 MG_API void mg_frame_end(void);
@@ -113,6 +122,23 @@ MG_API int  mg_wants_keyboard(void);
 typedef const char* (*mg_clipboard_get_fn)(void);
 typedef void (*mg_clipboard_set_fn)(const char* text);
 MG_API void mg_clipboard_hooks(mg_clipboard_get_fn get, mg_clipboard_set_fn set);
+
+/* Write your own renderer (Vulkan, Metal, an engine): start headless, call this after mg_frame_end and draw it.
+ * Each instance is a quad: draw 4 vertices as a triangle strip per instance with the shaders from mg_shader_source. */
+typedef struct mg_draw_command { int first, count; unsigned texture; int blur; /* 1 = copy and blur the target first */ int effect; /* 0, or the nth registered effect */ } mg_draw_command;
+typedef struct mg_draw_list {
+    const void* instances;     /* 80 bytes each: rect, uv, clip (float4), three RGBA8 colors, uint corners and glow, float4 radius, border, softness, kind */
+    int instance_count, instance_size;
+    const mg_draw_command* commands;
+    int command_count;
+    const unsigned char* atlas; /* one byte per pixel, atlas_size squared */
+    int atlas_size, atlas_first_row, atlas_rows; /* rows that changed since the last call */
+    int width, height;          /* target size in pixels */
+    float time, bloom, bloom_radius;
+} mg_draw_list;
+enum mg_shader { MG_SHADER_GLSL_VERTEX = 0, MG_SHADER_GLSL_FRAGMENT = 1, MG_SHADER_GLSL_POST_VERTEX = 2, MG_SHADER_GLSL_POST_FRAGMENT = 3, MG_SHADER_HLSL = 4, MG_SHADER_HLSL_POST = 5 };
+MG_API const mg_draw_list* mg_draw_data(void);
+MG_API const char* mg_shader_source(int shader); /* HLSL entry points are vs and ps. The post shader does blur and bloom */
 
 /* ---- windows and page structure ------------------------------------------ */
 
@@ -155,6 +181,18 @@ MG_API void mg_scroll_end(void);
 MG_API void mg_split_begin(const char* id, int vertical, float* ratio, float height); /* height 0 = fill */
 MG_API void mg_split_next(void);
 MG_API void mg_split_end(void);
+
+/* ---- docking -----------------------------------------------------------------
+ * Panels are tabs that people drag to rearrange, split or float. mg_state_save keeps the layout. */
+
+MG_API void mg_dock_begin(const char* id, float height); /* height 0 = fill */
+/* open: NULL = no close button. side: where it goes the first time. size: its share of the space, 0 = automatic.
+ * 1 = visible: draw the panel, then call mg_dock_panel_end */
+MG_API int  mg_dock_panel_begin(const char* title, const char* icon, int* open, int side, float size);
+MG_API void mg_dock_panel_end(void);
+MG_API void mg_dock_end(void);
+MG_API void mg_dock_show(const char* id, const char* title); /* bring a panel's tab to the front. Works from anywhere, by the dock's id */
+MG_API void mg_dock_reset(const char* id); /* back to the starting layout */
 
 /* ---- controls ------------------------------------------------------------ */
 
@@ -222,6 +260,17 @@ MG_API void mg_modal_open(const char* id);
 MG_API int  mg_modal_begin(const char* id, const char* title, float width); /* 1 = open: call mg_modal_end */
 MG_API void mg_modal_end(void);
 
+MG_API int  mg_menu_begin(const char* label); /* a button that opens a menu, for headers; 1 = open: call mg_menu_end */
+MG_API int  mg_menu_item(const char* label, const char* icon, const char* shortcut); /* shortcut is only shown, see mg_shortcut */
+MG_API void mg_menu_end(void);
+
+/* ---- drag and drop, long lists ------------------------------------------------- */
+
+MG_API int  mg_drag_source(const char* type, int payload, const char* label); /* the previous item can be dragged; 1 while it is */
+MG_API int  mg_drop_target(const char* type, int* payload); /* the previous item accepts that type; 1 when something was dropped */
+MG_API void mg_list_begin(const char* id, float height, int count, float item_height, int* first, int* last); /* draw only items first..last-1 */
+MG_API void mg_list_end(void);
+
 /* ---- look -------------------------------------------------------------------- */
 
 MG_API int  mg_theme(const char* name); /* cross-fades; 0 if unknown */
@@ -232,10 +281,38 @@ MG_API void mg_theme_color(int slot, mg_color_t color);
 MG_API void mg_theme_metric(int slot, float value);
 MG_API mg_color_t mg_theme_color_get(int slot);
 MG_API void mg_zoom(float factor);
-/* none, aurora, silk, eclipse, stars, particles, snow, lights */
+/* none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name */
 MG_API void mg_background(const char* effect);
 MG_API void mg_window_effect(const char* effect, float opacity);
-MG_API void mg_animations(int enabled);
+
+/* ---- animation -----------------------------------------------------------------
+ * Ids are strings, scoped like labels. A value starts at its first target, then moves whenever the target changes. */
+
+MG_API float mg_animate(const char* id, float target, float seconds, int easing);
+MG_API float mg_spring(const char* id, float target, float stiffness, float damping); /* try 200 and 18 */
+MG_API mg_color_t mg_animate_color(const char* id, mg_color_t target, float seconds, int easing);
+MG_API float mg_ease(int easing, float t); /* 0..1 to 0..1; back and elastic overshoot */
+MG_API float mg_loop(float seconds);  /* 0 to 1, again and again */
+MG_API float mg_pulse(float seconds); /* 0 to 1 and back, smoothly */
+MG_API float mg_keyframes(const float* times_and_values, int count, float time, int easing); /* count pairs, sorted by time */
+MG_API void mg_motion_begin(const char* id, int motion, float seconds, float delay); /* what follows enters like this when it first appears */
+MG_API void mg_motion_end(void);
+MG_API void mg_motion_replay(const char* id);
+MG_API void mg_page_motion(int motion, float seconds, float stagger); /* cards enter one after another on every page change; seconds 0 = off */
+MG_API void mg_group_begin(float x, float y, float scale, float opacity); /* move, scale and fade what follows; clicks use the unmoved place */
+MG_API void mg_group_end(void);
+MG_API void mg_animations(int enabled); /* 0 = everything jumps to its end state, for reduced motion */
+
+/* ---- effects and bloom ----------------------------------------------------------- */
+
+MG_API void mg_bloom(float strength, float radius); /* accent colors and effects glow; strength 0 = off, 1 = strong; radius 0..1 */
+MG_API void mg_emission(float amount); /* how much the next mg_draw_* calls glow, 0..1; -1 = automatic */
+MG_API void mg_item_effect(const char* effect, float strength); /* on the previous item or card: glow, edge, shine, pulse, ripple */
+MG_API void mg_burst(const char* kind, float x, float y); /* once: confetti, sparks, ring */
+MG_API void mg_text_effect(const char* text, const char* effect, float size); /* shimmer, wave, rainbow, type, gradient; size 0 = normal */
+/* Your own background: vec3 effect(vec2 uv, float aspect, float time). uv is 0..1 down and 0..aspect across.
+ * Use BACK, BACK2, ACCENT, MOUSE, hash, vnoise, fbm. 0 = did not compile, see mg_error. Then use its name like a built-in one. */
+MG_API int  mg_effect_register(const char* name, const char* shader_code);
 
 /* ---- utilities ----------------------------------------------------------------- */
 
@@ -266,7 +343,8 @@ MG_API int  mg_icon_count(void);
 MG_API const char* mg_icon_name(int index);
 MG_API unsigned mg_texture_create(const unsigned char* rgba, int width, int height);
 MG_API void mg_texture_destroy(unsigned texture);
-MG_API void mg_image(unsigned texture, float width, float height); /* width 0 = fill; also takes your own GL texture */
+MG_API unsigned mg_texture_wrap(void* native); /* your own GL texture name, or ID3D11ShaderResourceView* */
+MG_API void mg_image(unsigned texture, float width, float height); /* width 0 = fill */
 
 /* ---- custom widgets ------------------------------------------------------------------ */
 

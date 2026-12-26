@@ -15,7 +15,7 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.0.0", "version")
+check(ui.version == "1.1.0", "version")
 check(#ui.themes() == 10 and #ui.icons() >= 70, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
@@ -60,6 +60,33 @@ check(ui.load_state(file), "load")
 run(2, build)
 os.remove(file)
 check(s.on and math.abs(s.v - 0.1) < 1e-6 and s.text == "h\195\169llo\195\188!", "state comes back")
+
+-- docking, lists and motion
+local shown, rows, open, value, target = 0, {}, true, 0, 1
+local function docked()
+  shown, rows = 0, {}
+  ui.bloom(1)
+  ui.dock("d", 200, function()
+    ui.dock_panel("A", "cube", function() shown = shown + 1 end)
+    ui.dock_panel("Behind", "", function() shown = shown + 100 end)
+    open = ui.dock_panel("B", "", { side = "left", size = 0.3, open = open }, function() shown = shown + 1 end)
+  end)
+  ui.list("l", 100, 1000000, 20, function(i) rows[#rows + 1] = i; ui.item(tostring(i), 0, 20) end)
+  value = ui.animate("v", target, 0.2, "in_out")
+  ui.motion("m", "zoom", function() ui.group(4, 0, 0.9, 0.5, function() ui.text("x") end) end)
+  ui.button("Go"); ui.effect("shine"); ui.drag_source("t", 1, "x")
+  check(ui.drop_target("t") == nil, "nothing dropped")
+  ui.text_effect("Hello", "wave")
+  ui.menu("File", function() check(false, "a closed menu must not build") end)
+end
+run(60, docked)
+check(shown == 2 and open, "dock panels, got " .. shown)
+check(rows[1] == 1 and #rows > 4 and #rows < 12, "long list, got " .. #rows)
+target = 2; run(60, docked); check(value == 2, "animate")
+check(ui.keyframes({ 0, 1, 1, 3 }, 0.5, "linear") == 2, "keyframes")
+check(ui.register_effect("mine", "x") == true, "register effect")
+check(not pcall(frame, function() ui.list("l", 100, 5, 20, function() error("stop") end) end), "errors leave a list")
+check(not pcall(frame, function() ui.motion("m", "sideways", function() end) end), "bad motion")
 
 -- mistakes are Lua errors, and the UI keeps working
 local ok, err = pcall(frame, function() ui.card("C", function() ui.row(2, function() error("on purpose") end) end) end)

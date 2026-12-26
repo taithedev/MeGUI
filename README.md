@@ -102,8 +102,33 @@ end)
 ```lua
 ui.theme("violet")        -- ocean violet rose frost crimson eclipse lunar emerald graphite light
 ui.accent(0x22C55EFF)     -- 0xRRGGBBAA
-ui.background("aurora")   -- aurora silk eclipse stars particles snow lights
+ui.background("aurora")   -- aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Docking.** People drag the tabs to move, split or float the panels:
+
+```lua
+ui.dock("workspace", function()
+  ui.dock_panel("Viewport", "camera", viewport)
+  ui.dock_panel("Scene", "layers", { side = "left", size = 0.2 }, scene)
+  open = ui.dock_panel("Console", "terminal", { side = "bottom", open = open }, console)
+end)
+```
+
+**Bloom, effects and animation**
+
+```lua
+ui.bloom(0.7)                                  -- accent colors glow, text stays sharp
+ui.page_motion("up")                           -- cards enter one by one
+if ui.button("Buy") then ui.burst("confetti") end  -- confetti sparks ring
+ui.effect("shine")                             -- on the previous item: glow edge shine pulse ripple
+ui.text_effect("New season", "shimmer", 22)    -- shimmer wave rainbow type gradient
+
+local width = ui.animate("width", open and 240 or 60, 0.3, "in_out")
+local scale = ui.spring("scale", hovered and 1.1 or 1)
+```
+
+There are also menus (`ui.menu`), drag and drop (`ui.drag_source`, `ui.drop_target`), lists that only draw visible rows (`ui.list`) and shader backgrounds of your own (`ui.register_effect`).
 
 **Save and restore every control**
 
@@ -120,7 +145,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 - An error in your code closes the window and shows the file and line.
 - `ui.test` runs the UI without a window, for tests. See `tests/tests.lua`.
 - Slider formats use C style, such as `"%.0f%%"`.
-- Docking and separate OS windows are not available.
+- Panels cannot leave the app window: separate OS windows are not available.
 
 ## License
 
