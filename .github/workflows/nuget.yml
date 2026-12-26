@@ -63,6 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write # proves to nuget.org which workflow this is
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -76,10 +77,17 @@ jobs:
         run: |
           gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target cpp --title "MeGUI $VERSION" --notes "NuGet packages: MeGUI.Cpp for C++ and MeGUI.Net for C#. Every language has its own branch." || true
           gh release upload "v$VERSION" packages/* --clobber
-      # Needs a repository secret with a key of nuget.org. Without it this step does nothing.
+      # nuget.org trusts this workflow (Trusted Publishing), so no key is stored. A version there can never be replaced,
+      # so nothing is published by a push: run this job again on GitHub to publish.
+      - if: github.run_attempt == 1
+        run: echo "::notice::Not published on nuget.org yet. Run the release job again to publish."
+      - if: github.run_attempt > 1
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: taithedev
       - name: Publish on nuget.org
+        if: github.run_attempt > 1
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: |
-          if [ -z "$NUGET_API_KEY" ]; then echo "::notice::NUGET_API_KEY is not set, so nothing was published on nuget.org"; exit 0; fi
-          dotnet nuget push "packages/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "packages/*.nupkg" --api-key "$KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
