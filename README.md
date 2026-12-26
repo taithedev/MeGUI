@@ -40,7 +40,7 @@ The examples rendered every picture.
 
 | | |
 |---|---|
-| ![Separate windows](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/windows.png) Drag a panel out of the app and it becomes its own desktop window | ![Docking](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
+| ![Separate windows](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/windows.png) Drag panels out of the app into desktop windows of their own | ![Docking](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
 | ![Ocean](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/ocean.png) `ocean` | ![Violet](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/violet.png) `violet` with snow and lights |
 | ![Frost](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/frost.png) `frost` glass |
 | ![Crimson](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/crimson.png) `crimson` with a code editor | ![Eclipse](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/eclipse.png) `eclipse` |
@@ -58,7 +58,7 @@ The examples rendered every picture.
 | Page layout, settings search, saved values | Yes | You write these |
 | Docking | Yes | Yes, in the docking branch |
 | Direct3D 11 and OpenGL | Yes | Yes |
-| Panels as separate desktop windows | Yes | Yes, in the docking branch |
+| Panels as separate desktop windows, with tabs and splits | Yes | Yes, in the docking branch |
 | Vulkan, Metal and Direct3D 12 | Connect them yourself | Yes |
 | Track record | New | Over ten years in production |
 
