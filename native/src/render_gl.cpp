@@ -81,7 +81,7 @@ GLuint build(const char* v, const std::string& f, std::string& err) {
     return p;
 }
 bool build_main(Prog& p, const char* effect, std::string& err) {
-    p.id = build(MG_GLSL_VERTEX, std::string(MG_GLSL_PRELUDE MG_SHADER_HELPERS) + effect + MG_SHADER_EFFECTS + MG_SHADER_SHADE MG_GLSL_MAIN, err);
+    p.id = build(MG_GLSL_VERTEX, mg_join({MG_GLSL_PRELUDE, MG_SHADER_HELPERS, effect, MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_GLSL_MAIN}), err);
     if (!p.id) return false;
     p.view = gl.GetUniformLocation(p.id, "uView");
     p.time = gl.GetUniformLocation(p.id, "uTime");
@@ -244,7 +244,7 @@ bool gl_init(mg_gl_loader load, std::string& err) {
 #define X(ret, name, args) gl.name = reinterpret_cast<decltype(gl.name)>(load("gl" #name)); if (!gl.name) { err = "OpenGL 3.3 is required: gl" #name " is missing"; return false; }
     GL_FUNCS(X)
 #undef X
-    if (!build_main(prog, MG_SHADER_NO_EFFECT, err) || !(postProg = build(MG_GLSL_POST_VERTEX, MG_GLSL_POST_PRELUDE MG_SHADER_POST MG_GLSL_POST_MAIN, err))) return false;
+    if (!build_main(prog, MG_SHADER_NO_EFFECT, err) || !(postProg = build(MG_GLSL_POST_VERTEX, mg_join({MG_GLSL_POST_PRELUDE, MG_SHADER_POST, MG_GLSL_POST_MAIN}), err))) return false;
     pDir = gl.GetUniformLocation(postProg, "uDir");
     pMode = gl.GetUniformLocation(postProg, "uMode");
     pPx = gl.GetUniformLocation(postProg, "uPx");

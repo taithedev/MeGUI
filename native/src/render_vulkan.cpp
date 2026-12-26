@@ -550,7 +550,7 @@ bool compile(const std::string& src, std::vector<uint32_t>& out, std::string& er
 }
 bool vk_effect(int index, const char* code, std::string& err) {
     std::vector<uint32_t> spv;
-    if (!compile(std::string(MG_VK_PRELUDE MG_SHADER_HELPERS) + code + MG_SHADER_EFFECTS + MG_SHADER_SHADE MG_GLSL_MAIN, spv, err)) return false;
+    if (!compile(mg_join({MG_VK_PRELUDE, MG_SHADER_HELPERS, code, MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_GLSL_MAIN}), spv, err)) return false;
     VkShaderModule m = module(spv.data(), spv.size() * 4);
     if (!m) { err = "Vulkan did not accept the shader"; return false; }
     if (custom.size() <= (size_t)index) custom.resize((size_t)index + 1);
