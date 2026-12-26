@@ -130,7 +130,10 @@ public class UiTest {
             desk.setAtIndex(ValueLayout.JAVA_FLOAT, 3, 1080);
             for (int i = 0; i < 5; i++) {
                 Native.mg_outside_frame(100, 50, desk, 1);
-                draw(1, () -> dock("d", 200, () -> dockPanel("Side", "", Side.OUTSIDE, 0, () -> text("x"))));
+                draw(1, () -> dock("d", 200, () -> {
+                    dockPanel("Side", "", Side.OUTSIDE, 0, () -> text("x"));
+                    dockPanel("More", "", Side.BELOW, 0.4f, () -> text("y"));
+                }));
             }
             same(Native.mg_outside_count(), 1, "a separate window");
             same(Native.mg_outside_get(0, out), 1, "its place");
@@ -165,7 +168,7 @@ public class UiTest {
         check(icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.2.0", "version");
+        same(version(), "1.3.0", "version");
     }
 
     public static void main(String[] args) {
