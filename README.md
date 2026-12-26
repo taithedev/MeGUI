@@ -70,7 +70,7 @@ This builds `megui_hello`, `megui_showcase` (every control and theme) and `megui
 | Two controls with one label | Just works | Needs `##id` |
 | Saving values | `save_state` and `load_state` cover every control | Window layout only, values are up to you |
 | Settings search | `filter("text")` hides what does not match | Helper type, applied by hand |
-| Languages | C++, C#, Rust, Lua and Luau from this project | C++, with community bindings |
+| Languages | C++, C#, Rust and Lua from this project | C++, with community bindings |
 | Docking and separate OS windows | **Not available.** Split panes only | Yes, in the docking branch |
 | Rendering backends | OpenGL 3.3 only | Many, including DirectX, Vulkan and Metal |
 | Track record | New | Used in production for over ten years |
