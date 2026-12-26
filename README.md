@@ -14,9 +14,8 @@ Each language has its own branch with a guide, examples and tests.
 | [`csharp`](https://github.com/taithedev/MeGUI/tree/csharp) | .NET 8 and newer | Add the project to your solution |
 | [`rust`](https://github.com/taithedev/MeGUI/tree/rust) | Rust | Cargo git dependency |
 | [`lua`](https://github.com/taithedev/MeGUI/tree/lua) | Desktop Lua 5.1 to 5.4 and LuaJIT | `bin/megui.exe your.lua` |
-| [`luau`](https://github.com/taithedev/MeGUI/tree/luau) | Roblox | Insert `MeGUI.rbxm` |
 
-C++, C#, Rust and Lua share one OpenGL core, so they look the same. The Luau version is written for Roblox with its own UI objects, and uses the same themes and icons.
+All four share one OpenGL core, so they look the same. A Roblox (Luau) version is in progress and not published yet.
 
 ## Previews
 
@@ -41,7 +40,6 @@ ui.slider("Volume", &mut volume, 0.0..=1.0);                           // Rust
 ```
 ```lua
 volume = ui.slider("Volume", volume, 0, 1)                             -- Lua
-card:slider("Volume", { max = 1, value = volume, changed = onVolume }) -- Luau, Roblox
 ```
 
 ## MeGUI or Dear ImGui?
