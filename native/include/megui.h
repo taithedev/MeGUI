@@ -329,6 +329,7 @@ MG_API float mg_time(void);
 MG_API float mg_fps(void);
 MG_API int  mg_stat_draw_calls(void);
 MG_API int  mg_stat_primitives(void);
+/* All file paths are UTF-8. */
 MG_API int  mg_state_save(const char* path); /* every control's value, keyed by its place in the UI */
 MG_API int  mg_state_load(const char* path); /* a control takes its value the next time it is shown */
 MG_API int  mg_screenshot(const char* path); /* PNG of the frame that ends next */

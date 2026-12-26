@@ -1,0 +1,241 @@
+// MeGUI for C++17. A thin, header-only layer over the C API in megui.h.
+//
+//   #include <megui.hpp>
+//   namespace ui = megui;
+//
+//   int main() {
+//       bool enabled = true;
+//       float volume = 0.6f;
+//       return ui::run("Hello", 520, 360, [&] {
+//           ui::window("Hello", [&] {
+//               ui::content([&] {
+//                   ui::card("Sound", "volume", [&] {
+//                       ui::toggle("Enabled", enabled);
+//                       ui::slider("Volume", volume, 0, 1);
+//                   });
+//               });
+//           });
+//       });
+//   }
+#pragma once
+#include "megui.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+#include <string>
+#include <vector>
+
+namespace megui {
+
+enum class Button { Default, Accent, Ghost, Danger };
+enum class Level { Info, Success, Warning, Error };
+enum class Sidebar { Full, Stacked, Icons };
+enum class Ease { Linear, In, Out, InOut, Back, Elastic, Bounce };
+enum class Motion { Fade, Up, Down, Left, Right, Zoom, Pop };
+
+// Accepts {"a", "b"}, std::vector<std::string> and std::vector<const char*>.
+class Items {
+public:
+    Items(std::initializer_list<const char*> l) : p_(l) {}
+    Items(const std::vector<const char*>& v) : p_(v) {}
+    Items(const std::vector<std::string>& v) { p_.reserve(v.size()); for (auto& s : v) p_.push_back(s.c_str()); }
+    const char* const* data() const { return p_.data(); }
+    int size() const { return (int)p_.size(); }
+private:
+    std::vector<const char*> p_;
+};
+
+// ---- app -------------------------------------------------------------------
+
+inline constexpr unsigned Borderless = MG_APP_BORDERLESS | MG_APP_TRANSPARENT;
+
+// Opens a window and calls frame() until it is closed. Returns 0, or 1 when it could not open.
+template <class F> int run(const char* title, int w, int h, unsigned flags, F&& frame) {
+    if (!mg_app_open(title, w, h, flags)) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
+    while (mg_app_begin()) { frame(); mg_app_end(); }
+    mg_app_close();
+    return 0;
+}
+template <class F> int run(const char* title, int w, int h, F&& frame) { return run(title, w, h, Borderless, frame); }
+inline void quit() { mg_app_quit(); }
+
+// ---- structure ----------------------------------------------------------------
+
+template <class F> void window(const char* title, float w, float h, unsigned flags, F&& f) { if (mg_window_begin(title, w, h, flags)) f(); mg_window_end(); }
+template <class F> void window(const char* title, float w, float h, F&& f) { window(title, w, h, 0u, f); }
+template <class F> void window(const char* title, F&& f) { window(title, 0, 0, MG_WINDOW_FILL, f); } // fills the app
+inline bool window_controls() { return mg_window_controls() != 0; }
+template <class F> void sidebar(Sidebar style, F&& f, float width = 0) { mg_sidebar_begin((int)style, width); f(); mg_sidebar_end(); }
+template <class F> void sidebar(F&& f) { sidebar(Sidebar::Full, f); }
+inline void sidebar_bottom() { mg_sidebar_bottom(); }
+inline void brand(const char* title, const char* subtitle = "", const char* icon = "") { mg_brand(title, subtitle, icon); }
+inline void nav_group(const char* label) { mg_nav_group(label); }
+inline bool nav(const char* label, const char* icon, int& current, int value) { return mg_nav_item(label, icon, &current, value) != 0; }
+inline bool profile(const char* name, const char* detail = "") { return mg_profile(name, detail) != 0; }
+template <class F> void header(F&& f) { mg_header_begin(); f(); mg_header_end(); }
+inline void header_right() { mg_header_right(); }
+inline void title(const char* t, const char* sub = "") { mg_title(t, sub); }
+inline bool tabs(const char* id, int& current, const Items& items) { return mg_tabs(id, items.data(), items.size(), &current) != 0; }
+inline bool icon_button(const char* id, const char* icon, const char* tip = "") { return mg_icon_button(id, icon, tip) != 0; }
+inline void footer(const char* left, const char* right = "") { mg_footer(left, right); }
+template <class F> void content(F&& f) { mg_content_begin(); f(); mg_content_end(); }
+template <class F> void columns(int n, F&& f) { mg_columns_begin(n); f(); mg_columns_end(); }
+inline void next_column() { mg_column_next(); }
+template <class F> void row(int n, F&& f) { mg_row_begin(n); f(); mg_row_end(); }
+template <class F> void card(const char* title, const char* icon, F&& f) { mg_card_begin(title, icon); f(); mg_card_end(); }
+template <class F> void card(const char* title, F&& f) { card(title, "", f); }
+// A card with a switch in its header. The controls dim while it is off.
+template <class F> bool card(const char* title, const char* icon, bool& on, F&& f) {
+    int v = on; mg_card_toggle_begin(title, icon, &v); f(); mg_card_end();
+    bool changed = on != (v != 0); on = v != 0; return changed;
+}
+template <class F> void panel(const char* title, const char* icon, float height, F&& f) { mg_panel_begin(title, icon, height); f(); mg_panel_end(); }
+template <class F> void scroll(const char* id, float height, F&& f) { mg_scroll_begin(id, height); f(); mg_scroll_end(); }
+template <class A, class B> void split(const char* id, bool vertical, float& ratio, float height, A&& a, B&& b) {
+    mg_split_begin(id, vertical, &ratio, height); a(); mg_split_next(); b(); mg_split_end();
+}
+
+// ---- docking ------------------------------------------------------------------------
+
+enum class Dock { Center, Left, Right, Top, Bottom, Below, Float };
+template <class F> void dock(const char* id, float height, F&& f) { mg_dock_begin(id, height); f(); mg_dock_end(); }
+template <class F> void dock(const char* id, F&& f) { dock(id, 0, f); }
+// A panel people can drag to another place. side and size only matter the first time.
+template <class F> void dock_panel(const char* title, const char* icon, Dock side, float size, F&& f) { if (mg_dock_panel_begin(title, icon, nullptr, (int)side, size)) { f(); mg_dock_panel_end(); } }
+template <class F> void dock_panel(const char* title, const char* icon, bool& open, Dock side, float size, F&& f) {
+    int o = open; bool draw = mg_dock_panel_begin(title, icon, &o, (int)side, size) != 0; open = o != 0;
+    if (draw) { f(); mg_dock_panel_end(); }
+}
+inline void dock_show(const char* id, const char* title) { mg_dock_show(id, title); }
+inline void dock_reset(const char* id) { mg_dock_reset(id); }
+
+// ---- controls --------------------------------------------------------------------
+
+inline bool button(const char* label, Button style = Button::Default, const char* icon = "") { return mg_button_ex(label, icon, (int)style) != 0; }
+inline bool toggle(const char* label, bool& v) { int i = v; bool c = mg_toggle(label, &i) != 0; v = i != 0; return c; }
+inline bool checkbox(const char* label, bool& v) { int i = v; bool c = mg_checkbox(label, &i) != 0; v = i != 0; return c; }
+inline bool radio(const char* label, int& current, int value) { return mg_radio(label, &current, value) != 0; }
+inline bool slider(const char* label, float& v, float lo, float hi, const char* format = "%.2f") { return mg_slider_float(label, &v, lo, hi, format) != 0; }
+inline bool slider(const char* label, int& v, int lo, int hi, const char* format = "%d") { return mg_slider_int(label, &v, lo, hi, format) != 0; }
+inline bool range(const char* label, float& a, float& b, float lo, float hi, const char* format = "%.0f") { return mg_range(label, &a, &b, lo, hi, format) != 0; }
+inline bool number(const char* label, float& v, float step = 1, float lo = -1e9f, float hi = 1e9f, const char* format = "%.0f") { return mg_number(label, &v, step, lo, hi, format) != 0; }
+inline bool combo(const char* label, int& current, const Items& items) { return mg_combo(label, &current, items.data(), items.size()) != 0; }
+inline bool multi_combo(const char* label, unsigned& mask, const Items& items) { return mg_multi_combo(label, &mask, items.data(), items.size()) != 0; }
+inline bool keybind(const char* label, int& key) { return mg_keybind(label, &key) != 0; }
+inline bool color(const char* label, float (&rgba)[4]) { return mg_color(label, rgba) != 0; }
+inline bool selectable(const char* label, bool selected, const char* icon = "") { return mg_selectable(label, icon, selected) != 0; }
+
+namespace detail {
+template <class F> bool edit(std::string& s, size_t room, F&& f) {
+    static std::vector<char> b; // reused, so typing does not allocate
+    b.resize(s.size() + room);
+    std::memcpy(b.data(), s.c_str(), s.size() + 1);
+    bool c = f(b.data(), (int)b.size()) != 0;
+    if (c) s = b.data();
+    return c;
+}
+}
+inline bool search(const char* id, std::string& s, const char* hint = "Search") { return detail::edit(s, 512, [&](char* b, int n) { return mg_search(id, b, n, hint); }); }
+inline bool input(const char* label, std::string& s, const char* hint = "", unsigned flags = 0) { return detail::edit(s, 4096, [&](char* b, int n) { return mg_input_text(label, b, n, hint, flags); }); }
+inline bool text_area(const char* id, std::string& s, float height = 0, unsigned flags = 0) { return detail::edit(s, 65536, [&](char* b, int n) { return mg_text_area(id, b, n, height, flags); }); }
+
+// ---- text and feedback ---------------------------------------------------------------
+
+inline void text(const char* s) { mg_text(s); }
+inline void text(const std::string& s) { mg_text(s.c_str()); }
+inline void muted(const char* s) { mg_text_muted(s); }
+inline void colored(const char* s, mg_color_t c) { mg_text_colored(s, c); }
+inline void heading(const char* s) { mg_heading(s); }
+inline void badge(const char* label, const char* value, Level l = Level::Info) { mg_badge(label, value, (int)l); }
+inline void separator() { mg_separator(); }
+inline void space(float h) { mg_space(h); }
+inline void describe(const char* s) { mg_describe(s); }
+inline void tooltip(const char* s) { mg_tooltip(s); }
+inline void progress(const char* label, float k) { mg_progress(label, k); }
+inline void spinner(float size = 22) { mg_spinner(size); }
+inline void notify(Level l, const char* title, const char* s = "", float seconds = 4) { mg_notify((int)l, title, s, seconds); }
+inline void loading(const char* title, const char* status, float k = -1) { mg_loading(title, status, k); }
+
+// ---- data -------------------------------------------------------------------------------
+
+template <class F> void tree(const char* label, const char* icon, int& selected, int value, F&& f) { if (mg_tree_begin(label, icon, &selected, value)) { f(); mg_tree_end(); } }
+inline bool leaf(const char* label, const char* icon, int& selected, int value) { return mg_tree_leaf(label, icon, &selected, value) != 0; }
+struct Sort { int column = -1; bool descending = false; };
+// The callback gets the sort the user picked: sort your data, then emit rows.
+template <class F> void table(const char* id, const Items& headers, float height, F&& f) {
+    mg_table_begin(id, headers.data(), headers.size(), height);
+    Sort s; int d = 0; mg_table_sort(&s.column, &d); s.descending = d != 0;
+    f(s); mg_table_end();
+}
+inline bool table_row(bool selected = false) { return mg_table_row(selected) != 0; }
+inline void cell(const char* s) { mg_table_cell(s); }
+inline void cell(const std::string& s) { mg_table_cell(s.c_str()); }
+inline void cell_badge(const char* s, Level l) { mg_table_cell_badge(s, (int)l); }
+template <class F> void log(const char* id, float height, F&& f) { mg_log_begin(id, height); f(); mg_log_end(); }
+inline void log_line(Level l, const char* time, const char* s) { mg_log_line((int)l, time, s); }
+inline void stat(const char* label, const char* value, const char* change = "", Level l = Level::Success, const std::vector<float>& history = {}) { mg_stat(label, value, change, (int)l, history.data(), (int)history.size()); }
+inline void plot_line(const char* id, const std::vector<float>& v, float lo = 0, float hi = 0, float height = 130) { mg_plot_line(id, v.data(), (int)v.size(), lo, hi, height); }
+inline void plot_bars(const char* id, const std::vector<float>& v, float lo = 0, float hi = 0, float height = 130) { mg_plot_bars(id, v.data(), (int)v.size(), lo, hi, height); }
+inline void gauge(const char* label, const char* value, float k) { mg_gauge(label, value, k); }
+
+// ---- popups --------------------------------------------------------------------------------
+
+template <class F> void settings(F&& f) { if (mg_settings_begin()) { f(); mg_settings_end(); } } // gear on the previous control
+template <class F> void popup(const char* id, float width, F&& f) { if (mg_popup_begin(id, width)) { f(); mg_popup_end(); } }
+inline void open_popup(const char* id) { mg_popup_open(id); }
+inline void close_popup() { mg_popup_close(); }
+template <class F> void modal(const char* id, const char* title, float width, F&& f) { if (mg_modal_begin(id, title, width)) { f(); mg_modal_end(); } }
+inline void open_modal(const char* id) { mg_modal_open(id); }
+template <class F> void context_menu(const char* id, F&& f) { if (mg_item_right_clicked()) mg_popup_open(id); popup(id, 190, f); } // for the previous item
+
+template <class F> void menu(const char* label, F&& f) { if (mg_menu_begin(label)) { f(); mg_menu_end(); } }
+inline bool menu_item(const char* label, const char* icon = "", const char* shortcut = "") { return mg_menu_item(label, icon, shortcut) != 0; }
+inline bool drag_source(const char* type, int payload, const char* label) { return mg_drag_source(type, payload, label) != 0; }
+inline bool drop_target(const char* type, int& payload) { return mg_drop_target(type, &payload) != 0; }
+// Only the visible items are drawn, so a million rows cost the same as twenty. f(index)
+template <class F> void list(const char* id, float height, int count, float item_height, F&& f) {
+    int a, b; mg_list_begin(id, height, count, item_height, &a, &b);
+    for (int i = a; i < b; i++) f(i);
+    mg_list_end();
+}
+
+// ---- animation and effects -----------------------------------------------------------------------
+
+// Follows the target smoothly. Call it every frame with the same id.
+inline float animate(const char* id, float target, float seconds = .25f, Ease e = Ease::Out) { return mg_animate(id, target, seconds, (int)e); }
+inline mg_color_t animate_color(const char* id, mg_color_t target, float seconds = .25f, Ease e = Ease::Out) { return mg_animate_color(id, target, seconds, (int)e); }
+inline float spring(const char* id, float target, float stiffness = 200, float damping = 18) { return mg_spring(id, target, stiffness, damping); }
+inline float ease(Ease e, float t) { return mg_ease((int)e, t); }
+inline float loop(float seconds) { return mg_loop(seconds); }
+inline float pulse(float seconds) { return mg_pulse(seconds); }
+struct Key { float time, value; };
+inline float keyframes(std::initializer_list<Key> keys, float time, Ease e = Ease::InOut) { return mg_keyframes(&keys.begin()->time, (int)keys.size(), time, (int)e); }
+// Everything drawn by f() enters like this when it first appears, or when it appears again.
+template <class F> void motion(const char* id, Motion m, float seconds, float delay, F&& f) { mg_motion_begin(id, (int)m, seconds, delay); f(); mg_motion_end(); }
+template <class F> void motion(const char* id, Motion m, F&& f) { motion(id, m, .35f, 0, f); }
+inline void replay(const char* id) { mg_motion_replay(id); }
+inline void page_motion(Motion m, float seconds = .4f, float stagger = .05f) { mg_page_motion((int)m, seconds, stagger); }
+template <class F> void group(float x, float y, float scale, float opacity, F&& f) { mg_group_begin(x, y, scale, opacity); f(); mg_group_end(); }
+inline void bloom(float strength, float radius = .6f) { mg_bloom(strength, radius); }
+inline void effect(const char* name, float strength = 1) { mg_item_effect(name, strength); } // on the previous item or card
+inline void burst(const char* kind, float x, float y) { mg_burst(kind, x, y); }
+inline void burst(const char* kind) { float x, y; mg_mouse(&x, &y); mg_burst(kind, x, y); }
+inline void text_effect(const char* s, const char* effect, float size = 0) { mg_text_effect(s, effect, size); }
+inline bool register_effect(const char* name, const char* shader) { return mg_effect_register(name, shader) != 0; }
+
+// ---- look and utilities ------------------------------------------------------------------------
+
+inline bool theme(const char* name) { return mg_theme(name) != 0; }
+inline void accent(mg_color_t c) { mg_accent(c, c); }
+inline void accent(mg_color_t c, mg_color_t gradient_end) { mg_accent(c, gradient_end); }
+inline void background(const char* effect) { mg_background(effect); }
+inline void window_effect(const char* effect, float opacity = 1) { mg_window_effect(effect, opacity); }
+template <class F> void disabled(bool off, F&& f) { mg_disabled_begin(off); f(); mg_disabled_end(); }
+template <class F> void scope(const char* id, F&& f) { mg_push_id(id); f(); mg_pop_id(); }
+inline void filter(const std::string& s) { mg_filter(s.c_str()); }
+inline bool save_state(const char* path) { return mg_state_save(path) != 0; }
+inline bool load_state(const char* path) { return mg_state_load(path) != 0; }
+
+} // namespace megui

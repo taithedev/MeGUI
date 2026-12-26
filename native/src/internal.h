@@ -24,6 +24,8 @@ constexpr float PI = 3.14159265358979f;
 inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
 inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
+FILE* open_file(const char* utf8_path, const char* mode); // null if it cannot be opened
+
 struct Rect {
     float x = 0, y = 0, w = 0, h = 0;
     float r() const { return x + w; }
