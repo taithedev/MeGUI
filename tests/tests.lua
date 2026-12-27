@@ -15,7 +15,7 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.7.0", "version")
+check(ui.version == "1.8.0", "version")
 check(#ui.themes() == 12 and #ui.icons() >= 200, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
@@ -184,6 +184,23 @@ frame(function()
   ui.visualizer("v")
 end)
 os.remove(file)
+
+-- forms
+local form, events = ui.Form.parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n"), {}
+local function draw_form() form:show(); for _, e in ipairs(form:events()) do events[#events + 1] = e end end
+run(30, draw_form)
+local fx, fy, fw, fh = form:rect("on")
+click(fx + fw - 12, fy + fh / 2, draw_form)
+check(#events == 1 and events[1] == "on" and form:on("on") and form:event("on"), "form event")
+check(form:text("name") == "Ada" and form:text("pick") == "y" and form:number("pick") == 1 and form:number("span", 1) == 80, "form values")
+check(form:set("pick", "x") and form:set("on", false) and form:set("name", "Eve") and not form:set("no", 1), "setting form values")
+check(not form:on("on") and form:number("pick") == 0 and form:text("name") == "Eve" and form:rect("no") == nil, "form values that were set")
+check(form:enable("on", false) and form:set_property("on", "text", "Off") and not form:set_property("on", "nothing", 1), "form properties")
+check(form:property("on", "enabled") == "false" and form:title() == "T" and form:size() >= 300 and form:source():find("text=Off", 1, true), "form file")
+t.frame(function() form:designer() end)
+local fine, why = pcall(ui.Form.parse, "bad", "nothing"); check(not fine and why:find("Line 1"), "a wrong form says why")
+check(not pcall(form.text, "on"), "a dot in place of a colon")
+
 local heard, at = {}, nil
 local function switch()
   local e = ui.ui_event(); if e then heard[e] = true end
@@ -200,6 +217,8 @@ if lib then
   local text, seen = lib:read("*a"), {}
   lib:close()
   for name in text:gmatch("\nfunction ui%.([%w_]+)%(") do seen[name] = true; check(type(ui[name]) == "function", "annotated but missing: " .. name) end
+  for name in text:gmatch("\nfunction ui%.Form[%.:]([%w_]+)%(") do seen["Form." .. name] = true; check(type(ui.Form[name]) == "function", "annotated but missing: Form." .. name) end
+  for name in pairs(ui.Form) do check(seen["Form." .. name] or name == "__index", "not annotated: Form." .. name) end
   for name, v in pairs(ui) do if type(v) == "function" then check(seen[name], "not annotated: " .. name) end end
 end
 print(("%d checks, %d failed"):format(checks, failed))

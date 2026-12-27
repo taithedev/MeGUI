@@ -401,7 +401,8 @@ int mg_number(const char* label, float* v, float step, float lo, float hi, const
     if (hi < lo) std::swap(lo, hi);
     bool ch = persist(o.id, 'f', 1, v, nullptr);
     float before = *v;
-    Rect b{o.r.r() - 116, o.r.y + 1, 116, 30};
+    const float bw = std::min(116.f, std::max(70.f, o.r.w)); // narrow places get a narrow box
+    Rect b{o.r.r() - bw, o.r.y + 1, bw, 30};
     field(b, mouse_in(b) ? .6f : 0.f, 0);
     const char* ic[] = {"minus", "plus"};
     for (int i = 0; i < 2; i++) {

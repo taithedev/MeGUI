@@ -965,4 +965,98 @@ function ui.sound_spectrum(bands) end
 ---@param height? number
 function ui.visualizer(id, bands, height) end
 
+---A user interface from a file. Draw it in the designer, then ask for its controls by name.
+---@class megui.Form
+---@field name string
+ui.Form = {}
+---Reads a file made with the designer. An error says what is wrong with it.
+---@param path string
+---@return megui.Form
+function ui.Form.load(path) end
+---Reads the text of such a file.
+---@param name string
+---@param source string
+---@return megui.Form
+function ui.Form.parse(name, source) end
+---Opens the app window for the form. The options are those of ui.run. Saving the file in the designer changes the running program at once.
+---@param options table
+---@param frame fun()
+---@overload fun(self: megui.Form, frame: fun())
+function ui.Form:run(options, frame) end
+---The form as a window, which fills the app or floats in it. Returns how many controls reported something.
+---@param fill? boolean
+---@return integer
+function ui.Form:window(fill) end
+---The form inside the current window.
+---@return integer
+function ui.Form:show() end
+---Takes over changes of the file. Call it every frame; run does.
+---@return boolean
+function ui.Form:live() end
+---The size of its window.
+---@return number width
+---@return number height
+function ui.Form:size() end
+---@return string
+function ui.Form:title() end
+---Whether the control was clicked, or changed by the user, in this frame.
+---@param control string
+---@return boolean
+function ui.Form:event(control) end
+---The names of all controls with an event in this frame.
+---@return string[]
+function ui.Form:events() end
+---@param control string
+---@return boolean
+function ui.Form:on(control) end
+---Choices count from 0. part: 0 and 1 of a range, 0 to 2 of a date, 0 to 3 of a color.
+---@param control string
+---@param part? integer
+---@return number
+function ui.Form:number(control, part) end
+---What is typed or chosen, or the label of the control.
+---@param control string
+---@return string
+function ui.Form:text(control) end
+---False when there is no such control, or no such choice.
+---@param control string
+---@param value string|number|boolean
+---@param part? integer
+---@return boolean
+function ui.Form:set(control, value, part) end
+---A property as it is in the file: text, items, enabled, max ...
+---@param control string
+---@param property string
+---@return string
+function ui.Form:property(control, property) end
+---@param control string
+---@param property string
+---@param value string|number|boolean
+---@return boolean
+function ui.Form:set_property(control, property, value) end
+---@param control string
+---@param on? boolean
+---@return boolean
+function ui.Form:enable(control, on) end
+---@param control string
+---@param on? boolean
+---@return boolean
+function ui.Form:visible(control, on) end
+---Where the control was drawn: x, y, width, height. Nothing when it is not visible.
+---@param control string
+---@return number? x
+---@return number? y
+---@return number? width
+---@return number? height
+function ui.Form:rect(control) end
+---@param path string
+---@return boolean
+function ui.Form:save(path) end
+---The text of the file.
+---@return string
+function ui.Form:source() end
+---The designer for this form, as a window that fills the app. True when the user saved.
+---@return boolean
+function ui.Form:designer() end
+
 return ui

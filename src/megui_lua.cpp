@@ -894,6 +894,102 @@ int draw_text(lua_State* L) { mg_draw_text(num(L, 1), num(L, 2), num(L, 3), lua_
 int draw_icon(lua_State* L) { mg_draw_icon(num(L, 1), num(L, 2), num(L, 3), color(L, 4), str(L, 5)); return 0; }
 int text_width(lua_State* L) { lua_pushnumber(L, mg_text_width(str(L, 1), num(L, 2), lua_toboolean(L, 3))); return 1; }
 
+// ---- forms ----------------------------------------------------------------------------------------------
+
+// A form is a table { name = "..." }, whose methods are below.
+const char* form(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    lua_getfield(L, 1, "name");
+    const char* s = lua_tostring(L, -1);
+    if (!s) luaL_argerror(L, 1, "form expected, use form:method()");
+    lua_replace(L, 1); // keeps the text alive
+    return s;
+}
+int form_new(lua_State* L, const char* name, int ok) {
+    if (!ok) return luaL_error(L, "MeGUI: %s", mg_error());
+    lua_newtable(L);
+    lua_pushstring(L, name);
+    lua_setfield(L, -2, "name");
+    luaL_getmetatable(L, "megui.Form");
+    lua_setmetatable(L, -2);
+    return 1;
+}
+int form_load(lua_State* L) { const char* p = str(L, 1); return form_new(L, p, mg_form_load(p, p)); }
+int form_parse(lua_State* L) { const char* p = str(L, 1); return form_new(L, p, mg_form_parse(p, str(L, 2))); }
+#ifndef MEGUI_LUA_NO_APP
+int form_frame(lua_State* L) { // the name and the function are its upvalues
+    const char* f = lua_tostring(L, lua_upvalueindex(1));
+    mg_form_live(f);
+    mg_form_window(f, MG_WINDOW_FILL);
+    lua_pushvalue(L, lua_upvalueindex(2));
+    lua_call(L, 0, 0);
+    return 0;
+}
+int form_run(lua_State* L) { // form:run([options,] fn)
+    int fn = find_function(L, 2);
+    const char* f = form(L);
+    float w = 0, h = 0;
+    mg_form_size(f, &w, &h);
+    lua_pushcfunction(L, run);
+    lua_pushstring(L, mg_form_title(f));
+    lua_pushinteger(L, (int)w);
+    lua_pushinteger(L, (int)h);
+    if (fn > 2) lua_pushvalue(L, 2); else lua_newtable(L);
+    lua_pushvalue(L, 1);
+    lua_pushvalue(L, fn);
+    lua_pushcclosure(L, form_frame, 2);
+    lua_call(L, 5, 0);
+    return 0;
+}
+#endif
+int form_window(lua_State* L) { bool fill = lua_isnoneornil(L, 2) || lua_toboolean(L, 2); lua_pushinteger(L, mg_form_window(form(L), fill ? unsigned(MG_WINDOW_FILL) : 0u)); return 1; }
+int form_show(lua_State* L) { lua_pushinteger(L, mg_form_show(form(L))); return 1; }
+int form_live(lua_State* L) { return boolean(L, mg_form_live(form(L)) != 0); }
+int form_size(lua_State* L) { float w = 0, h = 0; mg_form_size(form(L), &w, &h); lua_pushnumber(L, w); lua_pushnumber(L, h); return 2; }
+int form_title(lua_State* L) { lua_pushstring(L, mg_form_title(form(L))); return 1; }
+int form_event(lua_State* L) { const char* c = str(L, 2); return boolean(L, mg_form_event(form(L), c) != 0); }
+int form_events(lua_State* L) {
+    const char* f = form(L);
+    lua_newtable(L);
+    for (int i = 0;; i++) { const char* s = mg_form_event_name(f, i); if (!*s) return 1; lua_pushstring(L, s); lua_rawseti(L, -2, i + 1); }
+}
+int form_on(lua_State* L) { const char* c = str(L, 2); return boolean(L, mg_form_number(form(L), c, 0) != 0); }
+int form_number(lua_State* L) { const char* c = str(L, 2); int part = (int)luaL_optnumber(L, 3, 0); lua_pushnumber(L, mg_form_number(form(L), c, part)); return 1; }
+int form_text(lua_State* L) { const char* c = str(L, 2); lua_pushstring(L, mg_form_text(form(L), c)); return 1; }
+int form_set(lua_State* L) { // form:set(control, text or number or boolean [, part])
+    const char *c = str(L, 2), *f = form(L);
+    int part = (int)luaL_optnumber(L, 4, 0);
+    if (lua_type(L, 3) == LUA_TSTRING) return boolean(L, mg_form_set_text(f, c, lua_tostring(L, 3)) != 0);
+    float v = lua_isboolean(L, 3) ? (float)lua_toboolean(L, 3) : num(L, 3);
+    return boolean(L, mg_form_set_number(f, c, part, v) != 0);
+}
+int form_property(lua_State* L) { const char *c = str(L, 2), *p = str(L, 3); lua_pushstring(L, mg_form_get(form(L), c, p)); return 1; }
+int set_property(lua_State* L, const char* p, int value) {
+    const char* c = str(L, 2);
+    const char* v = lua_isboolean(L, value) ? (lua_toboolean(L, value) ? "true" : "false") : str(L, value);
+    return boolean(L, mg_form_set(form(L), c, p, v) != 0);
+}
+int form_set_property(lua_State* L) { return set_property(L, str(L, 3), 4); }
+int form_enable(lua_State* L) { if (lua_gettop(L) < 3) lua_pushboolean(L, 1); return set_property(L, "enabled", 3); }
+int form_visible(lua_State* L) { if (lua_gettop(L) < 3) lua_pushboolean(L, 1); return set_property(L, "visible", 3); }
+int form_rect(lua_State* L) {
+    const char* c = str(L, 2);
+    float r[4];
+    if (!mg_form_rect(form(L), c, r)) return 0;
+    for (float v : r) lua_pushnumber(L, v);
+    return 4;
+}
+int form_save(lua_State* L) { const char* p = str(L, 2); return boolean(L, mg_form_save(form(L), p) != 0); }
+int form_source(lua_State* L) { lua_pushstring(L, mg_form_source(form(L))); return 1; }
+int form_designer(lua_State* L) { return boolean(L, mg_designer(form(L), MG_WINDOW_FILL) != 0); }
+const luaL_Reg FORM[] = {{"load", form_load}, {"parse", form_parse},
+#ifndef MEGUI_LUA_NO_APP
+    {"run", form_run},
+#endif
+    {"window", form_window}, {"show", form_show}, {"live", form_live}, {"size", form_size}, {"title", form_title}, {"event", form_event}, {"events", form_events}, {"on", form_on}, {"number", form_number},
+    {"text", form_text}, {"set", form_set}, {"property", form_property}, {"set_property", form_set_property}, {"enable", form_enable}, {"visible", form_visible}, {"rect", form_rect}, {"save", form_save},
+    {"source", form_source}, {"designer", form_designer}, {nullptr, nullptr}};
+
 // ---- headless, for tests -----------------------------------------------------------------------------
 
 int test_start(lua_State* L) {
@@ -940,6 +1036,13 @@ EXPORT int luaopen_megui(lua_State* L) {
     lua_newtable(L);
     set_functions(L, TEST);
     lua_setfield(L, -2, "test");
+    lua_newtable(L);
+    set_functions(L, FORM);
+    luaL_newmetatable(L, "megui.Form");
+    lua_pushvalue(L, -2);
+    lua_setfield(L, -2, "__index");
+    lua_pop(L, 1);
+    lua_setfield(L, -2, "Form");
     lua_pushstring(L, mg_version());
     lua_setfield(L, -2, "version");
     return 1;
