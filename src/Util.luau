@@ -131,4 +131,40 @@ function Painter:setTheme(theme, seconds: number?)
 	end
 end
 
+local function bright(color: Color3): number
+	return color.R * 0.299 + color.G * 0.587 + color.B * 0.114
+end
+Util.bright = bright
+-- Puts another accent color into a theme, with text on it that one can read.
+function Util.accent(theme, color: Color3, second: Color3?)
+	theme.accent, theme.accent2 = color, second or color:Lerp(Color3.new(1, 1, 1), 0.2)
+	theme.onAccent = if bright(color) > 0.68 then Color3.fromRGB(20, 22, 26) else Color3.new(1, 1, 1)
+end
+
+-- Fades a frame with everything in it. Only a CanvasGroup can, so one goes between the frame and what it holds.
+function Util.see(frame: GuiObject, opacity: number): GuiObject
+	opacity = math.clamp(opacity, 0, 1)
+	if frame:IsA("CanvasGroup") then
+		(frame :: any).GroupTransparency = 1 - opacity
+		return frame
+	end
+	local group = frame:FindFirstChild("Faded") :: any
+	if not group then
+		if opacity >= 1 then
+			return frame
+		end
+		group = Util.new("CanvasGroup", { Name = "Faded", Size = if frame.AutomaticSize == Enum.AutomaticSize.Y then UDim2.fromScale(1, 0) else UDim2.fromScale(1, 1), AutomaticSize = frame.AutomaticSize })
+		for _, child in frame:GetChildren() do
+			if child:IsA("UICorner") then
+				Util.new("UICorner", { CornerRadius = (child :: any).CornerRadius, Parent = group })
+			else
+				child.Parent = group
+			end
+		end
+		group.Parent = frame
+	end
+	group.GroupTransparency = 1 - opacity
+	return frame
+end
+
 return Util

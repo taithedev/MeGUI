@@ -8,6 +8,15 @@ local KINDS = {
 	icon = { 32, 32, "", "Normal|Dim|Accent" },
 	badge = { 200, 0, "", "Info|Success|Warning|Error" },
 	separator = { 240, 0, "", "" },
+	alert = { 300, 0, "", "Info|Success|Warning|Error" },
+	avatar = { 220, 0, "", "Nothing|Online|Away|Busy" },
+	steps = { 320, 0, "i", "" },
+	crumbs = { 280, 0, "i", "" },
+	pages = { 280, 0, "n", "" },
+	keys = { 180, 0, "", "" },
+	skeleton = { 240, 60, "", "Text|Block|Round" },
+	empty = { 280, 150, "", "" },
+	effect = { 260, 140, "s", "" },
 	button = { 130, 32, "", "Normal|Accent|Ghost|Danger|Glass" },
 	toggle = { 220, 0, "b", "" },
 	checkbox = { 200, 0, "b", "" },
@@ -205,9 +214,27 @@ local function styleOf(list, text)
 	return nil
 end
 
+-- How a control, or the form itself, differs from its theme. nil = as the theme has it.
+local WORDS = { effect = "none|glow|edge|shine|pulse|ripple", motion = "none|fade|up|down|left|right|zoom|pop" }
+local LIMITS = { opacity = { 0, 100 }, radius = { 0, 200 }, line = { 0, 20 }, shadow = { 0, 100 }, glow = { 0, 100 }, font = { 0, 72 }, delay = { 0, 10 } }
+local function setLook(look, key, value)
+	if key == "color" or key == "accent" or key == "fill" or key == "edge" then
+		look[key] = valueOf("c", value, nil)
+	elseif WORDS[key] then
+		local word = styleOf(WORDS[key], value)
+		look[key] = if word ~= "none" then word else nil
+	elseif LIMITS[key] then
+		local n = number(value)
+		look[key] = if n then clamp(n, LIMITS[key][1], LIMITS[key][2]) else nil
+		if key == "font" and look.font then
+			look.font = if look.font > 0 then math.max(6, look.font) else nil
+		end
+	end
+end
+
 -- Returns the form as plain tables, or nil and what is wrong.
 function FormFile.parse(text)
-	local form = { title = "Form", w = 480, h = 360, theme = "", background = "", titlebar = true, resize = true, items = {} }
+	local form = { title = "Form", w = 480, h = 360, theme = "", background = "", titlebar = true, resize = true, look = {}, items = {} }
 	local open, taken, head = {}, {}, false
 	text = string.gsub(text, "^\239\187\191", "")
 	for index, raw in ipairs(FormFile.lines(text)) do
@@ -244,6 +271,8 @@ function FormFile.parse(text)
 						return fail("size needs two numbers")
 					end
 					form.w, form.h = clamp(w, 80, 10000), clamp(h, 60, 10000)
+				else
+					setLook(form.look, key, value)
 				end
 			end
 		else
@@ -261,7 +290,7 @@ function FormFile.parse(text)
 			if #open > 30 then
 				return fail("too many controls inside each other")
 			end
-			local item = { kind = first.key, x = 0, y = 0, w = kind[1], h = kind[2], text = "", icon = "", hint = "", items = "", tooltip = "", format = "", lo = 0, hi = 100, step = 1, page = 0, enabled = true, visible = true, left = true, top = true, right = false, bottom = false }
+			local item = { kind = first.key, x = 0, y = 0, w = kind[1], h = kind[2], text = "", icon = "", hint = "", items = "", tooltip = "", format = "", lo = 0, hi = 100, step = 1, page = 0, enabled = true, visible = true, left = true, top = true, right = false, bottom = false, look = {} }
 			item.style = string.lower(string.match(kind[4], "^[^|]*"))
 			item.parent = open[#open] and open[#open].item
 			local letter = kind[3]
@@ -284,6 +313,8 @@ function FormFile.parse(text)
 			end
 			if first.key == "rating" then
 				item.hi = 5
+			elseif first.key == "pages" then
+				item.value = 1
 			end
 			local from = 2
 			local name = first.key
@@ -329,6 +360,8 @@ function FormFile.parse(text)
 					end
 				elseif key == "value" then
 					item.raw = value
+				else
+					setLook(item.look, key, value)
 				end
 			end
 			if item.raw then

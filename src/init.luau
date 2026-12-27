@@ -23,7 +23,7 @@ local Themes = require(script.Themes)
 local Util = require(script.Util)
 local new = Util.new
 
-local MeGUI = { version = "1.9.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
+local MeGUI = { version = "1.10.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
 
 export type Level = "info" | "success" | "warning" | "error"
 export type WindowOptions = {
@@ -41,6 +41,7 @@ export type WindowOptions = {
 	background: string?, -- an effect behind the window that covers the game
 	effect: string?, -- an effect inside the window
 	scale: number?,
+	opacity: number?, -- how much one sees of the window, from 0 to 1
 	open: boolean?, -- false starts hidden
 	parent: Instance?, -- defaults to PlayerGui
 	font: Font?,
@@ -332,6 +333,7 @@ function MeGUI.window(options: WindowOptions)
 		_popups = {},
 		_look = {},
 		_offset = Vector2.zero,
+		_seen = 1,
 		_size = options.size or Vector2.new(820, 560),
 		_order = 0,
 		_query = "",
@@ -373,6 +375,9 @@ function MeGUI.window(options: WindowOptions)
 	if options.effect then
 		self:setEffect(options.effect)
 	end
+	if options.opacity then
+		self:setOpacity(options.opacity)
+	end
 	if options.open ~= false then
 		self:setOpen(true)
 	end
@@ -383,12 +388,18 @@ function Window:_buildWindow()
 	local options, painter = self.options, self.painter
 	local radius = self.theme.radius
 	local shadow = new("UIShadow", { BlurRadius = UDim.new(0, 44), Offset = UDim2.fromOffset(0, 14), ShowBehindParent = false })
-	painter:bind(shadow, { Color = "shadow", Transparency = "shadowT" })
+	local function seen(key)
+		return function(t)
+			return 1 - (1 - t[key]) * self._seen
+		end
+	end
+	painter:bind(shadow, { Color = "shadow", Transparency = seen("shadowT") })
 	local edge = new("UIStroke", {})
-	painter:bind(edge, { Color = "edge", Transparency = "edgeT" })
+	painter:bind(edge, { Color = "edge", Transparency = seen("edgeT") })
+	self._edges = { shadow, edge }
 	-- Active keeps clicks from reaching the game.
 	self.frame = new("Frame", { Name = "Window", AnchorPoint = Vector2.new(0.5, 0.5), Active = true, Visible = false, ZIndex = 2, Parent = self.root }, { Util.corner(radius), shadow, edge })
-	painter:bind(self.frame, { BackgroundColor3 = "window", BackgroundTransparency = "windowT" })
+	painter:bind(self.frame, { BackgroundColor3 = "window", BackgroundTransparency = seen("windowT") })
 	self._effectLayer = new("Frame", { Name = "Effect", Size = UDim2.fromScale(1, 1), ClipsDescendants = true, ZIndex = 0, Parent = self.frame })
 
 	-- Sidebar
@@ -1013,13 +1024,7 @@ function Window:setOpen(open: boolean)
 	self.openChanged:fire(open)
 end
 
-local function bright(color: Color3): number
-	return color.R * 0.299 + color.G * 0.587 + color.B * 0.114
-end
-local function setAccent(theme, color: Color3, second: Color3?)
-	theme.accent, theme.accent2 = color, second or color:Lerp(Color3.new(1, 1, 1), 0.2)
-	theme.onAccent = if bright(color) > 0.68 then Color3.fromRGB(20, 22, 26) else Color3.new(1, 1, 1)
-end
+local bright, setAccent = Util.bright, Util.accent
 local LOOK_COLORS = { "accent", "window", "card", "text" }
 
 -- The theme of the program, and what the player chose on top of it.
@@ -1115,6 +1120,32 @@ function Window:setBackground(name: string)
 	self._backgroundName = name
 	self._backdrop.BackgroundTransparency = 0
 	self._backdrop.Visible = self.isOpen and name ~= "none"
+end
+
+-- How much one sees of the window and everything in it, from 0 to 1. Its popups stay as they are.
+function Window:setOpacity(opacity: number)
+	self._seen = math.clamp(opacity, 0, 1)
+	local group = self.frame:FindFirstChild("Faded")
+	if not group and self._seen < 1 then
+		group = new("CanvasGroup", { Name = "Faded", Size = UDim2.fromScale(1, 1), ZIndex = 1 }, { Util.corner(self.theme.radius) })
+		for _, part in { self._effectLayer, self._side, self._main } do
+			part.Parent = group
+		end
+		group.Parent = self.frame
+	elseif group and self._seen >= 1 then
+		for _, part in { self._effectLayer, self._side, self._main } do
+			part.Parent = self.frame -- text is sharper without a CanvasGroup
+		end
+		group:Destroy()
+		group = nil
+	end
+	if group then
+		(group :: any).GroupTransparency = 1 - self._seen
+	end
+	self.painter:update(self.frame, 0)
+	for _, part in self._edges do
+		self.painter:update(part, 0)
+	end
 end
 
 function Window:setFooter(text: string)
@@ -1250,6 +1281,7 @@ function MeGUI.form(text: string, options: { [string]: any }?)
 		size = Vector2.new(file.w + pad * 2, file.h + pad * 2 + (if file.titlebar then 54 else 0)),
 		titlebar = file.titlebar,
 		resize = file.resize,
+		opacity = if file.look.opacity then file.look.opacity / 100 else nil,
 		search = false,
 	}
 	for key, value in options or {} do
@@ -1257,8 +1289,28 @@ function MeGUI.form(text: string, options: { [string]: any }?)
 	end
 	all.bare = true
 	local window = MeGUI.window(all :: any)
+	local look = file.look
+	if look.accent then
+		window:setAccent(Color3.new(look.accent[1], look.accent[2], look.accent[3]))
+	end
+	if look.fill then
+		window.painter:bind(window.frame, { BackgroundColor3 = function()
+			return Color3.new(look.fill[1], look.fill[2], look.fill[3])
+		end })
+	end
+	if look.edge then
+		window.painter:bind(window._edges[2], { Color = function()
+			return Color3.new(look.edge[1], look.edge[2], look.edge[3])
+		end })
+	end
+	if look.line then
+		window._edges[2].Thickness, window._edges[2].Enabled = look.line, look.line > 0
+	end
+	if look.radius then
+		window.frame:FindFirstChild("UICorner").CornerRadius = UDim.new(0, look.radius)
+	end
 	local frame = new("Frame", { Name = "Form", Position = UDim2.fromOffset(pad, pad), Size = UDim2.new(1, -pad * 2, 1, -pad * 2), Parent = window._body })
-	return Form.build(Group.new(window, frame, file.title, nil), file, frame, file.title)
+	return Form.build(Group.new(Form._styled(window, { color = look.color, font = look.font }), frame, file.title, nil), file, frame, file.title)
 end
 
 -- ---- loading screen --------------------------------------------------------------------------------------------

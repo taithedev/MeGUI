@@ -116,6 +116,41 @@ return function(modulePath: ModuleScript?)
 		more:input("", { readOnly = true, value = "abc" })
 		check(more:dropdown("None", { items = { "A" }, optional = true }).value == nil, "an optional dropdown can be empty")
 
+		-- parts of pages
+		local parts = page:card("Parts")
+		local hidden = nil
+		local alert = parts:alert("Careful", { text = "Text", level = "warning", closable = true, changed = function(value)
+			hidden = value
+		end })
+		alert:setText("Other")
+		check(alert.frame.Visible and hidden == nil, "alert")
+		parts:person("Ada Lovelace", { detail = "Engineer", presence = "online" })
+		parts:person("Zoë")
+		check(#parts:avatars("Team", { names = { "Ada", "Grace", "Alan" }, most = 2 }).frame:GetChildren() == 3, "avatars show how many are left")
+		local steps = parts:steps("Steps", { items = { "One", "Two", "Three" }, value = 9 })
+		check(steps.value == 4 and steps:set(2).value == 2, "steps")
+		local went = nil
+		parts:breadcrumbs("Path", { items = { "Home", "Here" }, activated = function(item)
+			went = item
+		end }).activated:fire("Home")
+		check(went == "Home", "breadcrumbs")
+		local pages = parts:pages("Pages", { count = 20, value = 50 })
+		check(pages.value == 20 and pages:set(7).value == 7, "pages")
+		check(#parts:keyCaps("Ctrl+K", { text = "Find" }).frame:GetDescendants() > 4, "key caps")
+		for _, kind in { "text", "block", "person" } do
+			parts:skeleton({ kind = kind })
+		end
+		parts:empty("Nothing", { text = "Later", icon = "inbox" })
+		local fold = parts:fold("More", { icon = "layers" })
+		local inFold = fold:toggle("In a fold")
+		check(not fold.list.Visible and fold.open:set(true).value and fold.list.Visible and inFold:_active(), "fold")
+		check(parts:opacity("Opacity", { value = 0.5 }).value == 0.5, "opacity slider")
+		check(parts:backgroundPicker("Background", { value = "galaxy" }).value == "galaxy" and #MeGUI.effects == 85, "backgrounds")
+		window:setOpacity(0.5)
+		check(window._main.Parent.GroupTransparency == 0.5 and window.frame.BackgroundTransparency >= 0.5, "a window one can see through")
+		window:setOpacity(1)
+		check(window._main.Parent == window.frame and math.abs(window.frame.BackgroundTransparency - window.theme.windowT) < 1e-6, "and back")
+
 		-- forms
 		local text = [[
 megui form 1
@@ -151,6 +186,34 @@ button save at=300,260 size=100,34 text=Save style=accent anchor=right,bottom
 		check(not bad and string.find(problem, "Line 2") ~= nil, "a bad form says where")
 		form:close():open()
 		form.window:destroy()
+		local styled = MeGUI.form([[
+megui form 1
+form title=Look size=400,560 background=galaxy opacity=60 accent=#FF8800 fill=#102030 edge=#FFFFFF80 radius=20 line=2 color=#EEEEEE font=15
+button a at=0,0 size=100,34 text=A opacity=40 fill=#204060 radius=4 line=3 shadow=50 glow=30 motion=up delay=0.1
+slider s at=0,40 size=200,0 text=S color=#FF0000 accent=#00FF00 fill=#222222 edge=#FFFFFF font=18 motion=zoom effect=pulse locked=true
+card c at=0,100 size=200,120 text=C fill=#333333 color=#ABCDEF
+  label l at=0,0 size=100,0 text=L
+tabs t at=210,100 size=180,120 items="A\nB" accent=#123456 value=1
+alert al at=0,230 size=300,0 text=Hi hint=There style=Warning
+avatar av at=0,290 size=220,0 text="Ada Lovelace" hint=Engineer style=Online
+steps st at=0,330 size=320,0 items="A\nB\nC" value=1
+crumbs cr at=0,390 size=280,0 items="Home\nHere"
+pages pg at=0,420 size=280,0 max=9 value=4
+keys ke at=0,455 size=180,0 text=Find hint=Ctrl+K
+skeleton sk at=200,455 size=100,40 style=Round
+empty em at=0,490 size=200,60 text=None icon=inbox
+effect ef at=210,490 size=100,60 value=ocean
+]], { parent = screen })
+		task.wait(1)
+		check(styled:get("st") == 2 and styled:get("pg") == 4 and styled:get("ef") == "ocean", "the new kinds of a form")
+		check(styled.window._seen == 0.6 and styled.window.theme.accent:ToHex() == "ff8800", "the look of a form")
+		check(math.abs(styled._entries.a.frame.GroupTransparency - 0.6) < 0.01, "the opacity of a control, after it came in")
+		check(styled:control("s").window.theme.accent:ToHex() == "00ff00" and styled:control("l").window.theme.text:ToHex() == "abcdef", "colors of one control")
+		check(styled:control("l").window.theme.card ~= styled._entries.c.group.window.theme.text and styled._entries.c.frame.BackgroundColor3:ToHex() == "333333", "the surface of a card")
+		styled:setOpacity("s", 0.5):setOpacity("pg", 0.3):set("ef", "fire"):set("st", 3)
+		check(styled:get("ef") == "fire" and styled:control("pg"):_active(), "changes")
+		styled.window:setTheme("nord")
+		styled.window:destroy()
 		check(page:card("Form"):form(text):get("volume") == 70, "a form in a card")
 
 		local tabs = window:page("Two", "settings")

@@ -43,7 +43,7 @@ local window = MeGUI.window({
 	theme = "violet",        -- ocean violet rose frost crimson eclipse lunar emerald graphite light nord dracula ... see MeGUI.themes
 	sidebar = "full",        -- full, stacked or icons
 	effect = "aurora",       -- inside the window
-	background = "stars",    -- covers the game: none aurora silk eclipse stars particles snow lights
+	background = "stars",    -- covers the game: 84 to choose from, see MeGUI.effects
 	toggleKey = Enum.KeyCode.M,
 	profile = { name = "Avery", detail = "Level 24" },
 	footer = "Version 1.0",
@@ -63,6 +63,7 @@ Players can drag the window, resize it from the corner and search all controls o
 | `setTheme(name)`, `setAccent(color)` | Cross-fades every color |
 | `look()`, `setLook(data)` | What the player chose, see below |
 | `setEffect(name)`, `setBackground(name)` | Animated effects |
+| `setOpacity(opacity)` | How much one sees of the window, from 0 to 1. Also an option |
 | `notify({ title, text, level, duration })` | `level` is info, success, warning or error |
 | `modal({ title, text, build, buttons })` | A dialog |
 | `save()`, `load(data)` | Every value as a plain table |
@@ -109,8 +110,11 @@ The same file also opens in the C++, Rust, C#, Python, JavaScript, Java, Lua and
 | `on(name, fn)` | Runs `fn(value)` when the player changes or presses that control |
 | `get(name)`, `set(name, value)`, `values()` | The value, or all of them by name |
 | `setText(name, text)`, `setVisible(name, on)`, `setEnabled(name, on)` | |
+| `setOpacity(name, opacity)` | From 0 to 1 |
 | `control(name)`, `window` | The control and the window, with everything they can do |
 | `open()`, `close()` | |
+
+The colors, corners, borders, shadows, opacity and motions you choose in the designer work here too. The effects `edge`, `shine`, `pulse` and `ripple` do not: those controls stay still.
 
 `card:form(text)` puts a form inside a page you wrote. The second argument of `MeGUI.form` takes the options of a window, such as `toggleKey` or `parent`.
 
@@ -149,6 +153,14 @@ card:iconPicker("Icon", { value = "star" })
 card:textArea("About", { height = 100 })  card:input("Password", { password = true })
 card:donut("Time", { items = { { "Building", 6 }, { "Trading", 2 } } })
 card:markdown("# Title\n**bold**, *italic*, `code` and\n- lists")  card:spinner("Loading")
+card:alert("Update ready", { text = "Join a new server.", level = "info", closable = true })
+card:person("Avery", { detail = "Level 24", presence = "online" })  card:avatars("Team", { names = { "Avery", "Kai" }, most = 5 })
+card:steps("Quest", { items = { "Find", "Build", "Trade" }, value = 2 })
+card:pages("Results", { count = 20 })  card:breadcrumbs("Path", { items = { "Shop", "Hats" }, activated = print })
+card:keyCaps("Ctrl+K", { text = "Search" })  card:skeleton({ kind = "person" })
+card:empty("Nothing here yet", { text = "What you find shows up here.", icon = "inbox" })
+card:fold("More options", { icon = "sliders" }):toggle("Beta")   -- returns a group, .open is its control
+card:opacity("Window", { value = 1 })  card:backgroundPicker("Background", { value = "galaxy" })
 card:row():button("Left")                    -- a row shares one line
 card:image("rbxassetid://...")  card:custom(80)   -- custom returns an empty Frame
 ```
@@ -195,7 +207,9 @@ print(MeGUI.icons())
 - Animations stop when the player turned on reduced motion.
 - `parent` puts the window in any GuiObject, for example a plugin's `DockWidgetPluginGui` frame.
 - `code` is an editor with colors. It does not run anything.
-- The forms and the 11 new controls of 1.8, and the look controls of 1.9, were tested outside Roblox, with stand-ins for its objects, and not yet in Studio. If something looks wrong there, please open an issue.
+- The backgrounds are built from plain frames, because Roblox has no shaders for a GUI. They have the names and the mood of the ones in the other versions, and look simpler.
+- Working on a form together is a feature of the desktop designer. Roblox cannot connect to it.
+- The forms and the 11 new controls of 1.8, the look controls of 1.9, and the backgrounds, new controls and opacity of 1.10 were tested outside Roblox, with stand-ins for its objects, and not yet in Studio. If something looks wrong there, please open an issue.
 - To run the tests in Studio, open the showcase place and run `require(game.ReplicatedStorage.MeGUITests)()` in the command bar.
 
 For desktop Lua, use the [`lua` branch](https://github.com/taithedev/MeGUI/tree/lua).
