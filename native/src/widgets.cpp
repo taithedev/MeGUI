@@ -789,6 +789,7 @@ static bool tree_row(const char* label, const char* ic, int* sel, int value, boo
     return h.click;
 }
 int mg_tree_begin(const char* label, const char* ic, int* sel, int value) {
+    Opening scope(Sc::Tree);
     bool open = false;
     if (!g || g->lay.empty()) return 0;
     tree_row(label, ic, sel, value, true, open);
@@ -801,6 +802,7 @@ int mg_tree_begin(const char* label, const char* ic, int* sel, int value) {
     return 1;
 }
 void mg_tree_end(void) {
+    if (!close_scope(Sc::Tree)) return;
     if (!g || g->treeDepth <= 0) return;
     g->treeDepth--;
     float y = top().y;
@@ -813,6 +815,7 @@ int mg_tree_leaf(const char* label, const char* ic, int* sel, int value) { bool 
 // ---- log ---------------------------------------------------------------------------------------------------------------
 
 void mg_log_begin(const char* label, float h) {
+    Opening scope(Sc::Scroll);
     if (!g || g->lay.empty()) return;
     if (h <= 0) h = std::max(60.f, top().bottom - top().y);
     u64 id = widget_id(label);
@@ -830,7 +833,7 @@ void mg_log_line(int level, const char* time, const char* s) {
     circle(x + 3, r.cy(), 2.5f, level_col(level));
     text_fit(x + 13, r.cy(), r.r() - x - 20, fs, 2, level == MG_ERROR ? mix(T(MG_COL_DANGER), T(MG_COL_TEXT), .3f) : level == MG_WARNING ? mix(T(MG_COL_WARNING), T(MG_COL_TEXT), .3f) : T(MG_COL_TEXT_DIM), s);
 }
-void mg_log_end(void) { if (g) scroll_end(); }
+void mg_log_end(void) { if (!close_scope(Sc::Scroll)) return; if (g) scroll_end(); }
 
 // ---- charts ----------------------------------------------------------------------------------------------------------------
 

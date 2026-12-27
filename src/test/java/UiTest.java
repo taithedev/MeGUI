@@ -188,7 +188,8 @@ public class UiTest {
             same(date("D", day), day, "date");
             same(inputSuggest("City", "Rome", "", List.of("Rome", "Oslo")), "Rome", "inputSuggest");
             check(markdown("# Hi\n[a](b)").isEmpty(), "no link clicked");
-            themeEditor();
+            themeEditor(); look(); lookButton(LookPart.THEME, LookPart.COLORS);
+            check(lookApply("megui-look 1\ntheme nord") && lookText().contains("theme nord"), "a look as text"); lookReset(); check(lookText().isEmpty(), "the look is back");
         };
         draw(5, build);
         click(a.x() + a.width() - 15, a.y() - 24, build);
@@ -283,11 +284,11 @@ public class UiTest {
         fails(IllegalArgumentException.class, () -> megui.Form.parse("bad", "nothing"), "a wrong form");
     }
     static void names() {
-        same(themes().size(), 12, "themes");
+        same(themes().size(), 32, "themes");
         check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.8.1", "version");
+        same(version(), "1.9.0", "version");
     }
 
     public static void main(String[] args) {

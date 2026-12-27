@@ -501,6 +501,7 @@ using namespace mg;
 extern "C" {
 
 void mg_dock_begin(const char* label, float height) {
+    Opening scope(Sc::Dock);
     if (!g || g->lay.empty()) return;
     if (height <= 0) height = std::max(120.f, top().bottom - top().y);
     u64 id = widget_id(label);
@@ -523,7 +524,8 @@ void mg_dock_begin(const char* label, float height) {
     for (auto& f : d.floats) if (f->node->shown) draw_float(d, *f);
 }
 int mg_dock_panel_begin(const char* title, const char* ic, int* open, int side, float size) {
-    if (!g || g->docks.empty() || g->docks.back().open || !title || !*title) return 0;
+    if (!title || !*title || !within(Sc::Dock) || g->docks.empty() || g->docks.back().open) return 0;
+    Opening scope(Sc::DockPanel);
     Dock& d = *g->docks.back().dock;
     std::string t = title;
     if (t[0] == '\x01') t[0] = ' ';
@@ -547,6 +549,7 @@ int mg_dock_panel_begin(const char* title, const char* ic, int* open, int side, 
     return 1;
 }
 void mg_dock_panel_end(void) {
+    if (!close_scope(Sc::DockPanel)) return;
     if (!g || g->docks.empty() || !g->docks.back().open) return;
     scroll_end();
     id_pop();
@@ -554,6 +557,7 @@ void mg_dock_panel_end(void) {
     g->docks.back().open = false;
 }
 void mg_dock_end(void) {
+    if (!close_scope(Sc::Dock)) return;
     if (!g || g->docks.empty()) return;
     if (g->docks.back().open) mg_dock_panel_end();
     Dock& d = *g->docks.back().dock;

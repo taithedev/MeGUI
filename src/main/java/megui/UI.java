@@ -39,6 +39,8 @@ public final class UI {
     private UI() {}
 
     public enum Level { INFO, SUCCESS, WARNING, ERROR }
+    /** Parts of the controls in {@link #look(LookPart...)}. */
+    public enum LookPart { THEME, ACCENT, COLORS, SIZE, SHAPE, GLASS, MOTION, SOUND, SHARE }
     public enum Style { DEFAULT, ACCENT, GHOST, DANGER, GLASS }
     public enum ThemeColor { BACKGROUND, BACKGROUND2, WINDOW, SIDEBAR, CARD, FIELD, BORDER, TEXT, TEXT_DIM, TEXT_FAINT, ACCENT, ACCENT2, ON_ACCENT, DANGER, SUCCESS, WARNING, SHADOW }
     /** A size of the theme. See MG_METRIC_ in megui.h for what each one does. */
@@ -808,6 +810,22 @@ public final class UI {
     public static int themeColor(ThemeColor color) { return mg_theme_color_get(color.ordinal()); }
     /** Keeps the current look as a theme with this name. */
     public static boolean addTheme(String name) { return mg_theme_add(c(name)) != 0; }
+    private static int bits(LookPart[] parts) { int b = 0; for (LookPart p : parts) b |= 1 << p.ordinal(); return b; }
+    /** Controls with which the people who use your program change its look. What they choose stays on top of your own theme. No parts = all. Returns true when something changed. */
+    public static boolean look(LookPart... parts) { return did(mg_look(bits(parts))); }
+    /** A small palette button that shows these controls in a popup. */
+    public static boolean lookButton(LookPart... parts) { return did(mg_look_button(bits(parts))); }
+    /** Call it once before the app starts: restores what the user chose, and saves each change. {@code lookFile(userFile("My app", "look.txt"))} */
+    public static void lookFile(Path path) { mg_look_file(c(path)); }
+    /** Offers only these themes. */
+    public static void lookThemes(String... names) { mg_look_themes(c(List.of(names)), names.length); }
+    /** What the user chose as text, to store it yourself. Empty when nothing was changed. */
+    public static String lookText() { return text(mg_look_text()); }
+    public static boolean lookApply(String text) { return mg_look_apply(c(text)) != 0; }
+    /** Back to the look of the program. */
+    public static void lookReset() { mg_look_reset(); }
+    /** A path in the settings folder of the current user. The folder is made if needed. */
+    public static Path userFile(String app, String name) { return Path.of(text(mg_user_file(c(app), c(name)))); }
     /** Writes the look to a small text file. */
     public static boolean saveTheme(Path path) { return mg_theme_save(c(path)) != 0; }
     public static boolean loadTheme(Path path) { return mg_theme_load(c(path)) != 0; }

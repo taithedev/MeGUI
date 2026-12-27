@@ -147,6 +147,15 @@ public final class Native {
     public static final int MG_METRIC_GLASS_DEPTH = 30;
     public static final int MG_METRIC_GLASS_LIGHT = 31;
     public static final int MG_METRIC_COUNT = 32;
+    public static final int MG_LOOK_THEME = 1;
+    public static final int MG_LOOK_ACCENT = 2;
+    public static final int MG_LOOK_COLORS = 4;
+    public static final int MG_LOOK_SIZE = 8;
+    public static final int MG_LOOK_SHAPE = 16;
+    public static final int MG_LOOK_GLASS = 32;
+    public static final int MG_LOOK_MOTION = 64;
+    public static final int MG_LOOK_SOUND = 128;
+    public static final int MG_LOOK_SHARE = 256;
     public static final int MG_SHADER_GLSL_VERTEX = 0;
     public static final int MG_SHADER_GLSL_FRAGMENT = 1;
     public static final int MG_SHADER_GLSL_POST_VERTEX = 2;
@@ -200,6 +209,11 @@ public final class Native {
     private static final MethodHandle mg_app_quit_ = find("mg_app_quit", FunctionDescriptor.ofVoid());
     public static void mg_app_quit() {
         try { mg_app_quit_.invokeExact(); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_app_run_ = find("mg_app_run", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
+    public static void mg_app_run(MemorySegment frame, MemorySegment user) {
+        try { mg_app_run_.invokeExact(frame, user); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_app_close_ = find("mg_app_close", FunctionDescriptor.ofVoid());
@@ -1165,6 +1179,46 @@ public final class Native {
     private static final MethodHandle mg_theme_metric_get_ = find("mg_theme_metric_get", FunctionDescriptor.of(JAVA_FLOAT, JAVA_INT));
     public static float mg_theme_metric_get(int slot) {
         try { return (float) mg_theme_metric_get_.invokeExact(slot); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_look_ = find("mg_look", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+    public static int mg_look(int parts) {
+        try { return (int) mg_look_.invokeExact(parts); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_look_button_ = find("mg_look_button", FunctionDescriptor.of(JAVA_INT, JAVA_INT));
+    public static int mg_look_button(int parts) {
+        try { return (int) mg_look_button_.invokeExact(parts); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_look_file_ = find("mg_look_file", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+    public static int mg_look_file(MemorySegment path) {
+        try { return (int) mg_look_file_.invokeExact(path); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_look_themes_ = find("mg_look_themes", FunctionDescriptor.ofVoid(ADDRESS, JAVA_INT));
+    public static void mg_look_themes(MemorySegment names, int count) {
+        try { mg_look_themes_.invokeExact(names, count); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_look_text_ = find("mg_look_text", FunctionDescriptor.of(ADDRESS));
+    public static MemorySegment mg_look_text() {
+        try { return (MemorySegment) mg_look_text_.invokeExact(); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_look_apply_ = find("mg_look_apply", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+    public static int mg_look_apply(MemorySegment text) {
+        try { return (int) mg_look_apply_.invokeExact(text); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_look_reset_ = find("mg_look_reset", FunctionDescriptor.ofVoid());
+    public static void mg_look_reset() {
+        try { mg_look_reset_.invokeExact(); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_user_file_ = find("mg_user_file", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
+    public static MemorySegment mg_user_file(MemorySegment app, MemorySegment name) {
+        try { return (MemorySegment) mg_user_file_.invokeExact(app, name); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_theme_add_ = find("mg_theme_add", FunctionDescriptor.of(JAVA_INT, ADDRESS));

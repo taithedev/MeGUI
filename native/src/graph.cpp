@@ -13,14 +13,18 @@ std::vector<Canvas> canvases;
 // Zoom moves in steps of an eighth of a doubling, so text is only drawn in a few sizes.
 float snap_zoom(float z) { return powf(2, roundf(log2f(clampf(std::isfinite(z) ? z : 1, .25f, 4)) * 8) / 8); }
 
-void grid(const Rect& v, float ox, float oy, float s) {
+void grid(const Rect& whole, float ox, float oy, float s) {
+    const Rect v = intersect(whole, g->clips.back());
+    if (v.w <= 0 || v.h <= 0) return;
     float step = 24;
     while (step * g->cz < 11) step *= 4;
     for (int k = 0; k < 2; k++, step *= 4) {
         Col c = fade(T(MG_COL_TEXT), k ? .05f : .028f);
         float t = std::max(1.f, floorf(g->scale0)) / s;
-        for (float x = ox + ceilf((v.x - ox) / step) * step; x < v.r(); x += step) rect({floorf(x * s) / s, v.y, t, v.h}, 0, c);
-        for (float y = oy + ceilf((v.y - oy) / step) * step; y < v.b(); y += step) rect({v.x, floorf(y * s) / s, v.w, t}, 0, c);
+        const float x0 = ox + ceilf((v.x - ox) / step) * step, y0 = oy + ceilf((v.y - oy) / step) * step;
+        const int nx = (int)clampf((v.r() - x0) / step + 1, 0, 2000), ny = (int)clampf((v.b() - y0) / step + 1, 0, 2000);
+        for (int i = 0; i < nx; i++) if (float x = x0 + (float)i * step; x < v.r()) rect({floorf(x * s) / s, v.y, t, v.h}, 0, c);
+        for (int i = 0; i < ny; i++) if (float y = y0 + (float)i * step; y < v.b()) rect({v.x, floorf(y * s) / s, v.w, t}, 0, c);
     }
 }
 
@@ -168,6 +172,7 @@ void views_frame() { // a frame that ended early leaves nothing open
 extern "C" {
 
 void mg_canvas_begin(const char* id, float h, float* x, float* y, float* zoom) {
+    Opening scope(Sc::Canvas);
     if (!g || g->lay.empty() || !x || !y || !zoom || canvases.size() >= 4) return;
     if (h <= 0) h = std::max(80.f, top().bottom - top().y);
     u64 i = widget_id(id);
@@ -191,9 +196,10 @@ void mg_canvas_mouse(float* x, float* y) {
     if (x) *x = !g ? 0 : on ? g->mx - canvases.back().ox : g->mx;
     if (y) *y = !g ? 0 : on ? g->my - canvases.back().oy : g->my;
 }
-void mg_canvas_end(void) { if (g && !canvases.empty() && !canvases.back().nodes) canvas_shut(); }
+void mg_canvas_end(void) { if (!close_scope(Sc::Canvas)) return; if (g && !canvases.empty() && !canvases.back().nodes) canvas_shut(); }
 
 void mg_nodes_begin(const char* id, float h) {
+    Opening scope(Sc::Nodes);
     if (!g || g->lay.empty() || gr || canvases.size() >= 4) return;
     if (h <= 0) h = std::max(80.f, top().bottom - top().y);
     u64 i = widget_id(id);
@@ -227,7 +233,8 @@ void mg_nodes_begin(const char* id, float h) {
     gr->links.clear();
 }
 void mg_node_begin(int id, const char* title, const char* ic, float* x, float* y, float width) {
-    if (!gr || inNode || !x || !y) return;
+    if (!x || !y || !within(Sc::Nodes) || !gr || inNode) return;
+    Opening scope(Sc::Node);
     inNode = true;
     current = id;
     headText = title ? title : ""; headIcon = ic ? ic : "";
@@ -255,6 +262,7 @@ void mg_node_begin(int id, const char* title, const char* ic, float* x, float* y
 void mg_node_input(int id, const char* label, mg_color_t color) { pin(id, label, color, false); }
 void mg_node_output(int id, const char* label, mg_color_t color) { pin(id, label, color, true); }
 int mg_node_end(void) {
+    if (!close_scope(Sc::Node)) return 0;
     if (!gr || !inNode) return 0;
     inNode = false;
     Node& n = gr->nodes[current];
@@ -312,6 +320,7 @@ int mg_node_selected(int id) {
     return it != seen->nodes.end() && it->second.sel;
 }
 int mg_nodes_end(int* from, int* to) {
+    if (!close_scope(Sc::Nodes)) return 0;
     if (!gr) return 0;
     if (inNode) mg_node_end();
     Graph& q = *gr;
@@ -593,6 +602,7 @@ std::string clock_(float t, float step) {
 extern "C" {
 
 int mg_timeline_begin(const char* label, float* now, float length, float h) {
+    Opening scope(Sc::Timeline);
     if (!g || g->lay.empty() || tl.open || !now) return 0;
     if (h <= 0) h = std::max(100.f, top().bottom - top().y);
     tl = Time();
@@ -648,6 +658,7 @@ int mg_timeline_begin(const char* label, float* now, float length, float h) {
     return ch;
 }
 void mg_timeline_track(const char* label, const char* ic) {
+    if (!within(Sc::Timeline)) return;
     if (!g || !tl.open) return;
     Rect r = tl.row = alloc(0, 32);
     if (tl.rows++ % 2) rect(r, 0, fade(T(MG_COL_TEXT), .018f));
@@ -718,6 +729,7 @@ int mg_timeline_key(const char* label, float* t) {
     return ch;
 }
 void mg_timeline_end(void) {
+    if (!close_scope(Sc::Timeline)) return;
     if (!g || !tl.open) return;
     tl.open = false;
     scroll_end();

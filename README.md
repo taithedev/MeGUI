@@ -43,7 +43,7 @@ To use it in your own Maven project, run `mvn install` here, then add:
 <dependency>
   <groupId>io.github.taithedev</groupId>
   <artifactId>megui</artifactId>
-  <version>1.8.1</version>
+  <version>1.9.0</version>
 </dependency>
 ```
 
@@ -152,9 +152,27 @@ double scale = spring("scale", hovered ? 1.1 : 1);
 
 ```java
 theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
+                        // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
+                        // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 accent(0x22C55EFF);     // 0xRRGGBBAA
 background("aurora");   // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Let people change the look themselves**
+
+One call gives the people who use your program controls for its theme, colors, text size, corners, glass, motion and sounds. What they pick lies on top of your own theme and is saved for the next start. Text and fields follow the chosen colors, so everything stays readable.
+
+![The look controls](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/look.png)
+
+```java
+lookFile(userFile("My app", "look.txt"));  // once before the start: restores and saves the choice
+lookThemes("ocean", "nord", "paper");      // offer only these themes
+
+look();                                    // the controls, for example on a settings page
+lookButton(LookPart.THEME, LookPart.ACCENT);// or a small button for the header that shows them
+```
+
+Name only some parts to offer less. The parts are theme, accent, colors, size, shape, glass, motion, sound and share. "Share" copies and pastes the look as text.
 
 **Glass, sound and styles of your own**
 
