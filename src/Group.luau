@@ -4,6 +4,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Highlight = require(script.Parent.Highlight)
 local Path = require(script.Parent.Path)
+local Themes = require(script.Parent.Themes)
 local Util = require(script.Parent.Util)
 local new = Util.new
 
@@ -952,6 +953,50 @@ end
 -- ---- Buttons and text -------------------------------------------------------------------------------------------
 
 -- style is "default", "accent", "ghost" or "danger".
+-- Controls with which players change the look of the window. options.parts: theme, accent, window, card, text (all by
+-- default). options.themes: offer only these. window:save() keeps what they chose.
+local LOOK = { theme = "Theme", accent = "Accent", window = "Window", card = "Cards", text = "Text" }
+function Group:look(options)
+	options = options or {}
+	local window = self.window
+	local controls = {}
+	local function choose(part: string, value: any)
+		local look = window:look()
+		look[part] = value
+		if part == "theme" then -- a new theme starts with its own colors
+			look = { theme = value }
+		end
+		window:setLook(look)
+	end
+	for _, part in options.parts or { "theme", "accent", "window", "card", "text" } do
+		local label = assert(LOOK[part], `MeGUI: there is no part "{part}" of a look`)
+		local settings = {
+			save = false,
+			id = `{self._path}/look/{part}`,
+			value = if part == "theme" then window._look.theme or window.themeName else window.theme[part],
+			items = if part == "theme" then options.themes or Themes.order else nil,
+			optional = true, -- the theme of the program may not be one of them
+			changed = function(value)
+				choose(part, value)
+			end,
+		}
+		controls[part] = if part == "theme" then self:dropdown(label, settings) else self:color(label, settings)
+	end
+	local reset = self:button("Reset", {
+		icon = "refresh",
+		activated = function()
+			window:setLook(nil)
+		end,
+	})
+	local stop = window.themeChanged:connect(function(name)
+		for part, control in controls do
+			control:set(if part == "theme" then name else window.theme[part], true)
+		end
+	end)
+	reset.frame.Destroying:Once(stop)
+	return reset
+end
+
 function Group:button(label: string, options)
 	if type(options) == "function" then
 		options = { activated = options }

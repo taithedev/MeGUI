@@ -40,7 +40,7 @@ local window = MeGUI.window({
 	title = "Skyhaven",
 	subtitle = "Game settings",
 	icon = "planet",
-	theme = "violet",        -- ocean violet rose frost crimson eclipse lunar emerald graphite light
+	theme = "violet",        -- ocean violet rose frost crimson eclipse lunar emerald graphite light nord dracula ... see MeGUI.themes
 	sidebar = "full",        -- full, stacked or icons
 	effect = "aurora",       -- inside the window
 	background = "stars",    -- covers the game: none aurora silk eclipse stars particles snow lights
@@ -61,11 +61,26 @@ Players can drag the window, resize it from the corner and search all controls o
 |---|---|
 | `setOpen(on)`, `isOpen`, `openChanged` | Show and hide |
 | `setTheme(name)`, `setAccent(color)` | Cross-fades every color |
+| `look()`, `setLook(data)` | What the player chose, see below |
 | `setEffect(name)`, `setBackground(name)` | Animated effects |
 | `notify({ title, text, level, duration })` | `level` is info, success, warning or error |
 | `modal({ title, text, build, buttons })` | A dialog |
 | `save()`, `load(data)` | Every value as a plain table |
 | `showPage(name)`, `setFooter(text)`, `destroy()` | |
+
+## Let players change the look
+
+`card:look()` adds controls for the theme and the colors to any card. What a player picks lies on top of your theme and stays there, also when you call `setTheme` later. Text and fields follow the chosen colors, so everything can still be read.
+
+```lua
+page:card("Look", "palette"):look()                              -- everything
+page:card("Look", "palette"):look({ parts = { "accent" } })      -- only some: theme, accent, window, card, text
+page:card("Look", "palette"):look({ themes = { "ocean", "nord" } })
+```
+
+`window:save()` and `window:load(data)` carry it along with the other values. `window:setLook(nil)` goes back to your own look.
+
+There are 29 themes: ocean, violet, rose, frost, crimson, eclipse, lunar, emerald, graphite, light, nord, dracula, gruvbox, solarized, solarized light, catppuccin, tokyo, midnight, sunset, forest, coffee, sakura, mint, paper, lavender, cyber, terminal, contrast, contrast light.
 
 ## Forms and the designer
 
@@ -180,7 +195,7 @@ print(MeGUI.icons())
 - Animations stop when the player turned on reduced motion.
 - `parent` puts the window in any GuiObject, for example a plugin's `DockWidgetPluginGui` frame.
 - `code` is an editor with colors. It does not run anything.
-- The forms and the 11 new controls of 1.8 were tested outside Roblox, with stand-ins for its objects, and not yet in Studio. If something looks wrong there, please open an issue.
+- The forms and the 11 new controls of 1.8, and the look controls of 1.9, were tested outside Roblox, with stand-ins for its objects, and not yet in Studio. If something looks wrong there, please open an issue.
 - To run the tests in Studio, open the showcase place and run `require(game.ReplicatedStorage.MeGUITests)()` in the command bar.
 
 For desktop Lua, use the [`lua` branch](https://github.com/taithedev/MeGUI/tree/lua).

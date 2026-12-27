@@ -101,20 +101,7 @@ output:add("warning", "Two parts have no collision")
 -- Look
 local look = window:page("Look", "palette")
 local theme = look:card("Theme", "palette")
-theme:dropdown("Theme", {
-	items = MeGUI.themes,
-	value = "ocean",
-	changed = function(name)
-		window:setTheme(name)
-	end,
-})
-theme:color("Accent", {
-	value = Color3.fromRGB(47, 143, 214),
-	save = false,
-	changed = function(color)
-		window:setAccent(color)
-	end,
-})
+theme:look() -- one line, and players can make it theirs
 theme:dropdown("Background", {
 	items = MeGUI.effects,
 	value = "stars",

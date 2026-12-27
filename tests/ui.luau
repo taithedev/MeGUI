@@ -209,6 +209,22 @@ button save at=300,260 size=100,34 text=Save style=accent anchor=right,bottom
 		end
 		check(not pcall(window.setTheme, window, "nope"), "an unknown theme is an error")
 
+		window:setTheme("ocean")
+		page:card("Look", "palette"):look()
+		check(next(window:look()) == nil and window:save()["MeGUI.look"] == nil, "no look at first")
+		window:setLook({ theme = "nord", accent = "FF8800", window = "zz", card = 5 })
+		check(window:look().theme == "nord" and window:look().accent == "FF8800" and window:look().window == nil, "a look keeps what makes sense")
+		window:setTheme("violet")
+		check(window.theme.accent:ToHex():upper() == "FF8800", "the choice of the player stays on top")
+		local saved = window:save()
+		window:setLook(nil)
+		check(next(window:look()) == nil, "the look is back")
+		window:load(saved)
+		check(window:look().theme == "nord", "a look is saved")
+		window:setLook({ card = "FFFFFF" })
+		check(window.theme.text.R < 0.5, "text stays readable")
+		window:setLook(nil)
+
 		local close = window:modal({ title = "Sure?", text = "Text", build = function(group)
 			group:input("Name")
 		end })

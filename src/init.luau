@@ -23,7 +23,7 @@ local Themes = require(script.Themes)
 local Util = require(script.Util)
 local new = Util.new
 
-local MeGUI = { version = "1.8.1", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
+local MeGUI = { version = "1.9.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
 
 export type Level = "info" | "success" | "warning" | "error"
 export type WindowOptions = {
@@ -330,6 +330,7 @@ function MeGUI.window(options: WindowOptions)
 		_pending = {},
 		_connections = {},
 		_popups = {},
+		_look = {},
 		_offset = Vector2.zero,
 		_size = options.size or Vector2.new(820, 560),
 		_order = 0,
@@ -1012,18 +1013,86 @@ function Window:setOpen(open: boolean)
 	self.openChanged:fire(open)
 end
 
+local function bright(color: Color3): number
+	return color.R * 0.299 + color.G * 0.587 + color.B * 0.114
+end
+local function setAccent(theme, color: Color3, second: Color3?)
+	theme.accent, theme.accent2 = color, second or color:Lerp(Color3.new(1, 1, 1), 0.2)
+	theme.onAccent = if bright(color) > 0.68 then Color3.fromRGB(20, 22, 26) else Color3.new(1, 1, 1)
+end
+local LOOK_COLORS = { "accent", "window", "card", "text" }
+
+-- The theme of the program, and what the player chose on top of it.
+function Window:_paint()
+	local look = self._look
+	local theme = getTheme(look.theme or self.themeName)
+	if self._accent and not look.theme then
+		setAccent(theme, self._accent[1], self._accent[2])
+	end
+	if look.accent then
+		setAccent(theme, look.accent)
+	end
+	if look.window then
+		theme.window, theme.sidebar = look.window, look.window:Lerp(Color3.new(), 0.15)
+	end
+	if look.card or look.window then
+		local text = if bright(look.card or look.window) > 0.5 then Color3.new() else Color3.new(1, 1, 1)
+		theme.card = look.card or look.window:Lerp(text, 0.05)
+		theme.field = theme.card:Lerp(text, 0.07)
+		theme.cardT, theme.fieldT, theme.edge = 0, 0, text
+		theme.track = theme.field
+	end
+	-- a text that would vanish on the new colors gives way to black or white
+	local text = look.text or theme.text
+	if math.abs(bright(text) - bright(theme.card)) < 0.35 and (look.text or look.card or look.window) then
+		text = if bright(theme.card) > 0.5 then Color3.fromRGB(20, 22, 26) else Color3.new(1, 1, 1)
+	end
+	if text ~= theme.text then
+		theme.text, theme.dim, theme.faint = text, text:Lerp(theme.card, 0.3), text:Lerp(theme.card, 0.55)
+	end
+	self.theme = theme
+	self.painter:setTheme(theme)
+	self.themeChanged:fire(look.theme or self.themeName)
+end
+
 function Window:setTheme(name: string)
-	self.theme = getTheme(name)
+	getTheme(name) -- an unknown name is an error
 	self.themeName = name
-	self.painter:setTheme(self.theme)
-	self.themeChanged:fire(name)
+	self._accent = nil
+	self:_paint()
+end
+
+-- What the player chose with Group:look, as a plain table for a data store. Empty when nothing was changed.
+function Window:look(): { [string]: string }
+	local data = {}
+	for key, value in self._look do
+		data[key] = if typeof(value) == "Color3" then string.upper(value:ToHex()) else value
+	end
+	return data
+end
+-- Takes such a table back. nil removes every choice. Parts that make no sense are left out.
+function Window:setLook(data: { [string]: any }?)
+	local look = {}
+	if type(data) == "table" then
+		if type(data.theme) == "string" and Themes.themes[data.theme] then
+			look.theme = data.theme
+		end
+		for _, key in LOOK_COLORS do
+			local value = data[key]
+			if typeof(value) == "Color3" then
+				look[key] = value
+			elseif type(value) == "string" and string.match(value, "^%x%x%x%x%x%x$") then
+				look[key] = Color3.fromHex(value)
+			end
+		end
+	end
+	self._look = look
+	self:_paint()
 end
 -- Changes the accent color until the next setTheme.
 function Window:setAccent(color: Color3, second: Color3?)
-	self.theme.accent, self.theme.accent2 = color, second or color:Lerp(Color3.new(1, 1, 1), 0.2)
-	self.theme.onAccent = if color.R * 0.299 + color.G * 0.587 + color.B * 0.114 > 0.68 then Color3.fromRGB(20, 22, 26) else Color3.new(1, 1, 1)
-	self.painter:setTheme(self.theme)
-	self.themeChanged:fire(self.themeName)
+	self._accent = { color, second }
+	self:_paint()
 end
 
 -- An effect inside the window.
@@ -1129,13 +1198,18 @@ function Window:save(): { [string]: any }
 	for key, control in self._controls do
 		data[key] = control:_encode()
 	end
+	if next(self._look) then
+		data["MeGUI.look"] = self:look()
+	end
 	return data
 end
 -- Sets every control from a saved table. Controls you add later take their value then.
 function Window:load(data: { [string]: any })
 	for key, value in data do
 		local control = self._controls[key]
-		if control then
+		if key == "MeGUI.look" then
+			self:setLook(value)
+		elseif control then
 			control:set(control:_decode(value))
 		else
 			self._pending[key] = value
