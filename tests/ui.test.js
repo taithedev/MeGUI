@@ -60,7 +60,8 @@ test("tools", () => {
     assert.equal(ui.date("D", "2026-12-31"), "2026-12-31");
     assert.equal(ui.inputSuggest("City", "Rome", ["Rome", "Oslo"]), "Rome");
     assert.equal(ui.markdown("# Hi\n[a](b)"), undefined);
-    ui.themeEditor();
+    ui.themeEditor(); ui.look(); ui.lookButton("theme", "colors");
+    assert(ui.lookApply("megui-look 1\ntheme nord") && ui.lookText().includes("theme nord")); ui.lookReset(); assert.equal(ui.lookText(), "");
   };
   draw(build, 5);
   click(under.x + under.width - 15, under.y - 24, build);
@@ -235,7 +236,7 @@ test("forms", () => {
 });
 
 test("names and types", () => {
-  assert.equal(ui.themes().length, 12);
+  assert.equal(ui.themes().length, 32);
   assert.ok(ui.icons().length >= 200 && ui.icons().includes("home"));
   assert.ok(ui.theme("violet") && !ui.theme("nope"));
   assert.equal(ui.keyName(70), "F");

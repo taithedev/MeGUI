@@ -1,6 +1,9 @@
 // OpenGL 3.3 core backend. Loads its own functions, so it needs no GL headers or loader library.
 #include "internal.h"
 #include "shader.h"
+#if defined(__EMSCRIPTEN__)
+#include <GLES3/gl3.h>
+#endif
 
 #if defined(_WIN32) && !defined(_WIN64)
 #define GLAPI_CALL __stdcall
@@ -64,6 +67,14 @@ GLuint build(const char* v, const std::string& f, std::string& err) {
     GLuint p = gl.CreateProgram(), s[2];
     const char* src[] = {v, f.c_str()};
     char log[1024] = "";
+#if defined(__EMSCRIPTEN__)
+    std::string es[2]; // the same shaders with the head of WebGL 2
+    for (int i = 0; i < 2; i++) {
+        es[i] = src[i];
+        es[i].replace(0, es[i].find('\n'), "#version 300 es\nprecision highp float; precision highp int; precision highp sampler2D;");
+        src[i] = es[i].c_str();
+    }
+#endif
     for (int i = 0; i < 2; i++) {
         s[i] = gl.CreateShader(i ? 0x8B30 : 0x8B31);
         gl.ShaderSource(s[i], 1, &src[i], nullptr);
@@ -241,9 +252,16 @@ const Renderer GL = {gl_render, gl_shutdown, gl_read, gl_texture, gl_texture_fre
 } // namespace
 
 bool gl_init(mg_gl_loader load, std::string& err) {
+#if defined(__EMSCRIPTEN__)
+    (void)load;
+#define X(ret, name, args) gl.name = reinterpret_cast<decltype(gl.name)>(&::gl##name);
+    GL_FUNCS(X)
+#undef X
+#else
 #define X(ret, name, args) gl.name = reinterpret_cast<decltype(gl.name)>(load("gl" #name)); if (!gl.name) { err = "OpenGL 3.3 is required: gl" #name " is missing"; return false; }
     GL_FUNCS(X)
 #undef X
+#endif
     if (!build_main(prog, MG_SHADER_NO_EFFECT, err) || !(postProg = build(MG_GLSL_POST_VERTEX, mg_join({MG_GLSL_POST_PRELUDE, MG_SHADER_POST, MG_GLSL_POST_MAIN}), err))) return false;
     pDir = gl.GetUniformLocation(postProg, "uDir");
     pMode = gl.GetUniformLocation(postProg, "uMode");
@@ -274,9 +292,14 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
     gl.GetIntegerv(0x8B8D, &oProg); gl.GetIntegerv(0x85B5, &oVao); gl.GetIntegerv(0x8894, &oBuf); gl.GetIntegerv(0x8CA6, &oDraw); gl.GetIntegerv(0x8CAA, &oRead);
     gl.GetIntegerv(0x84E0, &oAct); gl.GetIntegerv(0x0BA2, oView); gl.GetIntegerv(0x0CF5, &oUnpack); gl.GetIntegerv(0x0CF2, &oRow); gl.GetIntegerv(0x8009, &oEq);
     gl.GetIntegerv(0x80C9, &oBlend[0]); gl.GetIntegerv(0x80C8, &oBlend[1]); gl.GetIntegerv(0x80CB, &oBlend[2]); gl.GetIntegerv(0x80CA, &oBlend[3]);
+#if defined(__EMSCRIPTEN__)
+    constexpr int CAPS = 5; // WebGL has no switch for sRGB
+#else
+    constexpr int CAPS = 6;
+#endif
     const GLenum caps[] = {BLEND, SCISSOR, DEPTH, CULL, STENCIL, SRGB};
     GLboolean oCap[6];
-    for (int i = 0; i < 6; i++) { oCap[i] = gl.IsEnabled(caps[i]); gl.Disable(caps[i]); }
+    for (int i = 0; i < CAPS; i++) { oCap[i] = gl.IsEnabled(caps[i]); gl.Disable(caps[i]); }
     for (int i = 0; i < 4; i++) { gl.ActiveTexture(TEX0 + (GLenum)i); gl.GetIntegerv(0x8069, &oTex[i]); }
 
     Atlas& a = g->atlas;
@@ -316,7 +339,7 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
 
     for (int i = 0; i < 4; i++) { gl.ActiveTexture(TEX0 + (GLenum)i); gl.BindTexture(TEX2D, (GLuint)oTex[i]); }
     gl.ActiveTexture((GLenum)oAct);
-    for (int i = 0; i < 6; i++) if (oCap[i]) gl.Enable(caps[i]); else gl.Disable(caps[i]);
+    for (int i = 0; i < CAPS; i++) if (oCap[i]) gl.Enable(caps[i]); else gl.Disable(caps[i]);
     gl.BlendEquation((GLenum)oEq);
     gl.BlendFuncSeparate((GLenum)oBlend[0], (GLenum)oBlend[1], (GLenum)oBlend[2], (GLenum)oBlend[3]);
     gl.PixelStorei(0x0CF5, oUnpack); gl.PixelStorei(0x0CF2, oRow);

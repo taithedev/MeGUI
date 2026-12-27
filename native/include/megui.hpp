@@ -54,7 +54,13 @@ inline constexpr unsigned Borderless = MG_APP_BORDERLESS | MG_APP_TRANSPARENT;
 // Opens a window and calls frame() until it is closed. Returns 0, or 1 when it could not open.
 template <class F> int run(const char* title, int w, int h, unsigned flags, F&& frame) {
     if (!mg_app_open(title, w, h, flags)) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
+#if defined(__EMSCRIPTEN__) // the browser calls the frames
+    using Frame = typename std::decay<F>::type;
+    static Frame* keep = new Frame(std::forward<F>(frame));
+    mg_app_run([](void* f) { (*(Frame*)f)(); }, keep);
+#else
     while (mg_app_begin()) { frame(); mg_app_end(); }
+#endif
     mg_app_close();
     return 0;
 }
@@ -298,6 +304,16 @@ inline bool register_effect(const char* name, const char* shader) { return mg_ef
 inline bool theme(const char* name) { return mg_theme(name) != 0; }
 inline bool save_theme(const char* path) { return mg_theme_save(path) != 0; }
 inline bool load_theme(const char* path) { return mg_theme_load(path) != 0; }
+// Controls with which the people who use your program change its look. parts: MG_LOOK_THEME | MG_LOOK_ACCENT ..., 0 = all
+inline bool look(unsigned parts = 0) { return mg_look(parts) != 0; }
+inline bool look_button(unsigned parts = 0) { return mg_look_button(parts) != 0; }
+// Once at the start: restores what they chose and saves each change. look_file(user_file("My app", "look.txt"))
+inline bool look_file(const std::string& path) { return mg_look_file(path.c_str()) != 0; }
+inline void look_themes(std::initializer_list<const char*> names) { mg_look_themes(names.begin(), (int)names.size()); }
+inline std::string look_text() { return mg_look_text(); }
+inline bool look_apply(const std::string& text) { return mg_look_apply(text.c_str()) != 0; }
+inline void look_reset() { mg_look_reset(); }
+inline std::string user_file(const char* app, const char* name) { return mg_user_file(app, name); }
 // One change of the look, for styled() and theme(): {MG_COL_ACCENT, 0xFF8800FFu} or {MG_METRIC_BUTTON_RADIUS, 12.f}.
 struct Style {
     int slot; bool metric; mg_color_t color; float value;
@@ -357,7 +373,13 @@ public:
     // Opens the app window for the form and calls frame() until it is closed.
     template <class F> int run(F&& frame) {
         if (!ok_ || !mg_form_open(id())) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
+#if defined(__EMSCRIPTEN__)
+        using Frame = typename std::decay<F>::type;
+        struct Run { Form* form; Frame frame; };
+        mg_app_run([](void* r) { auto& a = *(Run*)r; a.form->live(); a.form->window(); a.frame(); }, new Run{this, std::forward<F>(frame)});
+#else
         while (mg_app_begin()) { live(); window(); frame(); mg_app_end(); }
+#endif
         mg_app_close();
         return 0;
     }

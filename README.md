@@ -1,6 +1,6 @@
 # MeGUI for JavaScript and TypeScript
 
-A modern immediate-mode GUI for Node.js, in a native window. No browser and no Electron. You write plain code each frame, and it looks finished without styling work.
+A modern immediate-mode GUI for Node.js, in a native window without Electron, and for web pages. You write plain code each frame, and it looks finished without styling work.
 
 ![Requests page](docs/previews/requests.png)
 
@@ -37,6 +37,27 @@ npm install
 npm run hello
 npm run showcase
 ```
+
+## In a web page
+
+The same code runs in a browser, on a canvas with WebGL 2. Load it first, then use it as in Node.js:
+
+```html
+<canvas id="app" tabindex="0" style="width: 100%; height: 100vh"></canvas>
+<script type="module">
+  import * as ui from "megui"; // with a bundler such as Vite. Without one: the path of web.js
+
+  await ui.load({ canvas: document.getElementById("app") });
+  let volume = 0.6;
+  await ui.open("Hello", 460, 380, () => {
+    ui.window("Hello", () => ui.content(() => { volume = ui.slider("Volume", volume, 0, 1); }));
+  });
+</script>
+```
+
+Without a canvas, the UI fills the page. If your bundler does not find `megui.wasm`, pass its address: `ui.load({ url: "/megui.wasm" })`. [`examples/web`](examples/web/index.html) needs no bundler: serve this folder with any web server and open it. `web/megui.wasm` is ready to use, and `npm run build-web` makes it again with Emscripten.
+
+`lookFile` keeps its data in the browser. Other files do not outlive the page, and separate windows do not exist there.
 
 ## What it looks like
 
@@ -150,9 +171,27 @@ const scale = ui.spring("scale", hovered ? 1.1 : 1);
 
 ```js
 ui.theme("violet");       // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
+                          // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
+                          // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui.accent(0x22C55EFF);    // 0xRRGGBBAA
 ui.background("aurora");  // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Let people change the look themselves**
+
+One call gives the people who use your program controls for its theme, colors, text size, corners, glass, motion and sounds. What they pick lies on top of your own theme and is saved for the next start. Text and fields follow the chosen colors, so everything stays readable.
+
+![The look controls](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/look.png)
+
+```js
+ui.lookFile(ui.userFile("My app", "look.txt"));  // once before the start: restores and saves the choice
+ui.lookThemes("ocean", "nord", "paper");         // offer only these themes
+
+ui.look();                                       // the controls, for example on a settings page
+ui.lookButton("theme", "accent");                // or a small button for the header that shows them
+```
+
+Name only some parts to offer less. The parts are theme, accent, colors, size, shape, glass, motion, sound and share. "Share" copies and pastes the look as text.
 
 **Glass, sound and styles of your own**
 
@@ -241,7 +280,7 @@ A control takes its saved value the next time it is shown. Passwords are never s
 ## Good to know
 
 - Keyboard and gamepad: Tab, the arrow keys or the D-pad move, Space, Enter or A activate, Esc or B goes back. `gamepad: false` in `open` turns the gamepad off.
-- This is for desktop programs in Node.js. It does not run inside a web page.
+- Web pages were tested in one Chromium browser on Windows, with mouse and simulated touch. Real phones, Firefox and Safari are not tested yet.
 - For the lowest latency or a small program without Node.js, use [Rust](https://github.com/taithedev/MeGUI/tree/rust) or [C++](https://github.com/taithedev/MeGUI/tree/cpp), the recommended languages.
 - Long work inside the frame function freezes the window. Use a worker for it.
 - `ui.headless()` runs the UI without a window, for tests. See `tests/ui.test.js`.

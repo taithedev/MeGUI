@@ -195,7 +195,8 @@ int utf8(const char*& p, const char* e) {
 }
 
 float text_w(const char* s, const char* e, float size, int bold) {
-    if (!s) return 0;
+    if (!s || !(size > 0)) return 0;
+    size = std::min(size, 400.f);
     if (!e) e = s + strlen(s);
     float w = 0;
     while (s < e) {
@@ -206,7 +207,8 @@ float text_w(const char* s, const char* e, float size, int bold) {
 }
 
 float text(float x, float cy, float size, int bold, Col c, const char* s, const char* e) {
-    if (!s) return 0;
+    if (!s || !(size > 0) || !std::isfinite(x + cy)) return 0;
+    size = std::min(size, 400.f);
     if (!e) e = s + strlen(s);
     float sc = g->scale, px = size * sc, pen = x * sc, start = pen;
     float base = floorf(cy * sc + px * .364f + .5f); // centers Inter's cap height
@@ -715,7 +717,7 @@ void icon(const char* name, float cx, float cy, float size, Col c) {
     if (at < 0) return;
     IconDef& d = S.defs[(size_t)at];
     float px = floorf(size * g->scale + .5f);
-    if (px < 1 || px > 512) return;
+    if (!(px >= 1 && px <= 512)) return;
     const int stroke = (int)(clampf(M(MG_METRIC_ICON_STROKE), .2f, 6) * 10 + .5f);
     u64 key = (0xFFull << 56) | ((u64)(d.rev & 0x3FF) << 46) | ((u64)stroke << 40) | ((u64)at << 16) | (u64)px;
     auto gi = fs->glyphs.find(key);
@@ -775,6 +777,7 @@ static u32 glow_of(Kind k, Col c) {
 
 // The returned pointer is only valid until the next push.
 static Inst* push_tex(Kind k, const Rect& r, Col c0, unsigned tex, float grow, int fx = 0) {
+    if (!std::isfinite(r.x + r.y + r.w + r.h)) return nullptr;
     DrawList& d = *g->dl;
     const Rect& cl = g->clips.back();
     if (r.x - grow > cl.r() || r.r() + grow < cl.x || r.y - grow > cl.b() || r.b() + grow < cl.y || cl.w <= 0 || cl.h <= 0) return nullptr;

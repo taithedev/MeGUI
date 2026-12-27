@@ -250,10 +250,12 @@ float mg_keyframes(const float* keys, int count, float time, int easing) {
 }
 
 void mg_group_begin(float x, float y, float scale, float opacity) {
+    Opening scope(Sc::Group);
     if (!g || !g->dl) return;
     g->groups.push_back({g->dl, g->dl->v.size(), x, y, scale, opacity, -1, 0, g->clips.back()});
 }
 void mg_motion_begin(const char* id, int kind, float seconds, float delay) {
+    Opening scope(Sc::Group);
     if (!g || !g->dl) return;
     Tween& t = *tween(id, "motion");
     if (t.fresh || t.gap) t.start = g->time - g->dt; // shown for the first time, or again after it was hidden
@@ -261,6 +263,7 @@ void mg_motion_begin(const char* id, int kind, float seconds, float delay) {
     g->groups.push_back({g->dl, g->dl->v.size(), 0, 0, 1, 1, kind, p, g->clips.back()});
 }
 void mg_group_end(void) {
+    if (!close_scope(Sc::Group)) return;
     if (!g || g->groups.empty()) return;
     Group q = g->groups.back();
     if (q.dl != g->dl) return; // closed in another window: ignore

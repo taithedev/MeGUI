@@ -375,6 +375,22 @@ export function styled(changes: Styles, build: () => void): void;
 export function styles(): Required<Styles>;
 /** Keeps the current look as a theme with this name. */
 export function addTheme(name: string): boolean;
+export type LookPart = "theme" | "accent" | "colors" | "size" | "shape" | "glass" | "motion" | "sound" | "share";
+/** Controls with which the people who use your program change its look. What they choose stays on top of your own theme. No parts = all. Returns true when something changed. */
+export function look(...parts: LookPart[]): boolean;
+/** A small palette button that shows these controls in a popup. */
+export function lookButton(...parts: LookPart[]): boolean;
+/** Call it once before `open`: restores what the user chose, and saves each change. In a web page the path is only a name. */
+export function lookFile(path: string): void;
+/** Offers only these themes. */
+export function lookThemes(...names: string[]): void;
+/** What the user chose as text, to store it yourself. Empty when nothing was changed. */
+export function lookText(): string;
+export function lookApply(text: string): boolean;
+/** Back to the look of the program. */
+export function lookReset(): void;
+/** A path in the settings folder of the current user. The folder is made if needed. */
+export function userFile(app: string, name: string): string;
 /** Writes the look to a small text file. */
 export function saveTheme(path: string): boolean;
 export function loadTheme(path: string): boolean;

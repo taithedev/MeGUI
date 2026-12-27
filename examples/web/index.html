@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeGUI in a web page</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a1520; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; }
+</style>
+<canvas tabindex="0"></canvas>
+<script type="module">
+  import * as ui from "../../web.js"; // from npm with a bundler: import * as ui from "megui"
+
+  await ui.load({ canvas: document.querySelector("canvas") });
+  ui.lookFile("look"); // remembers the colors a visitor picks
+
+  let enabled = true, volume = 0.6, name = "";
+  await ui.open("Hello MeGUI", 460, 420, () => {
+    ui.background("aurora");
+    ui.window("Hello", 460, 420, () => {
+      ui.header(() => { ui.title("Hello MeGUI", "In your browser"); ui.headerRight(); ui.lookButton(); });
+      ui.content(() => {
+        enabled = ui.cardToggle("Sound", "volume", enabled, () => { volume = ui.slider("Volume", volume, 0, 1); });
+        ui.card("Profile", "user", () => {
+          name = ui.input("Name", name, "Type your name");
+          if (ui.button("Say hello", "accent")) ui.notify("success", "Hello!", name || "Nice to meet you.");
+        });
+      });
+    });
+  });
+</script>
+</html>
