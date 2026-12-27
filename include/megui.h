@@ -560,6 +560,18 @@ MG_API void mg_ui_sounds(float volume); /* controls play sounds; 0 = off, which 
 MG_API void mg_ui_sound(int event, const char* sound); /* another sound for one mg_sound_event; "" = none, NULL = the usual one */
 MG_API int  mg_ui_event(void); /* what happened in the last frame as an mg_sound_event, or -1: for your own audio engine */
 MG_API const char* mg_sound_event_name(int event);
+MG_API int  mg_ui_sound_pack(const char* name); /* other sounds for all of them at once: usual, soft, wood, mechanical, glass, bubbles, arcade, messages only, none */
+MG_API const char* mg_ui_sound_pack_name(int index); /* "" after the last */
+MG_API int  mg_sound_preset_count(void); /* the sounds that are there without a file */
+MG_API const char* mg_sound_preset(int index);
+MG_API const char* mg_sound_preset_group(int index);
+/* Music that repeats without a gap, and places such as rain or ocean. The one that plays fades away for the next. It is composed by MeGUI, so it is yours to use. */
+MG_API int  mg_soundtrack(const char* name, float volume); /* one of the names below, or a sound of your own. "" = silence. The same name again only changes the volume */
+MG_API const char* mg_soundtrack_now(void);
+MG_API int  mg_soundtrack_count(void);
+MG_API const char* mg_soundtrack_name(int index);
+MG_API const char* mg_soundtrack_group(int index);
+MG_API const char* mg_soundtrack_about(int index);
 MG_API int  mg_sound_load(const char* name, const char* path); /* a WAV file: 8, 16, 24 or 32 bit, or float */
 MG_API int  mg_sound_load_memory(const char* name, const void* data, int size); /* the bytes of a WAV file */
 MG_API int  mg_sound_create(const char* name, const float* samples, int frames, int channels, int rate); /* 1 or 2 channels, -1 to 1 */

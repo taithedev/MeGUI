@@ -1,5 +1,6 @@
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
 #include "../src/form.h"
+#include "../src/music.h"
 #include "../src/collab.h"
 #include <thread>
 #ifdef _WIN32
@@ -25,6 +26,7 @@
 #include <array>
 #include <filesystem>
 #include <functional>
+#include <mutex>
 #include <random>
 #include <set>
 using namespace mg;
@@ -1390,6 +1392,36 @@ int main(int argc, char** argv) {
             Form a, b; std::string e, n; if (form_from_code(a, s, e, n)) { const std::string x = form_text(a); const bool good = form_parse(b, x.c_str(), e) && form_text(b) == x; checks++; if (!good) { failed++; printf("  FAILED on %s\n", s.c_str()); break; } } else if (e.empty()) CHECK(!"no reason");
         }
         for (auto bit : {"card(\"a\", ", "{", "card(\"a\") { ", "button(\"x\"); ", "x = [", "same_line() button(\"b\") "}) { std::string s; for (int k = 0; k < 20000; k++) s += bit; const auto at = std::chrono::steady_clock::now(); make(s.c_str()); CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - at).count() < 4); }
+    });
+    test("sounds that are there", [] {
+        std::set<std::string> names;
+        CHECK(mg_sound_preset_count() >= 55);
+        auto level = [](const char* n, float seconds, float& most) { mg_sound_stop(0, 0); std::vector<float> b(480 * 2); mg_sound_mix(b.data(), 480, 48000); most = 0; double sum = 0; if (!mg_sound_play(n, 1, 1, 0)) return 0.; int k = 0; for (; k < (int)(seconds * 100); k++) { mg_sound_mix(b.data(), 480, 48000); for (float v : b) { if (!std::isfinite(v)) return 0.; most = std::max(most, fabsf(v)); sum += v * v; } } return sqrt(sum / (k * 960)); };
+        mg_sound_external(1);
+        for (int k = 0; k < mg_sound_preset_count(); k++) { float most = 0; const char* n = mg_sound_preset(k); CHECK(names.insert(n).second && *mg_sound_preset_group(k)); const double l = level(n, .1f, most); if (l < .001 || most < .03f || most > 1) { printf("  %s: %g %g\n", n, l, most); CHECK(false); } }
+        for (int k = 0; *mg_ui_sound_pack_name(k); k++) CHECK(mg_ui_sound_pack(mg_ui_sound_pack_name(k)));
+        CHECK(!mg_ui_sound_pack("nothing") && !mg_ui_sound_pack(nullptr));
+    });
+    test("soundtracks", [] {
+        mg_sound_external(1);
+        CHECK(mg_soundtrack_count() >= 20 && !mg_soundtrack("nothing", 1) && mg_soundtrack("", 1));
+        std::vector<std::thread> all; std::mutex one; std::set<std::string> names;
+        for (int k = 0; k < mg_soundtrack_count(); k++) { names.insert(mg_soundtrack_name(k)); all.emplace_back([&, k] {
+            std::vector<float> s; int rate = 0; const bool made = music_make(mg_soundtrack_name(k), s, rate);
+            double sum = 0, seam = 0, usual = 0; float most = 0; bool fine = made && rate >= 22050 && s.size() % 2 == 0 && s.size() > (size_t)rate * 30;
+            for (float v : s) { fine = fine && std::isfinite(v); most = std::max(most, fabsf(v)); sum += v * v; }
+            const size_t n = s.size(); if (n > 100) { seam = std::max(fabsf(s[0] - s[n - 2]), fabsf(s[1] - s[n - 1])); for (size_t q = 2; q < n; q++) usual = std::max<double>(usual, fabsf(s[q] - s[q - 2])); }
+            // each quarter of it is heard: no hole
+            bool heard = true; for (int q = 0; q < 8 && n; q++) { double part = 0; for (size_t i = n / 8 * (size_t)q; i < n / 8 * (size_t)(q + 1); i++) part += s[i] * s[i]; heard = heard && sqrt(part / (double)(n / 8)) > .01; }
+            const double loud = sqrt(sum / (double)std::max<size_t>(1, n)); std::lock_guard<std::mutex> hold(one); if (!fine || !heard || most > 1 || loud < .05 || loud > .2 || seam > std::max(.02, usual)) printf("  %s: %d %d most %g loud %g seam %g usual %g\n", mg_soundtrack_name(k), fine, heard, most, loud, seam, usual); CHECK(fine && heard && most <= 1 && loud > .05 && loud < .2 && seam <= std::max(.02, usual)); }); }
+        for (auto& t : all) t.join();
+        CHECK((int)names.size() == mg_soundtrack_count());
+        // it comes while the program goes on, and one fades into the next
+        Ui ui = [] {}; auto wait = [&](const std::function<bool()>& ok) { const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(20); while (std::chrono::steady_clock::now() < end) { frame(ui); if (ok()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(2)); } return false; };
+        CHECK(mg_soundtrack("arcade", .5f) && !strcmp(mg_soundtrack_now(), "arcade") && wait([] { return mg_sound_playing(0) != 0; })); CHECK(mg_soundtrack("arcade", .8f));
+        std::vector<float> b(48000 * 2); mg_sound_mix(b.data(), 48000, 48000); float l = 0; mg_sound_level(&l, nullptr); CHECK(l > .02f);
+        CHECK(mg_soundtrack("rain", 1) && mg_soundtrack("ocean", 1) && wait([] { return !strcmp(mg_soundtrack_now(), "ocean") && mg_sound_playing(0); })); // changed again before the first was ready
+        CHECK(mg_soundtrack("", 0) && !*mg_soundtrack_now()); for (int k = 0; k < 6; k++) mg_sound_mix(b.data(), 48000, 48000); CHECK(!mg_sound_playing(0));
     });
     test("presets", [] {
         std::set<std::string> icons, names;

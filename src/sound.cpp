@@ -1,10 +1,12 @@
 // Sound: a small mixer, WAV files, built-in effects made from tones, and the system's audio output.
 // Every system library is loaded by name when the first sound plays, so programs without sound do not depend on any.
 #include "internal.h"
+#include "music.h"
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <future>
 #include <mutex>
 #include <thread>
 
@@ -338,33 +340,95 @@ void add(std::vector<float>& s, const Part& p) {
     }
 }
 const char* const EVENT_NAMES[] = {"hover", "type", "tick", "click", "tab", "on", "off", "open", "close", "info", "success", "warning", "error"};
-SoundRef built_in(const std::string& name) {
-    enum { S = MG_WAVE_SINE, T = MG_WAVE_TRIANGLE, N = MG_WAVE_NOISE, Q = MG_WAVE_SQUARE };
-    static const std::pair<const char*, std::vector<Part>> all[] = {
-        {"hover", {{S, 1500, 1700, 0, .035f, .10f}}},
-        {"type", {{N, 3200, 1800, 0, .028f, .30f}, {S, 520, 380, 0, .03f, .10f}}},
-        {"tick", {{S, 2300, 1900, 0, .018f, .20f}}},
-        {"click", {{S, 1150, 620, 0, .055f, .32f}, {N, 5200, 2400, 0, .014f, .18f}}},
-        {"tab", {{S, 740, 990, 0, .075f, .26f}, {N, 4200, 1800, 0, .012f, .10f}}},
-        {"on", {{S, 620, 640, 0, .08f, .26f}, {S, 930, 960, .055f, .13f, .28f}}},
-        {"off", {{S, 930, 900, 0, .08f, .24f}, {S, 620, 590, .055f, .13f, .26f}}},
-        {"open", {{S, 380, 760, 0, .13f, .22f}, {N, 900, 3200, 0, .12f, .10f}}},
-        {"close", {{S, 720, 340, 0, .12f, .20f}, {N, 2800, 700, 0, .11f, .09f}}},
-        {"info", {{S, 880, 880, 0, .30f, .26f}, {S, 1320, 1320, .09f, .34f, .20f}}},
-        {"success", {{S, 659.3f, 659.3f, 0, .26f, .22f}, {S, 830.6f, 830.6f, .08f, .28f, .22f}, {S, 987.8f, 987.8f, .16f, .48f, .24f}, {S, 1975.5f, 1975.5f, .16f, .30f, .05f}}},
-        {"warning", {{T, 587.3f, 587.3f, 0, .22f, .30f}, {T, 587.3f, 587.3f, .16f, .32f, .30f}}},
-        {"error", {{T, 330, 311, 0, .24f, .34f}, {T, 233, 220, .13f, .42f, .36f}}},
-        {"pop", {{S, 300, 1100, 0, .06f, .42f}}},
-        {"drop", {{S, 1500, 420, 0, .05f, .22f}, {S, 520, 1300, .045f, .16f, .30f}}},
-        {"whoosh", {{N, 300, 3800, 0, .20f, .32f}, {N, 3800, 260, .12f, .36f, .32f}}},
-        {"chime", {{S, 1046.5f, 1046.5f, 0, 1.2f, .20f}, {S, 2793, 2793, 0, .7f, .07f}, {S, 1568, 1568, .10f, 1.3f, .16f}, {S, 4186, 4186, .10f, .6f, .04f}}},
-        {"glass", {{S, 2093, 2093, 0, .9f, .16f}, {S, 5274, 5274, 0, .5f, .08f}, {S, 7902, 7902, 0, .25f, .05f}, {N, 7000, 5000, 0, .01f, .15f}}},
-        {"camera", {{N, 6000, 2500, 0, .03f, .42f}, {N, 3500, 1500, .07f, .05f, .38f}}},
-        {"alarm", {{Q, 988, 988, 0, .13f, .20f}, {Q, 784, 784, .15f, .13f, .20f}, {Q, 988, 988, .30f, .13f, .20f}, {Q, 784, 784, .45f, .16f, .20f}}},
+struct Tone { const char *name, *group; std::vector<Part> parts; };
+const std::vector<Tone>& tones() {
+    enum { S = MG_WAVE_SINE, T = MG_WAVE_TRIANGLE, N = MG_WAVE_NOISE, Q = MG_WAVE_SQUARE, W = MG_WAVE_SAW };
+    static const std::vector<Tone> all = {
+        {"hover", "Buttons", {{S, 1500, 1700, 0, .035f, .10f}}},
+        {"type", "Buttons", {{N, 3200, 1800, 0, .028f, .30f}, {S, 520, 380, 0, .03f, .10f}}},
+        {"tick", "Buttons", {{S, 2300, 1900, 0, .018f, .20f}}},
+        {"click", "Buttons", {{S, 1150, 620, 0, .055f, .32f}, {N, 5200, 2400, 0, .014f, .18f}}},
+        {"tab", "Buttons", {{S, 740, 990, 0, .075f, .26f}, {N, 4200, 1800, 0, .012f, .10f}}},
+        {"on", "Buttons", {{S, 620, 640, 0, .08f, .26f}, {S, 930, 960, .055f, .13f, .28f}}},
+        {"off", "Buttons", {{S, 930, 900, 0, .08f, .24f}, {S, 620, 590, .055f, .13f, .26f}}},
+        {"open", "Buttons", {{S, 380, 760, 0, .13f, .22f}, {N, 900, 3200, 0, .12f, .10f}}},
+        {"close", "Buttons", {{S, 720, 340, 0, .12f, .20f}, {N, 2800, 700, 0, .11f, .09f}}},
+        {"soft click", "Buttons", {{S, 620, 420, 0, .06f, .30f}}},
+        {"tap", "Buttons", {{S, 900, 500, 0, .03f, .34f}, {N, 2400, 900, 0, .02f, .16f}}},
+        {"wood", "Buttons", {{S, 880, 820, 0, .05f, .40f}, {S, 2210, 2100, 0, .025f, .16f}, {N, 1800, 900, 0, .012f, .24f}}},
+        {"wood low", "Buttons", {{S, 520, 480, 0, .07f, .42f}, {S, 1320, 1250, 0, .03f, .14f}, {N, 1200, 700, 0, .014f, .24f}}},
+        {"key", "Buttons", {{N, 4200, 1500, 0, .018f, .42f}, {S, 340, 240, .004f, .05f, .22f}, {N, 3000, 1800, .055f, .014f, .20f}}},
+        {"switch", "Buttons", {{N, 6500, 3000, 0, .010f, .45f}, {S, 1700, 1300, .002f, .025f, .16f}}},
+        {"latch", "Buttons", {{N, 5200, 2600, 0, .012f, .36f}, {N, 3200, 1500, .045f, .02f, .42f}, {S, 420, 300, .045f, .05f, .18f}}},
+        {"bubble", "Buttons", {{S, 420, 980, 0, .075f, .36f}}},
+        {"bubble low", "Buttons", {{S, 260, 620, 0, .09f, .38f}}},
+        {"snap", "Buttons", {{N, 7500, 4200, 0, .016f, .55f}, {S, 2100, 1500, 0, .02f, .14f}}},
+        {"thud", "Buttons", {{S, 150, 62, 0, .16f, .62f}, {N, 600, 200, 0, .04f, .30f}}},
+        {"blip", "Buttons", {{Q, 880, 880, 0, .045f, .16f}}},
+        {"blip up", "Buttons", {{Q, 660, 660, 0, .045f, .16f}, {Q, 990, 990, .045f, .06f, .16f}}},
+        {"blip down", "Buttons", {{Q, 990, 990, 0, .045f, .16f}, {Q, 660, 660, .045f, .06f, .16f}}},
+        {"zip", "Buttons", {{W, 320, 2400, 0, .10f, .16f}, {N, 2000, 6000, 0, .10f, .12f}}},
+        {"info", "Messages", {{S, 880, 880, 0, .30f, .26f}, {S, 1320, 1320, .09f, .34f, .20f}}},
+        {"success", "Messages", {{S, 659.3f, 659.3f, 0, .26f, .22f}, {S, 830.6f, 830.6f, .08f, .28f, .22f}, {S, 987.8f, 987.8f, .16f, .48f, .24f}, {S, 1975.5f, 1975.5f, .16f, .30f, .05f}}},
+        {"warning", "Messages", {{T, 587.3f, 587.3f, 0, .22f, .30f}, {T, 587.3f, 587.3f, .16f, .32f, .30f}}},
+        {"error", "Messages", {{T, 330, 311, 0, .24f, .34f}, {T, 233, 220, .13f, .42f, .36f}}},
+        {"chime", "Messages", {{S, 1046.5f, 1046.5f, 0, 1.2f, .20f}, {S, 2793, 2793, 0, .7f, .07f}, {S, 1568, 1568, .10f, 1.3f, .16f}, {S, 4186, 4186, .10f, .6f, .04f}}},
+        {"alarm", "Messages", {{Q, 988, 988, 0, .13f, .20f}, {Q, 784, 784, .15f, .13f, .20f}, {Q, 988, 988, .30f, .13f, .20f}, {Q, 784, 784, .45f, .16f, .20f}}},
+        {"ding", "Messages", {{S, 1760, 1760, 0, .7f, .26f}, {S, 4400, 4400, 0, .3f, .07f}}},
+        {"bell", "Messages", {{S, 784, 784, 0, 1.4f, .24f}, {S, 1877, 1877, 0, .9f, .11f}, {S, 3130, 3130, 0, .5f, .06f}, {S, 4240, 4240, 0, .25f, .04f}}},
+        {"ping", "Messages", {{S, 1245, 1245, 0, .35f, .28f}, {S, 2490, 2490, 0, .2f, .08f}}},
+        {"doorbell", "Messages", {{S, 880, 880, 0, .7f, .26f}, {S, 1760, 1760, 0, .4f, .07f}, {S, 698.5f, 698.5f, .32f, .9f, .28f}, {S, 1397, 1397, .32f, .5f, .07f}}},
+        {"knock", "Messages", {{S, 210, 130, 0, .08f, .52f}, {N, 900, 300, 0, .03f, .34f}, {S, 210, 130, .16f, .08f, .52f}, {N, 900, 300, .16f, .03f, .34f}}},
+        {"mail", "Messages", {{S, 1046.5f, 1046.5f, 0, .18f, .24f}, {S, 1318.5f, 1318.5f, .09f, .20f, .24f}, {S, 1568, 1568, .18f, .42f, .24f}}},
+        {"question", "Messages", {{S, 587.3f, 587.3f, 0, .16f, .28f}, {S, 784, 880, .13f, .32f, .28f}}},
+        {"whistle", "Messages", {{S, 1100, 2200, 0, .16f, .24f}, {S, 2200, 1500, .16f, .24f, .24f}}},
+        {"gong", "Messages", {{S, 98, 96, 0, 2.6f, .46f}, {S, 233, 230, 0, 2.0f, .18f}, {S, 367, 364, 0, 1.4f, .12f}, {S, 541, 538, 0, .9f, .08f}}},
+        {"done", "Messages", {{S, 784, 784, 0, .16f, .24f}, {S, 1174.7f, 1174.7f, .11f, .46f, .26f}}},
+        {"coin", "Games", {{Q, 987.8f, 987.8f, 0, .08f, .18f}, {Q, 1318.5f, 1318.5f, .07f, .42f, .20f}}},
+        {"jump", "Games", {{Q, 260, 760, 0, .17f, .20f}}},
+        {"laser", "Games", {{W, 2400, 180, 0, .20f, .26f}}},
+        {"hit", "Games", {{N, 1800, 260, 0, .14f, .62f}, {S, 190, 70, 0, .14f, .44f}}},
+        {"power up", "Games", {{Q, 392, 392, 0, .08f, .16f}, {Q, 523.3f, 523.3f, .07f, .08f, .16f}, {Q, 659.3f, 659.3f, .14f, .08f, .16f}, {Q, 784, 784, .21f, .08f, .16f}, {Q, 1046.5f, 1046.5f, .28f, .34f, .18f}}},
+        {"power down", "Games", {{W, 620, 90, 0, .55f, .24f}}},
+        {"level up", "Games", {{T, 523.3f, 523.3f, 0, .14f, .28f}, {T, 659.3f, 659.3f, .10f, .14f, .28f}, {T, 784, 784, .20f, .14f, .28f}, {T, 1046.5f, 1046.5f, .30f, .7f, .32f}, {S, 1318.5f, 1318.5f, .30f, .7f, .14f}, {S, 1568, 1568, .30f, .7f, .12f}}},
+        {"explosion", "Games", {{N, 900, 60, 0, 1.0f, .95f}, {S, 110, 32, 0, .6f, .6f}, {N, 4000, 400, 0, .12f, .4f}}},
+        {"heal", "Games", {{S, 660, 880, 0, .24f, .2f}, {S, 880, 1174, .10f, .28f, .2f}, {S, 1174, 1568, .20f, .5f, .2f}}},
+        {"step", "Games", {{N, 700, 240, 0, .06f, .5f}, {S, 110, 70, 0, .05f, .3f}}},
+        {"magic", "Games", {{S, 1200, 1260, 0, .5f, .12f}, {S, 1600, 1680, .06f, .5f, .12f}, {S, 2100, 2200, .12f, .5f, .11f}, {S, 2800, 2900, .18f, .6f, .10f}, {S, 3600, 3700, .24f, .6f, .08f}}},
+        {"win", "Games", {{T, 523.3f, 523.3f, 0, .12f, .3f}, {T, 523.3f, 523.3f, .12f, .10f, .3f}, {T, 523.3f, 523.3f, .22f, .10f, .3f}, {T, 784, 784, .34f, .9f, .34f}, {S, 1046.5f, 1046.5f, .34f, .9f, .18f}, {S, 659.3f, 659.3f, .34f, .9f, .16f}}},
+        {"lose", "Games", {{T, 392, 392, 0, .24f, .32f}, {T, 370, 370, .22f, .24f, .32f}, {T, 349.2f, 349.2f, .44f, .24f, .32f}, {T, 329.6f, 300, .66f, .9f, .34f}}},
+        {"countdown", "Games", {{S, 700, 700, 0, .12f, .34f}}},
+        {"go", "Games", {{S, 1400, 1400, 0, .5f, .34f}}},
+        {"splash", "Games", {{N, 5000, 700, 0, .5f, .55f}, {S, 300, 900, .05f, .12f, .2f}, {S, 420, 1200, .14f, .1f, .16f}}},
+        {"pop", "More", {{S, 300, 1100, 0, .06f, .42f}}},
+        {"drop", "More", {{S, 1500, 420, 0, .05f, .22f}, {S, 520, 1300, .045f, .16f, .30f}}},
+        {"whoosh", "More", {{N, 300, 3800, 0, .20f, .32f}, {N, 3800, 260, .12f, .36f, .32f}}},
+        {"glass", "More", {{S, 2093, 2093, 0, .9f, .16f}, {S, 5274, 5274, 0, .5f, .08f}, {S, 7902, 7902, 0, .25f, .05f}, {N, 7000, 5000, 0, .01f, .15f}}},
+        {"camera", "More", {{N, 6000, 2500, 0, .03f, .42f}, {N, 3500, 1500, .07f, .05f, .38f}}},
+#ifdef MEGUI_PRO
+#include "../pro/sounds.inc"
+#endif
     };
-    for (auto& a : all) if (name == a.first) { auto s = std::make_shared<Sound>(); for (auto& p : a.second) add(s->s, p); return s; }
-    return nullptr;
+    return all;
 }
+SoundRef built_in(const std::string& name) {
+    for (auto& a : tones()) if (name == a.name) { auto s = std::make_shared<Sound>(); for (auto& p : a.parts) add(s->s, p); return s; }
+    auto s = std::make_shared<Sound>();
+    s->channels = 2;
+    return music_make(name, s->s, s->rate) ? s : nullptr;
+}
+// One sound for each mg_sound_event, in their order. "" = none.
+const struct { const char* name; const char* sounds[MG_SOUND_EVENT_COUNT]; } PACKS[] = {
+    {"usual", {"hover", "type", "tick", "click", "tab", "on", "off", "open", "close", "info", "success", "warning", "error"}},
+    {"soft", {"", "", "tick", "soft click", "soft click", "bubble", "bubble low", "open", "close", "ping", "done", "question", "wood low"}},
+    {"wood", {"", "tap", "tick", "wood", "wood", "wood", "wood low", "wood", "wood low", "knock", "done", "knock", "wood low"}},
+    {"mechanical", {"", "key", "tick", "key", "latch", "switch", "switch", "latch", "latch", "ping", "ding", "question", "thud"}},
+    {"glass", {"tick", "type", "tick", "ping", "ping", "glass", "ping", "whoosh", "whoosh", "ding", "chime", "glass", "error"}},
+    {"bubbles", {"", "drop", "tick", "bubble", "drop", "bubble", "bubble low", "pop", "bubble low", "drop", "heal", "bubble low", "bubble low"}},
+    {"arcade", {"", "blip", "tick", "blip", "blip up", "blip up", "blip down", "power up", "blip down", "coin", "level up", "blip down", "power down"}},
+    {"messages only", {"", "", "", "", "", "", "", "", "", "info", "success", "warning", "error"}},
+    {"none", {"", "", "", "", "", "", "", "", "", "", "", "", ""}},
+};
 
 // ---- WAV -----------------------------------------------------------------------------
 
@@ -448,6 +512,33 @@ int play(const char* name, float volume, float pitch, float pan, bool loop) {
 
 } // namespace
 
+// The soundtrack: one at a time, and the old one fades while the new one comes.
+struct Track {
+    std::string name, next; // next is being made
+    int voice = 0;
+    float volume = 1;
+#ifndef __EMSCRIPTEN__
+    std::future<SoundRef> made;
+#endif
+};
+static Track& track() { static Track* t = new Track; return *t; }
+static void track_start() {
+    Track& t = track();
+    if (t.voice) mg_sound_stop(t.voice, 1.5f);
+    t.voice = play(t.next.c_str(), t.volume, 1, 0, true);
+    t.name = t.voice ? t.next : "";
+    t.next.clear();
+    std::lock_guard<std::mutex> hold(mixer().lock);
+    for (auto& v : mixer().voices) if (v.id == t.voice) { v.fresh = false; v.l = v.r = 0; } // it does not begin with a jump
+}
+static void track_step() {
+#ifndef __EMSCRIPTEN__
+    Track& t = track();
+    if (!t.made.valid() || t.made.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    const SoundRef s = t.made.get();
+    if (s && !t.next.empty()) { keep(t.next.c_str(), s); track_start(); }
+#endif
+}
 void sound_quiet(bool on) { quiet = on; }
 float sound_ui() { return uiVolume; }
 void sound_ui_set(float v) { uiVolume = v; }
@@ -455,6 +546,7 @@ void sound_frame() {
 #if defined(__EMSCRIPTEN__)
     struct Pump { ~Pump() { pump(); } } after; // what starts in this frame is heard at once
 #endif
+    track_step();
     static float lastHover = -1;
     const int e = g->cue;
     if (e < 0 || uiVolume <= 0) return;
@@ -466,6 +558,7 @@ void sound_frame() {
 }
 void sound_close() {
     stop_device();
+    track() = Track(); // waits for one that is being made
     std::lock_guard<std::mutex> hold(mixer().lock);
     mixer().voices.clear(); mixer().sounds.clear();
     mixer().master = 1; mixer().peakL = mixer().peakR = 0;
@@ -517,6 +610,38 @@ void mg_sound_set(int voice, float volume, float pitch, float pan) {
 void mg_sound_stop(int voice, float fade) {
     std::lock_guard<std::mutex> hold(mixer().lock);
     for (auto& v : mixer().voices) if (v.id == voice || voice == 0) v.step = 1 / (sane(fade, .005f, 60, .005f) * RATE);
+}
+int mg_sound_preset_count(void) { return (int)tones().size(); }
+const char* mg_sound_preset(int index) { return index >= 0 && index < (int)tones().size() ? tones()[(size_t)index].name : ""; }
+const char* mg_sound_preset_group(int index) { return index >= 0 && index < (int)tones().size() ? tones()[(size_t)index].group : ""; }
+int mg_ui_sound_pack(const char* name) {
+    for (auto& p : PACKS) if (name && !strcmp(p.name, name)) { for (int k = 0; k < MG_SOUND_EVENT_COUNT; k++) mg_ui_sound(k, p.sounds[k]); return 1; }
+    g_error = std::string("There are no sounds named \"") + (name ? name : "") + "\"";
+    return 0;
+}
+const char* mg_ui_sound_pack_name(int index) { return index >= 0 && index < (int)(sizeof PACKS / sizeof *PACKS) ? PACKS[index].name : ""; }
+int mg_soundtrack_count(void) { return music_count(); }
+const char* mg_soundtrack_name(int index) { return music_name(index); }
+const char* mg_soundtrack_group(int index) { return music_group(index); }
+const char* mg_soundtrack_about(int index) { return music_about(index); }
+const char* mg_soundtrack_now(void) { return track().next.empty() ? track().name.c_str() : track().next.c_str(); }
+int mg_soundtrack(const char* name, float volume) {
+    Track& t = track();
+    const std::string n = name ? name : "";
+    t.volume = sane(volume, 0, 8, 1);
+    if (n.empty()) { if (t.voice) mg_sound_stop(t.voice, 1.5f); t.voice = 0; t.name.clear(); t.next.clear(); return 1; }
+    if (n == t.next) return 1;
+    if (n == t.name && t.next.empty()) { mg_sound_set(t.voice, t.volume, 1, 0); return 1; }
+    bool there = false, known = false;
+    { std::lock_guard<std::mutex> hold(mixer().lock); there = mixer().sounds.count(n) > 0; }
+    for (int k = 0; k < music_count(); k++) known = known || n == music_name(k);
+    if (!there && !known) { g_error = "There is no soundtrack named \"" + n + "\""; return 0; }
+    t.next = n;
+#ifndef __EMSCRIPTEN__
+    if (!there) { t.made = std::async(std::launch::async, [n] { return built_in(n); }); return 1; } // the program goes on meanwhile
+#endif
+    track_start();
+    return t.voice != 0;
 }
 void mg_sound_volume(float volume) { std::lock_guard<std::mutex> hold(mixer().lock); mixer().master = sane(volume, 0, 4, 1); }
 void mg_sound_external(int on) { external = on != 0; if (external) stop_device(); else if (mg_sound_playing(0)) start_device(); }
