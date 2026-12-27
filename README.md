@@ -43,7 +43,7 @@ local window = MeGUI.window({
 	theme = "violet",        -- ocean violet rose frost crimson eclipse lunar emerald graphite light nord dracula ... see MeGUI.themes
 	sidebar = "full",        -- full, stacked or icons
 	effect = "aurora",       -- inside the window
-	background = "stars",    -- covers the game: 84 to choose from, see MeGUI.effects
+	background = "stars",    -- covers the game: 120 to choose from, see MeGUI.effects
 	toggleKey = Enum.KeyCode.M,
 	profile = { name = "Avery", detail = "Level 24" },
 	footer = "Version 1.0",
@@ -114,7 +114,7 @@ The same file also opens in the C++, Rust, C#, Python, JavaScript, Java, Lua and
 | `control(name)`, `window` | The control and the window, with everything they can do |
 | `open()`, `close()` | |
 
-The colors, corners, borders, shadows, opacity and motions you choose in the designer work here too. The effects `edge`, `shine`, `pulse` and `ripple` do not: those controls stay still.
+The colors, corners, borders, shadows, opacity and motions you choose in the designer work here too, and so do its 20 effects, such as `neon`, `rainbow` or `burst`. They are made of plain frames, so they look a little simpler than on the desktop. A control that fades or comes in with a motion cuts off what an effect draws outside of it.
 
 `card:form(text)` puts a form inside a page you wrote. The second argument of `MeGUI.form` takes the options of a window, such as `toggleKey` or `parent`.
 
@@ -209,7 +209,7 @@ print(MeGUI.icons())
 - `code` is an editor with colors. It does not run anything.
 - The backgrounds are built from plain frames, because Roblox has no shaders for a GUI. They have the names and the mood of the ones in the other versions, and look simpler.
 - Working on a form together is a feature of the desktop designer. Roblox cannot connect to it.
-- The forms and the 11 new controls of 1.8, the look controls of 1.9, and the backgrounds, new controls and opacity of 1.10 were tested outside Roblox, with stand-ins for its objects, and not yet in Studio. If something looks wrong there, please open an issue.
+- The forms and the 11 new controls of 1.8, the look controls of 1.9, the backgrounds, new controls and opacity of 1.10, and the backgrounds, effects and motions of 1.11 were tested outside Roblox, with stand-ins for its objects, and not yet in Studio. If something looks wrong there, please open an issue.
 - To run the tests in Studio, open the showcase place and run `require(game.ReplicatedStorage.MeGUITests)()` in the command bar.
 
 For desktop Lua, use the [`lua` branch](https://github.com/taithedev/MeGUI/tree/lua).

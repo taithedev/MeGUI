@@ -215,7 +215,7 @@ local function styleOf(list, text)
 end
 
 -- How a control, or the form itself, differs from its theme. nil = as the theme has it.
-local WORDS = { effect = "none|glow|edge|shine|pulse|ripple", motion = "none|fade|up|down|left|right|zoom|pop" }
+local WORDS = { effect = "none|glow|edge|shine|pulse|ripple|breathe|neon|rainbow|chase|rings|sparkle|orbit|dash|corners|scan|embers|bubbles|electric|spotlight|burst", motion = "none|fade|up|down|left|right|zoom|pop|drop|bounce|elastic|shrink|rise|glide" }
 local LIMITS = { opacity = { 0, 100 }, radius = { 0, 200 }, line = { 0, 20 }, shadow = { 0, 100 }, glow = { 0, 100 }, font = { 0, 72 }, delay = { 0, 10 } }
 local function setLook(look, key, value)
 	if key == "color" or key == "accent" or key == "fill" or key == "edge" then

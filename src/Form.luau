@@ -3,6 +3,7 @@
 local Effects = require(script.Parent.Effects)
 local FormFile = require(script.Parent.FormFile)
 local Group = require(script.Parent.Group)
+local ItemEffects = require(script.Parent.ItemEffects)
 local Util = require(script.Parent.Util)
 local new = Util.new
 
@@ -351,14 +352,16 @@ local function surface(window, item, holder)
 		window.painter:bind(new("UIShadow", { BlurRadius = UDim.new(0, 6 + glow * 0.3), Transparency = 0.7 - glow * 0.007, ShowBehindParent = false, Parent = frame }), { Color = "accent" })
 	end
 end
-local FROM = { up = { 0, 24 }, down = { 0, -24 }, left = { 24, 0 }, right = { -24, 0 } }
+local FROM = { up = { 0, 24 }, down = { 0, -24 }, left = { 24, 0 }, right = { -24, 0 }, drop = { 0, -68 }, bounce = { 0, 56 }, rise = { 0, 95 }, glide = { -140, 0 } }
+local SCALE = { zoom = 0.85, pop = 0.85, elastic = 0.7, shrink = 1.3 }
+local STYLE = { pop = Enum.EasingStyle.Back, drop = Enum.EasingStyle.Bounce, bounce = Enum.EasingStyle.Bounce, elastic = Enum.EasingStyle.Elastic }
 local function enter(holder, look)
 	local seen = (look.opacity or 100) / 100
 	if not look.motion then
 		return
 	end
 	local position, from = holder.Position, FROM[look.motion]
-	local scale = if look.motion == "zoom" or look.motion == "pop" then new("UIScale", { Scale = 0.85, Parent = holder }) else nil
+	local scale = if SCALE[look.motion] then new("UIScale", { Scale = SCALE[look.motion], Parent = holder }) else nil
 	holder.GroupTransparency = 1
 	if from then
 		holder.Position = position + UDim2.fromOffset(from[1], from[2])
@@ -367,9 +370,10 @@ local function enter(holder, look)
 		if not holder.Parent then
 			return
 		end
-		Util.tween(holder, 0.5, { GroupTransparency = 1 - seen, Position = position })
+		Util.tween(holder, 0.5, { GroupTransparency = 1 - seen })
+		Util.tween(holder, 0.5, { Position = position }, STYLE[look.motion])
 		if scale then
-			Util.tween(scale, 0.5, { Scale = 1 }, if look.motion == "pop" then Enum.EasingStyle.Back else nil)
+			Util.tween(scale, 0.5, { Scale = 1 }, STYLE[look.motion])
 		end
 	end)
 end
@@ -511,6 +515,9 @@ local function place(form, group, parent, page, frame, width, height)
 					break
 				end
 			end
+		end
+		if look.effect then
+			ItemEffects.start(look.effect, holder, window.painter, look.radius or math.max(4, window.theme.radius - 3))
 		end
 		enter(holder, look)
 		if not item.enabled then

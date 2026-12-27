@@ -145,7 +145,7 @@ return function(modulePath: ModuleScript?)
 		local inFold = fold:toggle("In a fold")
 		check(not fold.list.Visible and fold.open:set(true).value and fold.list.Visible and inFold:_active(), "fold")
 		check(parts:opacity("Opacity", { value = 0.5 }).value == 0.5, "opacity slider")
-		check(parts:backgroundPicker("Background", { value = "galaxy" }).value == "galaxy" and #MeGUI.effects == 85, "backgrounds")
+		check(parts:backgroundPicker("Background", { value = "galaxy" }).value == "galaxy" and #MeGUI.effects == 121, "backgrounds")
 		window:setOpacity(0.5)
 		check(window._main.Parent.GroupTransparency == 0.5 and window.frame.BackgroundTransparency >= 0.5, "a window one can see through")
 		window:setOpacity(1)
@@ -213,6 +213,19 @@ effect ef at=210,490 size=100,60 value=ocean
 		styled:setOpacity("s", 0.5):setOpacity("pg", 0.3):set("ef", "fire"):set("st", 3)
 		check(styled:get("ef") == "fire" and styled:control("pg"):_active(), "changes")
 		styled.window:setTheme("nord")
+		local names, source = string.split("glow edge shine pulse ripple breathe neon rainbow chase rings sparkle orbit dash corners scan embers bubbles electric spotlight burst", " "), "megui form 1\nform title=Effects size=500,900\n"
+		local motions = { "drop", "bounce", "elastic", "shrink", "rise", "glide" }
+		for i, name in names do
+			source ..= `button {name} at={i % 2 * 200},{i * 40} size=150,34 text={name} effect={name} {if motions[i] then "motion=" .. motions[i] else ""}\n`
+		end
+		local noticed = MeGUI.form(source, { parent = screen })
+		task.wait(1)
+		for i, name in names do
+			local frame = noticed._entries[name].frame
+			check(name == "glow" or #frame.ItemEffect:GetChildren() > 0, `the effect {name}`)
+			check(not motions[i] or (frame.GroupTransparency < 0.01 and frame.Position.X.Offset == i % 2 * 200 and frame.Position.Y.Offset == i * 40), `{name} came to its place`)
+		end
+		noticed.window:destroy()
 		styled.window:destroy()
 		check(page:card("Form"):form(text):get("volume") == 70, "a form in a card")
 

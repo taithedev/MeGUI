@@ -23,7 +23,7 @@ local Themes = require(script.Themes)
 local Util = require(script.Util)
 local new = Util.new
 
-local MeGUI = { version = "1.10.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
+local MeGUI = { version = "1.11.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
 
 export type Level = "info" | "success" | "warning" | "error"
 export type WindowOptions = {

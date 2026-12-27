@@ -319,6 +319,77 @@ function parts.disc(layer, painter, x, y, size, color, transparency, move)
 	end
 end
 
+-- One circle that turns: x, y, size, thickness, color, transparency, turns, how much of it is missing.
+function parts.hoop(layer, painter, x, y, size, thickness, color, transparency, turns)
+	local line = new("UIStroke", { Thickness = thickness, Transparency = transparency })
+	painter:bind(line, { Color = color })
+	new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(size, size), SizeConstraint = Enum.SizeConstraint.RelativeYY, Parent = layer }, { Util.corner(-1), line })
+	if not turns then
+		return function() end
+	end
+	local gradient = new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) }), Parent = line })
+	return function(t)
+		gradient.Rotation = t * turns % 360
+	end
+end
+
+-- Dots on a wave: count, color, size, height, how many waves, speed, where it starts, height of its middle.
+function parts.strand(layer, painter, count, color, size, height, turns, speed, start, middle)
+	local list = {}
+	for i = 1, count do
+		list[i] = painter:bind(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), Parent = layer }, { Util.corner(-1) }), { BackgroundColor3 = color })
+	end
+	return function(t)
+		for i, dot in list do
+			local at = (i - 0.5) / count
+			local a = at * turns * 6.28 + t * speed + (start or 0)
+			dot.Position = UDim2.fromScale(at, (middle or 0.5) + math.sin(a) * height)
+			dot.BackgroundTransparency = 0.4 + 0.3 * math.cos(a)
+		end
+	end
+end
+
+-- Sparks that fly apart, again and again in other places: color, count, when, how high it goes.
+function parts.firework(layer, painter, color, count, start, reach)
+	local list = {}
+	for i = 1, count do
+		list[i] = painter:bind(new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(4, 4), Parent = layer }, { Util.corner(-1) }), { BackgroundColor3 = color })
+	end
+	return function(t)
+		local s = t * 0.45 + start
+		local random, p = Random.new(math.floor(s) * 7 + count), s % 1
+		local x, y, far = random:NextNumber(0.15, 0.85), random:NextNumber(0.15, 0.5), (1 - (1 - p) ^ 3) * reach
+		for i, dot in list do
+			local a = i / count * 6.28
+			dot.Position = UDim2.fromScale(x + math.cos(a) * far * 0.6, y + math.sin(a) * far + p * p * 0.08)
+			dot.BackgroundTransparency = 0.15 + 0.85 * p
+		end
+	end
+end
+
+-- Flat rings over each other, wide at the top: count, color.
+function parts.funnel(layer, painter, count, color)
+	local list = {}
+	for i = 1, count do
+		local line = new("UIStroke", { Thickness = 2, Transparency = 0.5 })
+		painter:bind(line, { Color = color })
+		list[i] = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Parent = layer }, { Util.corner(-1), line })
+	end
+	return function(t)
+		for i, ring in list do
+			local at = i / count
+			ring.Position = UDim2.fromScale(0.5 + math.sin(t * 1.6 + at * 4) * 0.05 * (1.2 - at), 1 - at * 0.95)
+			ring.Size = UDim2.fromScale(0.03 + at * at * 0.5 + 0.01 * math.sin(t * 5 + i), 0.05)
+		end
+	end
+end
+
+local function hue(h)
+	return function()
+		return Color3.fromHSV(h, 0.7, 0.95)
+	end
+end
+
 local R = {
 	flow = { { "band", "accent", 0.3, 20, 0.7, 0.16 }, { "band", "glow", 0.2, 65, 0.6, 0.12 }, { "band", "accent2", 0.12, -35, 0.8, 0.2 } },
 	waves = { { "bars", 48, "accent", 0.45, 0.8, 0.85 }, { "bars", 40, "accent2", 0.3, 1.1, 0.85 } },
@@ -402,12 +473,51 @@ local R = {
 	oil = { { "band", "success", 0.25, 20, 0.85, 0.12 }, { "band", "danger", 0.25, 80, 0.85, 0.15 }, { "band", "accent2", 0.25, 140, 0.8, 0.1 } },
 	velvet = { { "bars", 24, "accent", 2, 0.15, 0.9 }, { "band", "glow", 0.4, 10, 0.6 } },
 	neon = { { "tiles", 4, 3, "accent2", "blink", 0.4, nil, 0.8 }, { "rings", 3, "danger", 0 }, { "band", "glow", 0.3, 45, 0.7 } },
+	-- the world
+	skyline = { { "dots", 34, "text", 2, "still" }, { "bars", 17, "faint", 0.62, 0, 0.75 }, { "bars", 26, "field", 0.42, 0, 0.1 }, { "dots", 40, "warning", 3, "still" } },
+	highway = { { "band", "danger", 0.12, 90, 0.75, 0.02 }, { "rays", 5, "text", 0, 0.5, 0, 2 }, { "dots", 24, "danger", 4, "zoom" }, { "dots", 24, "text", 4, "zoom" } },
+	forest = { { "disc", 0.72, 0.24, 0.14, "text", 0.3 }, { "bars", 28, "success", 0.55, 0.03, 0.8 }, { "band", "text", 0.25, 90, 0.9, 0.08 }, { "bars", 22, "success", 0.36, 0.05, 0.7 } },
+	volcano = { { "disc", 0.5, 1, 0.55, "danger", 0.5 }, { "bars", 60, "base", 0.3, 0.02, 0.3 }, { "dots", 30, "warning", 4, "rise" }, { "dots", 18, "danger", 5, "rise" } },
+	waterfall = { { "band", "accent2", 0.25, 0, 0.6, 0.04 }, { "dots", 60, "text", 1.8, "rain", 22 }, { "disc", 0.5, 1.05, 0.5, "text", 0.85, 0.02 } },
+	blizzard = { { "dots", 55, "text", 3, "fly" }, { "dots", 40, "text", 4, "fall" }, { "band", "text", 0.35, 70, 0.9, 0.3 } },
+	fireworks = { { "dots", 28, "text", 1.8, "still" }, { "firework", "danger", 22, 0, 0.26 }, { "firework", "accent2", 26, 0.36, 0.3 }, { "firework", "warning", 20, 0.7, 0.22 } },
+	lanterns = { { "dots", 30, "text", 1.8, "still" }, { "dots", 18, "warning", 13, "rise", 1.3 }, { "dots", 9, "danger", 9, "rise", 1.3 } },
+	rainbow = { { "hoop", 0.5, 1, 1.5, 9, hue(0), 0.45 }, { "hoop", 0.5, 1, 1.44, 9, hue(0.09), 0.45 }, { "hoop", 0.5, 1, 1.38, 9, hue(0.16), 0.45 }, { "hoop", 0.5, 1, 1.32, 9, hue(0.36), 0.45 }, { "hoop", 0.5, 1, 1.26, 9, hue(0.6), 0.45 }, { "hoop", 0.5, 1, 1.2, 9, hue(0.76), 0.45 }, { "disc", 0.2, 0.3, 0.3, "text", 0.94, 0.05 } },
+	island = { { "band", "warning", 0.3, 90, 0.75, 0.02 }, { "disc", 0.7, 0.42, 0.2, "warning", 0.1 }, { "disc", 0.3, 0.8, 0.4, "success", 0.35 }, { "bars", 60, "accent", 0.4, 0.8, 0.45 }, { "bars", 60, "accent2", 0.3, 1.1, 0.75 } },
+	tornado = { { "band", "faint", 0.4, 90, 0.8, 0.06 }, { "funnel", 18, "accent2" }, { "dots", 24, "faint", 3, "fly" } },
+	jellyfish = { { "band", "glow", 0.4, 90, 0.6 }, { "dots", 8, "accent2", 30, "rise", 0.7 }, { "dots", 6, "accent", 20, "rise", 0.7 }, { "dots", 20, "text", 2, "drift" } },
+	-- energy
+	portal = { { "disc", 0.5, 0.5, 0.42, "glow", 0.4 }, { "hoop", 0.5, 0.5, 0.66, 6, "accent2", 0.1, 120 }, { "hoop", 0.5, 0.5, 0.58, 3, "accent", 0.1, -170 }, { "dots", 44, "accent2", 3, "sink" } },
+	shield = { { "tiles", 12, 7, "accent2", "ring", 0.6, 30, 0.85 }, { "hoop", 0.5, 0.5, 0.9, 3, "accent2", 0.3, 50 }, { "rings", 2, "accent", 0.1 } },
+	crystals = { { "tiles", 7, 5, "accent2", "blink", 0, 45, 0.7 }, { "tiles", 7, 5, "accent", "wave", 0, 45, 0.4 }, { "dots", 20, "text", 3, "still" } },
+	runes = { { "hoop", 0.5, 0.5, 0.9, 2, "accent2", 0.3, 24 }, { "hoop", 0.5, 0.5, 0.7, 2, "accent", 0.3, -34 }, { "rays", 6, "accent2", 5, 0.5, 0.5, 1 }, { "tiles", 9, 5, "accent2", "blink", 0.2, 45, 0.18 }, { "disc", 0.5, 0.5, 0.1, "accent2", 0.4 } },
+	dna = { { "strand", 30, "accent2", 8, 0.26, 2, 1.1, 0 }, { "strand", 30, "accent", 8, 0.26, 2, 1.1, 3.14 }, { "lines", 30, "edge", true, 0 } },
+	atom = { { "disc", 0.5, 0.5, 0.12, "accent2", 0.1, 0.004 }, { "rings", 4, "accent", 0 }, { "dots", 14, "accent2", 8, "orbit" } },
+	reactor = { { "disc", 0.5, 0.5, 0.24, "accent2", 0.25 }, { "hoop", 0.5, 0.5, 0.5, 8, "accent", 0.2, 90 }, { "hoop", 0.5, 0.5, 0.72, 4, "accent2", 0.2, -60 }, { "rays", 6, "accent2", 12 }, { "rings", 3, "accent2", 0.2 } },
+	pixels = { { "tiles", 16, 9, "accent2", "blink", 0, nil, 0.92 }, { "tiles", 8, 5, "accent", "blink", 0, nil, 0.45 } },
+	vortex = { { "hoop", 0.5, 0.5, 1.1, 14, "accent", 0.6, 60 }, { "hoop", 0.5, 0.5, 0.8, 12, "accent2", 0.6, 90 }, { "hoop", 0.5, 0.5, 0.5, 10, "accent", 0.6, 140 }, { "dots", 56, "accent2", 3, "sink" } },
+	sparks = { { "firework", "warning", 26, 0, 0.36 }, { "firework", "danger", 18, 0.5, 0.3 }, { "dots", 26, "warning", 2.4, "fall", 3 } },
+	magma = { { "tiles", 9, 6, "danger", "blink", 0.5, 18, 1.1 }, { "disc", 0.3, 0.75, 0.4, "danger", 0.6, 0.08 }, { "disc", 0.72, 0.6, 0.3, "warning", 0.6, 0.1 }, { "dots", 16, "warning", 3, "rise" } },
+	frost = { { "rays", 12, "accent2", 0, 0, 0, 1 }, { "rays", 12, "accent2", 0, 1, 1, 1 }, { "band", "text", 0.3, 45, 0.85, 0.05 }, { "dots", 44, "text", 2.6, "still" } },
+	-- abstract
+	caustics = { { "band", "accent2", 0.06, 20, 0.7, 0.3 }, { "band", "accent2", 0.05, 65, 0.7, 0.24 }, { "band", "text", 0.04, 110, 0.8, 0.28 }, { "band", "accent2", 0.06, 155, 0.7, 0.2 }, { "band", "glow", 0.4, 90, 0.6 } },
+	liquid = { { "disc", 0.25, 0.35, 0.5, "accent", 0.65, 0.14 }, { "disc", 0.7, 0.6, 0.6, "accent2", 0.7, 0.12 }, { "band", "text", 0.03, 40, 0.75, 0.3 } },
+	origami = { { "tiles", 9, 6, "accent", "wave", 0, 45, 0.98 }, { "tiles", 9, 6, "accent2", "check", 0, 45, 0.98 } },
+	paper = { { "bars", 60, "faint", 1, 0.12, 0.8 }, { "bars", 60, "accent", 0.78, 0.16, 0.75 }, { "bars", 60, "accent2", 0.56, 0.2, 0.75 }, { "bars", 60, "accent", 0.34, 0.24, 0.65 } },
+	moire = { { "rings", 14, "accent2", 0.01, 0.47, 0.5 }, { "rings", 14, "accent", 0.01, 0.53, 0.5 } },
+	zebra = { { "band", "text", 0.05, 30, 0.6, 0.2 }, { "band", "text", 0.05, 38, 0.6, 0.27 }, { "band", "text", 0.05, 46, 0.6, 0.34 }, { "band", "text", 0.05, 54, 0.6, 0.41 }, { "band", "text", 0.05, 62, 0.6, 0.48 } },
+	waveform = { { "strand", 56, "accent2", 4, 0.22, 1.5, 1.6, 0 }, { "strand", 56, "accent", 4, 0.16, 2, -1.2, 1 }, { "strand", 56, "text", 3, 0.1, 2.5, 2, 2 } },
+	orbs = { { "disc", 0.18, 0.7, 0.24, "accent", 0.15, 0.04 }, { "disc", 0.36, 0.3, 0.32, "accent2", 0.15, 0.05 }, { "disc", 0.6, 0.62, 0.18, "danger", 0.2, 0.04 }, { "disc", 0.8, 0.36, 0.28, "accent", 0.15, 0.05 }, { "disc", 0.9, 0.8, 0.14, "accent2", 0.15, 0.03 } },
+	beams = { { "band", "accent2", 0.05, 12, 0.6, 0.12 }, { "band", "accent", 0.08, 15, 0.65, 0.17 }, { "band", "accent2", 0.04, 18, 0.6, 0.23 }, { "band", "accent", 0.06, 21, 0.65, 0.29 } },
+	scales = { { "tiles", 13, 9, "accent2", "wave", 1, 0, 1.25 }, { "tiles", 13, 9, "accent", "ring", 1, 0, 0.8 } },
+	terrazzo = { { "dots", 30, "accent", 13, "still", 0.7 }, { "dots", 30, "danger", 9, "still", 1.3 }, { "dots", 34, "faint", 11, "still", 0.8 }, { "dots", 26, "accent2", 7, "still" } },
+	satin = { { "band", "accent", 0.35, 35, 0.6, 0.1 }, { "band", "text", 0.1, 50, 0.85, 0.14 }, { "band", "accent2", 0.25, 65, 0.65, 0.12 } },
 }
 for name, layers in R do
 	builders[name] = function(layer, painter)
 		local steps = {}
 		for i, spec in layers do
-			steps[i] = parts[spec[1]](layer, painter, table.unpack(spec, 2, 9))
+			steps[i] = parts[spec[1]](layer, painter, table.unpack(spec, 2, 11))
 		end
 		return function(t)
 			for _, step in steps do
@@ -425,7 +535,10 @@ for name in string.gmatch(
 		.. "ocean clouds fog lightning fire smoke bubbles leaves sunset mountains dunes underwater ripples petals "
 		.. "hexagons triangles voronoi cubes circles stripes checkers mosaic kaleidoscope maze weave halftone contours spiral "
 		.. "matrix circuit scanlines radar hologram synthwave tunnel glitch heartbeat network streams blueprint equalizer lasers "
-		.. "plasma lava mesh chrome marble ink dusk bokeh spotlight prism ribbons oil velvet neon",
+		.. "plasma lava mesh chrome marble ink dusk bokeh spotlight prism ribbons oil velvet neon "
+		.. "skyline highway forest volcano waterfall blizzard fireworks lanterns rainbow island tornado jellyfish "
+		.. "portal shield crystals runes dna atom reactor pixels vortex sparks magma frost "
+		.. "caustics liquid origami paper moire zebra waveform orbs beams scales terrazzo satin",
 	"%a+"
 ) do
 	table.insert(Effects.names, name)
