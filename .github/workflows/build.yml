@@ -1,7 +1,7 @@
 name: build
 on:
   push:
-    branches: [cpp]
+    branches: [cpp, feature/backgrounds-and-collaboration]
   pull_request:
     branches: [cpp]
 jobs:
