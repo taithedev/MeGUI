@@ -305,6 +305,11 @@ public final class Native {
         try { return (int) mg_wants_keyboard_.invokeExact(); } catch (Throwable error) { throw failed(error); }
     }
 
+    private static final MethodHandle mg_cursor_ = find("mg_cursor", FunctionDescriptor.of(JAVA_INT));
+    public static int mg_cursor() {
+        try { return (int) mg_cursor_.invokeExact(); } catch (Throwable error) { throw failed(error); }
+    }
+
     private static final MethodHandle mg_clipboard_hooks_ = find("mg_clipboard_hooks", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
     public static void mg_clipboard_hooks(MemorySegment get, MemorySegment set) {
         try { mg_clipboard_hooks_.invokeExact(get, set); } catch (Throwable error) { throw failed(error); }

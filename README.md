@@ -53,6 +53,43 @@ To use it in your own Maven project, run `mvn install` here, then add:
 |---|---|
 | ![Warehouse with docking](docs/previews/warehouse.png) | ![Product page](docs/previews/product.png) |
 
+## Draw the window in a designer
+
+MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
+
+![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+
+The Code tab writes the Java program around your form:
+
+```java
+import megui.Form;
+
+public class SignIn {
+    public static void main(String[] args) {
+        Form form = Form.load("sign_in.megui");
+        form.run(() -> {
+            if (form.event("user")) {
+                // Text box "Name" was changed
+                String text = form.text("user");
+            }
+            if (form.event("remember")) {
+                // Switch "Remember me" was changed
+                boolean on = form.on("remember");
+            }
+            if (form.event("ok")) {
+                // Button "Sign in" was clicked
+            }
+        });
+    }
+}
+```
+
+- The form is a small text file, `sign_in.megui`. While your program runs, it shows changes as soon as you save them in the designer. The Code tab can also put the form inside the program, so there is no file to ship.
+- Anchors keep edges in place when the window is resized. Cards and tabs hold other controls.
+- Change a form while it runs with `form.set(name, value)`, `form.enable(name, on)`, `form.setProperty(name, "text", "…")`.
+- `form.show()` draws the form inside a window you wrote yourself, next to other controls.
+- The same file opens in every language of MeGUI, in Unity and in Roblox.
+
 ## Common tasks
 
 **Navigation and lists of choices** work with enums:
