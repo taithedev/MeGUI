@@ -101,6 +101,7 @@ bool built_in_background(const std::string& n) { for (int k = 0; k < mg_backgrou
 std::string free_name(const std::string& wanted, bool theme) { std::string n = wanted.empty() ? "mine" : wanted.substr(0, 40); while (theme ? built_in_theme(n) : built_in_background(n)) n = "my " + n; return n; }
 }
 
+bool own_plain(const std::string& code, std::string& clean) { Recipe r; if (!recipe_read(code, r)) return false; clean = recipe_code(r); return true; }
 std::string own_sample(int kind) { Recipe r; r.kind = kind; r.angle = 20; r.scale = 1.5f; r.mouse = .5f; r.colors = kind % 2 != 0; return kind < 0 || kind >= KIND_COUNT ? "" : recipe_code(r); }
 bool own_background(const std::string& name, const std::string& code, std::string& err) { // compiles it, once
     struct Made { std::string code, err; bool ok; const void* in; size_t place; };

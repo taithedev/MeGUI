@@ -1443,7 +1443,8 @@ void bar(Designer& d, Form& f, const Rect& area) { // below the canvas
     if (d.creator && d.mode == 0 && button("pen", d.pen ? "x" : "pen", d.pen ? "Stop drawing" : "Draw", "Draw with the mouse, right on the form (P)")) d.pen = d.pen ? 0 : 1;
     const auto p = problems(d, f);
     if (button("blocks", "layers", "Blocks", "Parts that are ready to use (Ctrl+B)")) mg_modal_open("designer blocks");
-    if (button("ai", "bot", "AI", "Let Claude, ChatGPT, Gemini or Copilot work on your forms")) mg_modal_open("designer ai");
+    if (button("market", "store", "Market", "Forms people shared, and a place to share yours")) market_open(false);
+    if (button("ai", "robot", "AI", "Let Claude, ChatGPT, Gemini or Copilot work on your forms")) mg_modal_open("designer ai");
     if (button("pro", mg_pro() ? "check-circle" : "gem", "Pro", mg_pro() ? "MeGUI Pro is on" : "What MeGUI Pro has")) mg_modal_open("designer pro");
     if (!d.many && button("pages", "file-plus", "Pages", "Makes a project with several pages")) mg_modal_open("designer page");
     if (button("check", p.empty() ? "check" : "warning", p.empty() ? "No problems" : std::to_string(p.size()) + (p.size() == 1 ? " problem" : " problems"), "What does not fit, overlaps or has no text")) if (!p.empty()) mg_popup_open("designer problems");
@@ -1655,6 +1656,7 @@ void dialogs(Designer& d, Form& f) {
         }
         mg_modal_end();
     }
+    { std::string t; if (market_dialog(whole(d, f), t)) { begin(d, f, t, ""); d.saved = ""; } }
     if (mg_modal_begin("designer pro", "MeGUI Pro", 460)) {
         static std::vector<char> typed(1024);
         const bool on = mg_pro() != 0;
@@ -1818,7 +1820,9 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (mg_palette_item("Make a background", "sparkles", "")) own_studio_open(0);
     if (mg_palette_item("Make a theme", "palette", "")) own_studio_open(1);
     if (mg_palette_item("MeGUI Pro", "gem", "")) mg_modal_open("designer pro");
-    if (mg_palette_item("Connect an AI: Claude, ChatGPT, Gemini, Copilot", "bot", "")) mg_modal_open("designer ai");
+    if (mg_palette_item("Connect an AI: Claude, ChatGPT, Gemini, Copilot", "robot", "")) mg_modal_open("designer ai");
+    if (mg_palette_item("Marketplace: forms of others", "store", "")) market_open(false);
+    if (mg_palette_item("Share this form in the marketplace", "upload", "")) market_open(true);
     if (mg_palette_item("Work together", "users", "")) mg_modal_open("designer share");
     const char* const M4[] = {"Design", "Write", "Preview", "Code", "Animate"}; const char* const I4[] = {"edit", "code", "play", "file-text", "film"};
     for (int k = 0; k < (d.creator ? 5 : 4); k++) if (mg_palette_item((std::string("Go to: ") + M4[k]).c_str(), I4[k], "")) d.mode = k;

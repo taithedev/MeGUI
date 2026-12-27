@@ -4,6 +4,7 @@
 #include "../src/internal.h"
 #include "../src/form.h"
 #include "../src/collab.h"
+#include "../src/json.h"
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
@@ -17,62 +18,7 @@
 namespace fs = std::filesystem;
 using namespace mg;
 
-// ---- JSON -----------------------------------------------------------------------------------
-struct Json {
-    enum Kind { Null, Bool, Number, String, Array, Object } kind = Null;
-    bool b = false; double n = 0; std::string s; std::vector<Json> a; std::vector<std::pair<std::string, Json>> o;
-    const Json& operator[](const char* k) const { static const Json none; for (auto& q : o) if (q.first == k) return q.second; return none; }
-    std::string text(const std::string& other = "") const { if (kind == String) return s; if (kind == Bool) return b ? "true" : "false"; if (kind == Number) return form_num((float)n); return other; }
-};
-struct Reader {
-    const std::string& t; size_t p = 0; bool ok = true;
-    void space() { while (p < t.size() && (t[p] == ' ' || t[p] == '\t' || t[p] == '\n' || t[p] == '\r')) p++; }
-    bool take(char c) { space(); if (p < t.size() && t[p] == c) { p++; return true; } return false; }
-    unsigned hex4() { unsigned v = 0; if (p + 4 > t.size()) { ok = false; return 0; } for (int k = 0; k < 4; k++) { const char c = t[p++]; if (!isxdigit((unsigned char)c)) ok = false; v = v * 16 + (unsigned)(c <= '9' ? c - '0' : (c | 32) - 'a' + 10); } return v; }
-    std::string string() {
-        std::string o;
-        p++;
-        while (ok && p < t.size() && t[p] != '"') {
-            if (t[p] != '\\') { o += t[p++]; continue; }
-            if (++p >= t.size()) break;
-            const char c = t[p++];
-            if (c == 'u') {
-                unsigned v = hex4();
-                if (v >= 0xD800 && v < 0xDC00 && p + 1 < t.size() && t[p] == '\\' && t[p + 1] == 'u') { p += 2; const unsigned w = hex4(); v = w >= 0xDC00 && w < 0xE000 ? 0x10000 + ((v - 0xD800) << 10) + (w - 0xDC00) : 0xFFFD; }
-                else if (v >= 0xD800 && v < 0xE000) v = 0xFFFD;
-                if (v < 0x80) o += (char)v; else if (v < 0x800) { o += (char)(0xC0 | v >> 6); o += (char)(0x80 | (v & 63)); }
-                else if (v < 0x10000) { o += (char)(0xE0 | v >> 12); o += (char)(0x80 | (v >> 6 & 63)); o += (char)(0x80 | (v & 63)); }
-                else { o += (char)(0xF0 | v >> 18); o += (char)(0x80 | (v >> 12 & 63)); o += (char)(0x80 | (v >> 6 & 63)); o += (char)(0x80 | (v & 63)); }
-            } else if (const char* q = strchr("\"\"\\\\//b\bf\fn\nr\rt\t", c)) o += c == '"' || c == '\\' || c == '/' ? c : q[1]; else ok = false;
-        }
-        if (p >= t.size()) ok = false;
-        p++;
-        return o;
-    }
-    Json value(int depth = 0) {
-        Json j;
-        space();
-        if (p >= t.size() || depth > 60) { ok = false; return j; }
-        if (t[p] == '"') { j.kind = Json::String; j.s = string(); }
-        else if (take('{')) { j.kind = Json::Object; if (!take('}')) do { space(); if (p >= t.size() || t[p] != '"') { ok = false; break; } std::string k = string(); if (!take(':')) { ok = false; break; } j.o.push_back({k, value(depth + 1)}); } while (ok && take(',')); else return j; if (!take('}')) ok = false; }
-        else if (take('[')) { j.kind = Json::Array; if (!take(']')) do j.a.push_back(value(depth + 1)); while (ok && take(',')); else return j; if (!take(']')) ok = false; }
-        else if (!t.compare(p, 4, "true")) { j.kind = Json::Bool; j.b = true; p += 4; } else if (!t.compare(p, 5, "false")) { j.kind = Json::Bool; p += 5; } else if (!t.compare(p, 4, "null")) p += 4;
-        else { char* e = nullptr; j.kind = Json::Number; j.n = strtod(t.c_str() + p, &e); if (e == t.c_str() + p || !std::isfinite(j.n)) ok = false; else p = (size_t)(e - t.c_str()); }
-        return j;
-    }
-};
-std::string str(const std::string& s) { // as JSON. What is no UTF-8 becomes a question mark
-    std::string o = "\"";
-    for (size_t k = 0; k < s.size(); k++) {
-        const unsigned char c = (unsigned char)s[k];
-        if (c == '"' || c == '\\') { o += '\\'; o += (char)c; } else if (c == '\n') o += "\\n"; else if (c == '\t') o += "\\t";
-        else if (c < 32) { char b[8]; snprintf(b, sizeof b, "\\u%04x", c); o += b; }
-        else if (c < 128) o += (char)c;
-        else { const size_t n = c >= 0xF0 && c < 0xF5 ? 4 : c >= 0xE0 ? 3 : c >= 0xC2 ? 2 : 0; bool good = n && c < 0xF5 && k + n <= s.size(); for (size_t q = 1; good && q < n; q++) good = ((unsigned char)s[k + q] & 0xC0) == 0x80; if (good) { o.append(s, k, n); k += n - 1; } else o += '?'; }
-    }
-    return o + "\"";
-}
-std::string id_text(const Json& j) { if (j.kind == Json::String) return str(j.s); if (j.kind == Json::Number) { char b[32]; snprintf(b, sizeof b, j.n == floor(j.n) ? "%.0f" : "%g", j.n); return b; } return "null"; }
+std::string id_text(const Json& j) { if (j.kind == Json::String) return json_str(j.s); if (j.kind == Json::Number) { char b[32]; snprintf(b, sizeof b, j.n == floor(j.n) ? "%.0f" : "%g", j.n); return b; } return "null"; }
 
 // ---- files ----------------------------------------------------------------------------------
 struct Wrong { std::string why; };
@@ -371,22 +317,22 @@ int main(int argc, char** argv) {
     auto say = [](const std::string& s) { std::fwrite(s.data(), 1, s.size(), stdout); std::fputc('\n', stdout); std::fflush(stdout); };
     while (std::getline(std::cin, line)) {
         if (line.find_first_not_of(" \t\r") == line.npos) continue;
-        Reader r{line};
+        JsonReader r{line};
         const Json m = r.value();
         if (!r.ok || m.kind != Json::Object) { say("{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"This is no JSON\"}}"); continue; }
         const std::string method = m["method"].text(), id = id_text(m["id"]);
         if (m["id"].kind == Json::Null) continue; // it wants no answer
         const Json& p = m["params"];
         auto answer = [&](const std::string& result) { say("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"result\":" + result + "}"); };
-        auto fail = [&](int code, const std::string& why) { say("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"error\":{\"code\":" + std::to_string(code) + ",\"message\":" + str(why) + "}}"); };
+        auto fail = [&](int code, const std::string& why) { say("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"error\":{\"code\":" + std::to_string(code) + ",\"message\":" + json_str(why) + "}}"); };
         if (method == "initialize") {
             std::string v = "2025-06-18";
             for (const char* k : {"2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"}) if (p["protocolVersion"].text() == k) v = k;
-            answer("{\"protocolVersion\":" + str(v) + ",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"megui\",\"title\":\"MeGUI\",\"version\":" + str(mg_version()) + "},\"instructions\":\"MeGUI makes windows for programs. Read megui_guide once, start with a preset, change it with edit_form, and look at the result with look_at_form.\"}");
+            answer("{\"protocolVersion\":" + json_str(v) + ",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"megui\",\"title\":\"MeGUI\",\"version\":" + json_str(mg_version()) + "},\"instructions\":\"MeGUI makes windows for programs. Read megui_guide once, start with a preset, change it with edit_form, and look at the result with look_at_form.\"}");
         } else if (method == "ping") answer("{}");
         else if (method == "tools/list") {
             std::string o;
-            for (auto& t : tools()) o += (o.empty() ? "" : ",") + std::string("{\"name\":") + str(t.name) + ",\"title\":" + str(t.title) + ",\"description\":" + str(t.about) + ",\"inputSchema\":" + t.schema + ",\"annotations\":{\"readOnlyHint\":" + (t.reads ? "true" : "false") + ",\"destructiveHint\":" + (strcmp(t.name, "write_form") && strcmp(t.name, "edit_form") && strcmp(t.name, "pages") ? "false" : "true") + ",\"openWorldHint\":false}}";
+            for (auto& t : tools()) o += (o.empty() ? "" : ",") + std::string("{\"name\":") + json_str(t.name) + ",\"title\":" + json_str(t.title) + ",\"description\":" + json_str(t.about) + ",\"inputSchema\":" + t.schema + ",\"annotations\":{\"readOnlyHint\":" + (t.reads ? "true" : "false") + ",\"destructiveHint\":" + (strcmp(t.name, "write_form") && strcmp(t.name, "edit_form") && strcmp(t.name, "pages") ? "false" : "true") + ",\"openWorldHint\":false}}";
             answer("{\"tools\":[" + o + "]}");
         } else if (method == "tools/call") {
             const Tool* t = nullptr;
@@ -394,9 +340,9 @@ int main(int argc, char** argv) {
             if (!t) { fail(-32602, "There is no tool \"" + p["name"].text() + "\""); continue; }
             try {
                 const Answer a = t->run(p["arguments"]);
-                answer("{\"content\":[" + (a.picture.empty() ? "" : "{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"" + base64(a.picture) + "\"},") + "{\"type\":\"text\",\"text\":" + str(a.text) + "}]}");
-            } catch (const Wrong& w) { answer("{\"content\":[{\"type\":\"text\",\"text\":" + str(w.why) + "}],\"isError\":true}"); }
-            catch (const std::exception& x) { answer("{\"content\":[{\"type\":\"text\",\"text\":" + str(x.what()) + "}],\"isError\":true}"); }
+                answer("{\"content\":[" + (a.picture.empty() ? "" : "{\"type\":\"image\",\"mimeType\":\"image/png\",\"data\":\"" + base64(a.picture) + "\"},") + "{\"type\":\"text\",\"text\":" + json_str(a.text) + "}]}");
+            } catch (const Wrong& w) { answer("{\"content\":[{\"type\":\"text\",\"text\":" + json_str(w.why) + "}],\"isError\":true}"); }
+            catch (const std::exception& x) { answer("{\"content\":[{\"type\":\"text\",\"text\":" + json_str(x.what()) + "}],\"isError\":true}"); }
         } else fail(-32601, "There is no method \"" + method + "\"");
     }
     return 0;

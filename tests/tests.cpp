@@ -1,5 +1,6 @@
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
 #include "../src/form.h"
+#include "../src/json.h"
 #include "../src/music.h"
 #include "../src/collab.h"
 #include <thread>
@@ -1515,6 +1516,24 @@ int main(int argc, char** argv) {
         CHECK(!mg_form_embed("", "x", nullptr) && !mg_form_embed("x", nullptr, nullptr) && !mg_form_load("in", "nothing.megui")); CHECK(mg_form_embed("bad.megui", "x", nullptr) && !mg_form_load("in", "bad.megui") && !strcmp(mg_form_title("in"), "In"));
         CHECK(mg_form_embed("p.megui", "megui project 1\n==== a\nmegui form 1\n==== b\nmegui form 1\n", nullptr) && mg_form_load("p", "p.megui") && mg_project_page_count("p") == 2); mg_form_free("p");
         CHECK(form_write("megui_test_src.megui", "megui form 1\nform title=New\n") && mg_form_embed("src.megui", "megui form 1\nform title=Old\n", "megui_test_src.megui") && mg_form_load("s", "src.megui") && !strcmp(mg_form_title("s"), "Old") && mg_form_live("s") && !strcmp(mg_form_title("s"), "New")); remove("megui_test_src.megui");
+    });
+    test("marketplace", [] {
+        std::string err; bool less = false;
+        // what comes from others: no code of theirs, no links, and nothing that is no form
+        std::string mild, same; CHECK(own_plain(own_sample(3), mild) && own_plain(mild, same) && same == mild); const std::string wild = "vec3 effect(vec2 uv, float aspect, float time) { for (;;) {} return vec3(0.); }";
+        auto with = [](const std::string& code) { Form f; std::string e; form_parse(f, "megui form 1\nform title=A size=200,100 background=mine\nbutton a goes=\"https://bad.example\"\nbutton b goes=back\nbutton c goes=\"javascript:x\"\n", e); f.shader = code; return form_text(f); };
+        std::string t = market_clean(with(wild), err, &less); CHECK(!t.empty() && less && t.find("for (") == t.npos && t.find("shader") == t.npos && t.find("bad.example") == t.npos && t.find("javascript") == t.npos && t.find("goes=back") != t.npos);
+        t = market_clean(with(mild), err, &less); Form f; CHECK(form_parse(f, t.c_str(), err) && f.shader == mild);
+        std::string sly = mild.substr(0, mild.find('\n') + 1) + wild; t = market_clean(with(sly), err, &less); CHECK(form_parse(f, t.c_str(), err) && f.shader == mild); // the first line says sliders, the rest is something else
+        CHECK(market_clean("nonsense", err).empty() && market_clean("", err).empty() && market_clean(std::string(2u << 20, 'x'), err).empty());
+        t = market_clean("megui project 1\nproject title=P start=a\n==== a\n" + with(wild) + "==== b\nmegui form 1\nbutton x goes=a\n", err, &less); CHECK(is_project(t) && less && t.find("for (") == t.npos && t.find("goes=\"a\"") + t.find("goes=a") != 2 * t.npos);
+        for (const char* u : {"http://example.com/x", "ftp://a", "file:///c:/windows/win.ini", "", "https", "http://localhost.evil.com/"}) { const Reply r = http("GET", u); CHECK(r.status == 0 && !r.error.empty()); }
+        // the dialog, without any network
+        CHECK(mg_form_parse("mk", "megui form 1\nform title=T size=300,200\nbutton a\n")); mg_input_key(0, 0, 0);
+        for (int k = 0; k < 4; k++) { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("mk", MG_WINDOW_FILL); mg_frame_end(); }
+        market_forget(); market_open(false); for (int k = 0; k < 30; k++) { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("mk", MG_WINDOW_FILL); mg_frame_end(); } CHECK(!g->out.v.empty()); mg_popup_close(); market_forget();
+        Json j; CHECK(json_read("{\"a\":[1,2.5,\"\\u00e9\\ud83d\\ude00\"],\"b\":true}", j) && j["a"].a.size() == 3 && j["a"].a[2].s == "\xC3\xA9\xF0\x9F\x98\x80" && j["b"].b && !json_read("{\"a\":1} x", j) && !json_read("[1,]", j) && !json_read(std::string(100000, '['), j));
+        CHECK(json_str("a\"\\\n\x01\xFF\xC3\xA9") == "\"a\\\"\\\\\\n\\u0001?\xC3\xA9\"");
     });
     test("files that others change", [] {
         const std::string path = "megui_test_watch.megui", one = "megui form 1\nform title=\"T\" size=300,200\nbutton a at=0,0 size=100,38 text=One\nbutton b at=0,60 size=100,38 text=Two\n";

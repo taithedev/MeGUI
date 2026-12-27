@@ -197,6 +197,13 @@ bool form_embedded(const char* path, std::string& out, std::string& source); // 
 bool open_link(const std::string& address);
 std::string program_beside(const char* name); // the path of a program in the folder of this one, or only its name when it is not there
 bool resource_read(const char* name, std::string& out); // Windows: a resource of the type MEGUI in the program
+struct Reply { int status = 0; std::string body, error; }; // status 0: there was no answer, see error
+Reply http(const char* method, const std::string& url, const std::string& body = "", const std::string& secret = ""); // waits for the answer, so call it in a thread. body: JSON
+std::string market_clean(const std::string& text, std::string& err, bool* less = nullptr); // a form of somebody else without code and web links, "" when it is none. less: something was taken out
+void market_open(bool share);
+bool market_dialog(const std::string& mine, std::string& chosen); // true: use the form chosen
+void market_forget(); // tests
+bool own_plain(const std::string& code, std::string& clean); // code made with the sliders, written again from their values. false: it is other code
 std::string user_file(const char* app, const char* name); // where a program keeps things of its user
 std::string form_code(Form& f, int language, bool embed);
 std::string project_code(const Project& p, int language, bool embed);

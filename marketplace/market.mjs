@@ -1,0 +1,106 @@
+// The marketplace for forms: what it answers. server.mjs runs it anywhere with a file as its database, api/index.mjs on Vercel with Postgres.
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+
+export const GROUPS = ["Apps", "Sign in", "Settings", "Shop", "Games", "Data", "Messages", "Tools", "Media", "Other"];
+export const TABLES = [
+  "CREATE TABLE IF NOT EXISTS forms (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL, grp TEXT NOT NULL, author TEXT NOT NULL, body TEXT NOT NULL, keyhash TEXT NOT NULL, bodyhash TEXT NOT NULL UNIQUE, downloads INTEGER NOT NULL DEFAULT 0, likes INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, at BIGINT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS marks (form TEXT NOT NULL, who TEXT NOT NULL, kind TEXT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (form, who, kind))",
+  "CREATE INDEX IF NOT EXISTS forms_at ON forms (at)", "CREATE INDEX IF NOT EXISTS marks_who ON marks (who, kind, at)",
+];
+const PAGE = 12, MOST = 65536, UPLOADS = 10, REPORTS = 3, DAY = 86400000;
+const hash = (s) => createHash("sha256").update(s).digest("hex");
+const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const line = (v, most) => (typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, most) : "");
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" } });
+const no = (status, error) => json({ error }, status);
+
+// Why a text is no form that can be shared, or "". MeGUI itself reads it again and more strictly before it shows it.
+export function wrong(text) {
+  if (typeof text !== "string" || !text.trim()) return "There is no form in it";
+  if (Buffer.byteLength(text) > MOST) return "The form is too large, 64 KB is the most";
+  if (!/^megui (form|project) 1\r?\n/.test(text)) return "This is no form of MeGUI";
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text) || !text.isWellFormed()) return "There are characters in it that do not belong into a form";
+  if (/\sgoes="?https?:/i.test(text)) return "Forms with links to web pages cannot be shared. Remove the links first";
+  if (/\sshader="?(?!\/\/ megui background )/.test(text)) return "Backgrounds with code of your own cannot be shared. Backgrounds made with the sliders can";
+  return "";
+}
+
+// db.q(sql with ?, values) gives rows. who: something that stays the same for one computer; only a hash of it is kept.
+export function market({ db, salt, admin = "", now = Date.now }) {
+  const shown = (r) => ({ id: r.id, name: r.name, about: r.about, group: r.grp, author: r.author, downloads: Number(r.downloads), likes: Number(r.likes), at: Number(r.at), text: r.body });
+  const mark = async (form, who, kind) => (await db.q("INSERT INTO marks (form, who, kind, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING form", [form, who, kind, now()])).length > 0;
+  return async (request, address) => {
+    const url = new URL(request.url), path = url.pathname.replace(/\/+$/, ""), who = hash(salt + "|" + address).slice(0, 32), method = request.method;
+    if (path === "" && method === "GET") return page(db);
+    if (path === "/api/groups" && method === "GET") return json({ groups: GROUPS });
+    if (path === "/api/forms" && method === "GET") {
+      const q = line(url.searchParams.get("q") ?? "", 60).toLowerCase(), group = url.searchParams.get("group") ?? "", nr = Math.min(1000, Math.max(0, parseInt(url.searchParams.get("page") ?? "0", 10) || 0));
+      const where = ["hidden = 0"], v = [];
+      if (GROUPS.includes(group)) { where.push("grp = ?"); v.push(group); }
+      if (q) { where.push("LOWER(name || ' ' || about || ' ' || author) LIKE ? ESCAPE '!'"); v.push("%" + q.replace(/[!%_]/g, "!$&") + "%"); }
+      const order = url.searchParams.get("sort") === "liked" ? "likes DESC, downloads DESC, at DESC" : url.searchParams.get("sort") === "used" ? "downloads DESC, at DESC" : "at DESC";
+      const rows = await db.q(`SELECT * FROM forms WHERE ${where.join(" AND ")} ORDER BY ${order}, id LIMIT ? OFFSET ?`, [...v, PAGE + 1, nr * PAGE]);
+      return json({ forms: rows.slice(0, PAGE).map(shown), more: rows.length > PAGE });
+    }
+    if (path === "/api/forms" && method === "POST") {
+      if (!/^application\/json\b/.test(request.headers.get("content-type") ?? "")) return no(415, "This has to be JSON"); // so a web page cannot send it without asking
+      const raw = await limited(request, MOST * 3);
+      if (raw === null) return no(413, "The form is too large, 64 KB is the most");
+      let o;
+      try { o = JSON.parse(raw); } catch { return no(400, "This is no JSON"); }
+      const name = line(o?.name, 40), about = line(o?.about, 100), author = line(o?.author, 30), group = GROUPS.includes(o?.group) ? o.group : "Other", bad = wrong(o?.text);
+      if (name.length < 2) return no(400, "It needs a name");
+      if (!author) return no(400, "It needs your name, or one you make up");
+      if (bad) return no(400, bad);
+      const [{ n }] = await db.q("SELECT COUNT(*) AS n FROM marks WHERE who = ? AND kind = 'upload' AND at > ?", [who, now() - DAY]);
+      if (Number(n) >= UPLOADS) return no(429, `You can share ${UPLOADS} forms a day. Try it again tomorrow`);
+      const id = randomBytes(8).toString("hex"), key = randomBytes(24).toString("base64url");
+      const put = await db.q("INSERT INTO forms (id, name, about, grp, author, body, keyhash, bodyhash, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id", [id, name, about, group, author, o.text, hash(key), hash(o.text), now()]);
+      if (!put.length) return no(409, "Exactly this form is in the marketplace already");
+      await mark(id, who, "upload");
+      return json({ id, key }, 201);
+    }
+    const m = path.match(/^\/api\/forms\/([0-9a-f]{16})(?:\/(used|like|report))?$/);
+    if (!m) return no(404, "There is nothing here");
+    const [, id, what] = m, sent = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
+    const boss = admin.length >= 16 && same(hash(sent), hash(admin));
+    const [row] = await db.q("SELECT * FROM forms WHERE id = ?", [id]);
+    if (!row || (Number(row.hidden) && !boss && !(method === "DELETE"))) return no(404, "This form is not in the marketplace any more");
+    if (!what && method === "GET") return json(shown(row));
+    if (!what && method === "DELETE") {
+      if (!boss && !(sent && same(hash(sent), row.keyhash))) return no(403, "Only who shared it can take it out");
+      await db.q("DELETE FROM forms WHERE id = ?", [id]);
+      return json({ ok: true });
+    }
+    if (what && method === "POST") {
+      if (what === "report" && boss) { await db.q("UPDATE forms SET hidden = 1 - hidden, reports = 0 WHERE id = ?", [id]); return json({ ok: true }); } // the owner of the marketplace hides or shows it
+      if (await mark(id, who, what)) {
+        if (what === "used") await db.q("UPDATE forms SET downloads = downloads + 1 WHERE id = ?", [id]);
+        if (what === "like") await db.q("UPDATE forms SET likes = likes + 1 WHERE id = ?", [id]);
+        if (what === "report") await db.q("UPDATE forms SET reports = reports + 1, hidden = CASE WHEN reports + 1 >= ? THEN 1 ELSE hidden END WHERE id = ?", [REPORTS, id]);
+      }
+      return json({ ok: true });
+    }
+    return no(405, "That does not work here");
+  };
+}
+
+async function limited(request, most) {
+  if (Number(request.headers.get("content-length") ?? 0) > most) return null;
+  const parts = [];
+  let size = 0;
+  if (request.body) for await (const part of request.body) { size += part.length; if (size > most) return null; parts.push(part); }
+  return Buffer.concat(parts).toString("utf8");
+}
+
+const html = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+async function page(db) {
+  const rows = await db.q("SELECT id, name, about, grp, author, downloads, likes FROM forms WHERE hidden = 0 ORDER BY likes DESC, at DESC LIMIT 60", []);
+  const cards = rows.map((r) => `<li><small>${html(r.grp)}</small><h2>${html(r.name)}</h2><p>${html(r.about)}</p><footer><span>${html(r.author)}</span><span>${Number(r.likes)} likes, used ${Number(r.downloads)} times</span></footer></li>`).join("");
+  const text = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MeGUI marketplace</title><style>
+:root{color-scheme:dark light;--back:#101216;--card:#191c22;--text:#eceef2;--dim:#9aa1ad;--line:#2a2e37;--accent:#7aa2ff}@media(prefers-color-scheme:light){:root{--back:#f5f6f8;--card:#fff;--text:#15171c;--dim:#5c6370;--line:#dfe2e8;--accent:#2f5fd8}}
+*{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--text);font:16px/1.5 Inter,system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:56px 20px}h1{font-size:2.2rem;line-height:1.15;margin:0 0 8px}main>p{color:var(--dim);max-width:60ch;margin:0 0 32px}
+ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;overflow-wrap:anywhere}small{color:var(--accent)}h2{font-size:1.1rem;margin:4px 0}li p{color:var(--dim);margin:0 0 16px}footer{margin-top:auto;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;color:var(--dim);font-size:.85rem}
+</style><main><h1>Forms people made with MeGUI</h1><p>Open the MeGUI designer and choose Market to see them as they look, use one, or share your own.</p>${cards ? `<ul>${cards}</ul>` : "<p>Nothing has been shared yet.</p>"}</main></html>`;
+  return new Response(text, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'", "x-content-type-options": "nosniff", "cache-control": "public, max-age=60" } });
+}
