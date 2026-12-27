@@ -1,0 +1,12 @@
+megui form 1
+form title="Smart home" size=560,406
+tile living_room at=0,0 size=274,0 text="Living room" hint="4 lights on" icon=bulb value=true
+tile kitchen at=286,0 size=274,0 text=Kitchen hint=Off icon=bulb anchor=left,top,right
+tile front_door at=0,74 size=274,0 text="Front door" hint=Locked icon=lock value=true
+tile music at=286,74 size=274,0 text=Music hint=Jazz icon=music anchor=left,top,right value=true
+card warmth at=0,148 size=274,208 text=Warmth icon=thermometer
+  knob degrees at=0,0 size=246,0 text=Degrees min=14 max=28 anchor=left,top,right value=21
+  combo mode at=0,116 size=246,0 text=Mode items="Home\nAway\nNight" anchor=left,top,right value=0
+card energy at=286,148 size=274,208 text=Energy icon=zap anchor=left,top,right
+  gauge of_a_usual_day at=0,0 size=246,0 text="of a usual day" format="%.0f%%" anchor=left,top,right value=47
+slider all_lights at=0,368 size=560,0 text="All lights" min=0 max=100 format="%.0f%%" anchor=left,top,right value=60

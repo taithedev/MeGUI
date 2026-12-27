@@ -1,0 +1,10 @@
+megui form 1
+form title=Weather size=460,472 background=clouds backdrop=40
+icon cloud_sun at=0,0 size=224,72 icon=cloud-sun style=accent
+label label at=236,0 size=224,0 text="21°" style=gradient font=44 align=center anchor=left,top,right
+label label2 at=0,84 size=460,0 text="Berlin, a few clouds" style=dim anchor=left,top,right
+card next_hours at=0,114 size=460,178 text="Next hours" icon=clock anchor=left,top,right
+  chart degrees at=0,0 size=432,120 text=Degrees items="18\n20\n21\n23\n22\n19\n17" style=area anchor=left,top,right
+table table at=0,304 size=460,130 items="Day | Low | High\nMonday | 14 | 23\nTuesday | 13 | 19\nWednesday | 11 | 17" anchor=left,top,right
+badge rain at=0,446 size=224,0 text=Rain hint="20%" style=info
+badge wind at=236,446 size=224,0 text=Wind hint="12 km/h" style=success anchor=left,top,right

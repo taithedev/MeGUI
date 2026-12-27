@@ -1,0 +1,8 @@
+megui form 1
+form title=Survey size=460,295
+progress question_3_of_8 at=0,0 size=460,0 text="Question 3 of 8" anchor=left,top,right value=37
+label label at=0,46 size=460,0 text="How often do you use it?" style=title anchor=left,top,right
+radio radio at=0,83 size=460,0 items="Every day\nEvery week\nSometimes\nThis is the first time" anchor=left,top,right value=0
+slider how_easy_is_it at=0,211 size=460,0 text="How easy is it?" min=0 max=10 anchor=left,top,right value=8
+button back at=0,261 size=224,34 text=Back icon=arrow-left
+button next at=236,261 size=224,34 text=Next icon=arrow-right style=accent anchor=left,top,right

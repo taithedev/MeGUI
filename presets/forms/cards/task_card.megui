@@ -1,0 +1,7 @@
+megui form 1
+form title="Task card" size=320,212
+card new_website at=0,0 size=320,212 text="New website" icon=check-square anchor=left,top,right
+  progress n2_of_3 at=0,0 size=292,0 text="2 of 3" anchor=left,top,right value=66
+  checkbox text at=0,46 size=292,0 text=Text anchor=left,top,right value=true
+  checkbox pictures at=0,86 size=292,0 text=Pictures anchor=left,top,right value=true
+  checkbox publish at=0,126 size=292,0 text=Publish anchor=left,top,right

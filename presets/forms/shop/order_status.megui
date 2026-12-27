@@ -1,0 +1,8 @@
+megui form 1
+form title="Order status" size=480,341
+label label at=0,0 size=480,0 text="Your parcel is on its way" style=title anchor=left,top,right
+steps steps at=0,37 size=480,0 items="Ordered\nPacked\nOn its way\nHere" anchor=left,top,right value=2
+alert tomorrow_9_to_12 at=0,103 size=480,0 text="Tomorrow, 9 to 12" hint="The driver has 14 stops before you." style=info anchor=left,top,right
+table table at=0,175 size=480,120 items="When | What\nToday 08:10 | Left Leipzig\nYesterday | Packed" anchor=left,top,right
+button change_the_day at=0,307 size=234,34 text="Change the day" icon=calendar
+button follow at=246,307 size=234,34 text=Follow icon=map-pin style=accent anchor=left,top,right

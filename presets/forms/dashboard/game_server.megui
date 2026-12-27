@@ -1,0 +1,13 @@
+megui form 1
+form title="Game server" size=640,426
+stat players at=0,0 size=205,0 text=Players hint=+6 style=success value="38 / 64"
+stat ping at=217,0 size=205,0 text=Ping hint=-3 style=success value="24 ms"
+stat uptime at=434,0 size=206,0 text=Uptime style=info anchor=left,top,right value="9 days"
+card console at=0,104 size=376,276 text=Console icon=terminal
+  textarea textarea at=0,0 size=348,170 style="read only" anchor=left,top,right value="[12:01] Ada joined\n[12:03] Linus joined\n[12:04] Map changed to Harbor"
+  input input at=0,182 size=348,0 hint="Type a command" anchor=left,top,right
+card players2 at=388,104 size=252,276 text=Players icon=users anchor=left,top,right
+  list list at=0,0 size=224,218 items="Ada\nLinus\nGrace\nAlan" icon=user anchor=left,top,right value=0
+button restart at=0,392 size=205,34 text=Restart icon=refresh style=danger
+button change_map at=217,392 size=205,34 text="Change map" icon=map
+button save_the_world at=434,392 size=206,34 text="Save the world" icon=save style=accent anchor=left,top,right

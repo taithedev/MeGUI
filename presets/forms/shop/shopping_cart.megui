@@ -1,0 +1,10 @@
+megui form 1
+form title="Shopping cart" size=540,414
+table table at=0,0 size=540,140 items="Thing | Count | Price\nDesk lamp | 1 | $49\nChair | 2 | $238" anchor=left,top,right
+input input at=0,152 size=396,0 hint="Code for a discount"
+button use_it at=408,152 size=132,34 text="Use it" anchor=left,top,right
+card together at=0,198 size=540,160 text=Together icon=credit-card anchor=left,top,right
+  badge things at=0,0 size=512,0 text=Things hint="$287.00" style=info anchor=left,top,right
+  badge delivery at=0,38 size=512,0 text=Delivery hint="$0.00" style=success anchor=left,top,right
+  badge to_pay at=0,76 size=512,0 text="To pay" hint="$287.00" style=warning anchor=left,top,right
+button go_to_checkout at=0,370 size=540,44 text="Go to checkout" icon=arrow-right style=accent anchor=left,top,right

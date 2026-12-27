@@ -1,0 +1,5 @@
+megui form 1
+form title="Chart card" size=460,258
+card visitors at=0,0 size=460,258 text=Visitors icon=chart anchor=left,top,right
+  chart visitors2 at=0,0 size=432,160 text=Visitors items="12\n19\n15\n27\n24\n33\n29" style=area anchor=left,top,right
+  chips chips at=0,172 size=432,0 items="Day\nWeek\nMonth" anchor=left,top,right value=1

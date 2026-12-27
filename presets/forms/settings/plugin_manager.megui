@@ -1,0 +1,11 @@
+megui form 1
+form title="Plugin manager" size=640,306
+input input at=0,0 size=640,0 hint="Find a plugin" style=search anchor=left,top,right
+list list at=0,46 size=251,260 items="Git\nSpelling\nThemes\nFormatter\nNotes" icon=puzzle value=0
+card git at=263,46 size=377,260 text=Git icon=git-branch anchor=left,top,right
+  badge version at=0,0 size=349,0 text=Version hint=2.4.1 style=info anchor=left,top,right
+  label label at=0,38 size=349,0 text="Shows what changed in your files." anchor=left,top,right
+  toggle switched_on at=0,69 size=349,0 text="Switched on" anchor=left,top,right value=true
+  rating rating at=0,109 size=349,0 text=Rating anchor=left,top,right value=4
+  button remove at=0,151 size=168,34 text=Remove icon=trash style=danger
+  button update at=180,151 size=169,34 text=Update icon=refresh style=accent anchor=left,top,right

@@ -1,0 +1,10 @@
+megui form 1
+form title=Mailbox size=760,340
+list list at=0,0 size=147,340 items="Inbox\nStarred\nSent\nDrafts\nTrash" icon=inbox value=0
+list list2 at=159,0 size=220,340 items="Ada: The new version\nLinus: Tests\nGrace: Lunch?" icon=mail value=0
+card the_new_version at=391,0 size=369,340 text="The new version" icon=mail anchor=left,top,right
+  avatar ada_lovelace at=0,0 size=341,0 text="Ada Lovelace" hint="to you, 09:14" style=online anchor=left,top,right
+  markdown markdown at=0,56 size=341,0 text="Hello,\n\nthe **new version** is ready. Have a look when you have time." anchor=left,top,right
+  button reply at=0,188 size=105,34 text=Reply icon=reply style=accent
+  button forward at=117,188 size=105,34 text=Forward icon=forward
+  button trash at=234,188 size=107,34 icon=trash style=danger anchor=left,top,right

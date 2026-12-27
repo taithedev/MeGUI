@@ -1,0 +1,10 @@
+megui form 1
+form title="Sign in with a picture" size=360,411
+effect effect at=0,0 size=360,110 anchor=left,top,right value=aurora
+label label at=0,122 size=360,0 text="Welcome back" style=title anchor=left,top,right
+label label2 at=0,159 size=360,0 text="Sign in to go on where you stopped." style=dim anchor=left,top,right
+input email at=0,189 size=360,0 text=Email hint="you@example.com" anchor=left,top,right
+input password at=0,255 size=360,0 text=Password style=password anchor=left,top,right
+checkbox keep_me_signed_in at=0,321 size=208,0 text="Keep me signed in" value=true
+button forgot_it at=220,321 size=140,34 text="Forgot it?" style=ghost anchor=left,top,right
+button sign_in at=0,367 size=360,44 text="Sign in" icon=arrow-right style=accent anchor=left,top,right

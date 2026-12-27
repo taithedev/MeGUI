@@ -1,0 +1,8 @@
+megui form 1
+form title="Icon toolbar" size=340,60
+button file_plus at=0,0 size=46,34 icon=file-plus style=ghost
+button folder at=58,0 size=46,34 icon=folder style=ghost
+button save at=116,0 size=46,34 icon=save style=ghost
+button copy at=174,0 size=46,34 icon=copy style=ghost
+button clipboard at=232,0 size=46,34 icon=clipboard style=ghost
+button trash at=290,0 size=50,34 icon=trash style=ghost anchor=left,top,right

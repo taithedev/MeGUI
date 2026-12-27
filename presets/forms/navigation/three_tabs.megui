@@ -1,0 +1,6 @@
+megui form 1
+form title="Three tabs" size=440,134
+tabs tabs at=0,0 size=440,134 items="Overview\nDetails\nMore" anchor=left,top,right
+  markdown markdown at=0,0 size=440,0 text="Put the **most important** things here." anchor=left,top,right
+  table table at=0,0 size=440,90 page=1 items="Name | Value\nSize | 12 MB" anchor=left,top,right
+  toggle something_else at=0,0 size=440,0 page=2 text="Something else" anchor=left,top,right

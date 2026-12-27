@@ -1,0 +1,11 @@
+megui form 1
+form title=Fitness size=520,530
+avatar good_morning_ada at=0,0 size=520,0 text="Good morning, Ada" hint="2 of 3 goals done" style=online anchor=left,top,right
+gauge steps at=0,56 size=165,0 text=Steps format="%.0f%%" value=82
+gauge calories at=177,56 size=165,0 text=Calories format="%.0f%%" value=64
+gauge sleep at=354,56 size=166,0 text=Sleep format="%.0f%%" anchor=left,top,right value=91
+card pulse at=0,192 size=520,188 text=Pulse icon=heart anchor=left,top,right
+  chart pulse2 at=0,0 size=492,130 text=Pulse items="62\n65\n70\n92\n121\n98\n74\n68" style=line anchor=left,top,right
+stat distance at=0,392 size=254,0 text=Distance hint=+0.8 style=success value="6.2 km"
+stat active at=266,392 size=254,0 text=Active hint=+12 style=success anchor=left,top,right value="54 min"
+button start_a_workout at=0,496 size=520,34 text="Start a workout" icon=play style=accent anchor=left,top,right

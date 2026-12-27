@@ -1,0 +1,9 @@
+megui form 1
+form title="Send feedback" size=380,336
+label label at=0,0 size=380,0 text="How do you like it?" style=title anchor=left,top,right
+rating your_rating at=0,37 size=380,0 text="Your rating" anchor=left,top,right value=4
+chips chips at=0,79 size=380,0 items="Fast\nPretty\nEasy\nUseful" anchor=left,top,right value=1
+label label2 at=0,119 size=380,0 text="What could be better?" anchor=left,top,right
+textarea textarea at=0,150 size=380,90 anchor=left,top,right
+checkbox you_may_ask_me_about_i at=0,252 size=380,0 text="You may ask me about it" anchor=left,top,right
+button send at=0,292 size=380,44 text=Send icon=send style=accent anchor=left,top,right

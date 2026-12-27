@@ -1,0 +1,7 @@
+megui form 1
+form title="Profile card" size=320,180
+card profile at=0,0 size=320,180 text=Profile icon=user anchor=left,top,right
+  avatar ada_lovelace at=0,0 size=292,0 text="Ada Lovelace" hint=Mathematician style=online anchor=left,top,right
+  markdown markdown at=0,56 size=292,0 text="Wrote the **first program**." anchor=left,top,right
+  button message at=0,88 size=140,34 text=Message icon=send
+  button follow at=152,88 size=140,34 text=Follow icon=heart style=accent anchor=left,top,right

@@ -1,0 +1,13 @@
+megui form 1
+form title=Lobby size=600,250
+card team_blue at=0,0 size=294,158 text="Team blue" icon=flag
+  avatar ada at=0,0 size=266,0 text=Ada hint=Ready style=online anchor=left,top,right
+  avatar linus at=0,56 size=266,0 text=Linus hint=Ready style=online anchor=left,top,right
+card team_red at=306,0 size=294,158 text="Team red" icon=flag anchor=left,top,right
+  avatar grace at=0,0 size=266,0 text=Grace hint="Not ready" style=away anchor=left,top,right
+  avatar alan at=0,56 size=266,0 text=Alan hint=Ready style=online anchor=left,top,right
+combo map at=0,170 size=294,0 text=Map items="Harbor\nCastle\nDesert" value=0
+combo rounds at=306,170 size=294,0 text=Rounds items="3\n5\n7" anchor=left,top,right value=1
+button leave at=0,216 size=192,34 text=Leave icon=log-out
+button change_team at=204,216 size=192,34 text="Change team" icon=refresh
+button ready at=408,216 size=192,34 text=Ready icon=check style=accent anchor=left,top,right

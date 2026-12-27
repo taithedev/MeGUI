@@ -1,0 +1,11 @@
+megui form 1
+form title=Security size=500,502
+card password at=0,0 size=500,92 text=Password icon=lock anchor=left,top,right
+  label label at=0,0 size=345,0 text="Changed 3 months ago"
+  button change at=357,0 size=115,34 text=Change anchor=left,top,right
+card two_steps at=0,104 size=500,132 text="Two steps" icon=shield anchor=left,top,right
+  toggle ask_for_a_code at=0,0 size=472,0 text="Ask for a code" anchor=left,top,right value=true
+  combo get_it_by at=0,40 size=472,0 text="Get it by" items="App\nText message\nEmail" anchor=left,top,right value=0
+card signed_in_on at=0,248 size=500,208 text="Signed in on" icon=monitor anchor=left,top,right
+  table table at=0,0 size=472,150 items="Device | Place | Last used\nThis computer | Berlin | now\nPhone | Berlin | 1 h ago\nLaptop | Paris | 4 May" anchor=left,top,right
+button sign_out_everywhere at=0,468 size=500,34 text="Sign out everywhere" icon=log-out style=danger anchor=left,top,right

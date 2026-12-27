@@ -1,0 +1,4 @@
+megui form 1
+form title="Choose a size" size=300,60
+label label at=0,0 size=300,0 text=Size anchor=left,top,right
+chips chips at=0,31 size=300,0 items="S\nM\nL\nXL" anchor=left,top,right value=1

@@ -1,0 +1,13 @@
+megui form 1
+form title="Install wizard" size=520,419
+steps steps at=0,0 size=520,0 items="Welcome\nWhere\nInstall\nDone" anchor=left,top,right value=1
+label label at=0,66 size=520,0 text="Where should it go?" style=title anchor=left,top,right
+input folder at=0,103 size=406,0 text=Folder hint="C:\\Programs\\App"
+button browse at=418,103 size=102,34 text=Browse icon=folder anchor=left,top,right
+card what_to_install at=0,169 size=520,166 text="What to install" icon=package-open anchor=left,top,right
+  checkbox the_program at=0,0 size=492,0 text="The program" anchor=left,top,right value=true
+  checkbox examples at=0,40 size=492,0 text=Examples anchor=left,top,right value=true
+  checkbox an_icon_on_the_desktop at=0,80 size=492,0 text="An icon on the desktop" anchor=left,top,right
+badge needs at=0,347 size=520,0 text=Needs hint="240 MB" style=info anchor=left,top,right
+button back at=0,385 size=254,34 text=Back icon=arrow-left
+button install at=266,385 size=254,34 text=Install icon=download style=accent anchor=left,top,right

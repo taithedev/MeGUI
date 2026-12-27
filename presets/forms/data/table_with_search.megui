@@ -1,0 +1,5 @@
+megui form 1
+form title="Table with search" size=520,248
+input input at=0,0 size=520,0 hint="Find a row" style=search anchor=left,top,right
+table table at=0,46 size=520,160 items="Name | City | Since\nAda | London | 2019\nGrace | New York | 2020\nLinus | Helsinki | 2022" anchor=left,top,right
+pages pages at=0,218 size=520,0 max=9 anchor=left,top,right value=1

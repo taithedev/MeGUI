@@ -1,0 +1,8 @@
+megui form 1
+form title="Language and region" size=420,286
+combo language at=0,0 size=420,0 text=Language items="English\nDeutsch\nFrançais\n日本語" anchor=left,top,right value=0
+combo region at=0,46 size=420,0 text=Region items="United States\nGermany\nJapan" anchor=left,top,right value=0
+combo first_day at=0,92 size=420,0 text="First day" items="Monday\nSunday" anchor=left,top,right value=0
+radio radio at=0,138 size=420,0 items="24 hours\n12 hours" anchor=left,top,right value=0
+combo numbers at=0,206 size=420,0 text=Numbers items="1,234.56\n1.234,56" anchor=left,top,right value=0
+button save at=0,252 size=420,34 text=Save icon=check style=accent anchor=left,top,right

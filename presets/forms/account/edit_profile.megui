@@ -1,0 +1,12 @@
+megui form 1
+form title="Edit profile" size=460,412
+avatar ada_lovelace at=0,0 size=460,0 text="Ada Lovelace" hint="ada@example.com" style=online anchor=left,top,right
+separator separator at=0,56 size=460,0 anchor=left,top,right
+input name at=0,77 size=224,0 text=Name hint="Your name" value="Ada Lovelace"
+input user_name at=236,77 size=224,0 text="User name" hint="@name" anchor=left,top,right value="@ada"
+label label at=0,143 size=460,0 text="About you" anchor=left,top,right
+textarea textarea at=0,174 size=460,80 anchor=left,top,right value="I like numbers."
+input website at=0,266 size=460,0 text=Website hint="https://" anchor=left,top,right
+combo language at=0,332 size=460,0 text=Language items="English\nDeutsch\nEspañol" anchor=left,top,right value=0
+button cancel at=0,378 size=224,34 text=Cancel
+button save at=236,378 size=224,34 text=Save icon=check style=accent anchor=left,top,right

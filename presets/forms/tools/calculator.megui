@@ -1,0 +1,22 @@
+megui form 1
+form title=Calculator size=300,284
+input result at=0,0 size=300,0 text=Result style="read only" anchor=left,top,right value=0
+button c at=0,66 size=66,34 text=C style=danger
+button button at=78,66 size=66,34 text="("
+button button2 at=156,66 size=66,34 text=")"
+button button3 at=234,66 size=66,34 text="/" anchor=left,top,right
+button n7 at=0,112 size=66,34 text=7
+button n8 at=78,112 size=66,34 text=8
+button n9 at=156,112 size=66,34 text=9
+button times at=234,112 size=66,34 text=x anchor=left,top,right
+button n4 at=0,158 size=66,34 text=4
+button n5 at=78,158 size=66,34 text=5
+button n6 at=156,158 size=66,34 text=6
+button minus at=234,158 size=66,34 text=- anchor=left,top,right
+button n1 at=0,204 size=66,34 text=1
+button n2 at=78,204 size=66,34 text=2
+button n3 at=156,204 size=66,34 text=3
+button plus at=234,204 size=66,34 text=+ anchor=left,top,right
+button n0 at=0,250 size=92,34 text=0
+button button4 at=104,250 size=92,34 text=.
+button equals at=208,250 size=92,34 text="=" style=accent anchor=left,top,right

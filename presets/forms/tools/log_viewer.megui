@@ -1,0 +1,8 @@
+megui form 1
+form title="Log viewer" size=720,352
+input input at=0,0 size=417,0 hint="Find in the log" style=search
+combo combo at=429,0 size=139,0 items="Everything\nWarnings\nErrors" value=0
+button clear at=580,0 size=140,34 text=Clear icon=eraser anchor=left,top,right
+table table at=0,46 size=720,260 items="Time | Level | What\n12:01:04 | info | Started\n12:01:05 | info | Listening on 8080\n12:03:41 | warning | Slow answer, 1.2 s\n12:04:02 | error | Cannot reach the database" anchor=left,top,right
+toggle follow_new_lines at=0,318 size=354,0 text="Follow new lines" value=true
+button save_as_a_file at=366,318 size=354,34 text="Save as a file" icon=save anchor=left,top,right

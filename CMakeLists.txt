@@ -15,7 +15,7 @@ if(MEGUI_TOP AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-set(MEGUI_SOURCES src/anim.cpp src/capture.cpp src/codegen.cpp src/codein.cpp src/collab.cpp src/designer.cpp src/form.cpp src/file.cpp src/core.cpp src/data.cpp src/dock.cpp src/draw.cpp src/extra.cpp src/fonts.cpp src/graph.cpp src/look.cpp src/motion.cpp src/parts.cpp src/render_d3d11.cpp src/render_d3d12.cpp src/render_gl.cpp src/render_vulkan.cpp src/sound.cpp src/structure.cpp src/text.cpp src/theme.cpp src/touch.cpp src/widgets.cpp)
+set(MEGUI_SOURCES src/anim.cpp src/capture.cpp src/codegen.cpp src/codein.cpp src/collab.cpp src/designer.cpp src/form.cpp src/file.cpp src/core.cpp src/data.cpp src/dock.cpp src/draw.cpp src/extra.cpp src/fonts.cpp src/graph.cpp src/look.cpp src/motion.cpp src/parts.cpp src/presets.cpp src/render_d3d11.cpp src/render_d3d12.cpp src/render_gl.cpp src/render_vulkan.cpp src/sound.cpp src/structure.cpp src/text.cpp src/theme.cpp src/touch.cpp src/widgets.cpp)
 
 if(MEGUI_APP AND EMSCRIPTEN)
   list(APPEND MEGUI_SOURCES src/app_web.cpp) # a canvas in a web page
@@ -128,7 +128,9 @@ if(MEGUI_TESTS AND EXISTS "${PROJECT_SOURCE_DIR}/tests")
   if(EMSCRIPTEN)
     target_link_options(megui_tests PRIVATE -sNODERAWFS -sEXIT_RUNTIME)
   endif()
-  add_test(NAME megui_tests COMMAND megui_tests)
+  foreach(part RANGE 1 8) # ctest -j 8 runs them at the same time
+    add_test(NAME megui_tests_${part} COMMAND megui_tests --part ${part}/8)
+  endforeach()
   add_test(NAME megui_exit COMMAND megui_tests --exit)
   if(TARGET megui_vulkan) # skipped on computers without Vulkan. Fails on any message of the validation layer, if that is installed
     add_test(NAME megui_vulkan COMMAND megui_vulkan --shot vulkan.bmp)

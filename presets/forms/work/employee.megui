@@ -1,0 +1,15 @@
+megui form 1
+form title=Employee size=520,312
+avatar grace_hopper at=0,0 size=520,0 text="Grace Hopper" hint="Head of software" style=online anchor=left,top,right
+tabs tabs at=0,56 size=520,210 items="Person\nWork\nHolidays" anchor=left,top,right
+  input first_name at=0,0 size=254,0 text="First name" value=Grace
+  input last_name at=266,0 size=254,0 text="Last name" anchor=left,top,right value=Hopper
+  date birthday at=0,66 size=520,0 text=Birthday anchor=left,top,right value=1986-12-09
+  input phone at=0,112 size=520,0 text=Phone hint="+1 555 0100" anchor=left,top,right
+  combo team at=0,0 size=520,0 page=1 text=Team items="Software\nDesign\nOffice" anchor=left,top,right value=0
+  date since at=0,46 size=520,0 page=1 text=Since anchor=left,top,right value=2019-03-01
+  slider hours_a_week at=0,92 size=520,0 page=1 text="Hours a week" min=0 max=48 anchor=left,top,right value=40
+  progress days_taken at=0,0 size=520,0 page=2 text="Days taken" anchor=left,top,right value=40
+  table table at=0,46 size=520,90 page=2 items="From | To | Days\n2 May | 9 May | 6" anchor=left,top,right
+button archive at=0,278 size=254,34 text=Archive icon=box
+button save at=266,278 size=254,34 text=Save icon=check style=accent anchor=left,top,right

@@ -1,0 +1,4 @@
+megui form 1
+form title="Space banner" size=480,206
+effect effect at=0,0 size=480,150 anchor=left,top,right value=galaxy
+label label at=0,162 size=480,0 text="Out there" style=shimmer font=28 align=center anchor=left,top,right

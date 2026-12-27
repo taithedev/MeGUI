@@ -1,0 +1,4 @@
+megui form 1
+form title="Back and next" size=340,60
+button back at=0,0 size=164,34 text=Back icon=arrow-left
+button next at=176,0 size=164,34 text=Next icon=arrow-right style=accent anchor=left,top,right

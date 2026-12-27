@@ -1,0 +1,5 @@
+megui form 1
+form title="It worked" size=320,163
+icon check_circle at=0,0 size=320,64 icon=check-circle style=accent anchor=left,top,right
+label label at=0,76 size=320,0 text="All done" style=gradient font=26 align=center anchor=left,top,right
+button continue at=0,129 size=320,34 text=Continue icon=arrow-right style=accent anchor=left,top,right

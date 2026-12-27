@@ -1,0 +1,13 @@
+megui form 1
+form title="Network settings" size=480,355
+badge connected at=0,0 size=480,0 text=Connected hint=Wi-Fi style=success anchor=left,top,right
+toggle get_the_address_by_its at=0,38 size=480,0 text="Get the address by itself" anchor=left,top,right value=true
+input address at=0,78 size=234,0 text=Address hint=192.168.1.20
+input router at=246,78 size=234,0 text=Router hint=192.168.1.1 anchor=left,top,right
+separator separator at=0,144 size=480,0 anchor=left,top,right
+toggle use_a_proxy at=0,165 size=480,0 text="Use a proxy" anchor=left,top,right
+input proxy at=0,205 size=351,0 text=Proxy hint=proxy.example.com
+input port at=363,205 size=117,0 text=Port hint=8080 anchor=left,top,right
+slider most_speed at=0,271 size=480,0 text="Most speed" min=1 max=100 format="%.0f MB/s" anchor=left,top,right value=60
+button test_the_connection at=0,321 size=234,34 text="Test the connection" icon=activity
+button apply at=246,321 size=234,34 text=Apply icon=check style=accent anchor=left,top,right

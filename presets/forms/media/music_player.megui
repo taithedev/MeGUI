@@ -1,0 +1,10 @@
+megui form 1
+form title="Music player" size=360,413 background=waveform backdrop=45
+effect effect at=0,0 size=360,190 anchor=left,top,right value=orbs
+label label at=0,202 size=360,0 text="Northern Lights" style=shimmer font=22 align=center anchor=left,top,right
+label label2 at=0,249 size=360,0 text="The Demo Band" style=dim anchor=left,top,right
+slider position at=0,279 size=360,0 text=Position min=0 max=100 format="%.0f%%" anchor=left,top,right value=35
+button skip_back at=0,329 size=112,34 icon=skip-back style=glass
+button play at=124,329 size=112,34 icon=play style=accent
+button skip_forward at=248,329 size=112,34 icon=skip-forward style=glass anchor=left,top,right
+slider volume at=0,375 size=360,0 text=Volume min=0 max=100 format="%.0f%%" anchor=left,top,right value=70

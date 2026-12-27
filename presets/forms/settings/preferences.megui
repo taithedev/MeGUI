@@ -1,0 +1,19 @@
+megui form 1
+form title=Preferences size=560,256
+tabs tabs at=0,0 size=560,210 items="General\nLook\nSound\nPrivacy" anchor=left,top,right
+  toggle start_with_the_compute at=0,0 size=560,0 text="Start with the computer" anchor=left,top,right value=true
+  toggle close_to_the_tray at=0,40 size=560,0 text="Close to the tray" anchor=left,top,right
+  combo language at=0,80 size=560,0 text=Language items="English\nDeutsch\nFrançais\nEspañol" anchor=left,top,right value=0
+  combo updates at=0,126 size=560,0 text=Updates items="By themselves\nAsk me\nNever" anchor=left,top,right value=0
+  combo theme at=0,0 size=560,0 page=1 text=Theme items="Dark\nLight\nAs the system" anchor=left,top,right value=0
+  color accent at=0,46 size=560,0 page=1 text=Accent anchor=left,top,right value=#4C8DFF
+  slider text_size at=0,88 size=560,0 page=1 text="Text size" min=10 max=24 format="%.0f px" anchor=left,top,right value=14
+  toggle animations at=0,138 size=560,0 page=1 text=Animations anchor=left,top,right value=true
+  slider volume at=0,0 size=560,0 page=2 text=Volume min=0 max=100 format="%.0f%%" anchor=left,top,right value=70
+  toggle sounds_of_buttons at=0,50 size=560,0 page=2 text="Sounds of buttons" anchor=left,top,right value=true
+  combo output at=0,90 size=560,0 page=2 text=Output items="Speakers\nHeadphones" anchor=left,top,right value=0
+  toggle send_crash_reports at=0,0 size=560,0 page=3 text="Send crash reports" anchor=left,top,right value=true
+  toggle remember_what_i_opened at=0,40 size=560,0 page=3 text="Remember what I opened" anchor=left,top,right value=true
+  button clear_the_history at=0,80 size=560,34 page=3 text="Clear the history" icon=eraser style=danger anchor=left,top,right
+button reset at=0,222 size=274,34 text=Reset
+button save at=286,222 size=274,34 text=Save icon=check style=accent anchor=left,top,right

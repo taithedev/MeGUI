@@ -1,0 +1,5 @@
+megui form 1
+form title="Please wait" size=340,101
+label label at=0,0 size=340,0 text="Getting things ready" style=title anchor=left,top,right
+progress reading_files at=0,37 size=340,0 text="Reading files" anchor=left,top,right value=45
+label label2 at=0,83 size=340,0 text="This takes about a minute." style=dim anchor=left,top,right

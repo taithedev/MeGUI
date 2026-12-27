@@ -869,6 +869,33 @@ void form_draw(Form& f, const Rect& area, const FormView& view) {
     g->th = before;
 }
 
+std::vector<FormProblem> form_problems(Form& f) { // what people would trip over
+    std::vector<FormProblem> o;
+    for (size_t k = 0; k < f.items.size() && o.size() < 50; k++) {
+        FormItem& i = f.items[k];
+        const Rect r = form_box(i);
+        FormItem* p = f.find(i.parent);
+        const float w = p ? p->inner.w : f.w, h = p ? p->shown.b() - p->inner.y : f.h;
+        if (!i.visible) continue;
+        if (w > 0 && h > 0 && i.shown.w > 0) {
+            if (r.x >= w || r.y >= h || r.r() <= 0 || r.b() <= 0) o.push_back({i.id, i.name + " is outside of " + (p ? p->name : "the form")});
+            else if (r.x < -1 || r.r() > w + 1 || r.y < -1 || r.b() > h + 1) o.push_back({i.id, i.name + " sticks out of " + (p ? p->name : "the form")});
+        }
+        if (i.look.opacity < 10) o.push_back({i.id, i.name + " can hardly be seen"});
+        if (i.kind == F_BUTTON && i.text.empty() && i.icon.empty()) o.push_back({i.id, i.name + " has no text and no icon"});
+        if (i.kind == F_INPUT && i.text.empty() && i.hint.empty()) o.push_back({i.id, i.name + " does not say what belongs in it"});
+        if (std::string(FORM_KINDS[i.kind].props).find("min max") != std::string::npos && i.lo >= i.hi) o.push_back({i.id, i.name + ": Max has to be more than Min"});
+        auto free = [](const FormItem& q) { return q.kind == F_EFFECT || q.kind == F_PARTICLES || q.kind == F_DRAW || q.kind == F_SHAPE; }; // made to lie over others
+        if (i.shown.w > 0 && !free(i) && f.items.size() < 400) for (size_t q = k + 1; q < f.items.size(); q++) {
+            FormItem& z = f.items[q];
+            if (z.parent != i.parent || z.page != i.page || !z.visible || z.shown.w <= 0 || free(z)) continue;
+            const Rect c = intersect(r, form_box(z));
+            if (c.w > 4 && c.h > 4) { o.push_back({z.id, z.name + " covers " + i.name}); break; }
+        }
+    }
+    return o;
+}
+
 } // namespace mg
 
 using namespace mg;

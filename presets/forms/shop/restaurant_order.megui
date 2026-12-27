@@ -1,0 +1,12 @@
+megui form 1
+form title="Restaurant order" size=560,336
+tabs tabs at=0,0 size=560,176 items="Starters\nMain\nDrinks" anchor=left,top,right
+  checkbox tomato_soup_6 at=0,0 size=560,0 text="Tomato soup, $6" anchor=left,top,right
+  checkbox salad_7 at=0,40 size=560,0 text="Salad, $7" anchor=left,top,right value=true
+  radio radio at=0,0 size=560,0 page=1 items="Pasta, $12\nFish, $19\nCurry, $14" anchor=left,top,right value=2
+  combo how_hot at=0,98 size=560,0 page=1 text="How hot" items="Mild\nMedium\nHot" anchor=left,top,right value=1
+  number water at=0,0 size=560,0 page=2 text=Water min=0 max=9 anchor=left,top,right value=1
+  number lemonade at=0,44 size=560,0 page=2 text=Lemonade min=0 max=9 anchor=left,top,right value=0
+input wishes at=0,188 size=560,0 text=Wishes hint="No onions" anchor=left,top,right
+badge table at=0,254 size=560,0 text=Table hint=12 style=info anchor=left,top,right
+button order_for_21 at=0,292 size=560,44 text="Order for $21" icon=chef-hat style=accent anchor=left,top,right

@@ -1,0 +1,4 @@
+megui form 1
+form title="Shining call" size=280,74
+button get_started at=0,0 size=280,44 text="Get started" icon=arrow-right style=accent effect=shine radius=22 anchor=left,top,right
+label label at=0,56 size=280,0 text="Free for 14 days." style=dim anchor=left,top,right

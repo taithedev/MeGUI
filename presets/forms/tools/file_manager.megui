@@ -1,0 +1,9 @@
+megui form 1
+form title="File manager" size=720,366
+crumbs crumbs at=0,0 size=720,0 items="Home\nDocuments\nWork" anchor=left,top,right value=2
+list list at=0,40 size=177,280 items="Home\nDesktop\nDocuments\nPictures\nMusic" icon=folder value=0
+table table at=189,40 size=531,280 items="Name | Size | Changed\nPlan.txt | 4 KB | Today\nBudget.csv | 12 KB | Monday\nPhoto.png | 2.1 MB | 3 May" anchor=left,top,right
+button new_folder at=0,332 size=171,34 text="New folder" icon=folder-plus
+button copy at=183,332 size=171,34 text=Copy icon=copy
+button move at=366,332 size=171,34 text=Move icon=arrow-right
+button delete at=549,332 size=171,34 text=Delete icon=trash style=danger anchor=left,top,right

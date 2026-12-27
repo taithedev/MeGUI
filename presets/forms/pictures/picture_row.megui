@@ -1,0 +1,5 @@
+megui form 1
+form title="Picture row" size=480,110
+effect effect at=0,0 size=152,110 value=ocean
+effect effect2 at=164,0 size=152,110 value=sunset
+effect effect3 at=328,0 size=152,110 anchor=left,top,right value=mountains

@@ -1,0 +1,5 @@
+megui form 1
+form title="Upload area" size=360,224
+card files at=0,0 size=360,224 text=Files icon=upload anchor=left,top,right
+  empty drop_files_here at=0,0 size=332,120 icon=cloud-up text="Drop files here" hint="PNG, JPG or PDF, up to 20 MB" anchor=left,top,right
+  button choose_files at=0,132 size=332,34 text="Choose files" icon=folder style=accent anchor=left,top,right

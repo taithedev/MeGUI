@@ -1,0 +1,16 @@
+megui form 1
+form title="Task details" size=560,543
+crumbs crumbs at=0,0 size=560,0 items="Project\nTasks\nFix the login" anchor=left,top,right value=2
+input title at=0,40 size=560,0 text=Title hint="What has to be done" anchor=left,top,right value="Fix the login"
+combo state at=0,106 size=274,0 text=State items="To do\nDoing\nDone" value=1
+combo priority at=286,106 size=274,0 text=Priority items="Low\nNormal\nHigh" anchor=left,top,right value=2
+combo who at=0,152 size=274,0 text=Who items="Ada\nLinus\nGrace" value=0
+date until at=286,152 size=274,0 text=Until anchor=left,top,right value=2027-01-15
+label label at=0,198 size=560,0 text="What it is about" anchor=left,top,right
+textarea textarea at=0,229 size=560,90 anchor=left,top,right value="Some people see an empty page."
+card steps at=0,331 size=560,166 text=Steps icon=list-check anchor=left,top,right
+  checkbox find_out_when_it_happe at=0,0 size=532,0 text="Find out when it happens" anchor=left,top,right value=true
+  checkbox fix_it at=0,40 size=532,0 text="Fix it" anchor=left,top,right
+  checkbox write_a_test at=0,80 size=532,0 text="Write a test" anchor=left,top,right
+button delete at=0,509 size=274,34 text=Delete icon=trash style=danger
+button save at=286,509 size=274,34 text=Save icon=check style=accent anchor=left,top,right

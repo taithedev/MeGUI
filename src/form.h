@@ -1,6 +1,7 @@
 // Forms: user interfaces that come from a file. form.cpp reads and shows them, designer.cpp edits them, codegen.cpp writes the code around them.
 #pragma once
 #include "internal.h"
+#include <array>
 #include <chrono>
 #include <functional>
 #include <map>
@@ -153,6 +154,16 @@ void form_draw(Form& f, const Rect& area, const FormView& view);
 void turn_point(const Turn& t, float px, float py, float& x, float& y);
 std::vector<std::string> form_lines(const std::string& s); // the items of a list
 std::string form_num(float v);                             // the same text in every language of the system
+struct FormProblem { int id; std::string text; };
+std::vector<FormProblem> form_problems(Form& f); // what people would trip over. It has to have been shown once
+inline Rect form_box(const FormItem& i) { return {i.x, i.y, i.w, std::max(i.h, i.shown.h)}; }
+std::vector<int> form_insert(Form& f, const Form& from, int parent, int page, float x, float y); // the ids of the outermost ones
+struct Preset { const char *name, *group, *icon, *about; bool whole; const char* text; };
+extern const int PRESET_COUNT;
+const Preset* preset(int index);
+const Preset* preset(const char* name);
+const Preset* preset_gallery(const char* key, bool whole, float height);
+void form_mini(Form& f, const Rect& r, bool frame); // a small picture of it
 bool form_read(const char* path, std::string& out);
 bool form_write(const char* path, const std::string& s);
 std::string form_code(Form& f, int language, bool embed);

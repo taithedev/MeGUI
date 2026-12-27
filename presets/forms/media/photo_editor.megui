@@ -1,0 +1,13 @@
+megui form 1
+form title="Photo editor" size=720,426
+effect effect at=0,0 size=442,380 value=sunset
+card adjust at=454,0 size=266,380 text=Adjust icon=sliders anchor=left,top,right
+  slider light at=0,0 size=238,0 text=Light min=-100 max=100 anchor=left,top,right value=10
+  slider contrast at=0,50 size=238,0 text=Contrast min=-100 max=100 anchor=left,top,right value=15
+  slider color at=0,100 size=238,0 text=Color min=-100 max=100 anchor=left,top,right value=5
+  slider warmth at=0,150 size=238,0 text=Warmth min=-100 max=100 anchor=left,top,right value=20
+  combo filter at=0,200 size=238,0 text=Filter items="None\nFilm\nBlack and white\nDream" anchor=left,top,right value=0
+  button reset at=0,246 size=238,34 text=Reset icon=rotate-left anchor=left,top,right
+button crop at=0,392 size=232,34 text=Crop icon=crop
+button turn at=244,392 size=232,34 text=Turn icon=rotate-right
+button save at=488,392 size=232,34 text=Save icon=save style=accent anchor=left,top,right

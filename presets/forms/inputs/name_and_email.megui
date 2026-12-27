@@ -1,0 +1,4 @@
+megui form 1
+form title="Name and email" size=400,60
+input name at=0,0 size=194,0 text=Name hint="Your name"
+input email at=206,0 size=194,0 text=Email hint="you@example.com" anchor=left,top,right

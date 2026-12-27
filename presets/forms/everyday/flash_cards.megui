@@ -1,0 +1,10 @@
+megui form 1
+form title="Flash cards" size=400,315
+progress n12_of_40 at=0,0 size=400,0 text="12 of 40" anchor=left,top,right value=30
+card english at=0,46 size=400,177 text=English icon=book anchor=left,top,right
+  label label at=0,0 size=372,0 text=lighthouse style=gradient font=30 align=center anchor=left,top,right
+  icon lighthouse at=0,59 size=372,60 icon=lighthouse style=accent anchor=left,top,right
+button show_the_answer at=0,235 size=400,34 text="Show the answer" icon=eye anchor=left,top,right
+button again at=0,281 size=125,34 text=Again icon=rotate-left style=danger
+button hard at=137,281 size=125,34 text=Hard
+button easy at=274,281 size=126,34 text=Easy icon=check style=accent anchor=left,top,right

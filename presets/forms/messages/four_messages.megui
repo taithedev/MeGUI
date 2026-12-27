@@ -1,0 +1,6 @@
+megui form 1
+form title="Four messages" size=400,276
+alert good_to_know at=0,0 size=400,0 text="Good to know" hint="A new version is ready." style=info anchor=left,top,right
+alert saved at=0,72 size=400,0 text=Saved hint="Everything is in the cloud." style=success anchor=left,top,right
+alert almost_full at=0,144 size=400,0 text="Almost full" hint="Only 2 GB are left." style=warning anchor=left,top,right
+alert no_connection at=0,216 size=400,0 text="No connection" hint="Look at your network." style=error anchor=left,top,right

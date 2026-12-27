@@ -1,0 +1,8 @@
+megui form 1
+form title="Disk cleaner" size=480,404
+donut donut at=0,0 size=480,170 items="Programs = 180\nPictures = 90\nRubbish = 24\nFree = 206" anchor=left,top,right
+card can_go at=0,182 size=480,166 text="Can go" icon=trash anchor=left,top,right
+  checkbox temporary_files_12_gb at=0,0 size=452,0 text="Temporary files, 12 GB" anchor=left,top,right value=true
+  checkbox old_updates_9_gb at=0,40 size=452,0 text="Old updates, 9 GB" anchor=left,top,right value=true
+  checkbox the_bin_3_gb at=0,80 size=452,0 text="The bin, 3 GB" anchor=left,top,right
+button make_21_gb_free at=0,360 size=480,44 text="Make 21 GB free" icon=eraser style=accent anchor=left,top,right

@@ -1,0 +1,7 @@
+megui form 1
+form title="File card" size=320,168
+card report_pdf at=0,0 size=320,168 text=Report.pdf icon=file-text anchor=left,top,right
+  badge size at=0,0 size=292,0 text=Size hint="2.4 MB" style=info anchor=left,top,right
+  badge changed at=0,38 size=292,0 text=Changed hint=Today style=info anchor=left,top,right
+  button open at=0,76 size=140,34 text=Open icon=folder
+  button share at=152,76 size=140,34 text=Share icon=share style=accent anchor=left,top,right

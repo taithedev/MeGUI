@@ -1,0 +1,11 @@
+megui form 1
+form title="New project" size=480,407
+steps steps at=0,0 size=480,0 items="Name\nPeople\nDone" anchor=left,top,right value=0
+input project_name at=0,66 size=480,0 text="Project name" hint="My project" anchor=left,top,right
+label label at=0,132 size=480,0 text="What it is" anchor=left,top,right
+textarea textarea at=0,163 size=480,70 anchor=left,top,right
+combo template at=0,245 size=480,0 text=Template items="Empty\nWebsite\nGame\nApp" anchor=left,top,right value=0
+color color at=0,291 size=480,0 text=Color anchor=left,top,right value=#4C8DFF
+toggle only_i_can_see_it at=0,333 size=480,0 text="Only I can see it" anchor=left,top,right value=true
+button cancel at=0,373 size=234,34 text=Cancel
+button next at=246,373 size=234,34 text=Next icon=arrow-right style=accent anchor=left,top,right

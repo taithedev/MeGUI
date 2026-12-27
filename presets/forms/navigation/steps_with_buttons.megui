@@ -1,0 +1,5 @@
+megui form 1
+form title="Steps with buttons" size=440,100
+steps steps at=0,0 size=440,0 items="Cart\nAddress\nPay\nDone" anchor=left,top,right value=1
+button back at=0,66 size=214,34 text=Back icon=arrow-left
+button next at=226,66 size=214,34 text=Next icon=arrow-right style=accent anchor=left,top,right

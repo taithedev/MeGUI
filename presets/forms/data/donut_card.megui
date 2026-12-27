@@ -1,0 +1,4 @@
+megui form 1
+form title="Donut card" size=340,228
+card where_it_goes at=0,0 size=340,228 text="Where it goes" icon=pie-chart anchor=left,top,right
+  donut donut at=0,0 size=312,170 items="Home = 45\nFood = 30\nFun = 25" anchor=left,top,right

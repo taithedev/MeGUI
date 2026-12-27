@@ -1,0 +1,4 @@
+megui form 1
+form title="No connection" size=320,196
+empty you_are_offline at=0,0 size=320,150 icon=wifi-off text="You are offline" hint="Your work is safe on this computer." anchor=left,top,right
+button try_again at=0,162 size=320,34 text="Try again" icon=refresh anchor=left,top,right

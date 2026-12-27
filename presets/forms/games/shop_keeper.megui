@@ -1,0 +1,11 @@
+megui form 1
+form title="Shop keeper" size=560,292
+avatar marla at=0,0 size=560,0 text=Marla hint="Everything has its price." style=online anchor=left,top,right
+list list at=0,56 size=328,190 items="Health potion, 25\nRope, 10\nLantern, 40\nSilver ring, 220" icon=tag value=0
+card lantern at=340,56 size=220,190 text=Lantern icon=lamp anchor=left,top,right
+  markdown markdown at=0,0 size=192,0 text="Burns for a whole night." anchor=left,top,right
+  number how_many at=0,32 size=192,0 text="How many" min=1 max=9 anchor=left,top,right value=1
+  badge costs at=0,76 size=192,0 text=Costs hint=40 style=warning anchor=left,top,right
+badge your_gold at=0,258 size=178,0 text="Your gold" hint=315 style=warning
+button sell at=190,258 size=178,34 text=Sell
+button buy at=380,258 size=180,34 text=Buy icon=coins style=accent anchor=left,top,right

@@ -1,0 +1,10 @@
+megui form 1
+form title="Profile page" size=440,368 background=mesh backdrop=35
+effect effect at=0,0 size=440,90 anchor=left,top,right value=ribbons
+avatar ada_lovelace at=0,102 size=440,0 text="Ada Lovelace" hint="@ada, London" style=online anchor=left,top,right
+markdown markdown at=0,158 size=440,0 text="Numbers, machines and **poetry**." anchor=left,top,right
+stat posts at=0,190 size=214,0 text=Posts style=info value=128
+stat followers at=226,190 size=214,0 text=Followers hint=+31 style=success anchor=left,top,right value=2,410
+chips chips at=0,294 size=440,0 items="Math\nMusic\nBooks" anchor=left,top,right value=0,1,2
+button message at=0,334 size=214,34 text=Message icon=send
+button follow at=226,334 size=214,34 text=Follow icon=user-plus style=accent anchor=left,top,right

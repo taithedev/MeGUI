@@ -307,17 +307,16 @@ void paste(Designer& d, Form& f, const std::string& text) {
     int parent = 0, page = 0;
     if (!d.sel.empty()) if (FormItem* i = f.find(d.sel.back())) { FormItem* b = FORM_KINDS[i->kind].box ? i : f.find(i->parent); if (b) { parent = b->id; page = (int)b->num[0]; } }
     d.sel.clear();
-    std::map<int, int> ids;
-    for (auto i : c.items) {
-        const int old = i.id;
-        i.id = ids[old] = f.next++;
-        if (i.parent) i.parent = ids[i.parent];
-        else { i.parent = parent; i.page = page; i.x += 16; i.y += 16; d.sel.push_back(i.id); }
-        i.name = form_unique(f, i.name);
-        f.items.push_back(i);
-    }
+    d.sel = form_insert(f, c, parent, page, 16, 16);
 }
-Rect box_of(const FormItem& i) { return {i.x, i.y, i.w, std::max(i.h, i.shown.h)}; }
+Rect box_of(const FormItem& i) { return form_box(i); }
+void insert_below(Designer& d, Form& f, const Form& c) { // under everything that is there; the form grows when it has to
+    float y = 0;
+    for (auto& i : f.items) if (!i.parent) y = std::max(y, box_of(i).b() + M(MG_METRIC_GAP));
+    d.sel = form_insert(f, c, 0, 0, 0, roundf(y));
+    f.w = std::max(f.w, c.w); f.h = std::max(f.h, roundf(y) + c.h);
+    d.mode = 0; d.placed = false;
+}
 void align(Designer& d, Form& f, int how) {
     if (d.sel.empty()) return;
     FormItem* lead = f.find(d.sel.back());
@@ -394,34 +393,6 @@ void unwrap(Designer& d, Form& f) { // the other way
     }
 }
 void lock(Designer& d, Form& f) { FormItem* a = d.sel.empty() ? nullptr : f.find(d.sel.back()); if (!a) return; const bool to = !a->locked; for (int id : d.sel) if (FormItem* i = f.find(id)) i->locked = to; }
-
-struct Problem { int id; std::string text; };
-std::vector<Problem> problems(Form& f) { // what people would trip over
-    std::vector<Problem> o;
-    for (size_t k = 0; k < f.items.size() && o.size() < 50; k++) {
-        FormItem& i = f.items[k];
-        const Rect r = box_of(i);
-        FormItem* p = f.find(i.parent);
-        const float w = p ? p->inner.w : f.w, h = p ? p->shown.b() - p->inner.y : f.h;
-        if (!i.visible) continue;
-        if (w > 0 && h > 0 && i.shown.w > 0) {
-            if (r.x >= w || r.y >= h || r.r() <= 0 || r.b() <= 0) o.push_back({i.id, i.name + " is outside of " + (p ? p->name : "the form")});
-            else if (r.x < -1 || r.r() > w + 1 || r.y < -1 || r.b() > h + 1) o.push_back({i.id, i.name + " sticks out of " + (p ? p->name : "the form")});
-        }
-        if (i.look.opacity < 10) o.push_back({i.id, i.name + " can hardly be seen"});
-        if (i.kind == F_BUTTON && i.text.empty() && i.icon.empty()) o.push_back({i.id, i.name + " has no text and no icon"});
-        if (i.kind == F_INPUT && i.text.empty() && i.hint.empty()) o.push_back({i.id, i.name + " does not say what belongs in it"});
-        if (std::string(FORM_KINDS[i.kind].props).find("min max") != std::string::npos && i.lo >= i.hi) o.push_back({i.id, i.name + ": Max has to be more than Min"});
-        auto free = [](const FormItem& q) { return q.kind == F_EFFECT || q.kind == F_PARTICLES || q.kind == F_DRAW || q.kind == F_SHAPE; }; // made to lie over others
-        if (i.shown.w > 0 && !free(i) && f.items.size() < 400) for (size_t q = k + 1; q < f.items.size(); q++) {
-            FormItem& z = f.items[q];
-            if (z.parent != i.parent || z.page != i.page || !z.visible || z.shown.w <= 0 || free(z)) continue;
-            const Rect c = intersect(r, box_of(z));
-            if (c.w > 4 && c.h > 4) { o.push_back({z.id, z.name + " covers " + i.name}); break; }
-        }
-    }
-    return o;
-}
 
 // ---- canvas -------------------------------------------------------------------------------------------
 
@@ -1249,7 +1220,8 @@ void bar(Designer& d, Form& f, const Rect& area) { // below the canvas
     if (button("in", "zoom-in", "", "Larger")) to = d.zoom * 1.25f;
     if (to > 0) { to = clampf(to, .25f, 3); d.x += d.view[3] * .5f * (1 / d.zoom - 1 / to); d.y += d.view[4] * .5f * (1 / d.zoom - 1 / to); d.zoom = to; }
     if (d.creator && d.mode == 0 && button("pen", d.pen ? "x" : "pen", d.pen ? "Stop drawing" : "Draw", "Draw with the mouse, right on the form (P)")) d.pen = d.pen ? 0 : 1;
-    const auto p = problems(f);
+    const auto p = form_problems(f);
+    if (button("blocks", "layers", "Blocks", "Parts that are ready to use (Ctrl+B)")) mg_modal_open("designer blocks");
     if (button("check", p.empty() ? "check" : "warning", p.empty() ? "No problems" : std::to_string(p.size()) + (p.size() == 1 ? " problem" : " problems"), "What does not fit, overlaps or has no text")) if (!p.empty()) mg_popup_open("designer problems");
     std::string t;
     if (FormItem* i = d.sel.size() == 1 ? f.find(d.sel[0]) : nullptr) t = i->name + "   " + form_num(i->x) + ", " + form_num(i->y) + "   " + form_num(i->w) + " x " + form_num(box_of(*i).h);
@@ -1364,13 +1336,17 @@ void code(Designer& d, Form& f, const Rect& area) {
 }
 
 void dialogs(Designer& d, Form& f) {
-    if (mg_modal_begin("designer new", "New form", 560)) {
+    if (mg_modal_begin("designer new", "New form", 860)) {
+        static int tab = 0; // the short list, or the gallery
+        const char* const TABS[] = {"Quick start", "Gallery"};
+        mg_tabs("new", TABS, 2, &tab);
+        if (tab == 1) if (const Preset* p = preset_gallery("forms", true, 460)) { begin(d, f, p->text, ""); d.saved = ""; mg_popup_close(); }
         Rect pairOf;
         int n = 0;
         std::vector<Template> all;
         if (d.creator) all.assign(std::begin(MOVING), std::end(MOVING));
         all.insert(all.end(), std::begin(TEMPLATES), std::end(TEMPLATES));
-        for (auto& t : all) {
+        if (tab == 0) for (auto& t : all) {
             if (n % 2 == 0) pairOf = alloc(0, 50);
             const Rect r{pairOf.x + (n % 2 ? pairOf.w * .5f + 5 : 0.f), pairOf.y, pairOf.w * .5f - 5, 50};
             n++;
@@ -1382,6 +1358,15 @@ void dialogs(Designer& d, Form& f) {
             text_fit(r.x + 52, r.y + 34, r.w - 58, fsz() - 1.5f, 0, T(MG_COL_TEXT_DIM), t.about);
             focus_ring(h, r, M(MG_METRIC_FIELD_RADIUS));
             if (h.click) { begin(d, f, t.text, ""); d.saved = ""; mg_popup_close(); }
+        }
+        mg_modal_end();
+    }
+    if (mg_modal_begin("designer blocks", "Blocks", 860)) {
+        if (const Preset* p = preset_gallery("blocks", false, 500)) {
+            Form c;
+            std::string err;
+            if (form_parse(c, p->text, err)) insert_below(d, f, c);
+            mg_popup_close();
         }
         mg_modal_end();
     }
@@ -1470,7 +1455,7 @@ void dialogs(Designer& d, Form& f) {
         mg_popup_end();
     }
     if (mg_popup_begin("designer problems", 330)) {
-        const auto p = problems(f);
+        const auto p = form_problems(f);
         int n = 0;
         for (auto& q : p) if (n++ < 12 && mg_menu_item((q.text + "##" + std::to_string(n)).c_str(), "warning", "")) { d.sel = {q.id}; for (int k = q.id; k;) { FormItem *c = f.find(k), *b = c ? f.find(c->parent) : nullptr; if (b && b->kind == F_TABS) b->num[0] = (float)c->page; k = b ? b->id : 0; } }
         if (p.size() > 12) mg_text_muted(("and " + std::to_string(p.size() - 12) + " more").c_str());
@@ -1511,6 +1496,7 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (!inside && mg_palette_item("New form", "file-plus", "Ctrl+N")) ask(d, f, "new");
     if (!inside && mg_palette_item("Open", "folder", "Ctrl+O")) ask(d, f, "open");
     if (!inside && mg_palette_item("Save", "save", "Ctrl+S")) save(d, f, false);
+    if (mg_palette_item("Blocks: sign in, cards, charts and more", "layers", "Ctrl+B")) mg_modal_open("designer blocks");
     if (mg_palette_item("Work together", "users", "")) mg_modal_open("designer share");
     const char* const M4[] = {"Design", "Write", "Preview", "Code", "Animate"}; const char* const I4[] = {"edit", "code", "play", "file-text", "film"};
     for (int k = 0; k < (d.creator ? 5 : 4); k++) if (mg_palette_item((std::string("Go to: ") + M4[k]).c_str(), I4[k], "")) d.mode = k;
@@ -1594,6 +1580,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
             if (take_key('O', 2)) ask(d, f, "open");
             if (take_key('N', 2)) ask(d, f, "new");
         }
+        if (take_key('B', 2)) mg_modal_open("designer blocks");
         run_time(d, f);
         if (d.mode == ANIMATE) time_keys(d, f);
         if (d.mode == ANIMATE && d.a.autokey) { // the arrows set keys as well

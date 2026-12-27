@@ -1,0 +1,6 @@
+megui form 1
+form title="Keyboard help" size=300,166
+card keys at=0,0 size=300,166 text=Keys icon=keyboard anchor=left,top,right
+  keys find_anything at=0,0 size=272,0 text="Find anything" hint=Ctrl+K anchor=left,top,right
+  keys save at=0,40 size=272,0 text=Save hint=Ctrl+S anchor=left,top,right
+  keys undo at=0,80 size=272,0 text=Undo hint=Ctrl+Z anchor=left,top,right

@@ -1,0 +1,5 @@
+megui form 1
+form title=Loading size=340,228
+skeleton skeleton at=0,0 size=340,44 style=round anchor=left,top,right
+skeleton skeleton2 at=0,56 size=340,60 style=text anchor=left,top,right
+skeleton skeleton3 at=0,128 size=340,100 style=block anchor=left,top,right

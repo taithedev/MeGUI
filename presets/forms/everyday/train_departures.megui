@@ -1,0 +1,5 @@
+megui form 1
+form title="Train departures" size=560,309 theme=contrast
+label label at=0,0 size=560,0 text=Departures style=title anchor=left,top,right
+table table at=0,37 size=560,200 items="Time | To | Track | Late\n14:02 | Hamburg | 4 | \n14:10 | Munich | 7 | 5 min\n14:21 | Cologne | 2 | \n14:35 | Dresden | 9 | 12 min" anchor=left,top,right
+alert track_change at=0,249 size=560,0 text="Track change" hint="The 14:10 to Munich leaves from track 7." style=warning anchor=left,top,right

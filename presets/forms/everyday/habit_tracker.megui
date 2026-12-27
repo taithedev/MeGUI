@@ -1,0 +1,11 @@
+megui form 1
+form title="Habit tracker" size=420,525
+label label at=0,0 size=420,0 text=Today style=title anchor=left,top,right
+checkbox drink_water at=0,37 size=420,0 text="Drink water" anchor=left,top,right value=true
+checkbox read_10_pages at=0,77 size=420,0 text="Read 10 pages" anchor=left,top,right value=true
+checkbox go_for_a_walk at=0,117 size=420,0 text="Go for a walk" anchor=left,top,right
+checkbox no_phone_after_10 at=0,157 size=420,0 text="No phone after 10" anchor=left,top,right
+card this_month at=0,197 size=420,178 text="This month" icon=chart anchor=left,top,right
+  chart done at=0,0 size=392,120 text=Done items="2\n3\n4\n3\n4\n4\n2\n3\n4" style=bars anchor=left,top,right
+stat in_a_row at=0,387 size=420,0 text="In a row" hint="Best: 21" style=info anchor=left,top,right value="9 days"
+button new_habit at=0,491 size=420,34 text="New habit" icon=plus anchor=left,top,right

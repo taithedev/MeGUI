@@ -1,0 +1,17 @@
+megui form 1
+form title="Game options" size=520,300
+tabs tabs at=0,0 size=520,254 items="Picture\nSound\nControls" anchor=left,top,right
+  combo size at=0,0 size=520,0 text=Size items="1920 x 1080\n2560 x 1440\n3840 x 2160" anchor=left,top,right value=0
+  combo quality at=0,46 size=520,0 text=Quality items="Low\nMedium\nHigh\nUltra" anchor=left,top,right value=2
+  slider field_of_view at=0,92 size=520,0 text="Field of view" min=60 max=120 anchor=left,top,right value=90
+  toggle full_screen at=0,142 size=520,0 text="Full screen" anchor=left,top,right value=true
+  toggle wait_for_the_screen at=0,182 size=520,0 text="Wait for the screen" anchor=left,top,right value=true
+  slider everything at=0,0 size=520,0 page=1 text=Everything min=0 max=100 format="%.0f%%" anchor=left,top,right value=80
+  slider music at=0,50 size=520,0 page=1 text=Music min=0 max=100 format="%.0f%%" anchor=left,top,right value=50
+  slider effects at=0,100 size=520,0 page=1 text=Effects min=0 max=100 format="%.0f%%" anchor=left,top,right value=90
+  slider mouse_speed at=0,0 size=520,0 page=2 text="Mouse speed" min=1 max=100 anchor=left,top,right value=40
+  toggle mouse_upside_down at=0,50 size=520,0 page=2 text="Mouse upside down" anchor=left,top,right
+  key jump at=0,90 size=520,0 page=2 text=Jump anchor=left,top,right
+  key run at=0,132 size=520,0 page=2 text=Run anchor=left,top,right
+button back at=0,266 size=254,34 text=Back icon=arrow-left
+button apply at=266,266 size=254,34 text=Apply icon=check style=accent anchor=left,top,right

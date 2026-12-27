@@ -1,0 +1,8 @@
+megui form 1
+form title=Approval size=440,275
+avatar linus_asks_for_5_days at=0,0 size=440,0 text="Linus asks for 5 days off" hint="10 to 14 February" style=online anchor=left,top,right
+alert nobody_else_is_away at=0,56 size=440,0 text="Nobody else is away" hint="The team has enough people that week." style=success anchor=left,top,right
+label label at=0,128 size=440,0 text="Your answer" anchor=left,top,right
+textarea textarea at=0,159 size=440,70 anchor=left,top,right
+button say_no at=0,241 size=214,34 text="Say no" icon=x style=danger
+button say_yes at=226,241 size=214,34 text="Say yes" icon=check style=accent anchor=left,top,right

@@ -1,0 +1,22 @@
+megui form 1
+form title=Mixer size=620,414
+card drums at=0,0 size=146,318 text=Drums icon=music
+  knob volume at=0,0 size=118,0 text=Volume anchor=left,top,right value=80
+  knob pan at=0,116 size=118,0 text=Pan min=-50 max=50 anchor=left,top,right value=0
+  toggle mute at=0,232 size=118,0 text=Mute anchor=left,top,right
+card bass at=158,0 size=146,318 text=Bass icon=music
+  knob volume2 at=0,0 size=118,0 text=Volume anchor=left,top,right value=70
+  knob pan2 at=0,116 size=118,0 text=Pan min=-50 max=50 anchor=left,top,right value=0
+  toggle mute2 at=0,232 size=118,0 text=Mute anchor=left,top,right
+card voice at=316,0 size=146,318 text=Voice icon=music
+  knob volume3 at=0,0 size=118,0 text=Volume anchor=left,top,right value=90
+  knob pan3 at=0,116 size=118,0 text=Pan min=-50 max=50 anchor=left,top,right value=0
+  toggle mute3 at=0,232 size=118,0 text=Mute anchor=left,top,right
+card keys at=474,0 size=146,318 text=Keys icon=music anchor=left,top,right
+  knob volume4 at=0,0 size=118,0 text=Volume anchor=left,top,right value=60
+  knob pan4 at=0,116 size=118,0 text=Pan min=-50 max=50 anchor=left,top,right value=0
+  toggle mute4 at=0,232 size=118,0 text=Mute anchor=left,top,right
+slider everything at=0,330 size=620,0 text=Everything min=0 max=100 format="%.0f%%" anchor=left,top,right value=82
+button play at=0,380 size=198,34 text=Play icon=play style=accent
+button stop at=210,380 size=198,34 text=Stop icon=square
+button record at=420,380 size=200,34 text=Record icon=circle style=danger anchor=left,top,right

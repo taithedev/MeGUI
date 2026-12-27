@@ -45,8 +45,9 @@ static Ui page(Ui body) {
     return [body] { mg_window_begin("Test", 600, 500, 0); mg_content_begin(); body(); mg_content_end(); mg_window_end(); };
 }
 static const char* only = "";
+static int part = 0, parts = 1, number = 0; // megui_tests --part 2/6: every sixth test, from the second. Parts can run at the same time
 static void test(const char* name, const std::function<void()>& f) {
-    if (!strstr(name, only)) return;
+    if (!strstr(name, only) || number++ % parts != part) return;
     printf("%s\n", name);
     if (!mg_embed_init(nullptr)) { printf("  FAILED to start: %s\n", mg_error()); failed++; return; }
     f();
@@ -61,7 +62,8 @@ int main(int argc, char** argv) {
         mg_sound_volume(0);
         return mg_sound_loop("chime", 1, 1, 0) ? 0 : 1;
     }
-    if (argc > 1) only = argv[1];
+    if (argc > 2 && !strcmp(argv[1], "--part")) { sscanf(argv[2], "%d/%d", &part, &parts); parts = std::max(1, parts); part = (part - 1 + parts) % parts; }
+    else if (argc > 1) only = argv[1];
     setvbuf(stdout, nullptr, _IONBF, 0);
     collab_local = true; // tests never listen to the network
     test("toggle and checkbox", [] {
@@ -1387,6 +1389,43 @@ int main(int argc, char** argv) {
             Form a, b; std::string e, n; if (form_from_code(a, s, e, n)) { const std::string x = form_text(a); const bool good = form_parse(b, x.c_str(), e) && form_text(b) == x; checks++; if (!good) { failed++; printf("  FAILED on %s\n", s.c_str()); break; } } else if (e.empty()) CHECK(!"no reason");
         }
         for (auto bit : {"card(\"a\", ", "{", "card(\"a\") { ", "button(\"x\"); ", "x = [", "same_line() button(\"b\") "}) { std::string s; for (int k = 0; k < 20000; k++) s += bit; const auto at = std::chrono::steady_clock::now(); make(s.c_str()); CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - at).count() < 4); }
+    });
+    test("presets", [] {
+        std::set<std::string> icons, names;
+        for (int k = 0; k < mg_icon_count(); k++) icons.insert(mg_icon_name(k));
+        int whole = 0;
+        CHECK(mg_preset_count() >= 150);
+        for (int k = 0; k < mg_preset_count(); k++) {
+            const std::string n = mg_preset_name(k), t = mg_preset_text(n.c_str());
+            whole += mg_preset_whole(n.c_str());
+            CHECK(names.insert(n).second && *mg_preset_group(n.c_str()) && *mg_preset_about(n.c_str()) && icons.count(preset(k)->icon));
+            if (!mg_form_parse("p", t.c_str())) { printf("  %s: %s\n", n.c_str(), mg_error()); CHECK(false); continue; }
+            Form& f = *form_get("p");
+            for (int page = 0; page < 4; page++) {
+                bool more = page == 0;
+                for (auto& i : f.items) if (i.kind == F_TABS && page < (int)form_lines(i.items).size()) { i.num[0] = (float)page; more = true; }
+                if (!more) break;
+                for (int q = 0; q < 3; q++) { mg_frame_begin(1200, 1100, 1, 1.f / 60); mg_form_window("p", 0); mg_frame_end(); }
+                for (auto& q : form_problems(f)) { printf("  %s: %s\n", n.c_str(), q.text.c_str()); CHECK(false); }
+                for (auto& i : f.items) if (i.shown.w > 0 && i.h > 0 && i.shown.h > i.h + 1) { printf("  %s: %s is %g high and needs %g\n", n.c_str(), i.name.c_str(), i.h, i.shown.h); CHECK(false); }
+            }
+            for (auto& i : f.items) { if (!i.icon.empty() && !icons.count(i.icon)) { printf("  %s: there is no icon %s\n", n.c_str(), i.icon.c_str()); CHECK(false); } if (i.kind == F_EFFECT) { bool is = false; for (int b = 0; b < mg_background_count(); b++) is = is || i.str == mg_background_name(b); if (!is) { printf("  %s: there is no background %s\n", n.c_str(), i.str.c_str()); CHECK(false); } } }
+            Form again; std::string err; CHECK(form_parse(again, form_text(f).c_str(), err));
+        }
+        CHECK(whole >= 90 && mg_preset_count() - whole >= 60 && !*mg_preset_text("nothing"));
+        // a block in a form, and in a card
+        CHECK(mg_form_parse("q", "megui form 1\nform size=600,600\nbutton cancel at=0,0 size=100,32\ncard box at=0,100 size=400,300\n"));
+        CHECK(mg_form_insert("q", mg_preset_text("Save and cancel"), "", 10, 40) == 2 && form_get("q")->items.size() == 4 && form_get("q")->find("cancel2")->y == 40);
+        CHECK(mg_form_insert("q", mg_preset_text("Profile card"), "box", 0, 0) == 1 && form_get("q")->items.back().parent != 0);
+        CHECK(!mg_form_insert("q", mg_preset_text("Profile card"), "cancel", 0, 0) && !mg_form_insert("q", "nonsense", "", 0, 0) && !mg_form_insert("no", "", "", 0, 0));
+        // the galleries: small pictures that do not react
+        mg_form_parse("g", "megui form 1\nform size=300,200\nbutton a at=0,0 size=100,32 text=A\n");
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("g", MG_WINDOW_FILL); mg_frame_end(); };
+        for (int k = 0; k < 20; k++) ui();
+        mg_input_key('B', 1, 2); ui(); mg_input_key('B', 0, 0); for (int k = 0; k < 40; k++) ui();
+        CHECK(!g->popups.empty());
+        mg_input_mouse(500, 330); ui(); mg_input_button(0, 1); ui(); mg_input_button(0, 0); for (int k = 0; k < 40; k++) ui();
+        CHECK(g->popups.empty()); CHECK(form_get("g")->items.size() == 3); for (auto& q : form_problems(*form_get("g"))) { printf("  %s\n", q.text.c_str()); CHECK(false); }
     });
     test("designer write", [] {
         CHECK(mg_form_parse("w", "megui form 1\nform title=T size=400,300\n"));

@@ -1,0 +1,19 @@
+megui form 1
+form title="Choose a plan" size=700,343
+label label at=0,0 size=700,0 text="Choose your plan" style=title anchor=left,top,right
+label label2 at=0,37 size=700,0 text="You can change it at any time." style=dim anchor=left,top,right
+card free at=0,67 size=225,276 text=Free icon=user
+  stat a_month at=0,0 size=197,0 text="A month" hint="For ever" style=info anchor=left,top,right value="$0"
+  checkbox n3_projects at=0,104 size=197,0 text="3 projects" anchor=left,top,right value=true
+  checkbox n1_person at=0,144 size=197,0 text="1 person" anchor=left,top,right value=true
+  button stay_free at=0,184 size=197,34 text="Stay free" anchor=left,top,right
+card pro at=237,67 size=225,276 text=Pro icon=star
+  stat a_month2 at=0,0 size=197,0 text="A month" hint="Most chosen" style=success anchor=left,top,right value="$20"
+  checkbox everything at=0,104 size=197,0 text=Everything anchor=left,top,right value=true
+  checkbox n5_people at=0,144 size=197,0 text="5 people" anchor=left,top,right value=true
+  button take_pro at=0,184 size=197,34 text="Take Pro" icon=star style=accent anchor=left,top,right
+card team at=474,67 size=226,276 text=Team icon=users anchor=left,top,right
+  stat a_month3 at=0,0 size=198,0 text="A month" hint="For companies" style=info anchor=left,top,right value="$60"
+  checkbox everything2 at=0,104 size=198,0 text=Everything anchor=left,top,right value=true
+  checkbox no_limit at=0,144 size=198,0 text="No limit" anchor=left,top,right value=true
+  button talk_to_us at=0,184 size=198,34 text="Talk to us" anchor=left,top,right

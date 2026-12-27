@@ -1,0 +1,5 @@
+megui form 1
+form title="Delete with a warning" size=380,106
+alert delete_3_files at=0,0 size=380,0 text="Delete 3 files?" hint="You cannot get them back." style=error anchor=left,top,right
+button keep_them at=0,72 size=184,34 text="Keep them"
+button delete at=196,72 size=184,34 text=Delete icon=trash style=danger anchor=left,top,right

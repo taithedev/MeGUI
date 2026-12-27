@@ -1,0 +1,12 @@
+megui form 1
+form title=Invoice size=600,468
+input invoice at=0,0 size=294,0 text=Invoice hint=2027-001 value=2027-001
+date date at=306,0 size=294,0 text=Date anchor=left,top,right value=2027-01-04
+input customer at=0,66 size=294,0 text=Customer hint=Company
+input email at=306,66 size=294,0 text=Email hint="office@example.com" anchor=left,top,right
+table table at=0,132 size=600,140 items="What | Count | Price | Total\nDesign | 12 | $80 | $960\nHosting | 1 | $120 | $120" anchor=left,top,right
+button add_a_line at=0,284 size=294,34 text="Add a line" icon=plus
+number tax at=306,284 size=294,0 text=Tax min=0 max=50 format="%.0f%%" anchor=left,top,right value=19
+stat to_pay at=0,330 size=600,0 text="To pay" hint="Until 18 January" style=info anchor=left,top,right value="$1,285.20"
+button print at=0,434 size=294,34 text=Print icon=printer
+button send at=306,434 size=294,34 text=Send icon=send style=accent anchor=left,top,right

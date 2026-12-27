@@ -1,0 +1,8 @@
+megui form 1
+form title=Quiz size=460,293
+progress question_4_of_10 at=0,0 size=460,0 text="Question 4 of 10" anchor=left,top,right value=40
+label label at=0,46 size=460,0 text="Which planet is the largest?" style=title anchor=left,top,right
+radio radio at=0,83 size=460,0 items="Mars\nJupiter\nVenus\nSaturn" anchor=left,top,right value=1
+badge points at=0,211 size=224,0 text=Points hint=30 style=success
+badge time at=236,211 size=224,0 text=Time hint="12 s" style=warning anchor=left,top,right
+button check at=0,249 size=460,44 text=Check icon=check style=accent anchor=left,top,right

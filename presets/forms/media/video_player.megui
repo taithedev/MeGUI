@@ -1,0 +1,11 @@
+megui form 1
+form title="Video player" size=680,472
+effect effect at=0,0 size=680,330 anchor=left,top,right value=skyline
+slider position at=0,342 size=680,0 text=Position min=0 max=100 format="%.0f%%" anchor=left,top,right value=22
+button skip_back at=0,392 size=161,34 icon=skip-back
+button play at=173,392 size=161,34 text=Play icon=play style=accent
+button skip_forward at=346,392 size=161,34 icon=skip-forward
+button full_screen at=519,392 size=161,34 text="Full screen" icon=maximize anchor=left,top,right
+combo quality at=0,438 size=218,0 text=Quality items="4K\n1080p\n720p" value=1
+combo subtitles at=230,438 size=218,0 text=Subtitles items="None\nEnglish\nDeutsch" value=1
+combo speed at=460,438 size=220,0 text=Speed items="0.5x\n1x\n1.5x\n2x" anchor=left,top,right value=1

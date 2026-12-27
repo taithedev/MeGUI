@@ -1,0 +1,11 @@
+megui form 1
+form title=Gallery size=600,340
+input input at=0,0 size=441,0 hint="Find a picture" style=search
+combo combo at=453,0 size=147,0 items="Newest\nOldest\nName" anchor=left,top,right value=0
+effect effect at=0,46 size=192,120 value=ocean
+effect effect2 at=204,46 size=192,120 value=mountains
+effect effect3 at=408,46 size=192,120 anchor=left,top,right value=forest
+effect effect4 at=0,178 size=192,120 value=galaxy
+effect effect5 at=204,178 size=192,120 value=rainbow
+effect effect6 at=408,178 size=192,120 anchor=left,top,right value=lanterns
+pages pages at=0,310 size=600,0 max=8 anchor=left,top,right value=1

@@ -1,0 +1,9 @@
+megui form 1
+form title="Backup settings" size=460,342
+alert last_backup at=0,0 size=460,0 text="Last backup" hint="Today at 08:12, 2.4 GB" style=success anchor=left,top,right
+combo save_to at=0,72 size=460,0 text="Save to" items="This computer\nA drive\nThe cloud" anchor=left,top,right value=2
+radio radio at=0,118 size=460,0 items="Every hour\nEvery day\nEvery week" anchor=left,top,right value=1
+multi what at=0,216 size=460,0 text=What items="Documents\nPictures\nSettings" anchor=left,top,right value=0,1,2
+progress space_used at=0,262 size=460,0 text="Space used" anchor=left,top,right value=42
+button restore at=0,308 size=224,34 text=Restore icon=history
+button back_up_now at=236,308 size=224,34 text="Back up now" icon=cloud-up style=accent anchor=left,top,right

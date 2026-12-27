@@ -1,0 +1,12 @@
+megui form 1
+form title=Inventory size=600,344
+card backpack at=0,0 size=352,344 text=Backpack icon=backpack
+  list list at=0,0 size=324,240 items="Iron sword\nSmall shield\nHealth potion x3\nOld map\nRope" icon=box anchor=left,top,right value=0
+  progress weight at=0,252 size=324,0 text=Weight anchor=left,top,right value=62
+card iron_sword at=364,0 size=236,344 text="Iron sword" icon=sword anchor=left,top,right
+  icon sword at=0,0 size=208,80 icon=sword style=accent anchor=left,top,right
+  badge damage at=0,92 size=208,0 text=Damage hint=24 style=error anchor=left,top,right
+  badge worth at=0,130 size=208,0 text=Worth hint=120 style=warning anchor=left,top,right
+  markdown markdown at=0,168 size=208,0 text="Made by a smith in the *north*." anchor=left,top,right
+  button take_it_in_hand at=0,200 size=208,34 text="Take it in hand" icon=hand style=accent anchor=left,top,right
+  button drop_it at=0,246 size=208,34 text="Drop it" icon=trash style=danger anchor=left,top,right

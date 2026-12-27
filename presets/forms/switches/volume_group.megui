@@ -1,0 +1,6 @@
+megui form 1
+form title="Volume group" size=320,196
+card sound at=0,0 size=320,196 text=Sound icon=volume anchor=left,top,right
+  slider everything at=0,0 size=292,0 text=Everything min=0 max=100 format="%.0f%%" anchor=left,top,right value=80
+  slider music at=0,50 size=292,0 text=Music min=0 max=100 format="%.0f%%" anchor=left,top,right value=50
+  slider effects at=0,100 size=292,0 text=Effects min=0 max=100 format="%.0f%%" anchor=left,top,right value=70

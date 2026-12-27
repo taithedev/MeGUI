@@ -1,0 +1,5 @@
+megui form 1
+form title="Three gauges" size=440,124
+gauge processor at=0,0 size=138,0 text=Processor format="%.0f%%" value=38
+gauge memory at=150,0 size=138,0 text=Memory format="%.0f%%" value=71
+gauge disk at=300,0 size=140,0 text=Disk format="%.0f%%" anchor=left,top,right value=55

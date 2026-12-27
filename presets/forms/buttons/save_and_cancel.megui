@@ -1,0 +1,4 @@
+megui form 1
+form title="Save and cancel" size=320,60
+button cancel at=0,0 size=154,34 text=Cancel
+button save at=166,0 size=154,34 text=Save icon=check style=accent anchor=left,top,right

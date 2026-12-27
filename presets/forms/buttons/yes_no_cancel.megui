@@ -1,0 +1,5 @@
+megui form 1
+form title="Yes, no, cancel" size=380,60
+button cancel at=0,0 size=118,34 text=Cancel style=ghost
+button no at=130,0 size=118,34 text=No
+button yes at=260,0 size=120,34 text=Yes icon=check style=accent anchor=left,top,right

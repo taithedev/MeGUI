@@ -1,0 +1,13 @@
+megui form 1
+form title="Travel plan" size=520,380
+input from at=0,0 size=254,0 text=From hint=Berlin
+input to at=266,0 size=254,0 text=To hint=Tokyo anchor=left,top,right
+date out at=0,66 size=254,0 text=Out value=2027-04-02
+date back at=266,66 size=254,0 text=Back anchor=left,top,right value=2027-04-16
+number people at=0,112 size=254,0 text=People min=1 max=9 value=2
+combo class at=266,112 size=254,0 text=Class items="Economy\nBusiness\nFirst" anchor=left,top,right value=0
+card do_not_forget at=0,158 size=520,166 text="Do not forget" icon=suitcase anchor=left,top,right
+  checkbox passport at=0,0 size=492,0 text=Passport anchor=left,top,right value=true
+  checkbox adapter at=0,40 size=492,0 text=Adapter anchor=left,top,right
+  checkbox rain_jacket at=0,80 size=492,0 text="Rain jacket" anchor=left,top,right
+button find_flights at=0,336 size=520,44 text="Find flights" icon=search style=accent anchor=left,top,right

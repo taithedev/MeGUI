@@ -1,0 +1,12 @@
+megui form 1
+form title=Notifications size=440,440
+toggle notifications at=0,0 size=440,0 text=Notifications anchor=left,top,right value=true
+card about at=0,40 size=440,206 text=About icon=bell anchor=left,top,right
+  checkbox messages at=0,0 size=412,0 text=Messages anchor=left,top,right value=true
+  checkbox mentions at=0,40 size=412,0 text=Mentions anchor=left,top,right value=true
+  checkbox news at=0,80 size=412,0 text=News anchor=left,top,right
+  checkbox offers at=0,120 size=412,0 text=Offers anchor=left,top,right
+card quiet_hours at=0,258 size=440,136 text="Quiet hours" icon=moon anchor=left,top,right
+  toggle every_night at=0,0 size=412,0 text="Every night" anchor=left,top,right value=true
+  range from_and_to at=0,40 size=412,0 text="From and to" min=18 max=34 format="%.0f h" anchor=left,top,right value=22,31
+combo sound at=0,406 size=440,0 text=Sound items="Chime\nPop\nNone" anchor=left,top,right value=0

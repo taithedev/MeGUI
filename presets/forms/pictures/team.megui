@@ -1,0 +1,6 @@
+megui form 1
+form title=Team size=460,100
+avatar ada at=0,0 size=224,0 text=Ada hint=Idea style=online
+avatar linus at=236,0 size=224,0 text=Linus hint=Code style=online anchor=left,top,right
+avatar grace at=0,56 size=224,0 text=Grace hint=Design style=away
+avatar alan at=236,56 size=224,0 text=Alan hint=Tests style=busy anchor=left,top,right

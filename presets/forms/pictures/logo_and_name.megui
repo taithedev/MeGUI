@@ -1,0 +1,4 @@
+megui form 1
+form title="Logo and name" size=300,109
+icon sparkles at=0,0 size=300,56 icon=sparkles style=accent anchor=left,top,right
+label label at=0,68 size=300,0 text="Your app" style=gradient font=26 align=center anchor=left,top,right

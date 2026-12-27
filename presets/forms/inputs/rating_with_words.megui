@@ -1,0 +1,5 @@
+megui form 1
+form title="Rating with words" size=340,168
+rating how_was_it at=0,0 size=340,0 text="How was it?" anchor=left,top,right value=4
+textarea textarea at=0,42 size=340,80 anchor=left,top,right
+button send at=0,134 size=340,34 text=Send icon=send style=accent anchor=left,top,right

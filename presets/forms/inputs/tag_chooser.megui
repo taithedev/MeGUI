@@ -1,0 +1,4 @@
+megui form 1
+form title="Tag chooser" size=340,93
+label label at=0,0 size=340,0 text="What do you like?" anchor=left,top,right
+chips chips at=0,31 size=340,0 items="Music\nGames\nBooks\nTravel\nFood\nSport\nFilm" anchor=left,top,right value=0,2

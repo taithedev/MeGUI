@@ -1,0 +1,4 @@
+megui form 1
+form title=Quantity size=280,70
+number how_many at=0,0 size=280,0 text="How many" min=1 max=99 anchor=left,top,right value=1
+badge costs at=0,44 size=280,0 text=Costs hint="$49.00" style=info anchor=left,top,right

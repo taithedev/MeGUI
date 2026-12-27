@@ -1,0 +1,9 @@
+megui form 1
+form title=Podcast size=520,370
+avatar the_machine_hour at=0,0 size=520,0 text="The Machine Hour" hint="42 episodes" style=online anchor=left,top,right
+list list at=0,56 size=520,160 items="42: How to draw glass\n41: Colors\n40: A talk with Grace\n39: Sound" icon=headphones anchor=left,top,right value=0
+card n42_how_to_draw_glass at=0,228 size=520,142 text="42: How to draw glass" icon=headphones anchor=left,top,right
+  slider position at=0,0 size=492,0 text=Position min=0 max=54 format="%.0f min" anchor=left,top,right value=12
+  button n15_s at=0,50 size=156,34 text="-15 s" icon=rotate-left
+  button play at=168,50 size=156,34 text=Play icon=play style=accent
+  button n30_s at=336,50 size=156,34 text="+30 s" icon=rotate-right anchor=left,top,right

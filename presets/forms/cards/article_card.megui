@@ -1,0 +1,7 @@
+megui form 1
+form title="Article card" size=340,281
+card news at=0,0 size=340,281 text=News icon=newspaper anchor=left,top,right
+  effect effect at=0,0 size=312,110 anchor=left,top,right value=mesh
+  label label at=0,122 size=312,0 text="Glass that flows" style=title anchor=left,top,right
+  label label2 at=0,159 size=312,0 text="How two drops become one, in twelve lines." style=dim anchor=left,top,right
+  button read at=0,189 size=312,34 text=Read icon=book-open style=ghost anchor=left,top,right

@@ -1,0 +1,15 @@
+megui form 1
+form title="Sound settings" size=520,462
+combo output at=0,0 size=254,0 text=Output items="Speakers\nHeadphones" value=0
+combo input at=266,0 size=254,0 text=Input items="Microphone\nWebcam" anchor=left,top,right value=0
+card volume at=0,46 size=520,196 text=Volume icon=volume anchor=left,top,right
+  slider everything at=0,0 size=492,0 text=Everything min=0 max=100 format="%.0f%%" anchor=left,top,right value=80
+  slider music at=0,50 size=492,0 text=Music min=0 max=100 format="%.0f%%" anchor=left,top,right value=60
+  slider voices at=0,100 size=492,0 text=Voices min=0 max=100 format="%.0f%%" anchor=left,top,right value=90
+card equalizer at=0,254 size=520,162 text=Equalizer icon=equalizer anchor=left,top,right
+  knob low at=0,0 size=114,0 text=Low value=50
+  knob middle at=126,0 size=114,0 text=Middle value=60
+  knob high at=252,0 size=114,0 text=High value=45
+  knob air at=378,0 size=114,0 text=Air anchor=left,top,right value=70
+button test at=0,428 size=254,34 text=Test icon=play
+button done at=266,428 size=254,34 text=Done icon=check style=accent anchor=left,top,right

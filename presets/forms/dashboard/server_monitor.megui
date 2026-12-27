@@ -1,0 +1,15 @@
+megui form 1
+form title="Server monitor" size=720,600
+card processor at=0,0 size=171,182 text=Processor icon=cpu
+  gauge of_16_cores at=0,0 size=143,0 text="of 16 cores" format="%.0f%%" anchor=left,top,right value=38
+card memory at=183,0 size=171,182 text=Memory icon=database
+  gauge of_64_gb at=0,0 size=143,0 text="of 64 GB" format="%.0f%%" anchor=left,top,right value=71
+card disk at=366,0 size=171,182 text=Disk icon=hard-drive
+  gauge of_2_tb at=0,0 size=143,0 text="of 2 TB" format="%.0f%%" anchor=left,top,right value=55
+card network at=549,0 size=171,182 text=Network icon=wifi anchor=left,top,right
+  gauge of_1_gbit at=0,0 size=143,0 text="of 1 Gbit" format="%.0f%%" anchor=left,top,right value=24
+card requests_per_second at=0,194 size=720,208 text="Requests per second" icon=activity anchor=left,top,right
+  chart requests at=0,0 size=692,150 text=Requests items="120\n180\n150\n240\n210\n320\n290\n410\n380" style=line anchor=left,top,right
+table table at=0,414 size=720,140 items="Service | State | Uptime\nweb | running | 41 days\ndatabase | running | 41 days\nmail | restarting | 2 min" anchor=left,top,right
+button restart_mail at=0,566 size=354,34 text="Restart mail" icon=refresh
+button open_the_log at=366,566 size=354,34 text="Open the log" icon=file-text anchor=left,top,right

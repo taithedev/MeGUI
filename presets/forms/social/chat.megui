@@ -1,0 +1,9 @@
+megui form 1
+form title=Chat size=680,374
+card chats at=0,0 size=222,374 text=Chats icon=users
+  input input at=0,0 size=194,0 hint=Find style=search anchor=left,top,right
+  list list at=0,46 size=194,270 items="Ada\nLinus\nTeam\nGrace" icon=user anchor=left,top,right value=0
+card ada at=234,0 size=446,374 text=Ada icon=chat anchor=left,top,right
+  textarea textarea at=0,0 size=418,264 style="read only" anchor=left,top,right value="Ada: Did you see the new version?\nYou: Yes! The colors are great.\nAda: Shall we send it?"
+  input input2 at=0,276 size=338,0 hint="Write something"
+  button send at=350,276 size=68,34 icon=send style=accent anchor=left,top,right

@@ -1,0 +1,4 @@
+megui form 1
+form title="Color pair" size=300,72
+color from at=0,0 size=300,0 text=From anchor=left,top,right value=#4C8DFF
+color to at=0,42 size=300,0 text=To anchor=left,top,right value=#A855F7

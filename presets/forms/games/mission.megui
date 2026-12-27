@@ -1,0 +1,13 @@
+megui form 1
+form title=Mission size=460,359
+crumbs crumbs at=0,0 size=460,0 items="Harbor\nMissions\nThe lost ship" anchor=left,top,right value=2
+label label at=0,40 size=460,0 text="The lost ship" style=title anchor=left,top,right
+markdown markdown at=0,77 size=460,0 text="Find the captain and bring the **map** back." anchor=left,top,right
+card goals at=0,109 size=460,166 text=Goals icon=target anchor=left,top,right
+  checkbox talk_to_the_guard at=0,0 size=432,0 text="Talk to the guard" anchor=left,top,right value=true
+  checkbox find_the_captain at=0,40 size=432,0 text="Find the captain" anchor=left,top,right
+  checkbox bring_the_map_back at=0,80 size=432,0 text="Bring the map back" anchor=left,top,right
+badge gold at=0,287 size=224,0 text=Gold hint=250 style=warning
+badge points at=236,287 size=224,0 text=Points hint=1,200 style=success anchor=left,top,right
+button not_now at=0,325 size=224,34 text="Not now"
+button take_it at=236,325 size=224,34 text="Take it" icon=check style=accent anchor=left,top,right

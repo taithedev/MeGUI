@@ -1,0 +1,17 @@
+megui form 1
+form title="Skill tree" size=620,316
+stat points_to_use at=0,0 size=620,0 text="Points to use" hint="Level 12" style=info anchor=left,top,right value=3
+card fight at=0,104 size=198,166 text=Fight icon=sword
+  checkbox strong_hit at=0,0 size=170,0 text="Strong hit" anchor=left,top,right value=true
+  checkbox block at=0,40 size=170,0 text=Block anchor=left,top,right value=true
+  checkbox whirl at=0,80 size=170,0 text=Whirl anchor=left,top,right
+card magic at=210,104 size=198,166 text=Magic icon=sparkles
+  checkbox fire at=0,0 size=170,0 text=Fire anchor=left,top,right value=true
+  checkbox ice at=0,40 size=170,0 text=Ice anchor=left,top,right
+  checkbox storm at=0,80 size=170,0 text=Storm anchor=left,top,right
+card hide at=420,104 size=200,166 text=Hide icon=moon anchor=left,top,right
+  checkbox quiet_steps at=0,0 size=172,0 text="Quiet steps" anchor=left,top,right value=true
+  checkbox lock_picking at=0,40 size=172,0 text="Lock picking" anchor=left,top,right
+  checkbox shadow at=0,80 size=172,0 text=Shadow anchor=left,top,right
+button take_them_back at=0,282 size=304,34 text="Take them back" icon=rotate-left
+button learn at=316,282 size=304,34 text=Learn icon=check style=accent anchor=left,top,right

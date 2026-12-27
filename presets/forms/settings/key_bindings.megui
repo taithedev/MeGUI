@@ -1,0 +1,13 @@
+megui form 1
+form title="Key bindings" size=440,448
+input input at=0,0 size=440,0 hint="Find an action" style=search anchor=left,top,right
+card move at=0,46 size=440,172 text=Move icon=move anchor=left,top,right
+  key forward at=0,0 size=412,0 text=Forward anchor=left,top,right
+  key back at=0,42 size=412,0 text=Back anchor=left,top,right
+  key jump at=0,84 size=412,0 text=Jump anchor=left,top,right
+card act at=0,230 size=440,172 text=Act icon=zap anchor=left,top,right
+  key use at=0,0 size=412,0 text=Use anchor=left,top,right
+  key reload at=0,42 size=412,0 text=Reload anchor=left,top,right
+  key map at=0,84 size=412,0 text=Map anchor=left,top,right
+button reset_all at=0,414 size=214,34 text="Reset all" icon=rotate-left
+button save at=226,414 size=214,34 text=Save icon=check style=accent anchor=left,top,right

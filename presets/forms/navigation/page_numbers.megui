@@ -1,0 +1,3 @@
+megui form 1
+form title="Page numbers" size=340,60
+pages pages at=0,0 size=340,0 max=24 anchor=left,top,right value=3

@@ -1,0 +1,5 @@
+megui form 1
+form title="Path and title" size=420,95
+crumbs crumbs at=0,0 size=420,0 items="Home\nProjects\nMeGUI" anchor=left,top,right value=2
+label label at=0,40 size=420,0 text=MeGUI style=title anchor=left,top,right
+label label2 at=0,77 size=420,0 text="Changed 5 minutes ago" style=dim anchor=left,top,right

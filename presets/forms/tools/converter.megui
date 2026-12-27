@@ -1,0 +1,9 @@
+megui form 1
+form title=Converter size=380,212
+combo what at=0,0 size=380,0 text=What items="Length\nWeight\nWarmth\nSpeed" anchor=left,top,right value=0
+number from at=0,46 size=184,0 text=From min=0 max=100000 format="%.2f" value=1
+combo combo at=196,46 size=184,0 items="Meter\nFoot\nMile" anchor=left,top,right value=0
+icon arrow_down at=0,92 size=380,28 icon=arrow-down style=accent anchor=left,top,right
+number to at=0,132 size=184,0 text=To min=0 max=100000 format="%.2f" value=3.28
+combo combo2 at=196,132 size=184,0 items="Meter\nFoot\nMile" anchor=left,top,right value=1
+button swap at=0,178 size=380,34 text=Swap icon=arrow-up-down anchor=left,top,right

@@ -1,0 +1,10 @@
+megui form 1
+form title=Stocks size=680,412
+stat portfolio at=0,0 size=218,0 text=Portfolio hint="+1.8%" style=success value="$124,300"
+stat today at=230,0 size=218,0 text=Today hint="+1.8%" style=success value="+$2,210"
+stat cash at=460,0 size=220,0 text=Cash hint="0%" style=info anchor=left,top,right value="$8,400"
+card one_year at=0,104 size=400,278 text="One year" icon=chart-line
+  chart value at=0,0 size=372,220 text=Value items="82\n88\n85\n93\n97\n91\n104\n112\n108\n118\n124" style=line anchor=left,top,right
+card watching at=412,104 size=268,278 text=Watching icon=eye anchor=left,top,right
+  table table at=0,0 size=240,220 items="Name | Price | Day\nACME | 212.40 | +2.1\nGLOBEX | 98.15 | -0.6\nINITECH | 41.02 | +0.3" anchor=left,top,right
+label label at=0,394 size=680,0 text="Example data. This form does not place orders." style=dim anchor=left,top,right

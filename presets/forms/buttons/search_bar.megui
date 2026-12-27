@@ -1,0 +1,5 @@
+megui form 1
+form title="Search bar" size=520,60
+input input at=0,0 size=283,0 hint="What are you looking for?" style=search
+combo combo at=295,0 size=141,0 items="Everything\nFiles\nPeople" value=0
+button go at=448,0 size=72,34 text=Go style=accent anchor=left,top,right

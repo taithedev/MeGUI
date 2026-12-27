@@ -1,0 +1,14 @@
+megui form 1
+form title=Recipe size=560,390
+effect effect at=0,0 size=274,150 value=dunes
+card pancakes at=286,0 size=274,164 text=Pancakes icon=chef-hat anchor=left,top,right
+  badge time at=0,0 size=246,0 text=Time hint="20 min" style=info anchor=left,top,right
+  badge for at=0,38 size=246,0 text=For hint="2 people" style=info anchor=left,top,right
+  rating rating at=0,76 size=246,0 text=Rating anchor=left,top,right value=5
+card you_need at=0,176 size=274,168 text="You need" icon=basket
+  checkbox n2_eggs at=0,0 size=246,0 text="2 eggs" anchor=left,top,right value=true
+  checkbox n200_g_flour at=0,40 size=246,0 text="200 g flour" anchor=left,top,right
+  checkbox n300_ml_milk at=0,80 size=246,0 text="300 ml milk" anchor=left,top,right
+card do_this at=286,176 size=274,168 text="Do this" icon=list-check anchor=left,top,right
+  markdown markdown at=0,0 size=246,0 text="1. Mix everything\n2. Wait 10 minutes\n3. Bake in a hot pan" anchor=left,top,right
+button cook_along at=0,356 size=560,34 text="Cook along" icon=play style=accent anchor=left,top,right

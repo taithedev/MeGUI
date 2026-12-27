@@ -1,0 +1,9 @@
+megui form 1
+form title="Choose a profile" size=380,260
+label label at=0,0 size=380,0 text="Who is it?" style=title anchor=left,top,right
+avatar ada at=0,37 size=380,0 text=Ada hint="Last here today" style=online anchor=left,top,right
+avatar linus at=0,93 size=380,0 text=Linus hint="Last here yesterday" style=away anchor=left,top,right
+avatar grace at=0,149 size=380,0 text=Grace hint="Last here in May" anchor=left,top,right
+separator separator at=0,205 size=380,0 anchor=left,top,right
+button add_somebody at=0,226 size=184,34 text="Add somebody" icon=user-plus
+button continue at=196,226 size=184,34 text=Continue icon=arrow-right style=accent anchor=left,top,right

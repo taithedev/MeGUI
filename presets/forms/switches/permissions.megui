@@ -1,0 +1,7 @@
+megui form 1
+form title=Permissions size=340,206
+card it_may_use at=0,0 size=340,206 text="It may use" icon=shield anchor=left,top,right
+  toggle camera at=0,0 size=312,0 text=Camera anchor=left,top,right
+  toggle microphone at=0,40 size=312,0 text=Microphone anchor=left,top,right value=true
+  toggle place at=0,80 size=312,0 text=Place anchor=left,top,right
+  toggle contacts at=0,120 size=312,0 text=Contacts anchor=left,top,right

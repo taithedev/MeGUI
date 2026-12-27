@@ -1,0 +1,8 @@
+megui form 1
+form title="Update available" size=440,234
+icon sparkles at=0,0 size=214,56 icon=sparkles style=accent
+label label at=226,0 size=214,0 text="Version 2.0 is here" style=title anchor=left,top,right
+markdown markdown at=0,68 size=440,0 text="- Faster start\n- New colors\n- **Sounds** for buttons" anchor=left,top,right
+toggle do_this_by_itself_next at=0,160 size=440,0 text="Do this by itself next time" anchor=left,top,right value=true
+button later at=0,200 size=214,34 text=Later
+button update_now at=226,200 size=214,34 text="Update now" icon=download style=accent anchor=left,top,right

@@ -1,0 +1,5 @@
+megui form 1
+form title=Quote size=380,134
+card card at=0,0 size=380,134 icon=quote-open anchor=left,top,right
+  markdown markdown at=0,0 size=352,0 text="*It looks finished without any work.*" anchor=left,top,right
+  avatar grace_hopper at=0,32 size=352,0 text="Grace Hopper" hint=Captain anchor=left,top,right

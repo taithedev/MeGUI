@@ -1,0 +1,13 @@
+megui form 1
+form title=Budget size=560,378
+stat came_in at=0,0 size=178,0 text="Came in" hint="+$200" style=success value="$3,200"
+stat went_out at=190,0 size=178,0 text="Went out" hint="-$90" style=success value="$2,140"
+stat left at=380,0 size=180,0 text=Left hint="+$290" style=success anchor=left,top,right value="$1,060"
+card where_it_went at=0,104 size=274,228 text="Where it went" icon=pie-chart
+  donut donut at=0,0 size=246,170 items="Home = 900\nFood = 520\nFun = 310\nOther = 410" anchor=left,top,right
+card limits at=286,104 size=274,228 text=Limits icon=target anchor=left,top,right
+  progress food at=0,0 size=246,0 text=Food anchor=left,top,right value=65
+  progress fun at=0,46 size=246,0 text=Fun anchor=left,top,right value=88
+  progress travel at=0,92 size=246,0 text=Travel anchor=left,top,right value=30
+button new_income at=0,344 size=274,34 text="New income" icon=plus
+button new_expense at=286,344 size=274,34 text="New expense" icon=minus style=accent anchor=left,top,right

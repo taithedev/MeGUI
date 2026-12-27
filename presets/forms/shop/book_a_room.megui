@@ -1,0 +1,10 @@
+megui form 1
+form title="Book a room" size=480,261
+label label at=0,0 size=480,0 text="Where do you want to sleep?" style=title anchor=left,top,right
+date from at=0,37 size=234,0 text=From value=2027-05-10
+date to at=246,37 size=234,0 text=To anchor=left,top,right value=2027-05-14
+number adults at=0,83 size=234,0 text=Adults min=1 max=8 value=2
+number children at=246,83 size=234,0 text=Children min=0 max=6 anchor=left,top,right value=0
+range price_a_night at=0,127 size=480,0 text="Price a night" min=20 max=400 format="$%.0f" anchor=left,top,right value=60,160
+chips chips at=0,177 size=480,0 items="Breakfast\nParking\nPool\nDogs" anchor=left,top,right value=0
+button show_rooms at=0,217 size=480,44 text="Show rooms" icon=search style=accent anchor=left,top,right

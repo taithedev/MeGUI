@@ -1,0 +1,11 @@
+megui form 1
+form title="Delivery address" size=460,366
+steps steps at=0,0 size=460,0 items="Cart\nAddress\nPayment\nDone" anchor=left,top,right value=1
+input first_name at=0,66 size=224,0 text="First name" hint=Ada
+input last_name at=236,66 size=224,0 text="Last name" hint=Lovelace anchor=left,top,right
+input street at=0,132 size=460,0 text=Street hint="Street and number" anchor=left,top,right
+input code at=0,198 size=149,0 text=Code hint=10115
+input city at=161,198 size=299,0 text=City hint=Berlin anchor=left,top,right
+radio radio at=0,264 size=460,0 items="Free, 3 to 5 days\nFast, tomorrow, $9" anchor=left,top,right value=0
+button back at=0,332 size=224,34 text=Back icon=arrow-left
+button go_on at=236,332 size=224,34 text="Go on" icon=arrow-right style=accent anchor=left,top,right

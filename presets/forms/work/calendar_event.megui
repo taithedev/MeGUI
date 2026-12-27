@@ -1,0 +1,12 @@
+megui form 1
+form title="Calendar event" size=440,386
+input what at=0,0 size=440,0 text=What hint="Lunch with Ada" anchor=left,top,right
+date from at=0,66 size=214,0 text=From value=2027-01-15
+date to at=226,66 size=214,0 text=To anchor=left,top,right value=2027-01-15
+toggle all_day at=0,112 size=440,0 text="All day" anchor=left,top,right
+input where at=0,152 size=440,0 text=Where hint="A place or a link" anchor=left,top,right
+multi who_comes at=0,218 size=440,0 text="Who comes" items="Ada\nLinus\nGrace\nAlan" anchor=left,top,right value=0,1
+combo remind_me at=0,264 size=440,0 text="Remind me" items="Never\n10 minutes before\n1 hour before" anchor=left,top,right value=1
+color color at=0,310 size=440,0 text=Color anchor=left,top,right value=#33B679
+button cancel at=0,352 size=214,34 text=Cancel
+button save at=226,352 size=214,34 text=Save icon=check style=accent anchor=left,top,right

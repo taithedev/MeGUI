@@ -1,0 +1,9 @@
+megui form 1
+form title="Invite people" size=440,366
+label label at=0,0 size=440,0 text="Invite your team" style=title anchor=left,top,right
+input email at=0,37 size=440,0 text=Email hint="name@example.com" anchor=left,top,right
+combo they_can at=0,103 size=440,0 text="They can" items="Look\nEdit\nEverything" anchor=left,top,right value=1
+button send_the_invitation at=0,149 size=440,34 text="Send the invitation" icon=send style=accent anchor=left,top,right
+separator separator at=0,195 size=440,0 anchor=left,top,right
+label label2 at=0,216 size=440,0 text="Waiting for an answer" style=dim anchor=left,top,right
+table table at=0,246 size=440,120 items="Email | Role\nlinus@example.com | Edit\ngrace@example.com | Look" anchor=left,top,right

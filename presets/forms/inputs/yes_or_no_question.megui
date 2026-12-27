@@ -1,0 +1,4 @@
+megui form 1
+form title="Yes or no question" size=340,87
+label label at=0,0 size=340,0 text="Do you want to hear from us?" anchor=left,top,right
+radio radio at=0,31 size=340,0 items="Yes, gladly\nNo, thank you" anchor=left,top,right value=0

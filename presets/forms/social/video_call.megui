@@ -1,0 +1,9 @@
+megui form 1
+form title="Video call" size=640,382
+effect effect at=0,0 size=640,280 anchor=left,top,right value=bokeh
+avatar ada at=0,292 size=314,0 text=Ada hint=Talking style=online
+avatar linus at=326,292 size=314,0 text=Linus hint=Muted style=busy anchor=left,top,right
+button mute at=0,348 size=151,34 text=Mute icon=mic
+button camera at=163,348 size=151,34 text=Camera icon=video
+button share at=326,348 size=151,34 text=Share icon=monitor
+button leave at=489,348 size=151,34 text=Leave icon=phone style=danger anchor=left,top,right

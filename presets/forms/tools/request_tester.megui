@@ -1,0 +1,11 @@
+megui form 1
+form title="Request tester" size=660,390
+combo combo at=0,0 size=106,0 items="GET\nPOST\nPUT\nDELETE" value=0
+input input at=118,0 size=424,0 hint="https://api.example.com/v1"
+button send at=554,0 size=106,34 text=Send icon=send style=accent anchor=left,top,right
+tabs tabs at=0,46 size=660,154 items="Body\nHeaders" anchor=left,top,right
+  textarea textarea at=0,0 size=660,110 style=code anchor=left,top,right value="{\n  \"name\": \"Ada\"\n}"
+  table table at=0,0 size=660,110 page=1 items="Name | Value\nAccept | application/json" anchor=left,top,right
+badge answer at=0,212 size=324,0 text=Answer hint="200 OK" style=success
+badge time at=336,212 size=324,0 text=Time hint="84 ms" style=info anchor=left,top,right
+textarea textarea2 at=0,250 size=660,140 style=code anchor=left,top,right value="{ \"ok\": true }"

@@ -1,0 +1,10 @@
+megui form 1
+form title="New post" size=440,364
+avatar ada_lovelace at=0,0 size=440,0 text="Ada Lovelace" hint="Posts to everybody" style=online anchor=left,top,right
+textarea textarea at=0,56 size=440,120 anchor=left,top,right
+button picture at=0,188 size=138,34 text=Picture icon=image style=ghost
+button place at=150,188 size=138,34 text=Place icon=map-pin style=ghost
+button feeling at=300,188 size=140,34 text=Feeling icon=smile style=ghost anchor=left,top,right
+combo who_sees_it at=0,234 size=440,0 text="Who sees it" items="Everybody\nFriends\nOnly me" anchor=left,top,right value=1
+toggle allow_answers at=0,280 size=440,0 text="Allow answers" anchor=left,top,right value=true
+button post_it at=0,320 size=440,44 text="Post it" icon=send style=accent anchor=left,top,right

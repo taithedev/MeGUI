@@ -1,0 +1,12 @@
+megui form 1
+form title="Sales overview" size=760,552
+stat revenue at=0,0 size=181,0 text=Revenue hint="+12%" style=success value="$48,120"
+stat orders at=193,0 size=181,0 text=Orders hint="+4%" style=success value=1,284
+stat customers at=386,0 size=181,0 text=Customers hint="+9%" style=success value=862
+stat returns at=579,0 size=181,0 text=Returns hint=+3 style=warning anchor=left,top,right value=18
+card this_month at=0,104 size=467,248 text="This month" icon=chart
+  chart revenue2 at=0,0 size=439,190 text=Revenue items="12\n18\n15\n22\n28\n26\n34\n31\n40" style=area anchor=left,top,right
+card by_country at=479,104 size=281,248 text="By country" icon=globe anchor=left,top,right
+  donut donut at=0,0 size=253,190 items="USA = 42\nGermany = 23\nJapan = 18\nOther = 17" anchor=left,top,right
+card best_products at=0,364 size=760,188 text="Best products" icon=award anchor=left,top,right
+  table table at=0,0 size=732,130 items="Product | Sold | Total\nLamp | 320 | $9,600\nChair | 184 | $22,080\nDesk | 92 | $27,600" anchor=left,top,right

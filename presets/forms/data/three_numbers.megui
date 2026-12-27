@@ -1,0 +1,5 @@
+megui form 1
+form title="Three numbers" size=560,92
+stat visitors at=0,0 size=178,0 text=Visitors hint="+12%" style=success value=24,310
+stat sales at=190,0 size=178,0 text=Sales hint="+4%" style=success value="$8,120"
+stat errors at=380,0 size=180,0 text=Errors hint=+3 style=error anchor=left,top,right value=17

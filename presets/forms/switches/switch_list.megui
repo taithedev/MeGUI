@@ -1,0 +1,6 @@
+megui form 1
+form title="Switch list" size=320,148
+toggle notifications at=0,0 size=320,0 text=Notifications anchor=left,top,right value=true
+toggle sounds at=0,40 size=320,0 text=Sounds anchor=left,top,right value=true
+toggle updates at=0,80 size=320,0 text=Updates anchor=left,top,right
+toggle dark_mode at=0,120 size=320,0 text="Dark mode" anchor=left,top,right value=true

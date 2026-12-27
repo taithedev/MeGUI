@@ -1,0 +1,6 @@
+megui form 1
+form title=Newsletter size=380,101
+label label at=0,0 size=380,0 text="Stay up to date" style=title anchor=left,top,right
+label label2 at=0,37 size=380,0 text="One mail a month. Leave at any time." style=dim anchor=left,top,right
+input input at=0,67 size=276,0 hint="you@example.com"
+button join at=288,67 size=92,34 text=Join style=accent anchor=left,top,right

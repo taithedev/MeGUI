@@ -1,0 +1,8 @@
+megui form 1
+form title=Recorder size=360,333
+label label at=0,0 size=360,0 text="00:12" style=gradient font=44 align=center anchor=left,top,right
+effect effect at=0,81 size=360,110 anchor=left,top,right value=equalizer
+combo microphone at=0,203 size=360,0 text=Microphone items="Built in\nHeadset" anchor=left,top,right value=0
+slider level at=0,249 size=360,0 text=Level min=0 max=100 format="%.0f%%" anchor=left,top,right value=65
+button pause at=0,299 size=174,34 text=Pause icon=pause
+button stop at=186,299 size=174,34 text=Stop icon=square style=danger anchor=left,top,right

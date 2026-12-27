@@ -1,0 +1,11 @@
+megui form 1
+form title="Website statistics" size=700,532
+stat visitors at=0,0 size=225,0 text=Visitors hint="+18%" style=success value=24,310
+stat pages_read at=237,0 size=225,0 text="Pages read" hint="+7%" style=success value=91,204
+stat time at=474,0 size=226,0 text=Time hint="+0:12" style=success anchor=left,top,right value="3:42"
+card visitors2 at=0,104 size=700,228 text=Visitors icon=users anchor=left,top,right
+  chart visitors3 at=0,0 size=672,170 text=Visitors items="310\n420\n380\n510\n640\n590\n720" style=bars anchor=left,top,right
+card pages at=0,344 size=344,188 text=Pages icon=file-text
+  table table at=0,0 size=316,130 items="Page | Visits\n/ | 9,210\n/docs | 6,034\n/blog | 3,100" anchor=left,top,right
+card come_from at=356,344 size=344,188 text="Come from" icon=link anchor=left,top,right
+  donut donut at=0,0 size=316,130 items="Search = 55\nLinks = 25\nSocial = 20" anchor=left,top,right

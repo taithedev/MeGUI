@@ -1,0 +1,5 @@
+megui form 1
+form title=Countdown size=380,92
+stat days at=0,0 size=118,0 text=Days style=info value=12
+stat hours at=130,0 size=118,0 text=Hours style=info value=08
+stat minutes at=260,0 size=120,0 text=Minutes style=info anchor=left,top,right value=41

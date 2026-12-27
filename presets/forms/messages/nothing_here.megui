@@ -1,0 +1,4 @@
+megui form 1
+form title="Nothing here" size=320,206
+empty nothing_here_yet at=0,0 size=320,160 icon=inbox text="Nothing here yet" hint="What you add shows up here." anchor=left,top,right
+button add_something at=0,172 size=320,34 text="Add something" icon=plus style=accent anchor=left,top,right

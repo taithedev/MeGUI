@@ -1,0 +1,10 @@
+megui form 1
+form title="Event page" size=460,256 background=fireworks backdrop=45
+label label at=0,0 size=460,0 text="New Year Party" style=rainbow font=28 align=center anchor=left,top,right
+label label2 at=0,56 size=460,0 text="31 December, 20:00, at Ada's" style=dim anchor=left,top,right
+markdown markdown at=0,86 size=460,0 text="Bring something to eat. There is **music** and a fire outside." anchor=left,top,right
+stat come at=0,118 size=224,0 text=Come hint=+3 style=success value=18
+stat maybe at=236,118 size=224,0 text=Maybe style=info anchor=left,top,right value=5
+button i_cannot at=0,222 size=145,34 text="I cannot"
+button maybe2 at=157,222 size=145,34 text=Maybe
+button i_come at=314,222 size=146,34 text="I come" icon=check style=accent anchor=left,top,right

@@ -1,0 +1,8 @@
+megui form 1
+form title=Leaderboard size=460,392
+label label at=0,0 size=460,0 text="Best of the week" style=gradient font=24 align=center anchor=left,top,right
+tabs tabs at=0,50 size=460,224 items="This week\nAll time" anchor=left,top,right
+  table table at=0,0 size=460,180 items="Place | Name | Points\n1 | Ada | 12,400\n2 | Linus | 11,050\n3 | Grace | 9,870\n4 | You | 9,120" anchor=left,top,right
+  table table2 at=0,0 size=460,180 page=1 items="Place | Name | Points\n1 | Grace | 98,200\n2 | Ada | 91,300" anchor=left,top,right
+alert n750_points_to_place_3 at=0,286 size=460,0 text="750 points to place 3" hint="Two good rounds are enough." style=info anchor=left,top,right
+button play_a_round at=0,358 size=460,34 text="Play a round" icon=play style=accent anchor=left,top,right

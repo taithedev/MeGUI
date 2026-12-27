@@ -1,0 +1,4 @@
+megui form 1
+form title="Date range" size=420,60
+date from at=0,0 size=204,0 text=From value=2027-01-10
+date to at=216,0 size=204,0 text=To anchor=left,top,right value=2027-01-17

@@ -1,0 +1,7 @@
+megui form 1
+form title="Delete account" size=400,238
+alert this_cannot_be_undone at=0,0 size=400,0 text="This cannot be undone" hint="Your projects, files and messages will be deleted." style=error anchor=left,top,right
+input type_delete_to_go_on at=0,72 size=400,0 text="Type DELETE to go on" hint=DELETE anchor=left,top,right
+input password at=0,138 size=400,0 text=Password style=password anchor=left,top,right
+button keep_my_account at=0,204 size=194,34 text="Keep my account"
+button delete_it at=206,204 size=194,34 text="Delete it" icon=trash style=danger anchor=left,top,right

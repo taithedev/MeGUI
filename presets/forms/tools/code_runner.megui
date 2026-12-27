@@ -1,0 +1,8 @@
+megui form 1
+form title="Code runner" size=680,419
+combo language at=0,0 size=218,0 text=Language items="Python\nJavaScript\nLua" value=0
+button run at=230,0 size=218,34 text=Run icon=play style=accent
+button stop at=460,0 size=220,34 text=Stop icon=square anchor=left,top,right
+textarea textarea at=0,46 size=680,220 style=code anchor=left,top,right value="for n in range(3):\n    print('Hello', n)"
+label label at=0,278 size=680,0 text=Output anchor=left,top,right
+textarea textarea2 at=0,309 size=680,110 style="read only" anchor=left,top,right value="Hello 0\nHello 1\nHello 2"

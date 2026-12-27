@@ -1,0 +1,11 @@
+megui form 1
+form title="Product page" size=620,360
+effect effect at=0,0 size=304,250 value=lights
+card desk_lamp at=316,0 size=304,282 text="Desk lamp" icon=bulb anchor=left,top,right
+  stat price at=0,0 size=276,0 text=Price hint="Free delivery" style=info anchor=left,top,right value="$49"
+  rating n124_reviews at=0,104 size=276,0 text="124 reviews" anchor=left,top,right value=4
+  combo color at=0,146 size=276,0 text=Color items="Black\nWhite\nBrass" anchor=left,top,right value=0
+  number how_many at=0,192 size=276,0 text="How many" min=1 max=20 anchor=left,top,right value=1
+markdown markdown at=0,294 size=620,0 text="Warm light, **three steps**, and it remembers the last one." anchor=left,top,right
+button remember_it at=0,326 size=304,34 text="Remember it" icon=heart
+button into_the_cart at=316,326 size=304,34 text="Into the cart" icon=shopping-cart style=accent anchor=left,top,right

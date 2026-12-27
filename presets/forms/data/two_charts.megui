@@ -1,0 +1,6 @@
+megui form 1
+form title="Two charts" size=620,198
+card sold at=0,0 size=304,198 text=Sold icon=chart
+  chart sold2 at=0,0 size=276,140 text=Sold items="4\n7\n5\n9\n12" style=bars anchor=left,top,right
+card earned at=316,0 size=304,198 text=Earned icon=trending-up anchor=left,top,right
+  chart earned2 at=0,0 size=276,140 text=Earned items="40\n62\n58\n88\n120" style=line anchor=left,top,right

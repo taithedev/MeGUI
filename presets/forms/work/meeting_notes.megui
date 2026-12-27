@@ -1,0 +1,11 @@
+megui form 1
+form title="Meeting notes" size=560,471
+input meeting at=0,0 size=560,0 text=Meeting hint=Weekly anchor=left,top,right value="Weekly, 4 January"
+chips chips at=0,66 size=560,0 items="Ada\nLinus\nGrace\nAlan" anchor=left,top,right value=0,1,2
+label label at=0,106 size=560,0 text=Notes anchor=left,top,right
+textarea textarea at=0,137 size=560,150 anchor=left,top,right value="- The release is on Friday\n- We need new pictures"
+card what_follows at=0,299 size=560,126 text="What follows" icon=list-check anchor=left,top,right
+  checkbox ada_writes_the_text at=0,0 size=532,0 text="Ada writes the text" anchor=left,top,right
+  checkbox linus_builds_it at=0,40 size=532,0 text="Linus builds it" anchor=left,top,right
+button copy at=0,437 size=274,34 text=Copy icon=copy
+button send_to_all at=286,437 size=274,34 text="Send to all" icon=send style=accent anchor=left,top,right

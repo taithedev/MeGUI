@@ -1,0 +1,7 @@
+megui form 1
+form title="Product card" size=260,294
+card desk_lamp at=0,0 size=260,294 text="Desk lamp" icon=lamp-desk anchor=left,top,right
+  effect effect at=0,0 size=232,110 anchor=left,top,right value=lights
+  rating n124 at=0,122 size=232,0 text=124 anchor=left,top,right value=4
+  badge price at=0,164 size=232,0 text=Price hint="$49" style=success anchor=left,top,right
+  button into_the_cart at=0,202 size=232,34 text="Into the cart" icon=shopping-cart style=accent anchor=left,top,right

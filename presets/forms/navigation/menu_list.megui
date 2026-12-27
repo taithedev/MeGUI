@@ -1,0 +1,3 @@
+megui form 1
+form title="Menu list" size=220,160
+list list at=0,0 size=220,160 items="Overview\nProjects\nPeople\nSettings" icon=chevron-right anchor=left,top,right value=0

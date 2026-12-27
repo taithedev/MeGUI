@@ -1,0 +1,12 @@
+megui form 1
+form title=Downloads size=520,456
+card game_update at=0,0 size=520,138 text="Game update" icon=package-open anchor=left,top,right
+  progress n1_2_of_2_0_gb at=0,0 size=492,0 text="1.2 of 2.0 GB" anchor=left,top,right value=60
+  button pause at=0,46 size=240,34 text=Pause icon=pause
+  button cancel at=252,46 size=240,34 text=Cancel icon=x style=danger anchor=left,top,right
+card music_pack at=0,150 size=520,138 text="Music pack" icon=music anchor=left,top,right
+  progress waiting at=0,0 size=492,0 text=Waiting anchor=left,top,right value=0
+  button first at=0,46 size=240,34 text=First icon=arrow-up
+  button cancel2 at=252,46 size=240,34 text=Cancel icon=x style=danger anchor=left,top,right
+table table at=0,300 size=520,110 items="Done | Size\nPicture.zip | 40 MB\nSetup.exe | 82 MB" anchor=left,top,right
+button open_the_folder at=0,422 size=520,34 text="Open the folder" icon=folder anchor=left,top,right

@@ -1,0 +1,8 @@
+megui form 1
+form title="Game over" size=380,306 background=embers backdrop=60
+label label at=0,0 size=380,0 text="Game over" style=wave font=34 align=center anchor=left,top,right
+stat points at=0,66 size=184,0 text=Points hint="New best!" style=success value=8,240
+stat time at=196,66 size=184,0 text=Time style=info anchor=left,top,right value="12:40"
+progress level_7 at=0,170 size=380,0 text="Level 7" anchor=left,top,right value=72
+button once_more at=0,216 size=380,44 text="Once more" icon=refresh style=accent anchor=left,top,right
+button main_menu at=0,272 size=380,34 text="Main menu" icon=home style=ghost anchor=left,top,right

@@ -1,0 +1,5 @@
+megui form 1
+form title="Price filter" size=320,120
+range price at=0,0 size=320,0 text=Price min=0 max=200 format="$%.0f" anchor=left,top,right value=20,80
+chips chips at=0,50 size=320,0 items="New\nUsed\nOn sale" anchor=left,top,right value=0
+rating at_least at=0,90 size=320,0 text="At least" anchor=left,top,right value=3

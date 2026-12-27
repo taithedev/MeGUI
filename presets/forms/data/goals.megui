@@ -1,0 +1,6 @@
+megui form 1
+form title=Goals size=320,184
+card goals at=0,0 size=320,184 text=Goals icon=target anchor=left,top,right
+  progress steps at=0,0 size=292,0 text=Steps anchor=left,top,right value=82
+  progress water at=0,46 size=292,0 text=Water anchor=left,top,right value=50
+  progress sleep at=0,92 size=292,0 text=Sleep anchor=left,top,right value=91

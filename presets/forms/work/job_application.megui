@@ -1,0 +1,12 @@
+megui form 1
+form title="Job application" size=500,441
+steps steps at=0,0 size=500,0 items="You\nWork\nLetter" anchor=left,top,right value=0
+input name at=0,66 size=244,0 text=Name hint="Your name"
+input email at=256,66 size=244,0 text=Email hint="you@example.com" anchor=left,top,right
+combo which_job at=0,132 size=500,0 text="Which job" items="Developer\nDesigner\nSupport" anchor=left,top,right value=0
+date from_when at=0,178 size=500,0 text="From when" anchor=left,top,right value=2027-03-01
+range pay_per_year at=0,224 size=500,0 text="Pay per year" min=20 max=120 format="%.0f k" anchor=left,top,right value=40,60
+label label at=0,274 size=500,0 text="Why you?" anchor=left,top,right
+textarea textarea at=0,305 size=500,90 anchor=left,top,right
+button add_a_file at=0,407 size=244,34 text="Add a file" icon=paperclip
+button send at=256,407 size=244,34 text=Send icon=send style=accent anchor=left,top,right

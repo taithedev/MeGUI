@@ -1,0 +1,7 @@
+megui form 1
+form title="Event card" size=320,159
+card friday_19_00 at=0,0 size=320,159 text="Friday, 19:00" icon=calendar anchor=left,top,right
+  label label at=0,0 size=292,0 text="Summer party" style=title anchor=left,top,right
+  label label2 at=0,37 size=292,0 text="In the garden behind the house." style=dim anchor=left,top,right
+  button no at=0,67 size=140,34 text=No
+  button i_come at=152,67 size=140,34 text="I come" icon=check style=accent anchor=left,top,right

@@ -1,0 +1,8 @@
+megui form 1
+form title="Database browser" size=740,396
+card tables at=0,0 size=182,396 text=Tables icon=table
+  list list at=0,0 size=154,330 items="customers\norders\nproducts" icon=table anchor=left,top,right value=0
+card question at=194,0 size=546,396 text=Question icon=code anchor=left,top,right
+  textarea textarea at=0,0 size=518,100 style=code anchor=left,top,right value="SELECT name, city FROM customers"
+  button ask at=0,112 size=518,34 text=Ask icon=play style=accent anchor=left,top,right
+  table table at=0,158 size=518,180 items="name | city\nAda | London\nGrace | New York\nLinus | Helsinki" anchor=left,top,right

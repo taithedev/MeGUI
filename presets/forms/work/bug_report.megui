@@ -1,0 +1,10 @@
+megui form 1
+form title="Bug report" size=500,416
+label label at=0,0 size=500,0 text="Something went wrong?" style=title anchor=left,top,right
+input in_one_line at=0,37 size=500,0 text="In one line" hint="The window stays empty" anchor=left,top,right
+combo how_bad at=0,103 size=500,0 text="How bad" items="A detail\nAnnoying\nI cannot work" anchor=left,top,right value=1
+label label2 at=0,149 size=500,0 text="What did you do before?" anchor=left,top,right
+textarea textarea at=0,180 size=500,100 anchor=left,top,right value="1. \n2. \n3. "
+checkbox send_the_log_file at=0,292 size=500,0 text="Send the log file" anchor=left,top,right value=true
+checkbox tell_me_when_it_is_fix at=0,332 size=500,0 text="Tell me when it is fixed" anchor=left,top,right value=true
+button send_the_report at=0,372 size=500,44 text="Send the report" icon=send style=accent anchor=left,top,right

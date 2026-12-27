@@ -1,0 +1,9 @@
+megui form 1
+form title="Pause menu" size=320,330 opacity=92
+label label at=0,0 size=320,0 text=Paused style=gradient font=28 align=center anchor=left,top,right
+button go_on at=0,56 size=320,44 text="Go on" icon=play style=accent anchor=left,top,right
+button save at=0,112 size=320,34 text=Save icon=save anchor=left,top,right
+button load at=0,158 size=320,34 text=Load icon=folder anchor=left,top,right
+button options at=0,204 size=320,34 text=Options icon=settings anchor=left,top,right
+button main_menu at=0,250 size=320,34 text="Main menu" icon=home anchor=left,top,right
+button quit at=0,296 size=320,34 text=Quit icon=log-out style=danger anchor=left,top,right

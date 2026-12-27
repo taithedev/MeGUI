@@ -1,0 +1,10 @@
+megui form 1
+form title="Task board" size=760,354
+input input at=0,0 size=598,0 hint="Find a task" style=search
+button new_task at=610,0 size=150,34 text="New task" icon=plus style=accent anchor=left,top,right
+card to_do at=0,46 size=245,308 text="To do" icon=circle
+  list list at=0,0 size=217,250 items="Write the guide\nFix the login\nDraw icons" icon=circle anchor=left,top,right value=0
+card doing at=257,46 size=245,308 text=Doing icon=circle-dot
+  list list2 at=0,0 size=217,250 items="New editor\nFaster start" icon=circle-dot anchor=left,top,right value=0
+card done at=514,46 size=246,308 text=Done icon=check-circle anchor=left,top,right
+  list list3 at=0,0 size=218,250 items="Release 1.2\nTests\nWebsite" icon=check anchor=left,top,right value=0

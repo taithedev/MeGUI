@@ -1,0 +1,9 @@
+megui form 1
+form title="Time tracker" size=520,497
+label label at=0,0 size=520,0 text="01:24:36" style=gradient font=40 align=center anchor=left,top,right
+input input at=0,75 size=520,0 hint="What are you working on?" anchor=left,top,right
+button pause at=0,121 size=254,34 text=Pause icon=pause
+button stop at=266,121 size=254,34 text=Stop icon=square style=danger anchor=left,top,right
+card this_week at=0,167 size=520,188 text="This week" icon=chart anchor=left,top,right
+  chart hours at=0,0 size=492,130 text=Hours items="6.5\n7.2\n8\n5.4\n3" style=bars anchor=left,top,right
+table table at=0,367 size=520,130 items="Project | Hours\nWebsite | 14.2\nApp | 9.1\nMeetings | 6.8" anchor=left,top,right

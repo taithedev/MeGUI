@@ -610,6 +610,14 @@ MG_API int  mg_form_stop(const char* form, const char* animation); /* everything
 MG_API int  mg_form_seek(const char* form, const char* animation, float seconds); /* stands still at that time */
 MG_API int  mg_form_playing(const char* form, const char* animation); /* "" = any */
 MG_API const char* mg_form_animation(const char* form, int index); /* the names of all, "" after the last */
+/* Forms that are ready to use, and blocks to put into your own. In the designer: New, and Blocks. mg_form_parse(form, mg_preset_text("Sign in with a picture")) makes one yours. */
+MG_API int  mg_preset_count(void);
+MG_API const char* mg_preset_name(int index);
+MG_API const char* mg_preset_group(const char* preset);
+MG_API const char* mg_preset_about(const char* preset);
+MG_API int  mg_preset_whole(const char* preset);               /* 1 = a whole form, 0 = a block */
+MG_API const char* mg_preset_text(const char* preset);         /* "" when there is none with this name */
+MG_API int  mg_form_insert(const char* form, const char* text, const char* into, float x, float y); /* puts the controls of another form into this one, inside of the card or tabs "into" ("" = the form itself). How many, 0 = failed */
 enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU, MG_CODE_TYPESCRIPT };
 MG_API const char* mg_form_code(const char* form, int language, int embed); /* a program for the form. embed: with the form inside instead of a file */
 MG_API int  mg_designer(const char* form, unsigned flags);     /* the designer, a window like mg_window_begin makes. 1 = the user saved */

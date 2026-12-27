@@ -1,0 +1,7 @@
+megui form 1
+form title=Hero size=560,318
+effect effect at=0,0 size=560,180 anchor=left,top,right value=aurora
+label label at=0,192 size=560,0 text="Make something great" style=gradient font=32 align=center anchor=left,top,right
+label label2 at=0,254 size=560,0 text="A window that looks finished from the start." style=dim anchor=left,top,right
+button see_how at=0,284 size=274,34 text="See how" icon=play
+button start at=286,284 size=274,34 text=Start icon=arrow-right style=accent anchor=left,top,right

@@ -1,0 +1,6 @@
+megui form 1
+form title="Weather card" size=260,194
+card berlin at=0,0 size=260,194 text=Berlin icon=cloud-sun anchor=left,top,right
+  label label at=0,0 size=232,0 text="21°" style=gradient font=38 align=center anchor=left,top,right
+  badge rain at=0,72 size=232,0 text=Rain hint="20%" style=info anchor=left,top,right
+  badge wind at=0,110 size=232,0 text=Wind hint="12 km/h" style=info anchor=left,top,right

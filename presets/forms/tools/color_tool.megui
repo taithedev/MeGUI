@@ -1,0 +1,11 @@
+megui form 1
+form title="Color tool" size=420,344
+effect effect at=0,0 size=420,100 anchor=left,top,right value=prism
+color color at=0,112 size=420,0 text=Color anchor=left,top,right value=#4C8DFF
+slider red at=0,154 size=132,0 text=Red min=0 max=255 value=76
+slider green at=144,154 size=132,0 text=Green min=0 max=255 value=141
+slider blue at=288,154 size=132,0 text=Blue min=0 max=255 anchor=left,top,right value=255
+input hex at=0,204 size=204,0 text=Hex style="read only" value=#4C8DFF
+input hsl at=216,204 size=204,0 text=HSL style="read only" anchor=left,top,right value="218, 100%, 65%"
+chips chips at=0,270 size=420,0 items="Lighter\nDarker\nOpposite\nNeighbors" anchor=left,top,right value=2
+button copy at=0,310 size=420,34 text=Copy icon=copy style=accent anchor=left,top,right

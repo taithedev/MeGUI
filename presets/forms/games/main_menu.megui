@@ -1,0 +1,9 @@
+megui form 1
+form title="Main menu" size=380,356 background=synthwave
+label label at=0,32 size=380,0 text="NIGHT DRIVE" style=rainbow font=34 align=center anchor=left,top,right
+label label2 at=0,98 size=380,0 text="Version 1.0" style=dim anchor=left,top,right
+button play at=0,128 size=380,44 text=Play icon=play style=accent effect=shine motion=up anchor=left,top,right
+button garage at=0,184 size=380,34 text=Garage icon=wrench style=glass anchor=left,top,right
+button friends at=0,230 size=380,34 text=Friends icon=users style=glass anchor=left,top,right
+button options at=0,276 size=380,34 text=Options icon=settings style=glass anchor=left,top,right
+button quit at=0,322 size=380,34 text=Quit icon=log-out style=ghost anchor=left,top,right

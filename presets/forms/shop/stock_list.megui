@@ -1,0 +1,8 @@
+megui form 1
+form title="Stock list" size=640,340
+input input at=0,0 size=369,0 hint="Find something" style=search
+button export at=381,0 size=123,34 text=Export icon=download
+button add at=516,0 size=124,34 text=Add icon=plus style=accent anchor=left,top,right
+alert n4_things_are_running at=0,46 size=640,0 text="4 things are running out" hint="Order them before Friday." style=warning anchor=left,top,right
+table table at=0,118 size=640,180 items="Thing | Number | Place | Left\nLamp | L-100 | A1 | 42\nChair | C-220 | B4 | 3\nDesk | D-310 | B5 | 0\nShelf | S-120 | C2 | 18" anchor=left,top,right
+pages pages at=0,310 size=640,0 max=12 anchor=left,top,right value=1

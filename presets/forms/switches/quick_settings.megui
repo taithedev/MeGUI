@@ -1,0 +1,6 @@
+megui form 1
+form title="Quick settings" size=420,136
+tile wi_fi at=0,0 size=204,0 text=Wi-Fi hint=Home icon=wifi value=true
+tile bluetooth at=216,0 size=204,0 text=Bluetooth hint=Off icon=bluetooth anchor=left,top,right
+tile quiet at=0,74 size=204,0 text=Quiet hint="Until 7:00" icon=moon value=true
+tile plane_mode at=216,74 size=204,0 text="Plane mode" hint=Off icon=plane anchor=left,top,right

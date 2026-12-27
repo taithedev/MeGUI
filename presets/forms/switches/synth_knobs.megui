@@ -1,0 +1,7 @@
+megui form 1
+form title="Synth knobs" size=440,162
+card filter at=0,0 size=440,162 text=Filter icon=wave-sine anchor=left,top,right
+  knob cutoff at=0,0 size=94,0 text=Cutoff value=64
+  knob peak at=106,0 size=94,0 text=Peak value=20
+  knob attack at=212,0 size=94,0 text=Attack value=8
+  knob release at=318,0 size=94,0 text=Release anchor=left,top,right value=45

@@ -1,0 +1,9 @@
+megui form 1
+form title=Course size=560,319
+label label at=0,0 size=560,0 text="Draw your first form" style=title anchor=left,top,right
+progress n3_of_8_lessons at=0,37 size=560,0 text="3 of 8 lessons" anchor=left,top,right value=37
+list list at=0,83 size=219,236 items="1. Hello\n2. Buttons\n3. Colors\n4. Sound" icon=circle-play value=2
+card n3_colors at=231,83 size=329,236 text="3. Colors" icon=palette anchor=left,top,right
+  effect effect at=0,0 size=301,80 anchor=left,top,right value=mesh
+  markdown markdown at=0,92 size=301,0 text="Every form has a **theme**. You can change each color." anchor=left,top,right
+  button go_on at=0,144 size=301,34 text="Go on" icon=play style=accent anchor=left,top,right

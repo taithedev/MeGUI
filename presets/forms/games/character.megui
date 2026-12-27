@@ -1,0 +1,14 @@
+megui form 1
+form title=Character size=540,292
+card you at=0,0 size=264,246 text=You icon=user
+  input name at=0,0 size=236,0 text=Name hint="Who are you?" anchor=left,top,right
+  combo kind at=0,66 size=236,0 text=Kind items="Knight\nWizard\nThief" anchor=left,top,right value=1
+  color hair at=0,112 size=236,0 text=Hair anchor=left,top,right value=#8A4B2A
+  color clothes at=0,154 size=236,0 text=Clothes anchor=left,top,right value=#3C5AA6
+card points_5_left at=276,0 size=264,246 text="Points, 5 left" icon=star anchor=left,top,right
+  slider strength at=0,0 size=236,0 text=Strength min=0 max=10 anchor=left,top,right value=4
+  slider magic at=0,50 size=236,0 text=Magic min=0 max=10 anchor=left,top,right value=8
+  slider speed at=0,100 size=236,0 text=Speed min=0 max=10 anchor=left,top,right value=5
+  slider luck at=0,150 size=236,0 text=Luck min=0 max=10 anchor=left,top,right value=3
+button by_chance at=0,258 size=264,34 text="By chance" icon=dice
+button begin at=276,258 size=264,34 text=Begin icon=play style=accent anchor=left,top,right

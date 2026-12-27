@@ -1,0 +1,6 @@
+megui form 1
+form title=Address size=400,166
+input street at=0,0 size=400,0 text=Street hint="Street and number" anchor=left,top,right
+input code at=0,66 size=129,0 text=Code hint=10115
+input city at=141,66 size=259,0 text=City hint=Berlin anchor=left,top,right
+combo country at=0,132 size=400,0 text=Country items="Germany\nFrance\nJapan\nUSA" anchor=left,top,right value=0

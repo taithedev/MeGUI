@@ -1,0 +1,5 @@
+megui form 1
+form title="Status badges" size=300,102
+badge website at=0,0 size=300,0 text=Website hint=Works style=success anchor=left,top,right
+badge mail at=0,38 size=300,0 text=Mail hint=Slow style=warning anchor=left,top,right
+badge backup at=0,76 size=300,0 text=Backup hint=Failed style=error anchor=left,top,right

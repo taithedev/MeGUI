@@ -1,0 +1,5 @@
+megui form 1
+form title="Player buttons" size=260,60
+button skip_back at=0,0 size=78,34 icon=skip-back style=glass
+button play at=90,0 size=78,34 icon=play style=accent
+button skip_forward at=180,0 size=80,34 icon=skip-forward style=glass anchor=left,top,right

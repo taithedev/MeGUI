@@ -1,0 +1,10 @@
+megui form 1
+form title=Appointment size=440,360
+combo doctor at=0,0 size=440,0 text=Doctor items="Dr. Hopper\nDr. Turing" anchor=left,top,right value=0
+date day at=0,46 size=440,0 text=Day anchor=left,top,right value=2027-01-20
+label label at=0,92 size=440,0 text="Free times" anchor=left,top,right
+chips chips at=0,123 size=440,0 items="9:00\n9:30\n11:00\n14:00\n15:30" anchor=left,top,right value=2
+label label2 at=0,163 size=440,0 text="What is it about?" anchor=left,top,right
+textarea textarea at=0,194 size=440,70 anchor=left,top,right
+checkbox it_is_my_first_visit at=0,276 size=440,0 text="It is my first visit" anchor=left,top,right
+button book_it at=0,316 size=440,44 text="Book it" icon=calendar-check style=accent anchor=left,top,right
