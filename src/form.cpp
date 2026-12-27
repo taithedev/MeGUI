@@ -729,6 +729,12 @@ int mg_form_set_text(const char* form, const char* control, const char* text) {
     } else i->text = text;
     return 1;
 }
+int mg_form_rect(const char* form, const char* control, float* r) {
+    FormItem* i = item(form, control);
+    if (!r || !i || i->shown.w <= 0) return 0;
+    r[0] = i->shown.x; r[1] = i->shown.y; r[2] = i->shown.w; r[3] = i->shown.h;
+    return 1;
+}
 const char* mg_form_get(const char* form, const char* control, const char* property) { FormItem* i = item(form, control); return give(i && property ? form_prop(*i, property) : ""); }
 int mg_form_set(const char* form, const char* control, const char* property, const char* value) {
     Form* f = form_get(form);

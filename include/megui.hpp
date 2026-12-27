@@ -375,6 +375,7 @@ public:
     bool set(const char* control, const std::string& v) { return set(control, v.c_str()); }
     std::string get(const char* control, const char* property) const { return mg_form_get(id(), control, property); } // "text", "enabled", "items" ...
     bool set(const char* control, const char* property, const std::string& v) { return mg_form_set(id(), control, property, v.c_str()) != 0; }
+    bool rect(const char* control, float (&xywh)[4]) const { return mg_form_rect(id(), control, xywh) != 0; } // where it was drawn; false = not visible
     void enable(const char* control, bool on = true) { set(control, "enabled", on ? "true" : "false"); }
     void visible(const char* control, bool on = true) { set(control, "visible", on ? "true" : "false"); }
     const char* id() const { return name_.c_str(); }

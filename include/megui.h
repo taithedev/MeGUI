@@ -537,6 +537,7 @@ MG_API float mg_form_number(const char* form, const char* control, int part); /*
 MG_API int  mg_form_set_number(const char* form, const char* control, int part, float value);
 MG_API const char* mg_form_text(const char* form, const char* control); /* what is typed or chosen, or the label */
 MG_API int  mg_form_set_text(const char* form, const char* control, const char* text);
+MG_API int  mg_form_rect(const char* form, const char* control, float* xywh); /* where it was drawn. 0 = it is not visible now */
 MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, format, tooltip, page, anchor, enabled, visible, x, y, width, height */
 MG_API int  mg_form_set(const char* form, const char* control, const char* property, const char* value);
 enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU };

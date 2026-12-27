@@ -1064,6 +1064,7 @@ int main(int argc, char** argv) {
         settle(ui); Form& f = *form_get("f"); CHECK(count == 0 && ev.empty());
         const Rect ok = f.find("ok")->shown, in = f.find("name")->shown, tabs = f.find("t")->shown;
         press(ui, ok.cx(), ok.cy()); CHECK(ev == "ok;" && count == 1 && mg_form_event("f", "ok"));  frame(ui); CHECK(!mg_form_event("f", "ok"));
+        float at[4]; CHECK(mg_form_rect("f", "ok", at) && at[0] == ok.x && at[3] == ok.h && !mg_form_rect("f", "two", at) && !mg_form_rect("f", "no", at));
         ev.clear(); const Rect one = f.find("one")->shown; press(ui, one.r() - 12, one.cy()); CHECK(ev == "one;" && mg_form_number("f", "one", 0) == 1 && f.find("two")->shown.w == 0);
         press(ui, tabs.x + tabs.w * .75f, tabs.y + 14); settle(ui, 5); CHECK(mg_form_number("f", "t", 0) == 1 && f.find("two")->shown.w > 0 && f.find("one")->shown.w == 0);
         press(ui, in.r() - 60, in.cy()); type(ui, "Bob"); CHECK(!strcmp(mg_form_text("f", "name"), "Bob") && mg_form_event("f", "name"));
