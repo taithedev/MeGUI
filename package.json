@@ -2,7 +2,7 @@
   "name": "com.taithedev.megui",
   "version": "1.8.0",
   "displayName": "MeGUI",
-  "description": "A modern immediate-mode GUI for Unity. Finished themes, liquid glass, 913 icons, charts, node editor and docking, with a visual designer for forms. Works with the built-in, Universal and High Definition render pipelines.",
+  "description": "A modern immediate-mode GUI for Unity. Finished themes, liquid glass, 913 icons, charts, node editor and docking, with a visual designer for forms.",
   "unity": "2022.3",
   "keywords": ["gui", "ui", "imgui", "immediate mode", "designer", "tools", "debug"],
   "author": { "name": "taithedev", "url": "https://github.com/taithedev" },
