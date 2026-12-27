@@ -1,0 +1,14 @@
+megui form 1
+form title=Timer size=420,371 theme=ocean
+tabs tabs at=0,0 size=420,371 items="Timer\nStopwatch" anchor=left,top,right
+  gauge round at=0,0 size=420,0 text=left anchor=left,top,right value=100
+  label left at=0,136 size=420,0 text="5:00" style=gradient font=40 align=center anchor=left,top,right
+  number minutes at=0,211 size=204,0 text=Minutes min=0 max=180 value=5
+  number seconds at=216,211 size=204,0 text=Seconds min=0 max=59 anchor=left,top,right value=0
+  button start at=0,255 size=204,34 text=Start icon=play style=accent
+  button reset at=216,255 size=204,34 text="Back to the start" icon=rotate-left style=ghost anchor=left,top,right
+  label watch at=0,0 size=420,0 page=1 text="0:00.0" style=gradient font=44 align=center anchor=left,top,right
+  button go at=0,81 size=132,34 page=1 text=Start icon=play style=accent
+  button lap at=144,81 size=132,34 page=1 text=Lap icon=flag
+  button clear at=288,81 size=132,34 page=1 text=Clear icon=trash style=ghost anchor=left,top,right
+  table laps at=0,127 size=420,200 page=1 items="Lap|Time|In all" anchor=left,top,right

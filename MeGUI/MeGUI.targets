@@ -1,0 +1,24 @@
+<!-- MeGUI for one project: <Import Project="..\MeGUI\MeGUI.targets" />
+     The code of MeGUI becomes part of your program, and the native library and your .megui files are put inside of it. No file of MeGUI is beside your program when you build or publish it. -->
+<Project>
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS8500</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Publish makes one single file: dotnet publish -c Release, or Publish in Visual Studio -->
+    <PublishSingleFile Condition="'$(PublishSingleFile)' == ''">true</PublishSingleFile>
+    <SelfContained Condition="'$(SelfContained)' == ''">false</SelfContained>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" Link="MeGUI\%(Filename)%(Extension)" Visible="false" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)native\megui_native.dll" LogicalName="megui_native" Visible="false" />
+    <None Remove="**\*.megui" />
+    <EmbeddedResource Include="**\*.megui" Exclude="bin\**;obj\**" LogicalName="form:%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- While you work on it, the program follows the files: save in the designer and the open window changes. -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute"><_Parameter1>MeGUI.Source</_Parameter1><_Parameter2>$(MSBuildProjectDirectory)</_Parameter2></AssemblyAttribute>
+  </ItemGroup>
+</Project>

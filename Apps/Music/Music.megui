@@ -1,0 +1,13 @@
+megui form 1
+form title=Music size=720,427 theme=nebula background=aurora backdrop=35
+card songs_and_places at=0,0 size=354,427 text="Songs and places" icon=music
+  list list at=0,0 size=326,340 icon=music-note anchor=left,top,right value=0
+card now at=366,0 size=354,427 text=Now icon=volume anchor=left,top,right
+  effect picture at=0,0 size=326,150 anchor=left,top,right value=aurora
+  label name at=0,162 size=326,0 text="Nothing yet" style=gradient font=26 align=center anchor=left,top,right
+  label about at=0,215 size=326,0 text=" " style=dim anchor=left,top,right
+  button before at=0,245 size=100,34 icon=skip-back style=ghost
+  button play at=112,245 size=100,34 text=Play icon=play style=accent
+  button next at=224,245 size=102,34 icon=skip-forward style=ghost anchor=left,top,right
+  slider volume at=0,291 size=326,0 text=Volume min=0 max=100 format="%.0f%%" anchor=left,top,right value=60
+  toggle change at=0,341 size=326,0 text="Another one every 3 minutes" anchor=left,top,right

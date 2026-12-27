@@ -1,0 +1,11 @@
+megui form 1
+form title=Notes size=760,500 theme=graphite
+card notes at=0,0 size=249,500 text=Notes icon=file-text
+  input find at=0,0 size=221,0 hint=Search style=search anchor=left,top,right
+  list list at=0,46 size=221,330 icon=file-text anchor=left,top,right value=0
+  button new at=0,388 size=221,34 text="New note" icon=plus style=accent anchor=left,top,right
+card card at=261,0 size=499,500 anchor=left,top,right
+  input title at=0,0 size=471,0 text=Title hint="What it is about" anchor=left,top,right
+  textarea text at=0,66 size=471,330 anchor=left,top,right
+  label status at=0,408 size=229,0 text=Saved style=dim
+  button delete at=241,408 size=230,34 text=Delete icon=trash style=ghost anchor=left,top,right

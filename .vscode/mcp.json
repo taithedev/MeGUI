@@ -1,0 +1,1 @@
+{ "servers": { "megui": { "type": "stdio", "command": "${workspaceFolder}/Tools/megui_mcp.exe", "args": ["--folder", "${workspaceFolder}"] } } }

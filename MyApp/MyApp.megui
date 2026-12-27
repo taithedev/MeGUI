@@ -1,0 +1,35 @@
+megui project 1
+project title="MyApp" start=home change=slide
+==== home
+megui form 1
+form title=MyApp size=560,279 theme=graphite
+button go_home at=0,0 size=178,34 text=Home icon=home style=accent
+button go_people at=190,0 size=178,34 text=People icon=users style=ghost goes=people
+button go_settings at=380,0 size=180,34 text=Settings icon=settings style=ghost goes=settings anchor=left,top,right
+label hello at=0,46 size=560,0 text=Welcome style=title anchor=left,top,right
+label about at=0,83 size=560,0 text="This is your program. Open MyApp.megui with Tools/megui_designer.exe to change how it looks, and the files in Pages to change what it does." style=dim anchor=left,top,right
+stat count at=0,131 size=274,0 text=People style=success value=0
+stat clicks at=286,131 size=274,0 text=Clicks style=info anchor=left,top,right value=0
+button click at=0,235 size=560,44 text="Click me" icon=sparkles style=accent sound=pop anchor=left,top,right
+==== people
+megui form 1
+form title=MyApp size=560,398 theme=graphite
+button go_home at=0,0 size=178,34 text=Home icon=home style=ghost goes=home
+button go_people at=190,0 size=178,34 text=People icon=users style=accent
+button go_settings at=380,0 size=180,34 text=Settings icon=settings style=ghost goes=settings anchor=left,top,right
+input name at=0,46 size=274,0 text=Name hint="Ada Lovelace"
+input email at=286,46 size=274,0 text=Email hint="ada@example.com" enter=add anchor=left,top,right
+button add at=0,112 size=274,34 text=Add icon=plus style=accent
+button delete at=286,112 size=274,34 text="Delete the chosen one" icon=trash style=ghost anchor=left,top,right
+table list at=0,158 size=560,240 items="Name|Email" anchor=left,top,right
+==== settings
+megui form 1
+form title=MyApp size=560,278 theme=graphite
+button go_home at=0,0 size=178,34 text=Home icon=home style=ghost goes=home
+button go_people at=190,0 size=178,34 text=People icon=users style=ghost goes=people
+button go_settings at=380,0 size=180,34 text=Settings icon=settings style=accent anchor=left,top,right
+input me at=0,46 size=560,0 text="Your name" hint="How the program calls you" anchor=left,top,right
+combo theme at=0,112 size=560,0 text=Theme items=graphite anchor=left,top,right value=0
+toggle sounds at=0,158 size=560,0 text=Sounds anchor=left,top,right value=true
+combo music at=0,198 size=560,0 text=Music items=None anchor=left,top,right value=0
+button forget at=0,244 size=560,34 text="Forget everything" icon=trash style=danger anchor=left,top,right

@@ -1,0 +1,266 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "taithedev",
+  "classifications": [
+    "Desktop",
+    "MeGUI"
+  ],
+  "identity": "MeGUI.App.CSharp",
+  "name": "MeGUI App",
+  "shortName": "megui",
+  "description": "A program with a MeGUI form that you design with the mouse. Everything of MeGUI is inside of your exe.",
+  "tags": {
+    "language": "C#",
+    "type": "solution",
+    "platform": "Windows"
+  },
+  "sourceName": "MyApp",
+  "preferNameDirectory": true,
+  "defaultName": "MyApp",
+  "symbols": {
+    "app": {
+      "type": "parameter",
+      "datatype": "choice",
+      "defaultValue": "Pages",
+      "displayName": "Start with",
+      "description": "The program to start with",
+      "choices": [
+        {
+          "choice": "Pages",
+          "description": "Start with three pages: home, people and settings"
+        },
+        {
+          "choice": "Notes",
+          "description": "Notes that save themselves"
+        },
+        {
+          "choice": "Tasks",
+          "description": "Things to do"
+        },
+        {
+          "choice": "Calculator",
+          "description": "A calculator that understands whole sums"
+        },
+        {
+          "choice": "Music",
+          "description": "A player for the built-in music"
+        },
+        {
+          "choice": "Timer",
+          "description": "A timer and a stopwatch"
+        },
+        {
+          "choice": "Budget",
+          "description": "What was earned and spent"
+        },
+        {
+          "choice": "Passwords",
+          "description": "Makes strong passwords"
+        },
+        {
+          "choice": "Converter",
+          "description": "Turns one unit into another"
+        },
+        {
+          "choice": "Board",
+          "description": "Cards in three columns"
+        },
+        {
+          "choice": "Markdown",
+          "description": "Markdown with a preview"
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "source": "./",
+      "target": "./",
+      "include": [
+        "MeGUI/**",
+        "Tools/**",
+        ".mcp.json",
+        ".vscode/**",
+        ".gitignore",
+        "LICENSE"
+      ],
+      "copyOnly": [
+        "MeGUI/**",
+        "Tools/**"
+      ],
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Pages\")",
+      "source": "./MyApp/",
+      "target": "./MyApp/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Notes\")",
+      "source": "./Apps/Notes/",
+      "target": "./Notes/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Tasks\")",
+      "source": "./Apps/Tasks/",
+      "target": "./Tasks/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Calculator\")",
+      "source": "./Apps/Calculator/",
+      "target": "./Calculator/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Music\")",
+      "source": "./Apps/Music/",
+      "target": "./Music/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Timer\")",
+      "source": "./Apps/Timer/",
+      "target": "./Timer/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Budget\")",
+      "source": "./Apps/Budget/",
+      "target": "./Budget/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Passwords\")",
+      "source": "./Apps/Passwords/",
+      "target": "./Passwords/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Converter\")",
+      "source": "./Apps/Converter/",
+      "target": "./Converter/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Board\")",
+      "source": "./Apps/Board/",
+      "target": "./Board/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    },
+    {
+      "condition": "(app == \"Markdown\")",
+      "source": "./Apps/Markdown/",
+      "target": "./Markdown/",
+      "exclude": [
+        "**/bin/**",
+        "**/obj/**",
+        "**/.vs/**",
+        "**/*.user"
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    {
+      "condition": "(app == \"Pages\")",
+      "path": "MyApp/MyApp.csproj"
+    },
+    {
+      "condition": "(app == \"Notes\")",
+      "path": "Notes/Notes.csproj"
+    },
+    {
+      "condition": "(app == \"Tasks\")",
+      "path": "Tasks/Tasks.csproj"
+    },
+    {
+      "condition": "(app == \"Calculator\")",
+      "path": "Calculator/Calculator.csproj"
+    },
+    {
+      "condition": "(app == \"Music\")",
+      "path": "Music/Music.csproj"
+    },
+    {
+      "condition": "(app == \"Timer\")",
+      "path": "Timer/Timer.csproj"
+    },
+    {
+      "condition": "(app == \"Budget\")",
+      "path": "Budget/Budget.csproj"
+    },
+    {
+      "condition": "(app == \"Passwords\")",
+      "path": "Passwords/Passwords.csproj"
+    },
+    {
+      "condition": "(app == \"Converter\")",
+      "path": "Converter/Converter.csproj"
+    },
+    {
+      "condition": "(app == \"Board\")",
+      "path": "Board/Board.csproj"
+    },
+    {
+      "condition": "(app == \"Markdown\")",
+      "path": "Markdown/Markdown.csproj"
+    }
+  ]
+}

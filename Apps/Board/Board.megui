@@ -1,0 +1,15 @@
+megui form 1
+form title=Board size=860,480 theme=midnight
+input what at=0,0 size=678,0 hint="A new card. Press Enter" enter=add
+button add at=690,0 size=170,34 text=Add icon=plus style=accent anchor=left,top,right
+card column_todo at=0,46 size=278,388 text="To do" icon=circle
+  list todo at=0,0 size=250,330 anchor=left,top,right value=-1
+card column_doing at=290,46 size=278,388 text=Doing icon=clock
+  list doing at=0,0 size=250,330 anchor=left,top,right value=-1
+card column_done at=580,46 size=280,388 text=Done icon=check-circle anchor=left,top,right
+  list done at=0,0 size=252,330 anchor=left,top,right value=-1
+button left at=0,446 size=162,34 text=Left icon=arrow-left
+button right at=174,446 size=162,34 text=Right icon=arrow-right style=accent
+button up at=348,446 size=162,34 text=Up icon=arrow-up style=ghost
+button down at=522,446 size=162,34 text=Down icon=arrow-down style=ghost
+button delete at=696,446 size=164,34 text=Delete icon=trash style=ghost anchor=left,top,right

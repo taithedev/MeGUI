@@ -1,0 +1,10 @@
+megui form 1
+form title=Tasks size=460,495 theme=midnight
+label label at=0,0 size=460,0 text="What is to do?" style=title anchor=left,top,right
+input what at=0,37 size=336,0 hint="Type and press Enter" enter=add
+button add at=348,37 size=112,34 text=Add icon=plus style=accent anchor=left,top,right
+chips show at=0,83 size=460,0 items="Open\nDone" anchor=left,top,right value=0
+list list at=0,123 size=460,280 anchor=left,top,right value=0
+button done at=0,415 size=224,34 text=Done icon=check style=accent
+button delete at=236,415 size=224,34 text=Delete icon=trash style=ghost anchor=left,top,right
+progress progress at=0,461 size=460,0 text=Done max=1 anchor=left,top,right value=0

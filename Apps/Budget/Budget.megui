@@ -1,0 +1,16 @@
+megui form 1
+form title=Budget size=820,678 theme=emerald
+stat left at=0,0 size=265,0 text=Left style=success value=0
+stat in at=277,0 size=265,0 text=In style=success value=0
+stat out at=554,0 size=266,0 text=Out style=error anchor=left,top,right value=0
+card entries at=0,104 size=484,354 text=Entries icon=list
+  table list at=0,0 size=456,250 items="Date|What|Group|Amount" anchor=left,top,right
+  button delete at=0,262 size=456,34 text="Delete the chosen one" icon=trash style=ghost anchor=left,top,right
+card new_entry at=496,104 size=324,354 text="New entry" icon=plus anchor=left,top,right
+  input what at=0,0 size=296,0 text=What hint=Groceries anchor=left,top,right
+  number amount at=0,66 size=296,0 text=Amount min=0 max=1000000 step=1 format="%.2f" anchor=left,top,right value=10
+  combo group at=0,110 size=296,0 text=Group items="Home\nFood\nTravel\nFun\nWork\nOther" anchor=left,top,right value=0
+  button spent at=0,156 size=142,34 text=Spent icon=trending-down
+  button earned at=154,156 size=142,34 text=Earned icon=trending-up style=accent anchor=left,top,right
+card where_it_goes at=0,470 size=820,208 text="Where it goes" icon=pie-chart anchor=left,top,right
+  donut groups at=0,0 size=792,150 items="Nothing yet = 1" anchor=left,top,right

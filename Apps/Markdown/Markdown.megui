@@ -1,0 +1,9 @@
+megui form 1
+form title=Markdown size=900,516 theme=graphite
+input path at=0,0 size=584,0 hint="The path of a file, such as C:\\notes\\readme.md" enter=open
+button open at=596,0 size=146,34 text=Open icon=folder-open
+button save at=754,0 size=146,34 text=Save icon=save style=accent anchor=left,top,right
+textarea text at=0,46 size=444,440 style=code
+card how_it_looks at=456,46 size=444,440 text="How it looks" icon=eye anchor=left,top,right
+  markdown look at=0,0 size=416,0 anchor=left,top,right
+label status at=0,498 size=900,0 text=" " style=dim anchor=left,top,right

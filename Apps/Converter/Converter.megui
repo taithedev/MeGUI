@@ -1,0 +1,9 @@
+megui form 1
+form title=Converter size=440,493 theme=graphite
+combo kind at=0,0 size=440,0 text=What items=Length anchor=left,top,right value=0
+input value at=0,46 size=440,0 text=Value hint=1 anchor=left,top,right value=1
+combo from at=0,112 size=214,0 text=From items=m value=0
+combo to at=226,112 size=214,0 text=To items=ft anchor=left,top,right value=0
+button swap at=0,158 size=440,34 text=Swap icon=arrow-left-right style=ghost anchor=left,top,right
+label result at=0,204 size=440,0 text=" " style=gradient font=30 align=center anchor=left,top,right
+table all at=0,263 size=440,230 items="Unit|Value" anchor=left,top,right
