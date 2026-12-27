@@ -86,16 +86,16 @@ public final class UI {
         at += size;
         return s;
     }
-    private static byte[] bytes(Object text) {
+    static byte[] bytes(Object text) {
         String s = String.valueOf(text);
         int end = s.indexOf('\0');
         return s.isEmpty() ? EMPTY : (end < 0 ? s : s.substring(0, end)).getBytes(StandardCharsets.UTF_8);
     }
-    private static void put(MemorySegment to, long offset, byte[] data) {
+    static void put(MemorySegment to, long offset, byte[] data) {
         MemorySegment.copy(data, 0, to, JAVA_BYTE, offset, data.length);
         to.set(JAVA_BYTE, offset + data.length, (byte) 0);
     }
-    private static MemorySegment c(Object text) {
+    static MemorySegment c(Object text) {
         byte[] data = bytes(text);
         MemorySegment s = room(data.length + 1L);
         put(s, 0, data);
@@ -119,7 +119,7 @@ public final class UI {
         for (int i = 0; i < values.length; i++) s.set(JAVA_FLOAT, i * 4L, (float) values[i]);
         return s;
     }
-    private static String text(MemorySegment s) {
+    static String text(MemorySegment s) {
         if (s.address() == 0) return "";
         MemorySegment all = s.reinterpret(Long.MAX_VALUE);
         int n = 0;

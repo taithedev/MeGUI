@@ -265,16 +265,33 @@ public class UiTest {
         draw(1, build);
         check(on && heard.contains(SoundEvent.ON), "events: " + heard);
     }
+    static void forms() {
+        megui.Form form = megui.Form.parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n");
+        List<String> events = new ArrayList<>();
+        Runnable build = () -> { form.show(); events.addAll(form.events()); };
+        draw(30, build);
+        megui.Form.Rect r = form.rect("on").orElseThrow();
+        click(r.x() + r.width() - 12, r.y() + r.height() / 2, build);
+        same(events, List.of("on"), "form events");
+        check(form.on("on") && form.event("on"), "form event");
+        check(form.text("name").equals("Ada") && form.text("pick").equals("y") && form.number("pick") == 1 && form.number("span", 1) == 80, "form values");
+        check(form.set("pick", "x") && form.set("on", false) && form.set("name", "Eve") && !form.set("no", 1), "setting form values");
+        check(!form.on("on") && form.number("pick") == 0 && form.text("name").equals("Eve") && form.rect("no").isEmpty(), "form values that were set");
+        check(form.enable("on", false) && form.setProperty("on", "text", "Off") && !form.setProperty("on", "nothing", 1), "form properties");
+        check(form.property("on", "enabled").equals("false") && form.title().equals("T") && form.width() >= 300 && form.source().contains("text=Off"), "form file");
+        screen.frame(form::designer);
+        fails(IllegalArgumentException.class, () -> megui.Form.parse("bad", "nothing"), "a wrong form");
+    }
     static void names() {
         same(themes().size(), 12, "themes");
         check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.7.0", "version");
+        same(version(), "1.8.0", "version");
     }
 
     public static void main(String[] args) {
-        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::stylesAndGlass, UiTest::sounds, UiTest::names)) with(test);
+        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::stylesAndGlass, UiTest::sounds, UiTest::forms, UiTest::names)) with(test);
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

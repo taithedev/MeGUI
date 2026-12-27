@@ -1,0 +1,100 @@
+package megui;
+
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
+import static megui.Native.*;
+
+import java.lang.foreign.Arena;
+import java.lang.foreign.MemorySegment;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * A user interface from a file. Draw it in the designer, then ask for its controls by name.
+ *
+ * <pre>{@code
+ * Form form = Form.load("login.megui");
+ * form.run(() -> { if (form.event("ok")) signIn(form.text("user")); });
+ * }</pre>
+ */
+public final class Form {
+    public record Rect(double x, double y, double width, double height) {}
+
+    private final String name;
+    private final MemorySegment id;
+
+    private Form(String name, int ok) {
+        if (ok == 0) throw new IllegalArgumentException(UI.text(mg_error()));
+        this.name = name;
+        byte[] text = UI.bytes(name);
+        this.id = Arena.ofAuto().allocate(text.length + 1L);
+        UI.put(id, 0, text);
+    }
+    /** Reads a file made with the designer. */
+    public static Form load(String path) { return new Form(path, mg_form_load(UI.c(path), UI.c(path))); }
+    /** Reads the text of such a file. */
+    public static Form parse(String name, String source) { return new Form(name, mg_form_parse(UI.c(name), UI.c(source))); }
+
+    public String name() { return name; }
+    /** Opens the app window and calls the function until it is closed. Saving the file in the designer changes the running program at once. */
+    public void run(Runnable frame) { app().run(() -> { live(); window(); frame.run(); }); }
+    /** An app window of the right size, for options: {@code form.app().powerSave().run(() -> { form.window(); ... })} */
+    public UI.App app() { return UI.app(title(), (int) width(), (int) height()); }
+    /** The form as a window that fills the app. Returns how many controls reported something. */
+    public int window() { return mg_form_window(id, MG_WINDOW_FILL); }
+    /** The form in a window that floats inside the app. */
+    public int floatingWindow() { return mg_form_window(id, 0); }
+    /** The form inside the current window. */
+    public int show() { return mg_form_show(id); }
+    /** Takes over changes of the file. Call it every frame; {@link #run} does. */
+    public boolean live() { return mg_form_live(id) != 0; }
+    /** The size of its window. */
+    public double width() { return size(0); }
+    public double height() { return size(1); }
+    private double size(int part) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment s = arena.allocate(8, 4);
+            mg_form_size(id, s, s.asSlice(4));
+            return s.get(JAVA_FLOAT, part * 4L);
+        }
+    }
+    public String title() { return UI.text(mg_form_title(id)); }
+    /** Whether the control was clicked, or changed by the user, in this frame. */
+    public boolean event(String control) { return mg_form_event(id, UI.c(control)) != 0; }
+    /** The names of all controls with an event in this frame. */
+    public List<String> events() {
+        List<String> all = new ArrayList<>();
+        for (String s; !(s = UI.text(mg_form_event_name(id, all.size()))).isEmpty();) all.add(s);
+        return all;
+    }
+    public boolean on(String control) { return number(control) != 0; }
+    /** Choices count from 0. */
+    public float number(String control) { return number(control, 0); }
+    /** One number of a range (0 and 1), a date (0 to 2) or a color (0 to 3). */
+    public float number(String control, int part) { return mg_form_number(id, UI.c(control), part); }
+    /** What is typed or chosen, or the label of the control. */
+    public String text(String control) { return UI.text(mg_form_text(id, UI.c(control))); }
+    /** False when there is no such control, or no such choice. */
+    public boolean set(String control, String text) { return mg_form_set_text(id, UI.c(control), UI.c(text)) != 0; }
+    public boolean set(String control, boolean on) { return set(control, on ? 1 : 0); }
+    public boolean set(String control, double value) { return set(control, 0, value); }
+    public boolean set(String control, int part, double value) { return mg_form_set_number(id, UI.c(control), part, (float) value) != 0; }
+    /** A property as it is in the file: text, items, enabled, max ... */
+    public String property(String control, String property) { return UI.text(mg_form_get(id, UI.c(control), UI.c(property))); }
+    public boolean setProperty(String control, String property, Object value) { return mg_form_set(id, UI.c(control), UI.c(property), UI.c(value)) != 0; }
+    public boolean enable(String control, boolean on) { return setProperty(control, "enabled", on); }
+    public boolean visible(String control, boolean on) { return setProperty(control, "visible", on); }
+    /** Where the control was drawn. Empty when it is not visible. */
+    public Optional<Rect> rect(String control) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment r = arena.allocate(16, 4);
+            if (mg_form_rect(id, UI.c(control), r) == 0) return Optional.empty();
+            return Optional.of(new Rect(r.get(JAVA_FLOAT, 0), r.get(JAVA_FLOAT, 4), r.get(JAVA_FLOAT, 8), r.get(JAVA_FLOAT, 12)));
+        }
+    }
+    public boolean save(String path) { return mg_form_save(id, UI.c(path)) != 0; }
+    /** The text of the file. */
+    public String source() { return UI.text(mg_form_source(id)); }
+    /** The designer for this form, as a window that fills the app. True when the user saved. */
+    public boolean designer() { return mg_designer(id, MG_WINDOW_FILL) != 0; }
+}
