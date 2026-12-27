@@ -7,6 +7,9 @@ export let version;
 let pause; // lets everything else of the program run between two frames
 
 const LEVELS = { info: 0, success: 1, warning: 2, error: 3 };
+const PRESENCE = { nothing: 0, online: 1, away: 2, busy: 3 };
+const SKELETONS = { text: 0, block: 1, person: 2 };
+const SHARING = ["off", "connecting", "hosting", "joined"];
 const STYLES = { default: 0, accent: 1, ghost: 2, danger: 3, glass: 4 };
 const SIDEBARS = { full: 0, stacked: 1, icons: 2 };
 const SIDES = { center: 0, left: 1, right: 2, top: 3, bottom: 4, below: 5, float: 6, outside: 7 };
@@ -363,6 +366,34 @@ export function iconPicker(label, icon) { return edit(icon, 64, (b) => native.mg
 /** A text field that offers matching items while people type. */
 export function inputSuggest(label, text, items, hint = "") { return edit(text, 4096, (b) => native.mg_input_suggest(label, b, b.length, hint, items, items.length)); }
 
+// ---- parts of pages --------------------------------------------------------
+
+/** A message on the page. With open it has a button that closes it. */
+export function alert(title, text = "", level = "info", open) {
+  if (open === undefined) { native.mg_alert(title, text, pick(LEVELS, level), null); return true; }
+  i32[0] = open ? 1 : 0;
+  did(native.mg_alert(title, text, pick(LEVELS, level), i32));
+  return i32[0] !== 0;
+}
+export function avatar(name, size = 0, presence = "nothing") { return did(native.mg_avatar(name, size, pick(PRESENCE, presence))); }
+export function avatars(id, names, size = 0, most = 0) { return native.mg_avatars(id, names, names.length, size, most); }
+export function person(name, detail = "", presence = "nothing") { native.mg_person(name, detail, pick(PRESENCE, presence)); }
+export function steps(id, current, items) { i32[0] = current; did(native.mg_steps(id, items, items.length, i32)); return i32[0]; }
+export function breadcrumbs(id, items) { return native.mg_breadcrumbs(id, items, items.length); }
+export function pages(id, page, count) { i32[0] = page; did(native.mg_pages(id, i32, count)); return i32[0]; }
+export function keyCaps(keys, label = "") { native.mg_key_caps(keys, label); }
+export function skeleton(kind = "text", width = 0, height = 0) { native.mg_skeleton(pick(SKELETONS, kind), width, height); }
+export function empty(icon, title, text = "", height = 0) { native.mg_empty(icon, title, text, height); }
+/** A line that opens and closes what the function adds. Returns whether it is open. */
+export function fold(label, open, build, icon = "") {
+  const fn = body(build, "fold");
+  i32[0] = open ? 1 : 0;
+  const shown = native.mg_fold_begin(label, icon, i32), value = i32[0] !== 0;
+  if (shown) run(fn, native.mg_fold_end);
+  return value;
+}
+export function opacity(label, value) { return float(value, (v) => native.mg_opacity(label, v)); }
+
 // ---- charts, and tables with controls --------------------------------------
 
 /** Axes, a legend and a tooltip around the series the function adds. */
@@ -538,9 +569,13 @@ export function themes() { return Array.from({ length: native.mg_theme_count() }
 export function icons() { return Array.from({ length: native.mg_icon_count() }, (_, i) => native.mg_icon_name(i)); }
 export function accent(rgba, gradientEnd = rgba) { native.mg_accent(rgba, gradientEnd); }
 export function zoom(factor) { native.mg_zoom(factor); }
-/** none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name. */
+/** none, one of backgrounds(), or a registered name. */
 export function background(effect) { native.mg_background(effect); }
 export function windowEffect(effect, opacity = 1) { native.mg_window_effect(effect, opacity); }
+export function windowOpacity(opacity) { native.mg_window_opacity(opacity); }
+export function backgrounds() { return Array.from({ length: native.mg_background_count() }, (_, i) => native.mg_background_name(i)); }
+export function backgroundGroup(name) { return native.mg_background_group(name); }
+export function backgroundPicker(label, name) { return edit(name, 128, (b) => native.mg_background_picker(label, b, b.length)); }
 export function disabled(disabled, build) { const fn = body(build, "disabled"); native.mg_disabled_begin(disabled ? 1 : 0); run(fn, native.mg_disabled_end); }
 /** Keeps the state of equal labels apart, for example in a loop. */
 export function id(id, build) { const fn = body(build, "id"); native.mg_push_id(id); run(fn, native.mg_pop_id); }
@@ -685,5 +720,15 @@ export class Form {
   rect(control) { return native.mg_form_rect(this.name, control, f32) ? { x: f32[0], y: f32[1], width: f32[2], height: f32[3] } : null; }
   save(path) { return native.mg_form_save(this.name, path) !== 0; }
   get source() { return native.mg_form_source(this.name); }
+  setOpacity(opacity) { return this.setProperty("", "opacity", Math.round(opacity * 100)); }
+  host(yourName, { port = 0, thisComputer = false } = {}) {
+    if (!native.mg_collab_host(this.name, yourName, port, thisComputer ? 1 : 0)) throw new Error(native.mg_error());
+    return native.mg_collab_invitation(this.name);
+  }
+  join(invitation, yourName) { return native.mg_collab_join(this.name, invitation, yourName) !== 0; }
+  leave() { native.mg_collab_leave(this.name); }
+  get sharing() { return SHARING[native.mg_collab_state(this.name)]; }
+  get sharingMessage() { return native.mg_collab_message(this.name); }
+  get members() { return Array.from({ length: native.mg_collab_count(this.name) }, (_, i) => ({ name: native.mg_collab_member(this.name, i), doing: native.mg_collab_doing(this.name, i) })); }
   designer() { return native.mg_designer(this.name, 1) !== 0; }
 }

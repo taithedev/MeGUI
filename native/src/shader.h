@@ -2,6 +2,7 @@
 // Used by every render_*.cpp, and handed out by mg_shader_source for custom renderers.
 // Not macros: GCC 11 and older cannot read raw strings inside a #define.
 #pragma once
+#include "backgrounds.h"
 #include <initializer_list>
 #include <string>
 
@@ -239,6 +240,7 @@ vec4 pre(vec4 c, float a) { a *= c.a; return vec4(c.rgb * a, a); }
 inline constexpr char MG_SHADER_NO_EFFECT[] = "vec3 effect(vec2 uv, float aspect, float time) { return BACK; }\n";
 
 inline constexpr char MG_SHADER_EFFECTS[] = R"(
+#ifndef MG_PACK
 vec3 aurora(vec2 u, float t) {
     float w = fbm(u * 1.6 + vec2(t * .03, -t * .02));
     vec2 q = u + (w - .5) * .55;
@@ -310,6 +312,7 @@ vec3 flow(vec2 u, float asp, float t) {
     }
     return c;
 }
+#endif
 )";
 
 inline constexpr char MG_SHADER_SHADE[] = R"(
@@ -330,6 +333,18 @@ float mgCorner(vec2 q, float four) {
     if (four <= 0.) return vP.x;
     return vP.x * float((int(four + .5) >> (at * 6)) & 63) / 63.;
 }
+#ifdef MG_PACK
+// A pack of backgrounds.h draws only those: small enough to be made while the program runs.
+void shade() {
+    if (vPos.x < vClip.x || vPos.y < vClip.y || vPos.x > vClip.z || vPos.y > vClip.w) discard;
+    vec2 hs = vRect.zw * .5, q = vPos - vRect.xy - hs;
+    float m = clamp(.5 - mgBend(q, hs, mgCorner(q, 0.)), 0., 1.);
+    if (m <= 0.) discard;
+    vec3 e = effect((vPos - vRect.xy) / max(vRect.w, 1.), vRect.z / max(vRect.w, 1.), vUV.x);
+    e += (hash(vPos + fract(uTime)) - .5) / 128.;
+    oColor = pre(vec4(clamp(e, 0., 1.), vC0.a), m);
+}
+#else
 // Distance to the edge of one sheet of glass, or of two that flow together.
 float mgPane(vec2 p) {
     vec2 hs = vRect.zw * .5, q = p - vRect.xy - hs;
@@ -467,6 +482,7 @@ void shade() {
     }
     oColor = pre(c, m);
 }
+#endif
 // In the bloom pass every primitive is drawn again: glowing ones in color, the rest in black, so they still cover what is behind.
 void emission() {
     if (uEmit < .5) return;

@@ -1,5 +1,7 @@
 /** Colors are 0xRRGGBBAA. Icons are names, listed by `icons()`. */
 export type Level = "info" | "success" | "warning" | "error";
+export type Presence = "nothing" | "online" | "away" | "busy";
+export type Sharing = "off" | "connecting" | "hosting" | "joined";
 export type ButtonStyle = "default" | "accent" | "ghost" | "danger" | "glass";
 export type Side = "center" | "left" | "right" | "top" | "bottom" | "below" | "float" | "outside";
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "elastic" | "bounce";
@@ -322,6 +324,39 @@ export function zoom(factor: number): void;
 /** none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name. */
 export function background(effect: string): void;
 export function windowEffect(effect: string, opacity?: number): void;
+/** How much one sees of the next window and everything in it, from 0 to 1. */
+export function windowOpacity(opacity: number): void;
+/** The names of all backgrounds that are built in. */
+export function backgrounds(): string[];
+/** Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in. */
+export function backgroundGroup(name: string): string;
+/** A field that opens a gallery with moving pictures of all of them. */
+export function backgroundPicker(label: string, name: string): string;
+
+/** A message on the page. With `open` it has a button that closes it: `shown = ui.alert("Careful", "...", "warning", shown)` */
+export function alert(title: string, text?: string, level?: Level, open?: boolean): boolean;
+/** A round picture with the first letters. True when clicked. */
+export function avatar(name: string, size?: number, presence?: Presence): boolean;
+/** Several that overlap, the rest as +3. `most` 0 shows all. Returns the one that was clicked, or -1. */
+export function avatars(id: string, names: readonly string[], size?: number, most?: number): number;
+/** A picture with two lines. */
+export function person(name: string, detail?: string, presence?: Presence): void;
+/** Where somebody is in a process. The number of items means all done. */
+export function steps(id: string, current: number, items: readonly string[]): number;
+/** The way to this page. Returns the one that was clicked, or -1. */
+export function breadcrumbs(id: string, items: readonly string[]): number;
+/** Page numbers from 1 to `count`. */
+export function pages(id: string, page: number, count: number): number;
+/** `Ctrl+K` drawn as keys, with a label. */
+export function keyCaps(keys: string, label?: string): void;
+/** Holds the place of something that is still loading. Width 0 fills. */
+export function skeleton(kind?: "text" | "block" | "person", width?: number, height?: number): void;
+/** For a page or list with nothing in it. */
+export function empty(icon: string, title: string, text?: string, height?: number): void;
+/** A line that opens and closes what the function adds: `more = ui.fold("More", more, () => { ... })` */
+export function fold(label: string, open: boolean, build: () => void, icon?: string): boolean;
+/** A slider from 0 to 1 that shows how much one can see through. */
+export function opacity(label: string, value: number): number;
 export function disabled(disabled: boolean, build: () => void): void;
 /** Keeps the state of equal labels apart, for example in a loop. */
 export function id(id: string | number, build: () => void): void;
@@ -470,6 +505,20 @@ export class Form {
   save(path: string): boolean;
   /** The text of the file. */
   readonly source: string;
+  /** How much one sees of the whole form, from 0 to 1. Controls have the property `opacity`, from 0 to 100. */
+  setOpacity(opacity: number): boolean;
+  /** Lets up to 3 others work on this form. Returns the invitation for them, or throws. Not on web pages.
+   * What is sent is not encrypted: use it in networks you trust. */
+  host(yourName: string, options?: { port?: number; /** Only programs on this computer can join. */ thisComputer?: boolean }): string;
+  /** Replaces this form by the one of the host as soon as it is connected, see `sharing`. False when that is no invitation. */
+  join(invitation: string, yourName: string): boolean;
+  /** When the host leaves it ends for everybody. All keep the form. */
+  leave(): void;
+  readonly sharing: Sharing;
+  /** Why sharing ended or did not work. */
+  readonly sharingMessage: string;
+  /** Everybody in the form, you too, and what they are editing. */
+  readonly members: { name: string; doing: string }[];
   /** The designer for this form, as a window that fills the app. True when the user saved. */
   designer(): boolean;
 }

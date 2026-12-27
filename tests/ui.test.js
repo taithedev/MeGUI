@@ -235,6 +235,48 @@ test("forms", () => {
   assert.throws(() => ui.Form.parse("bad", "nothing"), /Line 1/);
 });
 
+test("parts of pages", () => {
+  let shown = true, more = false, step = 1, page = 3, see = 0.5, back = "galaxy", inside = 0, at;
+  const build = () => {
+    shown = ui.alert("Careful", "Text", "warning", shown);
+    ui.alert("Saved");
+    at = ui.item("at", 0, 1);
+    more = ui.fold("More", more, () => { inside++; ui.text("inside"); }, "layers");
+    assert.ok(!ui.avatar("Ada Lovelace", 0, "online") && ui.avatars("team", ["Ada", "Grace", "Alan"], 30, 2) === -1);
+    ui.person("Ada", "Host", "away");
+    step = ui.steps("s", step, ["One", "Two", "Three"]);
+    assert.equal(ui.breadcrumbs("b", ["Home", "Here"]), -1);
+    page = ui.pages("p", page, 20);
+    ui.keyCaps("Ctrl+K", "Find");
+    ui.skeleton("person");
+    ui.empty("inbox", "Nothing", "Later");
+    see = ui.opacity("Opacity", see);
+    back = ui.backgroundPicker("Background", back);
+  };
+  draw(build, 30);
+  click(at.x + 60, at.y + 26, build);
+  draw(build, 30);
+  assert.ok(more && inside > 0);
+  assert.deepEqual([shown, step, page, see, back], [true, 1, 3, 0.5, "galaxy"]);
+  assert.ok(ui.backgrounds().length === 84 && ui.backgrounds().includes("plasma") && ui.backgroundGroup("ocean") === "Nature" && ui.backgroundGroup("nope") === "");
+});
+
+test("working together", async () => {
+  const a = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), b = ui.Form.parse("b", "megui form 1\nform title=Mine\n");
+  assert.ok(a.setOpacity(0.6) && a.property("", "opacity") === "60" && a.setProperty("a", "opacity", 40) && a.property("a", "opacity") === "40");
+  assert.ok(!b.join("nonsense", "Grace") && a.sharing === "off" && a.members.length === 0);
+  const until = async (ok) => {
+    for (let i = 0; i < 4000; i++) { screen.frame(() => {}); if (ok()) return true; await new Promise((done) => setTimeout(done, 1)); }
+    return false;
+  };
+  assert.ok(b.join(a.host("Ada", { thisComputer: true }), "Grace"));
+  assert.ok(await until(() => b.sharing === "joined" && a.members.length === 2 && b.title === "T"), b.sharingMessage);
+  assert.deepEqual([a.sharing, b.members[0].name, a.members[1].name], ["hosting", "Ada", "Grace"]);
+  assert.ok(b.setProperty("a", "text", "Changed") && await until(() => a.property("a", "text") === "Changed"));
+  a.leave();
+  assert.ok(await until(() => b.sharing === "off") && b.title === "T");
+});
+
 test("names and types", () => {
   assert.equal(ui.themes().length, 32);
   assert.ok(ui.icons().length >= 200 && ui.icons().includes("home"));

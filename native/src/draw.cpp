@@ -1,5 +1,6 @@
 // Text, icons, primitives and decorative effects. Everything ends up as an Inst.
 #include "internal.h"
+#include "backgrounds.h"
 
 #if defined(_MSC_VER)
 #pragma warning(push, 0)
@@ -783,7 +784,7 @@ static Inst* push_tex(Kind k, const Rect& r, Col c0, unsigned tex, float grow, i
     if (r.x - grow > cl.r() || r.r() + grow < cl.x || r.y - grow > cl.b() || r.b() + grow < cl.y || cl.w <= 0 || cl.h <= 0) return nullptr;
     if (d.cmds.empty()) d.cmds.push_back({(int)d.v.size(), 0, false});
     Cmd& b = d.cmds.back();
-    if ((tex && b.tex && b.tex != tex) || (fx && b.fx && b.fx != fx)) d.cmds.push_back({(int)d.v.size(), tex, false, fx});
+    if ((tex && b.tex && b.tex != tex) || (!same_fx(b.fx, fx) && (b.fx || b.start < (int)d.v.size()))) d.cmds.push_back({(int)d.v.size(), tex, false, fx});
     else { if (tex) b.tex = tex; if (fx) b.fx = fx; }
     d.v.emplace_back();
     Inst& i = d.v.back();
@@ -942,12 +943,18 @@ void effect(const char* name, const Rect& r, float radius, float op) {
     Col acc = T(MG_COL_ACCENT2), txt = T(MG_COL_TEXT);
     int kind = !strcmp(name, "aurora") ? K_AURORA : !strcmp(name, "silk") ? K_SILK : !strcmp(name, "eclipse") ? K_ECLIPSE
              : !strcmp(name, "waves") ? K_WAVES : !strcmp(name, "grid") ? K_GRID : !strcmp(name, "nebula") ? K_NEBULA : !strcmp(name, "flow") ? K_FLOW : 0;
-    int fx = 0;
+    int fx = 0, part = 0;
     if (!kind) for (size_t i = 0; i < g->customFx.size(); i++) if (g->customFx[i] == name) { kind = K_CUSTOM; fx = (int)i + 1; }
+    if (const int b = kind ? -1 : mg_background_find(name); b >= 0 && MG_BACKGROUNDS[b].pack >= 0) { // after those of the program, which may have one with the same name
+        const int pack = MG_BACKGROUNDS[b].pack;
+        if (!g->packs[pack]) g->packs[pack] = !g->rd || g->rd->effect(FX_PACK - 1 + pack, mg_pack_source(pack).c_str(), g_error) ? 1 : -1;
+        kind = g->packs[pack] > 0 ? K_CUSTOM : K_AURORA;
+        if (kind == K_CUSTOM) { fx = FX_PACK + pack; part = mg_background_part(b); }
+    }
     if (kind) {
         if (Inst* i = push_tex((Kind)kind, r, fade(T(MG_COL_BACKGROUND), op), 0, 1, fx)) {
             i->c1 = pack(fade(T(MG_COL_BACKGROUND2), op)); i->c2 = pack(fade(acc, op));
-            shape(i, r, radius); i->soft = 0; i->uv[0] = t; i->uv[1] = (g->mx - r.x) / r.h; i->uv[2] = (g->my - r.y) / r.h;
+            shape(i, r, radius); i->soft = 0; i->uv[0] = t; i->uv[1] = (g->mx - r.x) / r.h; i->uv[2] = (g->my - r.y) / r.h; i->uv[3] = (float)part;
         }
         return;
     }
