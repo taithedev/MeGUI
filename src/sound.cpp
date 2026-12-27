@@ -482,7 +482,7 @@ int mg_sound_load(const char* name, const char* path) {
     FILE* f = open_file(path, "rb");
     if (!f) { g_error = std::string("The sound file \"") + (path ? path : "") + "\" cannot be opened"; return 0; }
     std::vector<u8> all;
-    u8 buf[65536];
+    u8 buf[4096]; // small: the whole stack of a web page is 64 KB
     size_t n;
     while ((n = fread(buf, 1, sizeof buf, f)) > 0) all.insert(all.end(), buf, buf + n);
     fclose(f);

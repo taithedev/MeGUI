@@ -7,6 +7,7 @@
 - **TypeScript** in the Code and Write tabs, with the names of your controls and animations as types.
 - **Work together from anywhere, up to 3 people.** Through your router, or at a relay you run yourself. Everything is encrypted now, in your own network too.
 - **For your own drawing code:** `mg_group_begin_ex` turns and stretches what is inside, `mg_draw_figure` draws stars, hearts, polygons and rings.
+- **Fixed:** loading a sound file in a web page could overwrite other memory.
 
 To work together, everybody needs 1.12.0. Older versions show a form without its animations, and do not open one with shapes, drawings or particles.
 
