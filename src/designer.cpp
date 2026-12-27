@@ -1,5 +1,6 @@
 // The visual designer for forms: toolbox, canvas, properties, outline, preview and code, all made with MeGUI itself.
 #include "collab.h"
+#include "pro.h"
 #include <array>
 
 using namespace mg;
@@ -1222,6 +1223,7 @@ void bar(Designer& d, Form& f, const Rect& area) { // below the canvas
     if (d.creator && d.mode == 0 && button("pen", d.pen ? "x" : "pen", d.pen ? "Stop drawing" : "Draw", "Draw with the mouse, right on the form (P)")) d.pen = d.pen ? 0 : 1;
     const auto p = form_problems(f);
     if (button("blocks", "layers", "Blocks", "Parts that are ready to use (Ctrl+B)")) mg_modal_open("designer blocks");
+    if (button("pro", mg_pro() ? "check-circle" : "gem", "Pro", mg_pro() ? "MeGUI Pro is on" : "What MeGUI Pro has")) mg_modal_open("designer pro");
     if (button("check", p.empty() ? "check" : "warning", p.empty() ? "No problems" : std::to_string(p.size()) + (p.size() == 1 ? " problem" : " problems"), "What does not fit, overlaps or has no text")) if (!p.empty()) mg_popup_open("designer problems");
     std::string t;
     if (FormItem* i = d.sel.size() == 1 ? f.find(d.sel[0]) : nullptr) t = i->name + "   " + form_num(i->x) + ", " + form_num(i->y) + "   " + form_num(i->w) + " x " + form_num(box_of(*i).h);
@@ -1370,6 +1372,37 @@ void dialogs(Designer& d, Form& f) {
         }
         mg_modal_end();
     }
+    if (mg_modal_begin("designer pro", "MeGUI Pro", 460)) {
+        static std::vector<char> typed(1024);
+        const bool on = mg_pro() != 0;
+        const Rect top_ = alloc(0, 96);
+        effect("aurora", top_, M(MG_METRIC_CARD_RADIUS), 1);
+        text(top_.x + 20, top_.y + 34, 26, 1, {1, 1, 1, 1}, on ? "Pro is on" : MG_PRO_PRICE);
+        const int until = mg_pro_until();
+        text(top_.x + 20, top_.y + 64, fsz(), 0, {1, 1, 1, .85f}, !on ? "For people who make a lot of forms" : until ? ("Until " + std::to_string(until / 10000) + "-" + std::to_string(until / 100 % 100 + 100).substr(1) + "-" + std::to_string(until % 100 + 100).substr(1)).c_str() : "It never ends");
+        for (const char* t : {"users|5 people in one form at the same time|Everywhere, and in the Creator too", "star|More icons|For games, tools, food, weather and more", "volume|More sounds|For buttons, messages and games"}) {
+            const std::string s = t; const size_t a = s.find('|'), b = s.rfind('|');
+            const Rect r = alloc(0, 40);
+            icon(s.substr(0, a).c_str(), r.x + 14, r.cy(), 20, T(MG_COL_ACCENT2));
+            text(r.x + 38, r.y + 12, fsz(), 1, T(MG_COL_TEXT), s.substr(a + 1, b - a - 1).c_str());
+            text_fit(r.x + 38, r.y + 29, r.w - 40, fsz() - 1.5f, 0, T(MG_COL_TEXT_DIM), s.substr(b + 1).c_str());
+        }
+        if (on && !mg_pro_pack()) mg_text_muted("This copy was built without the icons and sounds of Pro. They are in the download that came with the license.");
+        if (on) { if (mg_button_ex("Take the license off this computer", "log-out", MG_BUTTON_GHOST)) mg_pro_forget(); }
+        else {
+            if (*MG_PRO_SHOP) { if (mg_button_ex("Get MeGUI Pro", "star", MG_BUTTON_ACCENT)) mg_open_link(MG_PRO_SHOP); }
+            mg_input_text("License", typed.data(), (int)typed.size(), "MEGUI-...", 0);
+            mg_row_begin(2);
+            if (mg_button_ex("Paste##license", "clipboard", 0)) snprintf(typed.data(), typed.size(), "%s", std::string(clipboard_get()).substr(0, 1000).c_str());
+            if (mg_button_ex("Unlock", "lock", *MG_PRO_SHOP ? 0 : MG_BUTTON_ACCENT)) {
+                if (!mg_pro_unlock(typed.data())) mg_notify(MG_WARNING, "That did not work", mg_error(), 6);
+                else { if (!mg_pro_keep()) mg_notify(MG_WARNING, "Pro is on", "The license could not be saved, so you need it again next time.", 6); else mg_notify(MG_SUCCESS, "Pro is on", "Thank you!", 4); mg_burst("confetti", g->mx, g->my); std::fill(typed.begin(), typed.end(), (char)0); }
+            }
+            mg_row_end();
+        }
+        mg_text_muted("Your own programs never need a license.");
+        mg_modal_end();
+    }
     if (mg_modal_begin("designer unsaved", "Save your changes?", 380)) {
         mg_text_muted("The form has changes that are not saved yet.");
         mg_row_begin(3);
@@ -1392,7 +1425,7 @@ void dialogs(Designer& d, Form& f) {
         const int state = collab_state(f.name);
         if (state == MG_COLLAB_OFF) {
             const char* const REACH[] = {"My network", "Everywhere", "This computer"};
-            mg_text_muted(("Up to " + std::string(d.creator || d.reach == 1 ? "3" : "4") + " people edit this form at the same time and see what the others do. Everything is encrypted.").c_str());
+            mg_text_muted(("Up to " + std::string(mg_pro() ? "5" : d.creator || d.reach == 1 ? "3" : "4") + " people edit this form at the same time and see what the others do. Everything is encrypted.").c_str());
             mg_input_text("Your name", d.nick.data(), (int)d.nick.size(), "What the others see", 0);
             mg_separator();
             mg_text("Who can join");
@@ -1497,6 +1530,7 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (!inside && mg_palette_item("Open", "folder", "Ctrl+O")) ask(d, f, "open");
     if (!inside && mg_palette_item("Save", "save", "Ctrl+S")) save(d, f, false);
     if (mg_palette_item("Blocks: sign in, cards, charts and more", "layers", "Ctrl+B")) mg_modal_open("designer blocks");
+    if (mg_palette_item("MeGUI Pro", "gem", "")) mg_modal_open("designer pro");
     if (mg_palette_item("Work together", "users", "")) mg_modal_open("designer share");
     const char* const M4[] = {"Design", "Write", "Preview", "Code", "Animate"}; const char* const I4[] = {"edit", "code", "play", "file-text", "film"};
     for (int k = 0; k < (d.creator ? 5 : 4); k++) if (mg_palette_item((std::string("Go to: ") + M4[k]).c_str(), I4[k], "")) d.mode = k;

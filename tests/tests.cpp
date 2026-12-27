@@ -18,6 +18,7 @@
 #endif
 #include "../src/shader.h"
 #include "../src/secure.h"
+#include "../src/ed25519.h"
 #ifndef __EMSCRIPTEN__
 #include "../src/relay.h"
 #endif
@@ -1640,6 +1641,31 @@ int main(int argc, char** argv) {
         for (auto n : {"h", "c1", "c2", "c3"}) { mg_collab_leave(n); mg_form_free(n); }
     });
 #endif
+    test("pro", [] {
+        const std::string was = pro_public, good = "MEGUI-cHJvIHRlc3QtMSAw.tjcnqzPO-uQdBqkzYWIVqUuoLbyzUh4lCQyR1m-s3LV-KsBq1ksDCeLb8sFhZi8jqqss6z9SothW9JP98hJbBA", late = "MEGUI-cHJvIHRlc3QtMiAyMDk5MTIzMQ.kmndldSB5KSqR7cvHH1JOJwzAa2xbFW3DT_Ln3HjROJI0iqpmpaDvQB3HsVzfJ1X2q_9Fn-5tpzMqMwN4SvjDQ", old = "MEGUI-cHJvIHRlc3QtMyAyMDIwMDIwMw.jiU0_m5yhiUSNdSMB9rnea_1NHWfXwK5Jh4heJPPkzTvSTcXwqnAyx8cMtw6WAYxhdg-PcJjOLx0JBgPZd6LCQ";
+        std::string sums, hex; for (size_t k = 0; k < 261; k++) sums += ed25519::sha512(std::string(k, 'a')); for (unsigned char c : ed25519::sha512(sums).substr(0, 16)) { char b[3]; snprintf(b, 3, "%02x", c); hex += b; } CHECK(hex == "f468bca9f4a756dcf44c686a6ac7b40f"); // every length of the padding
+        CHECK(!mg_pro() && !mg_pro_unlock(good.c_str())); // nothing is right without a key to check with
+        pro_public = "cb31c72b97f87d0725cd27c6141ac7a801009505ea9e8b0181c65d62cceddcde";
+        CHECK(!mg_pro_unlock("") && !mg_pro_unlock("MEGUI-") && !mg_pro_unlock("MEGUI-a.b") && !mg_pro_unlock(nullptr) && !mg_pro_unlock((good + "AAAA").c_str()) && !mg_pro());
+        for (size_t k = 6; k < good.size(); k += 3) { std::string bad = good; bad[k] = bad[k] == 'B' ? 'C' : 'B'; if (bad != good) CHECK(!license_read(bad).ok); }
+        CHECK(!mg_pro_unlock(old.c_str()) && strstr(mg_error(), "2020-02-03") && !mg_pro());
+        const std::string other = good.substr(0, good.find('.')) + late.substr(late.find('.')); CHECK(!license_read(other).ok); // the signature of another one
+        CHECK(mg_pro_unlock((good.substr(0, 20) + "\n  " + good.substr(20)).c_str()) && mg_pro() && mg_pro_until() == 0 && license_read(good).id == "test-1"); // as mail programs break it
+        CHECK(mg_pro_unlock(late.c_str()) && mg_pro() && mg_pro_until() == 20991231);
+        CHECK(!mg_pro_unlock("nonsense") && mg_pro()); // a mistake does not take away what is there
+        // five in one form
+        const std::string start = "megui form 1\nform title=T size=300,200\nbutton a at=10,10 size=100,32 text=A\n";
+        mg_form_parse("h", start.c_str()); CHECK(mg_collab_host("h", "Ada", 0, MG_COLLAB_THIS_COMPUTER | MG_COLLAB_UP_TO_3) && mg_collab_most("h") == 5);
+        const std::string inv = mg_collab_invitation("h");
+        auto until = [](const std::function<bool()>& ok) { const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10); while (std::chrono::steady_clock::now() < end) { mg_frame_begin(300, 200, 1, 1.f / 60); mg_frame_end(); if (ok()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(1)); } return false; };
+        for (const char* n : {"c1", "c2", "c3", "c4"}) CHECK(mg_collab_join(n, inv.c_str(), n) && until([&] { return mg_collab_state(n) == MG_COLLAB_JOINED; }));
+        CHECK(until([] { return mg_collab_count("h") == 5 && mg_collab_count("c1") == 5 && mg_collab_count("c4") == 5; }) && mg_collab_most("c4") == 5);
+        CHECK(mg_collab_join("c5", inv.c_str(), "Six") && until([] { return mg_collab_state("c5") == MG_COLLAB_OFF; }) && strstr(mg_collab_message("c5"), "5 members"));
+        form_get("c4")->find("a")->text = "From the fifth"; CHECK(until([] { return form_get("c1")->find("a")->text == "From the fifth" && form_get("h")->find("a")->text == "From the fifth"; }));
+        for (auto n : {"c1", "c2", "c3", "c4", "c5", "h"}) { mg_collab_leave(n); mg_form_free(n); }
+        pro_drop(); CHECK(!mg_pro()); mg_form_parse("h", start.c_str()); CHECK(mg_collab_host("h", "Ada", 0, MG_COLLAB_THIS_COMPUTER) && mg_collab_most("h") == 4); mg_collab_leave("h");
+        pro_public = was;
+    });
     test("designer look and locks", [] {
         CHECK(mg_form_parse("look", "megui form 1\nform title=T size=400,300\nbutton a at=16,16 size=100,32\nbutton b at=16,80 size=140,32\n"));
         Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("look", MG_WINDOW_FILL); mg_frame_end(); };

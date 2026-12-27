@@ -158,6 +158,10 @@ struct FormProblem { int id; std::string text; };
 std::vector<FormProblem> form_problems(Form& f); // what people would trip over. It has to have been shown once
 inline Rect form_box(const FormItem& i) { return {i.x, i.y, i.w, std::max(i.h, i.shown.h)}; }
 std::vector<int> form_insert(Form& f, const Form& from, int parent, int page, float x, float y); // the ids of the outermost ones
+struct License { bool ok = false; int until = 0; std::string id, key, why; }; // until: 20271231, or 0 = it never ends
+License license_read(const std::string& typed);
+void pro_drop(); // forgets it until the next start
+extern std::string pro_public; // 64 hexadecimal digits, see pro.h
 struct Preset { const char *name, *group, *icon, *about; bool whole; const char* text; };
 extern const int PRESET_COUNT;
 const Preset* preset(int index);
@@ -166,6 +170,8 @@ const Preset* preset_gallery(const char* key, bool whole, float height);
 void form_mini(Form& f, const Rect& r, bool frame); // a small picture of it
 bool form_read(const char* path, std::string& out);
 bool form_write(const char* path, const std::string& s);
+bool open_link(const std::string& address);
+std::string user_file(const char* app, const char* name); // where a program keeps things of its user
 std::string form_code(Form& f, int language, bool embed);
 bool form_from_code(Form& f, const std::string& text, std::string& err, std::string& note); // the other way: draws what the code asks for
 bool has_file_dialog(); // Windows, while the app has a window

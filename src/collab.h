@@ -40,7 +40,7 @@ struct Presence {
     std::string doing;
 };
 struct Member { int id = 0; std::string name; Presence at; float x = 0, y = 0; bool placed = false; };
-const int COLLAB_MOST = 4;
+const int COLLAB_MOST = 5, COLLAB_FREE = 4; // five when the host has MeGUI Pro
 Col member_color(int id);
 
 struct Change { int author; Ops ops; };

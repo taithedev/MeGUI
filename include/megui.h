@@ -618,6 +618,15 @@ MG_API const char* mg_preset_about(const char* preset);
 MG_API int  mg_preset_whole(const char* preset);               /* 1 = a whole form, 0 = a block */
 MG_API const char* mg_preset_text(const char* preset);         /* "" when there is none with this name */
 MG_API int  mg_form_insert(const char* form, const char* text, const char* into, float x, float y); /* puts the controls of another form into this one, inside of the card or tabs "into" ("" = the form itself). How many, 0 = failed */
+/* MeGUI Pro. The designer uses this; programs that you make with MeGUI never need a license. A license is a signed text that is checked on this computer, without the internet. */
+MG_API int  mg_open_link(const char* address);                 /* in the browser. Only https:// and http:// */
+MG_API int  mg_pro(void);                                      /* 1 = a license is in use */
+MG_API int  mg_pro_unlock(const char* license);                /* 0 = it is not right or it ended, see mg_error */
+MG_API int  mg_pro_keep(void);                                 /* remembers the license on this computer */
+MG_API int  mg_pro_find(void);                                 /* uses the one that was kept. 1 = there is one */
+MG_API void mg_pro_forget(void);
+MG_API int  mg_pro_until(void);                                /* its last day, such as 20271231, 0 = it never ends */
+MG_API int  mg_pro_pack(void);                                 /* 1 = this library was built with the icons and sounds of Pro */
 enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU, MG_CODE_TYPESCRIPT };
 MG_API const char* mg_form_code(const char* form, int language, int embed); /* a program for the form. embed: with the form inside instead of a file */
 MG_API int  mg_designer(const char* form, unsigned flags);     /* the designer, a window like mg_window_begin makes. 1 = the user saved */
@@ -636,7 +645,7 @@ MG_API void mg_collab_leave(const char* form);                 /* when the host 
 MG_API int  mg_collab_state(const char* form);                 /* mg_collab_status */
 MG_API const char* mg_collab_message(const char* form);        /* why it ended or did not work */
 MG_API int  mg_collab_count(const char* form);                 /* members, you too */
-MG_API int  mg_collab_most(const char* form);                  /* how many can be there at the same time: 3 or 4 */
+MG_API int  mg_collab_most(const char* form);                  /* how many can be there at the same time: 3 or 4, and 5 when the host has MeGUI Pro */
 MG_API const char* mg_collab_member(const char* form, int index); /* a name */
 MG_API const char* mg_collab_doing(const char* form, int index);  /* what this member edits, for example "Moving save" */
 

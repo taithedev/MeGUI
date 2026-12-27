@@ -67,6 +67,7 @@ LRESULT CALLBACK on_message(HWND w, UINT m, WPARAM a, LPARAM b) {
 }
 int inside(const char* where) {
     _setmode(_fileno(stdin), _O_BINARY);
+    mg_pro_find();
     std::string id = "form";
     parent = (HWND)(intptr_t)std::strtoll(where, nullptr, 10);
     if (!IsWindow(parent)) return 2;
@@ -124,6 +125,7 @@ int main(int argc, char** argv) {
         LocalFree(wide);
     }
 #endif
+    mg_pro_find();
     const std::string path = args.size() > 1 ? args[1] : "", project = args.size() > 3 && args[2] == "--project" ? args[3] : "";
     if (!path.empty() && !mg_form_load("form", path.c_str())) std::fprintf(stderr, "%s\n", mg_error());
     const size_t at = path.find_last_of("/\\") + 1; // 0 without a folder

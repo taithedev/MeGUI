@@ -251,7 +251,7 @@ void doc_merge(Doc& d, Ops& ops, Names& moved) {
 
 bool collab_local = false;
 std::string collab_router = "239.255.255.250:1900";
-Col member_color(int id) { static const u32 c[] = {0x3B82F6FF, 0xF97316FF, 0x22C55EFF, 0xD946EFFF}; return hex(c[(id < 0 ? 0 : id) % 4]); }
+Col member_color(int id) { static const u32 c[] = {0x3B82F6FF, 0xF97316FF, 0x22C55EFF, 0xD946EFFF, 0xEAB308FF}; return hex(c[(id < 0 ? 0 : id) % 5]); }
 
 // ---- the network --------------------------------------------------------------------------------------------
 
@@ -750,7 +750,7 @@ void session_frame(Session& s) {
 CollabNews collab_news(const std::string& form) { Session* s = find(form); CollabNews n; if (s) std::swap(n, s->news); return n; }
 void collab_presence(const std::string& form, const Presence& p) { if (Session* s = find(form)) s->mine = p; }
 int collab_state(const std::string& form) { Session* s = find(form); return s ? s->state : MG_COLLAB_OFF; }
-int collab_most(const std::string& form) { Session* s = find(form); return s ? s->most : COLLAB_MOST; }
+int collab_most(const std::string& form) { Session* s = find(form); return s ? s->most : mg_pro() ? COLLAB_MOST : COLLAB_FREE; }
 int collab_me(const std::string& form) { Session* s = find(form); return s ? s->me : 0; }
 std::vector<Member>& collab_members(const std::string& form) { static std::vector<Member> none; Session* s = find(form); if (s) return s->members; none.clear(); return none; }
 void collab_frame() {
@@ -806,7 +806,7 @@ static std::unique_ptr<Session> host_new(const char* form, const char* name, uns
     mg_collab_leave(form);
     auto s = std::make_unique<Session>();
     s->form = form; s->name = g_member_name(name ? name : "");
-    s->most = flags & (MG_COLLAB_UP_TO_3 | MG_COLLAB_INTERNET) ? 3 : COLLAB_MOST;
+    s->most = mg_pro() ? COLLAB_MOST : flags & (MG_COLLAB_UP_TO_3 | MG_COLLAB_INTERNET) ? 3 : COLLAB_FREE;
     for (char c : random_bytes(CODE_LETTERS)) s->code += LETTERS[(unsigned char)c % 32];
     s->state = MG_COLLAB_HOSTING;
     s->doc = doc_of(*f);

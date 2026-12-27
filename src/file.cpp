@@ -12,6 +12,8 @@
 #else
 #include <cstdlib>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 namespace mg {
@@ -50,7 +52,7 @@ static std::string plain_name(const char* s) {
     while (!o.empty() && (o.back() == '.' || o.back() == ' ')) o.pop_back();
     return o.empty() ? "megui" : o;
 }
-static std::string user_file(const char* app, const char* name) {
+std::string user_file(const char* app, const char* name) {
     const std::string a = plain_name(app), n = plain_name(name);
 #if defined(_WIN32)
     wchar_t dir[32768];
@@ -81,6 +83,34 @@ static std::string user_file(const char* app, const char* name) {
     dir += "/" + a;
     mkdir(dir.c_str(), 0755);
     return dir + "/" + n;
+#endif
+}
+
+bool open_link(const std::string& s) {
+    if (s.size() > 2000 || (s.compare(0, 8, "https://") && s.compare(0, 7, "http://"))) return false;
+    for (char c : s) if ((unsigned char)c <= 32 || (unsigned char)c > 126 || strchr("\"'`<>|\\^", c)) return false;
+#if defined(_WIN32)
+    using Fn = HINSTANCE(WINAPI*)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
+    HMODULE lib = LoadLibraryExW(L"shell32.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    auto open = lib ? reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(lib, "ShellExecuteW"))) : nullptr;
+    const std::wstring w(s.begin(), s.end());
+    return open && reinterpret_cast<INT_PTR>(open(nullptr, L"open", w.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
+#elif defined(__EMSCRIPTEN__)
+    return false;
+#else
+    const pid_t p = fork();
+    if (p == 0) {
+        if (fork() == 0) {
+#if defined(__APPLE__)
+            execlp("open", "open", s.c_str(), (char*)nullptr);
+#else
+            execlp("xdg-open", "xdg-open", s.c_str(), (char*)nullptr);
+#endif
+        }
+        _exit(0);
+    }
+    if (p > 0) waitpid(p, nullptr, 0);
+    return p > 0;
 #endif
 }
 
@@ -121,6 +151,7 @@ std::string file_dialog(bool save, const char* name, const char* ext) {
 
 } // namespace mg
 
+extern "C" int mg_open_link(const char* address) { return address && mg::open_link(address); }
 extern "C" const char* mg_user_file(const char* app, const char* name) {
     static std::string out;
     out = mg::user_file(app, name);

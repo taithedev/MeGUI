@@ -5,3 +5,7 @@ out/
 *.state
 packages/
 obj/
+
+# secrets and paid content
+*.pem
+/pro/
