@@ -1640,6 +1640,40 @@ int main(int argc, char** argv) {
         for (auto& i : all.items) CHECK(i.w > 0 && std::isfinite(i.shown.x));
         CHECK(std::string(mg_form_code("a", MG_CODE_TYPESCRIPT, 0)).find("type Animation = \"intro\" | \"idle\" | \"hit\" | \"over\";") != std::string::npos);
     });
+    test("creator", [] {
+        CHECK(mg_form_parse("c", "megui form 1\nform title=T size=400,300\nbutton a at=40,40 size=100,40 text=A\nlabel b at=40,200 size=100,0 text=B\nshape s at=250,60 size=80,80\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("c", MG_WINDOW_FILL | MG_DESIGNER_CREATOR); mg_frame_end(); };
+        auto run = [&](int n) { for (int k = 0; k < n; k++) ui(); };
+        auto at = [&](float x, float y) { mg_input_mouse(x, y); ui(); };
+        auto down = [&](int on) { mg_input_button(0, on); ui(); };
+        auto click = [&](float x, float y) { at(x, y); ui(); down(1); down(0); run(30); };
+        auto drag = [&](float x, float y, float x2, float y2, int steps = 6) { at(x, y); ui(); down(1); for (int k = 1; k <= steps; k++) at(x + (x2 - x) * (float)k / (float)steps, y + (y2 - y) * (float)k / (float)steps); down(0); run(30); };
+        auto tap = [&](int k, int m = 0) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); run(30); };
+        run(30); Form& f = *form_get("c"); auto it = [&](const char* n) -> FormItem& { FormItem* i = f.find(n); static FormItem none; return i ? *i : none; };
+        auto keys = [&](const char* n, int p) { AnimTrack* t = f.clips.empty() ? nullptr : anim_track(it(n), f.clips[0].name, p, false); return t ? t->keys : std::vector<AnimKey>(); };
+        // turned by its handle: without an animation it is the control itself
+        Rect r = it("a").shown; click(r.cx(), r.cy()); drag(r.cx(), r.y - 22, r.cx() + 80, r.cy()); CHECK(it("a").look.turn == 90 && f.clips.empty()); tap('Z', 2); CHECK(it("a").look.turn == 0);
+        click(519, 27); CHECK(f.clips.empty()); // the tab
+        r = it("a").shown; click(r.cx(), r.cy()); click(100, 254); // a ready-made move makes the first animation
+        CHECK(f.clips.size() == 1 && f.clips[0].name == "intro" && f.clips[0].open && !it("a").anim.empty()); CHECK(it("a").x == 40 && it("a").y == 40); tap('Z', 2); CHECK(f.clips.empty() && it("a").anim.empty()); tap('Y', 2); CHECK(f.clips.size() == 1);
+        // dragging at another time sets keys, and the control stays where it is
+        run(60); const float len = f.clips[0].length; tap(269); r = it("b").shown; drag(r.x + 5, r.cy(), r.x + 65, r.cy() - 40); auto k = keys("b", A_X); CHECK(k.size() == 2 && k[0].t == 0 && k[0].v == 0 && fabsf(k[1].t - len) < .01f && fabsf(k[1].v - 60) < 8); CHECK(it("b").x == 40 && it("b").y == 200);
+        const float moved = it("b").shown.x; tap(268); CHECK(fabsf(it("b").shown.x - moved + k[1].v) < 1.1f); tap(262); CHECK(keys("b", A_X)[0].v == 1 && it("b").x == 40); // an arrow key at the start
+        tap(269); r = it("a").shown; click(r.cx(), r.cy()); drag(r.cx(), r.y - 22, r.cx() + 80, r.cy()); CHECK(keys("a", A_TURN).size() == 2 && keys("a", A_TURN)[1].v == 90 && it("a").look.turn == 0);
+        // record a movement
+        tap(268); click(640, 583); r = it("s").shown; at(r.cx(), r.cy()); ui(); down(1); for (int q = 0; q < 60; q++) at(r.cx() - 2.f * (float)q, r.cy() + 40 * sinf((float)q * .2f)); down(0); run(5);
+        k = keys("s", A_X); auto y = keys("s", A_Y); CHECK(k.size() >= 2 && k.size() < 10 && y.size() > 4 && y.size() < 40 && k.back().t > .8f && fabsf(k.back().v + 118) < 3 && it("s").x == 250); if (k.empty() || it("s").x != 250) printf("%s\n", form_text(f).c_str()); run(200);
+        // hands of a two-year-old, in all tabs
+        std::mt19937 rng(17); const int KEYS[] = {'Z', 'Y', 'C', 'V', 'X', 'D', 'A', 'K', 'P', 32, 261, 256, 262, 263, 264, 265, 257, 258, 268, 269, ',', '.'};
+        for (int q = 0; q < 9000; q++) {
+            if (q % 700 == 0) { mg_input_button(0, 0); mg_input_button(1, 0); mg_input_key(256, 1, 0); ui(); mg_input_key(256, 0, 0); click(q % 1400 ? 519.f : 444.f, 27); }
+            mg_input_mouse((float)(rng() % 1300) - 10, (float)(60 + rng() % 780)); if (rng() % 3 == 0) mg_input_button(rng() % 8 == 0, 1); if (rng() % 3 == 0) { mg_input_button(0, 0); mg_input_button(1, 0); }
+            if (rng() % 6 == 0) { int w = KEYS[rng() % (sizeof KEYS / sizeof *KEYS)]; mg_input_key(w, 1, w < 256 && w != 32 ? (int)(rng() % 3) : (int)(rng() % 2)); mg_input_key(w, 0, 0); } if (rng() % 9 == 0) mg_input_scroll(0, (float)(rng() % 7) - 3); if (rng() % 9 == 0) mg_input_char('a' + rng() % 26);
+            ui(); if (f.items.size() > 200 || f.items.empty()) mg_form_parse("c", "megui form 1\nform title=T size=400,300 animations=\"one 1 loop\"\ncard x at=0,0 size=100,100 anim=\"one x 0=0 1=100\"\nshape y at=100,100 size=50,50\n");
+            if (q % 100 == 0) { Form b; std::string err; const std::string t = form_text(f); CHECK(form_parse(b, t.c_str(), err)); CHECK(form_text(b) == t); if (form_text(b) != t) break; }
+        }
+        mg_input_button(0, 0); mg_input_button(1, 0); run(3);
+    });
     test("turned things", [] {
         // the middle goes around the pivot, clips inside turn with it, and those around stay
         auto angle = [](const Inst& i) { return ((i.corners >> 4 & 15) | (i.corners >> 20 & 4080)) * 360.f / 4096; };

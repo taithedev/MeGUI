@@ -104,12 +104,26 @@ button tour at=120,226 size=200,34 text="Show me around" style=glass anchor=top 
 const char* const LANGUAGES[] = {"C++", "C", "C#", "Rust", "Lua", "Python", "JavaScript", "Java", "Unity (C#)", "Roblox (Luau)", "TypeScript"};
 const char* const ENDINGS[] = {"cpp", "c", "cs", "rs", "lua", "py", "mjs", "java", "cs", "luau", "ts"};
 
-enum Drag { D_NONE, D_MOVE, D_SIZE, D_BOX, D_FORM };
+enum Drag { D_NONE, D_MOVE, D_SIZE, D_BOX, D_FORM, D_TURN };
 struct Start { int id; Rect r; };
 struct Past { std::string text; size_t at; }; // at: how many changes of others there were
 struct Said { int id; std::string who, what; float at; };
+struct KeyAt { int item, prop; float t; };
+struct Animate { // what the Animate tab shows and does
+    std::string clip; float t = 0, speed = 1, from0 = 0; bool playing = false, once = false, autokey = true;
+    int rec = 0; // 1: the next drag is recorded, 2: it is right now
+    std::vector<KeyAt> keys, from; std::map<int, std::vector<AnimPart>> was; // picked, and how it was when the drag began
+    int drag = 0; bool moved = false, fresh = false; float grab = 0, boxX = 0, boxY = 0, length = 1; // drag: 1 keys, 2 a box, 3 the time, 4 the end
+    float zoom = 0, left = 0, scroll = 0; std::map<int, bool> open;
+    struct Copied { std::string item; int prop; AnimKey key; }; std::vector<Copied> copied;
+    float pace = 1, stagger = .08f;
+    int openCurve = 1, openStarts = 0;
+};
 struct Designer {
     std::string form;
+    bool creator = false; Animate a;
+    int pen = 0; bool inked = false; unsigned ink = 0x5AA9FFFF; float inkWidth = 5; std::vector<std::pair<float, float>> stroke; // pen: 1 draws, 2 rubs out
+    float turnFrom = 0, turnBy = 0, turnWas = 0;
     std::vector<int> sel; // the last one leads
     float x = -60, y = -80, zoom = 1;
     bool placed = false; float view[5] = {}; // where the form was put in the middle, and in how much room
@@ -359,9 +373,10 @@ std::vector<Problem> problems(Form& f) { // what people would trip over
         if (i.kind == F_BUTTON && i.text.empty() && i.icon.empty()) o.push_back({i.id, i.name + " has no text and no icon"});
         if (i.kind == F_INPUT && i.text.empty() && i.hint.empty()) o.push_back({i.id, i.name + " does not say what belongs in it"});
         if (std::string(FORM_KINDS[i.kind].props).find("min max") != std::string::npos && i.lo >= i.hi) o.push_back({i.id, i.name + ": Max has to be more than Min"});
-        if (i.shown.w > 0 && i.kind != F_EFFECT && f.items.size() < 400) for (size_t q = k + 1; q < f.items.size(); q++) {
+        auto free = [](const FormItem& q) { return q.kind == F_EFFECT || q.kind == F_PARTICLES || q.kind == F_DRAW || q.kind == F_SHAPE; }; // made to lie over others
+        if (i.shown.w > 0 && !free(i) && f.items.size() < 400) for (size_t q = k + 1; q < f.items.size(); q++) {
             FormItem& z = f.items[q];
-            if (z.parent != i.parent || z.page != i.page || !z.visible || z.shown.w <= 0 || z.kind == F_EFFECT) continue;
+            if (z.parent != i.parent || z.page != i.page || !z.visible || z.shown.w <= 0 || free(z)) continue;
             const Rect c = intersect(r, box_of(z));
             if (c.w > 4 && c.h > 4) { o.push_back({z.id, z.name + " covers " + i.name}); break; }
         }
@@ -391,9 +406,12 @@ void frame_of(const Form& f, const Rect& r) { // the window around a form; r is 
     icon("x", r.r() - 22, r.y + h * .5f, 15, T(MG_COL_TEXT_DIM));
     rect({r.x + 1, r.y + h - 1, r.w - 2, 1}, 0, T(MG_COL_BORDER));
 }
-int pick(Form& f, int parent, float x, float y, const Designer* skip = nullptr, bool boxes = false) {
+Rect live_box(const Designer& d, const Form& f, const FormItem& i);
+int pick(Form& f, int parent, float mx, float my, const Designer* skip = nullptr, bool boxes = false) {
     for (size_t k = f.items.size(); k-- > 0;) {
         FormItem& i = f.items[k];
+        float x = mx, y = my;
+        if (i.parent == parent && i.shown.w > 0) turn_point(i.turned, i.shown.cx(), i.shown.cy(), x, y);
         if (i.parent != parent || i.shown.w <= 0 || !i.shown.has(x, y) || (skip && picked(*skip, i.id))) continue;
         if (FORM_KINDS[i.kind].box) { int c = pick(f, i.id, x, y, skip, boxes); return c ? c : i.id; }
         if (!boxes) return i.id;
@@ -415,7 +433,7 @@ void lines_of(Designer& d, Form& f, int parent, bool vertical, std::vector<std::
     if (vertical) for (float k : {0.f, w * .5f, w}) out.push_back({k, 0, h}); else for (float k : {0.f, h * .5f, h}) out.push_back({k, 0, w});
     (void)ox; (void)oy;
     for (auto& i : f.items) if (i.parent == parent && !picked(d, i.id) && i.shown.w > 0) {
-        const Rect r = box_of(i);
+        const Rect r = live_box(d, f, i);
         if (vertical) for (float k : {r.x, r.cx(), r.r()}) out.push_back({k, r.y, r.b()}); else for (float k : {r.y, r.cy(), r.b()}) out.push_back({k, r.x, r.r()});
     }
 }
@@ -470,6 +488,7 @@ std::string changes_text(const Ops& ops) { // what somebody did, in a few words
         } else continue;
         if (what.empty()) what = w;
         else if (what != w) what = (what == "Moved" && w == "Resized") || (what == "Resized" && w == "Moved") ? "Resized" : what == "Added" || what == "Deleted" ? what : "Changed";
+        if (o.kind == Op::Set && o.key == "anim") what = "Animated";
         if (std::find(who.begin(), who.end(), o.name) == who.end()) who.push_back(o.name);
     }
     return what.empty() ? "Changed the order" : what + " " + names_of(who);
@@ -504,6 +523,8 @@ std::string doing(const Designer& d, Form& f) { // what the others read about yo
     if (d.mode == 1 && typing()) return "Writing code";
     if (d.mode == 2) return "Trying the preview";
     if (d.mode == 3) return "Reading the code";
+    if (d.mode == 4 && d.a.playing) return "Watching " + d.a.clip;
+    if (d.mode == 4 && !d.drag) return v.empty() ? "Animating" : "Animating " + names_of(v);
     if (d.tool >= 0) return std::string("Adding: ") + FORM_KINDS[d.tool].title;
     if (d.drag == D_FORM) return "Resizing the form";
     if (d.drag == D_MOVE && d.moved) return "Moving " + names_of(v);
@@ -537,6 +558,27 @@ void others(Form& f, float ox, float oy, float s) { // what they have selected, 
         icon("cursor", x + 8 * s, y + 9 * s, 22 * s, {1, 1, 1, .9f}); icon("cursor", x + 8 * s, y + 9 * s, 19 * s, c);
         tag(x + 16 * s, y + 18 * s, m.name, c);
     }
+}
+
+#include "creator.h"
+
+void to_world(const FormItem& i, float& x, float& y) { // where a point of a turned control is seen
+    const float a = i.turned.angle * PI / 180, dx = (x - i.shown.cx()) * i.turned.sx, dy = (y - i.shown.cy()) * i.turned.sy;
+    x = i.shown.cx() + dx * cosf(a) - dy * sinf(a); y = i.shown.cy() + dx * sinf(a) + dy * cosf(a);
+}
+void around(const FormItem& i, float out, float radius, float t, const Col& c) {
+    const Rect r{i.shown.x - out, i.shown.y - out, i.shown.w + 2 * out, i.shown.h + 2 * out};
+    if (!turned(i)) { border(r, radius, t, c); return; }
+    float x[4] = {r.x, r.r(), r.r(), r.x}, y[4] = {r.y, r.y, r.b(), r.b()};
+    for (int k = 0; k < 4; k++) to_world(i, x[k], y[k]);
+    for (int k = 0; k < 4; k++) line(x[k], y[k], x[(k + 1) % 4], y[(k + 1) % 4], t, c);
+}
+Rect turn_grip(const FormItem& i, float s) { // the handle that turns it, above its top
+    float x = i.shown.cx(), y = i.shown.y;
+    to_world(i, x, y);
+    const float a = i.turned.angle * PI / 180;
+    x += sinf(a) * 22 * s; y -= cosf(a) * 22 * s;
+    return {x - 7 * s, y - 7 * s, 14 * s, 14 * s};
 }
 
 void canvas(Designer& d, Form& f, const Rect& area) {
@@ -576,7 +618,7 @@ void canvas(Designer& d, Form& f, const Rect& area) {
         const float wheel = g->wheel;
         g->block = g->plain = true; g->wheel = 0;
         lay_push(Flow::V, {ox, oy, f.w, f.h}, M(MG_METRIC_GAP));
-        form_draw(f, {ox, oy, f.w, f.h}, {true});
+        form_draw(f, {ox, oy, f.w, f.h}, view_of(d, f));
         lay_pop();
         g->alpha = solid;
         g->block = block; g->plain = plain; g->wheel = wheel;
@@ -596,14 +638,23 @@ void canvas(Designer& d, Form& f, const Rect& area) {
     const int HANDLES[] = {ANCHOR_LEFT | ANCHOR_TOP, ANCHOR_RIGHT | ANCHOR_TOP, ANCHOR_LEFT | ANCHOR_BOTTOM, ANCHOR_RIGHT | ANCHOR_BOTTOM, ANCHOR_LEFT, ANCHOR_RIGHT, ANCHOR_TOP, ANCHOR_BOTTOM};
     auto usable = [&](const FormItem& i, int e) { return FORM_KINDS[i.kind].tall || !(e & (ANCHOR_TOP | ANCHOR_BOTTOM)); };
     if (lead && lead->locked) lead = nullptr;
-    if (lead && lead->shown.w > 0 && !d.drag) for (int e : HANDLES) if (!edges && usable(*lead, e) && handle_at(lead->shown, e, 6 * s).has(g->mx, g->my)) edges = e;
-    const int under = pick(f, 0, g->mx, g->my);
+    auto grip_of = [&](const FormItem& i, int e, float size) { const Rect q = handle_at(i.shown, e, 0); float x = q.x, y = q.y; to_world(i, x, y); return Rect{x - size, y - size, 2 * size, 2 * size}; };
+    if (lead && lead->shown.w > 0 && !d.drag && !d.pen) for (int e : HANDLES) if (!edges && usable(*lead, e) && grip_of(*lead, e, 6 * s).has(g->mx, g->my)) edges = e;
+    const bool turns = lead && lead->shown.w > 0 && !d.drag && !d.pen && !edges && turn_grip(*lead, s).has(g->mx, g->my);
+    int under = pick(f, 0, g->mx, g->my);
+    const bool animates = d.mode == ANIMATE, keyed = animates && (d.a.autokey || d.a.rec);
+    std::vector<Start> base;
+    if (keyed) for (int k : d.sel) if (FormItem* i = f.find(k)) base.push_back({k, {i->x, i->y, i->w, i->h}});
 
     const bool free = g->active == 0;
     Hit h = hit(id, view, false);
-    if ((h.held || h.click) && free && g->pressed[0]) {
+    const bool inked = pen(d, f, ox, oy, s, h, free && (h.held || h.click));
+    if (!inked && (h.held || h.click) && free && g->pressed[0]) {
+        const bool dot = !edges && !turns && !picked(d, under) && path_hit(d, f, s); // on the control itself the control is meant
+        if (dot) under = d.sel.back();
         d.px = g->mx; d.py = g->my; d.moved = false; d.start.clear();
-        if (edges) { d.drag = D_SIZE; d.edges = edges; d.start.push_back({lead->id, {lead->x, lead->y, lead->w, std::max(lead->h, lead->shown.h)}}); }
+        if (edges) { d.drag = D_SIZE; d.edges = edges; d.start.push_back({lead->id, live_box(d, f, *lead)}); }
+        else if (turns) { d.drag = D_TURN; d.start.push_back({lead->id, live_box(d, f, *lead)}); d.turnFrom = atan2f(g->my - lead->shown.cy(), g->mx - lead->shown.cx()); d.turnBy = 0; d.turnWas = keyed ? pose_of(d, f, *lead).turn : lead->look.turn; }
         else if (overGrip) { d.drag = D_FORM; d.start.push_back({0, {0, 0, f.w, f.h}}); }
         else if (under) {
             FormItem* u = f.find(under);
@@ -611,8 +662,8 @@ void canvas(Designer& d, Form& f, const Rect& area) {
             else if (!picked(d, under)) d.sel = {under};
             else { d.sel.erase(std::find(d.sel.begin(), d.sel.end(), under)); d.sel.push_back(under); }
             if (u->kind == F_TABS && g->my < u->shown.y + 32) { const int n = (int)form_lines(u->items).size(); if (n) u->num[0] = clampf(floorf((g->mx - u->shown.x) / u->shown.w * n), 0, (float)n - 1); }
-            if (picked(d, under)) { d.drag = D_MOVE; for (int k : outermost(d, f)) if (!f.find(k)->locked) d.start.push_back({k, box_of(*f.find(k))}); }
-            if (g->dbl && !(g->mods & 3) && text_of(*u)) { d.textOf = under; d.textFresh = true; d.drag = D_NONE; mg_popup_open("designer text"); }
+            if (picked(d, under)) { d.drag = D_MOVE; for (int k : outermost(d, f)) if (!f.find(k)->locked) d.start.push_back({k, live_box(d, f, *f.find(k))}); if (d.a.rec == 1 && animates && !d.start.empty()) record_start(d, f); if (animates) d.a.playing = false; }
+            if (g->dbl && !dot && !(g->mods & 3) && text_of(*u)) { d.textOf = under; d.textFresh = true; d.drag = D_NONE; mg_popup_open("designer text"); }
         } else { if (!(g->mods & 3)) d.sel.clear(); d.drag = D_BOX; }
     }
     if (h.hover && g->pressed[1] && under) { if (!picked(d, under)) d.sel = {under}; }
@@ -625,16 +676,19 @@ void canvas(Designer& d, Form& f, const Rect& area) {
         Rect u = d.start[0].r;
         for (auto& q : d.start) { const float x1 = std::max(u.r(), q.r.r()), y1 = std::max(u.b(), q.r.b()); u.x = std::min(u.x, q.r.x); u.y = std::min(u.y, q.r.y); u.w = x1 - u.x; u.h = y1 - u.y; }
         float dx = mx, dy = my;
+        if (a && a->parent) if (FormItem* up = f.find(a->parent)) if (turned(*up)) { float ax = d.px, ay = d.py, bx = g->mx, by = g->my; to_local(*up, ax, ay); to_local(*up, bx, by); dx = bx - ax; dy = by - ay; }
         if (g->mods & 1) { if (fabsf(dx) > fabsf(dy)) dy = 0; else dx = 0; } // Shift: along one axis
         if (a) {
             std::vector<std::array<float, 3>> v, w;
             lines_of(d, f, a->parent, true, v); lines_of(d, f, a->parent, false, w);
-            snap_line(d, true, {u.x, u.cx(), u.r()}, v, u.y + dy, u.b() + dy, dx);
-            snap_line(d, false, {u.y, u.cy(), u.b()}, w, u.x + dx, u.r() + dx, dy);
+            if (d.a.rec != 2) {
+                snap_line(d, true, {u.x, u.cx(), u.r()}, v, u.y + dy, u.b() + dy, dx);
+                snap_line(d, false, {u.y, u.cy(), u.b()}, w, u.x + dx, u.r() + dx, dy);
+            }
             if (g->mods & 1) { if (fabsf(mx) > fabsf(my)) dy = 0; else dx = 0; }
             for (auto& q : d.start) if (FormItem* i = f.find(q.id)) { i->x = roundf(q.r.x + dx); i->y = roundf(q.r.y + dy); }
         }
-        d.over = pick(f, 0, g->mx, g->my, &d, true);
+        if (!animates) d.over = pick(f, 0, g->mx, g->my, &d, true);
         g->cursor = 2;
     }
     if (d.drag == D_SIZE && d.moved) if (FormItem* i = f.find(d.start[0].id)) {
@@ -642,16 +696,39 @@ void canvas(Designer& d, Form& f, const Rect& area) {
         std::vector<std::array<float, 3>> v, w;
         lines_of(d, f, i->parent, true, v); lines_of(d, f, i->parent, false, w);
         float dx = mx, dy = my;
+        const bool askew = turned(*i);
+        if (askew) { float ax = d.px, ay = d.py, bx = g->mx, by = g->my; to_local(*i, ax, ay); to_local(*i, bx, by); dx = roundf(bx - ax); dy = roundf(by - ay); }
+        else {
         if (d.edges & (ANCHOR_LEFT | ANCHOR_RIGHT)) snap_line(d, true, {d.edges & ANCHOR_LEFT ? r.x : r.r()}, v, r.y, r.b(), dx);
         if (d.edges & (ANCHOR_TOP | ANCHOR_BOTTOM)) snap_line(d, false, {d.edges & ANCHOR_TOP ? r.y : r.b()}, w, r.x, r.r(), dy);
+        }
+        if (animates) { i->x = r.x; i->y = r.y; i->w = r.w; if (i->h > 0) i->h = r.h; }
         if (d.edges & ANCHOR_LEFT) { dx = std::min(dx, r.w - 16); i->x = roundf(r.x + dx); i->w = roundf(r.r()) - i->x; }
         if (d.edges & ANCHOR_RIGHT) i->w = std::max(16.f, roundf(r.w + dx));
         if (d.edges & ANCHOR_TOP) { dy = std::min(dy, r.h - 16); i->y = roundf(r.y + dy); i->h = roundf(r.b()) - i->y; }
         if (d.edges & ANCHOR_BOTTOM) i->h = std::max(16.f, roundf(r.h + dy));
+        if (askew) { // the other side stays where it is seen
+            const float vx = r.cx() - (i->x + i->w * .5f), vy = r.cy() - (i->y + (d.edges & (ANCHOR_TOP | ANCHOR_BOTTOM) ? i->h : r.h) * .5f), a = i->turned.angle * PI / 180, sx = vx * i->turned.sx, sy = vy * i->turned.sy;
+            i->x += roundf(vx - (sx * cosf(a) - sy * sinf(a))); i->y += roundf(vy - (sx * sinf(a) + sy * cosf(a)));
+        }
     }
+    if (d.drag == D_TURN && d.moved) if (FormItem* i = f.find(d.start[0].id)) {
+        const float a = atan2f(g->my - i->shown.cy(), g->mx - i->shown.cx());
+        float by = (a - d.turnFrom) * 180 / PI;
+        while (by > 180) by -= 360;
+        while (by < -180) by += 360;
+        d.turnBy += by; d.turnFrom = a;
+        float v = roundf(d.turnWas + d.turnBy);
+        const float near_ = roundf(v / 45) * 45;
+        if (g->mods & 1) v = roundf(v / 15) * 15; else if (fabsf(v - near_) < 3 && !(g->mods & 4)) v = near_;
+        if (keyed) set_key(d, f, *i, A_TURN, v); else i->look.turn = v > 180 ? fmodf(v + 180, 360) - 180 : v < -180 ? fmodf(v - 180, 360) + 180 : v;
+        g->cursor = 2;
+    }
+    if (keyed && d.moved && (d.drag == D_MOVE || d.drag == D_SIZE)) drag_to_keys(d, f, base);
     if (d.drag == D_FORM) { const Rect r = d.start[0].r; const float q = d.snap && !(g->mods & 4) ? 8.f : 1.f; f.w = clampf(roundf((r.w + mx) / q) * q, 80, 10000); f.h = clampf(roundf((r.h + my) / q) * q, 60, 10000); }
     if (d.drag && !g->down[0]) {
-        if (d.drag == D_MOVE && d.moved) drop(d, f, ox, oy);
+        if (d.drag == D_MOVE && d.moved && !animates) drop(d, f, ox, oy);
+        if (d.a.rec == 2) { record_end(d, f); d.a.playing = d.a.once = true; }
         if (d.drag == D_BOX && d.moved) {
             const Rect b{std::min(d.px, g->mx), std::min(d.py, g->my), fabsf(mx), fabsf(my)};
             for (auto& i : f.items) { const Rect c = intersect(b, i.shown); if (!i.parent && i.shown.w > 0 && c.w > 0 && c.h > 0 && !picked(d, i.id)) d.sel.push_back(i.id); }
@@ -679,17 +756,22 @@ void canvas(Designer& d, Form& f, const Rect& area) {
     }
 
     if (FormItem* b = f.find(d.over)) border(b->shown, M(MG_METRIC_CARD_RADIUS), 2 * s, fade(T(MG_COL_SUCCESS), .9f));
-    if (!d.drag && h.hover && under && !picked(d, under)) border(f.find(under)->shown, 4, 1 * s, fade(ac, .6f));
+    if (!d.drag && !inked && h.hover && under && f.find(under) && !picked(d, under)) around(*f.find(under), 0, 4, 1 * s, fade(ac, .6f));
+    if (animates) path_draw(d, f, s);
     for (int k : d.sel) if (FormItem* i = f.find(k)) if (i->shown.w > 0) {
-        border({i->shown.x - 1 * s, i->shown.y - 1 * s, i->shown.w + 2 * s, i->shown.h + 2 * s}, 4, 1.5f * s, k == d.sel.back() ? ac : fade(ac, .6f));
+        around(*i, 1 * s, 4, 1.5f * s, k == d.sel.back() ? ac : fade(ac, .6f));
     }
     for (int k : d.sel) if (FormItem* i = f.find(k)) if (i->locked && i->shown.w > 0) { circle(i->shown.r(), i->shown.y, 9 * s, ac); icon("lock", i->shown.r(), i->shown.y, 11 * s, T(MG_COL_ON_ACCENT)); }
     others(f, ox, oy, s);
     d.me.pointer = h.hover && view.has(g->mx, g->my); d.me.x = g->mx - ox; d.me.y = g->my - oy;
-    if (lead && f.find(lead->id) && d.sel.size() == 1 && lead->shown.w > 0) {
-        for (int e : HANDLES) if (usable(*lead, e)) { const Rect q = handle_at(lead->shown, e, 4 * s); circle(q.cx(), q.cy(), 4.5f * s, ac); circle(q.cx(), q.cy(), 3 * s, {1, 1, 1, 1}); }
-        if (d.drag == D_SIZE || (d.drag == D_MOVE && d.moved)) {
-            const std::string t = d.drag == D_SIZE ? form_num(lead->w) + " x " + form_num(std::max(lead->h, lead->shown.h)) : form_num(lead->x) + ", " + form_num(lead->y);
+    if (inked) lead = nullptr;
+    if (d.sel.size() == 1) lead = lead ? f.find(d.sel[0]) : nullptr; // the list may have moved
+    if (lead && d.sel.size() == 1 && lead->shown.w > 0) {
+        const Rect tg = turn_grip(*lead, s);
+        { float x = lead->shown.cx(), y = lead->shown.y; to_world(*lead, x, y); line(x, y, tg.cx(), tg.cy(), 1.2f * s, ac); circle(tg.cx(), tg.cy(), (turns || d.drag == D_TURN ? 7.f : 5.5f) * s, ac); icon("refresh", tg.cx(), tg.cy(), 8 * s, T(MG_COL_ON_ACCENT)); if (turns) g->cursor = 2; }
+        for (int e : HANDLES) if (usable(*lead, e)) { const Rect q = grip_of(*lead, e, 4 * s); circle(q.cx(), q.cy(), 4.5f * s, ac); circle(q.cx(), q.cy(), 3 * s, {1, 1, 1, 1}); }
+        if (d.drag == D_SIZE || ((d.drag == D_MOVE || d.drag == D_TURN) && d.moved)) {
+            const std::string t = d.drag == D_TURN ? form_num(roundf(lead->turned.angle)) + "\xC2\xB0" : d.drag == D_SIZE ? form_num(lead->w) + " x " + form_num(std::max(lead->h, lead->shown.h)) : form_num(lead->x) + ", " + form_num(lead->y);
             const float fs = 12 * s, w = text_w(t.c_str(), nullptr, fs, 1) + 14 * s;
             const Rect q{lead->shown.cx() - w * .5f, lead->shown.b() + 10 * s, w, 20 * s};
             rect(q, 6 * s, ac); text_center(q, fs, 1, T(MG_COL_ON_ACCENT), t.c_str());
@@ -720,6 +802,8 @@ void keys(Designer& d, Form& f) {
     if (take_key('G', C)) wrap_in_card(d, f);
     if (take_key('G', C | 1)) unwrap(d, f);
     if (take_key('L', C)) lock(d, f);
+    if (take_key('P', 0) && d.mode == 0) d.pen = d.pen ? 0 : 1;
+    if (d.pen && take_key(256)) d.pen = 0;
     if (take_key(256) && !d.sel.empty()) { FormItem* i = f.find(d.sel.back()); const int up = i ? i->parent : 0; d.sel.clear(); if (up) d.sel.push_back(up); }
     const int arrows[4] = {262, 263, 264, 265}; const float ax[4] = {1, -1, 0, 0}, ay[4] = {0, 0, 1, -1};
     for (int k = 0; k < 4; k++) for (int m : {0, 1, 2}) if (!d.sel.empty()) while (take_key(arrows[k], m)) for (int id : outermost(d, f)) if (FormItem* i = f.find(id)) {
@@ -758,7 +842,7 @@ void toolbox(Designer& d, const Rect& area) {
     lay_pop();
 }
 
-bool edit_text(const char* label, std::string& s, const char* hint = "") {
+bool edit_text(const char* label, std::string& s, const char* hint) {
     std::vector<char> b(s.size() + 1024);
     memcpy(b.data(), s.c_str(), s.size() + 1);
     if (!mg_input_text(label, b.data(), (int)b.size(), hint, 0)) return false;
@@ -881,7 +965,7 @@ void opacity_row(FormStyle& s, bool form) {
 void look_editor(Designer& d, FormStyle& s, int kind, const Theme& usual) { // kind -1 = the form itself
     const bool form = kind < 0;
     static FormStyle kept; static bool has = false;
-    if (mg_fold_begin("Colors", "palette", &d.openColors)) {
+    if (kind != F_SHAPE && mg_fold_begin("Colors", "palette", &d.openColors)) {
         own_color("Text", s.color, usual.c[MG_COL_TEXT]);
         own_color("Accent", s.accent, usual.c[MG_COL_ACCENT]);
         own_color(form ? "Window" : "Surface", s.fill, usual.c[form ? MG_COL_WINDOW : MG_COL_CARD]);
@@ -889,9 +973,12 @@ void look_editor(Designer& d, FormStyle& s, int kind, const Theme& usual) { // k
         mg_fold_end();
     }
     if (mg_fold_begin("Shape and text", "square", &d.openShape)) {
+        if (!form) { mg_slider_float("Turned", &s.turn, -180, 180, "%.0f\xC2\xB0"); s.turn = roundf(s.turn); }
+        if (kind != F_SHAPE) {
         own_size("Corners", s.radius, -1, usual.m[form ? MG_METRIC_WINDOW_RADIUS : kind == F_CARD ? MG_METRIC_CARD_RADIUS : MG_METRIC_FIELD_RADIUS], 0, 40, "%.0f px");
         own_size("Border width", s.line, -1, usual.m[MG_METRIC_BORDER_WIDTH], 0, 8, "%.0f px");
         own_size("Text size", s.font, 0, usual.m[MG_METRIC_FONT_SIZE], 8, 40, "%.0f px");
+        }
         mg_slider_float("Shadow", &s.shadow, 0, 100, "%.0f%%");
         if (!form) mg_slider_float("Glow", &s.glow, 0, 100, "%.0f%%");
         s.shadow = roundf(s.shadow); s.glow = roundf(s.glow);
@@ -973,6 +1060,9 @@ void properties(Designer& d, Form& f, const Rect& area) {
             if (mg_combo("Shown as", &k, S, 6)) i->format = F[k];
         }
         if (has("value")) value_editor(*i);
+        if (i->kind == F_SHAPE) shape_editor(*i);
+        if (i->kind == F_DRAW) pen_editor(d);
+        if (i->kind == F_PARTICLES) particle_editor(*i);
         mg_separator();
         pair("X", &i->x, "Y", &i->y, -10000, 10000);
         if (FORM_KINDS[i->kind].tall) pair("W", &i->w, "H", &i->h, 8, 10000); else mg_number("Width", &i->w, 1, 8, 10000, "%.0f");
@@ -990,6 +1080,7 @@ void properties(Designer& d, Form& f, const Rect& area) {
         int fixed = i->locked;
         if (mg_toggle("Locked in place", &fixed)) i->locked = fixed != 0;
         if (!FORM_KINDS[i->kind].box) edit_text("Tooltip", i->tooltip);
+        if (d.creator && !f.clips.empty()) { mg_separator(); starts_editor(f, *i); }
         mg_separator();
         look_editor(d, i->look, i->kind, theme_of(f, true));
         mg_separator();
@@ -1117,6 +1208,7 @@ void bar(Designer& d, Form& f, const Rect& area) { // below the canvas
     if (button("one", "", std::to_string((int)lroundf(d.zoom * 100)) + "%", "Real size")) to = 1;
     if (button("in", "zoom-in", "", "Larger")) to = d.zoom * 1.25f;
     if (to > 0) { to = clampf(to, .25f, 3); d.x += d.view[3] * .5f * (1 / d.zoom - 1 / to); d.y += d.view[4] * .5f * (1 / d.zoom - 1 / to); d.zoom = to; }
+    if (d.creator && d.mode == 0 && button("pen", d.pen ? "x" : "pen", d.pen ? "Stop drawing" : "Draw", "Draw with the mouse, right on the form (P)")) d.pen = d.pen ? 0 : 1;
     const auto p = problems(f);
     if (button("check", p.empty() ? "check" : "warning", p.empty() ? "No problems" : std::to_string(p.size()) + (p.size() == 1 ? " problem" : " problems"), "What does not fit, overlaps or has no text")) if (!p.empty()) mg_popup_open("designer problems");
     std::string t;
@@ -1126,7 +1218,17 @@ void bar(Designer& d, Form& f, const Rect& area) { // below the canvas
     if (w > 30) text_fit(area.r() - w - 4, area.cy(), w + 2, fsz() - 1, 0, T(MG_COL_TEXT_DIM), t.c_str());
 }
 
-void preview(Designer& d, Form& f, const Rect& area) {
+void preview(Designer& d, Form& f, const Rect& whole) {
+    Rect area = whole;
+    if (d.creator && !f.clips.empty()) { // its animations, to start by hand
+        area.y += 42; area.h -= 42;
+        lay_push(Flow::V, {whole.x, whole.y, whole.w, 34}, 0);
+        const size_t n = std::min<size_t>(f.clips.size(), 8);
+        mg_row_begin((int)n);
+        for (size_t k = 0; k < n; k++) if (mg_button_ex((f.clips[k].name + "##play").c_str(), "play", 0)) mg_form_play(PREVIEW, f.clips[k].name.c_str());
+        mg_row_end();
+        lay_pop();
+    }
     const std::string t = form_text(f);
     Form& v = form_make(PREVIEW);
     if (d.preview != t || d.pw <= 0) { std::string err; form_parse(v, t.c_str(), err); d.preview = t; d.pw = f.w; d.ph = f.h; d.event = "Try it. Drag the corner to see what sticks to which side."; }
@@ -1171,7 +1273,7 @@ void write_read(Designer& d, Form& f) { // the text became something else: draw 
     const bool size = n.w != f.w || n.h != f.h;
     std::vector<std::string> names;
     for (int id : d.sel) if (FormItem* i = f.find(id)) names.push_back(i->name);
-    n.themed = f.themed; n.file = f.file; n.looked = f.looked;
+    n.clips = f.clips.empty() || !n.clips.empty() || d.own ? n.clips : f.clips; n.themed = f.themed; n.file = f.file; n.looked = f.looked;
     f = std::move(n);
     d.sel.clear();
     for (auto& s : names) if (FormItem* i = f.find(s.c_str())) d.sel.push_back(i->id);
@@ -1324,6 +1426,16 @@ void dialogs(Designer& d, Form& f) {
         if (p.empty()) mg_text_muted("All is well.");
         mg_popup_end();
     }
+    if (mg_popup_begin("creator key", 210)) {
+        if (mg_menu_item("Copy", "copy", "Ctrl+C")) { keys_copy(d, f); d.a.fresh = true; }
+        if (mg_menu_item("Go to its time", "clock", "") && !d.a.keys.empty()) d.a.t = d.a.keys[0].t;
+        mg_separator();
+        const char* const HOW[] = {"Even", "Starts slowly", "Ends slowly", "Smooth", "Overshoots", "Like rubber", "Bounces", "Jumps"};
+        for (int k = 0; k < 8; k++) if (mg_menu_item(HOW[k], "activity", "")) for (auto& q : d.a.keys) if (AnimKey* a = key_find(f, d.a.clip, q)) a->ease = k;
+        mg_separator();
+        if (mg_menu_item("Delete##key", "trash", "Del")) keys_remove(d, f);
+        mg_popup_end();
+    }
     if (mg_popup_begin("designer menu", 230)) {
         const bool any = !d.sel.empty();
         if (any && mg_menu_item("Cut", "x", "Ctrl+X")) { clipboard_set(copy_text(d, f)); remove_selected(d, f); }
@@ -1349,8 +1461,8 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (!inside && mg_palette_item("Open", "folder", "Ctrl+O")) ask(d, f, "open");
     if (!inside && mg_palette_item("Save", "save", "Ctrl+S")) save(d, f, false);
     if (mg_palette_item("Work together", "users", "")) mg_modal_open("designer share");
-    const char* const M4[] = {"Design", "Write", "Preview", "Code"}; const char* const I4[] = {"edit", "code", "play", "file-text"};
-    for (int k = 0; k < 4; k++) if (mg_palette_item((std::string("Go to: ") + M4[k]).c_str(), I4[k], "")) d.mode = k;
+    const char* const M4[] = {"Design", "Write", "Preview", "Code", "Animate"}; const char* const I4[] = {"edit", "code", "play", "file-text", "film"};
+    for (int k = 0; k < (d.creator ? 5 : 4); k++) if (mg_palette_item((std::string("Go to: ") + M4[k]).c_str(), I4[k], "")) d.mode = k;
     if (mg_palette_item("Undo", "rotate-left", "Ctrl+Z")) undo_step(d, f);
     if (mg_palette_item("Redo", "rotate-right", "Ctrl+Y")) redo_step(d, f);
     if (mg_palette_item("Show the whole form", "maximize", "")) d.placed = false;
@@ -1360,6 +1472,7 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (any && mg_palette_item("To the front", "arrow-up", "")) reorder(d, f, true);
     if (any && mg_palette_item("To the back", "arrow-down", "")) reorder(d, f, false);
     if (any && mg_palette_item("Delete", "trash", "Del")) remove_selected(d, f);
+    if (d.creator && any) for (auto& m : MOVES) if (mg_palette_item((std::string("Move: ") + m.name + " (" + m.group + ")").c_str(), m.icon, "")) { d.mode = ANIMATE; move_apply(d, f, m); }
     for (int k = 0; k < F_KIND_COUNT; k++) if (mg_palette_item((std::string("Add: ") + FORM_KINDS[k].title).c_str(), FORM_KINDS[k].icon, "")) { d.mode = 0; add_at(d, f, k, 0, 0, true); }
     for (int k = 0; k < mg_theme_count(); k++) if (mg_palette_item((std::string("Theme of the form: ") + mg_theme_name(k)).c_str(), "palette", "")) f.theme = mg_theme_name(k);
     for (int k = 0; k < mg_background_count(); k++) if (mg_palette_item((std::string("Background: ") + mg_background_name(k)).c_str(), "image", "")) f.background = mg_background_name(k);
@@ -1376,7 +1489,9 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     if (d.form.empty()) { d.form = form; d.last = d.seen = d.saved = form_text(f); }
     const bool inside = (flags & MG_DESIGNER_INSIDE) != 0; // the program around it has the file
     d.scripts = (flags & MG_DESIGNER_SCRIPTS) != 0;
-    flags &= ~(unsigned)(MG_DESIGNER_INSIDE | MG_DESIGNER_SCRIPTS);
+    d.creator = (flags & MG_DESIGNER_CREATOR) != 0;
+    if (!d.creator && d.mode == ANIMATE) d.mode = 0;
+    flags &= ~(unsigned)(MG_DESIGNER_INSIDE | MG_DESIGNER_SCRIPTS | MG_DESIGNER_CREATOR);
     bool wants = false;
     const std::string before = d.saved;
     const bool plain = g->plain;
@@ -1387,14 +1502,14 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     if (mg_window_begin("MeGUI Designer", 1180, 760, flags)) {
         const bool dirty = !inside && form_text(f) != d.saved;
         mg_header_begin();
-        mg_title("Designer", inside ? f.name.c_str() : (short_name(f) + (dirty ? "  \xE2\x80\xA2  changed" : "")).c_str());
+        mg_title(d.creator ? "Creator" : "Designer", inside ? f.name.c_str() : (short_name(f) + (dirty ? "  \xE2\x80\xA2  changed" : "")).c_str());
         if (!inside && mg_button_ex("New", "file-plus", MG_BUTTON_GHOST)) ask(d, f, "new");
         if (!inside && mg_button_ex("Open", "folder", MG_BUTTON_GHOST)) ask(d, f, "open");
         if (!inside && mg_button_ex("Save", "save", dirty ? MG_BUTTON_ACCENT : MG_BUTTON_GHOST)) save(d, f, false);
         if (d.scripts) { if (mg_button_ex("Scripts", "code", MG_BUTTON_GHOST)) d.out = "scripts"; mg_tooltip("Creates or opens the scripts of this form"); }
-        const char* const M4[] = {"Design", "Write", "Preview", "Code"};
-        mg_tabs("mode", M4, 4, &d.mode);
-        if (d.shown != d.mode) { d.placed = false; d.shown = d.mode; }
+        const char* const M4[] = {"Design", "Write", "Preview", "Code"}; const char* const M5[] = {"Design", "Animate", "Write", "Preview", "Code"}; const int AT[] = {0, ANIMATE, 1, 2, 3};
+        if (d.creator) { int at = 0; for (int k = 0; k < 5; k++) if (AT[k] == d.mode) at = k; if (mg_tabs("mode", M5, 5, &at)) d.mode = AT[at]; } else mg_tabs("mode", M4, 4, &d.mode);
+        if (d.shown != d.mode) { d.placed = false; d.shown = d.mode; d.a.playing = false; d.a.t = 1e6f; d.a.rec = 0; d.pen = 0; }
         mg_header_right();
         const int together = collab_state(f.name);
         if (together == MG_COLLAB_HOSTING || together == MG_COLLAB_JOINED) {
@@ -1428,7 +1543,21 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
             if (take_key('O', 2)) ask(d, f, "open");
             if (take_key('N', 2)) ask(d, f, "new");
         }
-        if (d.mode == 0 || (d.mode == 1 && !typing())) keys(d, f);
+        run_time(d, f);
+        if (d.mode == ANIMATE) time_keys(d, f);
+        if (d.mode == ANIMATE && d.a.autokey) { // the arrows set keys as well
+            std::vector<Start> was;
+            for (auto& i : f.items) was.push_back({i.id, {i.x, i.y, i.w, i.h}});
+            const size_t n = f.items.size();
+            keys(d, f);
+            if (n == f.items.size()) for (auto& b : was) if (FormItem* i = f.find(b.id)) {
+                const float by[4] = {i->x - b.r.x, i->y - b.r.y, i->w - b.r.w, i->h - b.r.h};
+                i->x = b.r.x; i->y = b.r.y; i->w = b.r.w; i->h = b.r.h;
+                const Pose p = pose_of(d, f, *i); const float at[4] = {p.x, p.y, p.w, p.h};
+                for (int k = 0; k < 4; k++) if (by[k] != 0) set_key(d, f, *i, k, at[k] + by[k]);
+            }
+        }
+        else if (d.mode == 0 || d.mode == ANIMATE || (d.mode == 1 && !typing())) keys(d, f);
         mg_content_begin();
         const Layout l = top();
         const float gap = 10, left = d.mode == 0 ? 186.f : 0.f, right = d.mode == 0 ? 292.f : 0.f, h = std::max(120.f, l.bottom - l.y);
@@ -1460,6 +1589,18 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
             const float w = floorf(mid.w * .44f);
             write_code(d, f, {mid.x, mid.y, w, mid.h});
             canvas(d, f, {mid.x + w + gap, mid.y, mid.w - w - gap, mid.h});
+            clean(d, f);
+        } else if (d.mode == ANIMATE) {
+            const float side = 200, wide = 292, line_ = clampf(floorf(h * .33f), 170, 320), up = h - line_ - gap, own = std::min(h * .5f, 316 + 28.f * (float)std::min<size_t>(f.clips.size(), 4));
+            const Rect c{l.x + side + gap, l.y, std::max(100.f, l.w - side - wide - 2 * gap), up};
+            clips_panel(d, f, {l.x, l.y, side, f.clips.empty() ? 96.f : own});
+            const float used = (f.clips.empty() ? 96.f : own) + gap;
+            moves_panel(d, f, {l.x, l.y + used, side, h - used});
+            canvas(d, f, {c.x, c.y, c.w, c.h - 32});
+            bar(d, f, {c.x, c.b() - 27, c.w, 27});
+            clean(d, f);
+            animate_panel(d, f, {l.x + l.w - wide, l.y, wide, up});
+            timeline(d, f, {c.x, l.y + up + gap, l.w - side - gap, line_});
             clean(d, f);
         } else if (d.mode == 2) preview(d, f, mid);
         else code(d, f, mid);

@@ -75,7 +75,8 @@ enum mg_window_flags {
     MG_WINDOW_NO_SHADOW = 8,
     MG_WINDOW_GLASS     = 16, /* liquid glass with any theme */
     MG_DESIGNER_INSIDE  = 32 /* mg_designer only: the program around it opens and saves the form. 1 = the user wants to save */,
-    MG_DESIGNER_SCRIPTS = 64 /* mg_designer only: the program around it writes scripts, see mg_designer_wish */
+    MG_DESIGNER_SCRIPTS = 64 /* mg_designer only: the program around it writes scripts, see mg_designer_wish */,
+    MG_DESIGNER_CREATOR = 128 /* mg_designer only: MeGUI Creator, the designer with a timeline for animations */
 };
 
 enum mg_sidebar_style {

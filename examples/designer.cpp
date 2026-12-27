@@ -6,6 +6,13 @@
 #include <string>
 #include <vector>
 namespace ui = megui;
+#ifdef MEGUI_CREATOR // examples/creator.cpp
+static const char* const APP = "MeGUI Creator";
+static const unsigned MORE = MG_DESIGNER_CREATOR;
+#else
+static const char* const APP = "MeGUI Designer";
+static const unsigned MORE = 0;
+#endif
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -92,7 +99,7 @@ int inside(const char* where) {
             } else if (l.compare(0, 6, "theme ") == 0) mg_theme(plain(l.substr(6)).c_str());
         }
         if (shown) {
-            if (mg_designer(id.c_str(), MG_WINDOW_FILL | MG_DESIGNER_INSIDE)) say("save");
+            if (mg_designer(id.c_str(), MG_WINDOW_FILL | MG_DESIGNER_INSIDE | MORE)) say("save");
             const std::string now = mg_form_source(id.c_str());
             if (now != last) { last = now; say("text " + now); }
         }
@@ -120,9 +127,9 @@ int main(int argc, char** argv) {
     const std::string path = args.size() > 1 ? args[1] : "", project = args.size() > 3 && args[2] == "--project" ? args[3] : "";
     if (!path.empty() && !mg_form_load("form", path.c_str())) std::fprintf(stderr, "%s\n", mg_error());
     const size_t at = path.find_last_of("/\\") + 1; // 0 without a folder
-    const std::string title = path.empty() ? "MeGUI Designer" : path.substr(at) + " - MeGUI Designer";
+    const std::string title = path.empty() ? APP : path.substr(at) + " - " + APP;
     return ui::run(title.c_str(), 1280, 820, [&] {
-        mg_designer("form", MG_WINDOW_FILL | (project.empty() ? 0u : (unsigned)MG_DESIGNER_SCRIPTS));
+        mg_designer("form", MG_WINDOW_FILL | MORE | (project.empty() ? 0u : (unsigned)MG_DESIGNER_SCRIPTS));
         std::string wish = mg_designer_wish("form");
         if (wish.empty() || project.empty()) return;
         const size_t space = wish.find(' ');
