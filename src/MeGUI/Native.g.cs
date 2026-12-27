@@ -250,6 +250,9 @@ public static unsafe partial class Native
     public static partial int mg_wants_keyboard();
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_cursor();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_clipboard_hooks(delegate* unmanaged[Cdecl]<byte*> get, delegate* unmanaged[Cdecl]<byte*, void> set);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
