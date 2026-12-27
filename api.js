@@ -14,7 +14,7 @@ const STYLES = { default: 0, accent: 1, ghost: 2, danger: 3, glass: 4 };
 const SIDEBARS = { full: 0, stacked: 1, icons: 2 };
 const SIDES = { center: 0, left: 1, right: 2, top: 3, bottom: 4, below: 5, float: 6, outside: 7 };
 const EASES = { linear: 0, in: 1, out: 2, inOut: 3, back: 4, elastic: 5, bounce: 6 };
-const MOTIONS = { fade: 0, up: 1, down: 2, left: 3, right: 4, zoom: 5, pop: 6 };
+const MOTIONS = { fade: 0, up: 1, down: 2, left: 3, right: 4, zoom: 5, pop: 6, drop: 7, bounce: 8, elastic: 9, shrink: 10, rise: 11, glide: 12 };
 const SERIES = { line: 0, area: 1, bars: 2, scatter: 3 };
 const METRICS = { windowRadius: 0, cardRadius: 1, fieldRadius: 2, fontSize: 3, rowHeight: 4, padding: 5, gap: 6, glass: 7, glow: 8, solid: 9, smoothing: 10, borderWidth: 11, shadow: 12, popupRadius: 13, buttonRadius: 14, switchRadius: 15, checkRadius: 16, knobRadius: 17, knobSize: 18, trackHeight: 19, scrollbar: 20, headerHeight: 21, iconStroke: 22, motionSpeed: 23, bounce: 24, liquid: 25, glassBlur: 26, glassRefraction: 27, glassDispersion: 28, glassHighlight: 29, glassDepth: 30, glassLight: 31 };
 const COLORS = { background: 0, background2: 1, window: 2, sidebar: 3, card: 4, field: 5, border: 6, text: 7, textDim: 8, textFaint: 9, accent: 10, accent2: 11, onAccent: 12, danger: 13, success: 14, warning: 15, shadow: 16 };
@@ -707,6 +707,8 @@ export class Form {
   live() { return native.mg_form_live(this.name) !== 0; }
   get size() { native.mg_form_size(this.name, f32, f32b); return { width: f32[0], height: f32b[0] }; }
   get title() { return native.mg_form_title(this.name); }
+  controls() { const all = []; for (let name; (name = native.mg_form_control(this.name, all.length)); ) all.push(name); return all; }
+  gives(control) { return native.mg_form_gives(this.name, control); }
   event(control) { return native.mg_form_event(this.name, control) !== 0; }
   events() { const all = []; for (let name; (name = native.mg_form_event_name(this.name, all.length)); ) all.push(name); return all; }
   on(control) { return this.number(control) !== 0; }

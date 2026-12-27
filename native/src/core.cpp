@@ -973,7 +973,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.10.0"; }
+const char* mg_version(void) { return "1.11.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {

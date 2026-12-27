@@ -5,7 +5,7 @@ export type Sharing = "off" | "connecting" | "hosting" | "joined";
 export type ButtonStyle = "default" | "accent" | "ghost" | "danger" | "glass";
 export type Side = "center" | "left" | "right" | "top" | "bottom" | "below" | "float" | "outside";
 export type Ease = "linear" | "in" | "out" | "inOut" | "back" | "elastic" | "bounce";
-export type Motion = "fade" | "up" | "down" | "left" | "right" | "zoom" | "pop";
+export type Motion = "fade" | "up" | "down" | "left" | "right" | "zoom" | "pop" | "drop" | "bounce" | "elastic" | "shrink" | "rise" | "glide";
 export type Rgba = readonly [red: number, green: number, blue: number, alpha: number];
 export interface WindowOptions { move?: boolean; resize?: boolean; shadow?: boolean; /** Liquid glass with any theme. */ glass?: boolean }
 export interface DockOptions { side?: Side; size?: number; open?: boolean }
@@ -328,7 +328,7 @@ export function windowEffect(effect: string, opacity?: number): void;
 export function windowOpacity(opacity: number): void;
 /** The names of all backgrounds that are built in. */
 export function backgrounds(): string[];
-/** Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in. */
+/** Classic, Space, Nature, Pattern, Tech, Soft, World, Energy or Abstract. Empty when it is not built in. */
 export function backgroundGroup(name: string): string;
 /** A field that opens a gallery with moving pictures of all of them. */
 export function backgroundPicker(label: string, name: string): string;
@@ -484,6 +484,10 @@ export class Form {
   /** The size of its window. */
   readonly size: { width: number; height: number };
   readonly title: string;
+  /** The names of all its controls. */
+  controls(): string[];
+  /** What an event of the control is about. "" when it has none. */
+  gives(control: string): "click" | "switch" | "number" | "range" | "choice" | "choices" | "text" | "date" | "color" | "";
   /** Whether the control was clicked, or changed by the user, in this frame. */
   event(control: string): boolean;
   /** The names of all controls with an event in this frame. */

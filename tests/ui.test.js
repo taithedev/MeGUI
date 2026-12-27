@@ -220,6 +220,7 @@ test("sounds", () => {
 
 test("forms", () => {
   const form = ui.Form.parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n"), events = [];
+  assert.ok(form.controls()[0] === "on" && form.gives("on") === "switch" && form.gives("nobody") === "");
   const build = () => { form.show(); events.push(...form.events()); };
   draw(build, 30);
   const r = form.rect("on");
@@ -258,7 +259,7 @@ test("parts of pages", () => {
   draw(build, 30);
   assert.ok(more && inside > 0);
   assert.deepEqual([shown, step, page, see, back], [true, 1, 3, 0.5, "galaxy"]);
-  assert.ok(ui.backgrounds().length === 84 && ui.backgrounds().includes("plasma") && ui.backgroundGroup("ocean") === "Nature" && ui.backgroundGroup("nope") === "");
+  assert.ok(ui.backgrounds().length === 120 && ui.backgrounds().includes("plasma") && ui.backgroundGroup("ocean") === "Nature" && ui.backgroundGroup("nope") === "");
 });
 
 test("working together", async () => {
