@@ -1460,6 +1460,14 @@ int main(int argc, char** argv) {
         doc_apply(d, {{Op::Set, "button", "in", "button2"}, {Op::Set, "button2", "in", "button"}, {Op::Set, "nobody", "text", "x"}, {Op::Set, "button", "path", "x"}, {Op::Add, "../x", "button", std::string(4, '\0')}, {Op::Add, "y", "rocket", ""}, {Op::Order, "nobody\nbutton2\nbutton\nbutton\n", "", ""}});
         form_adopt(f, d); CHECK(f.items.size() == 2 && !f.items[0].parent && !f.items[1].parent && f.items[0].name == "button2" && !d.nodes["button"].props.count("path"));
     });
+#if defined(__EMSCRIPTEN__) // a web page has no connections of this kind: it says so and nothing breaks
+    test("working together needs the desktop version", [] {
+        CHECK(mg_form_parse("h", "megui form 1\nform title=Alone\n"));
+        CHECK(!mg_collab_host("h", "Ada", 0, MG_COLLAB_THIS_COMPUTER) && strstr(mg_error(), "desktop")); CHECK(!mg_collab_join("h", "127.0.0.1:47110#ABCDEFGH", "Ada"));
+        CHECK(mg_collab_state("h") == MG_COLLAB_OFF && mg_collab_count("h") == 0 && !*mg_collab_invitation("h") && !*mg_collab_member("h", 0) && !*mg_collab_doing("h", 0));
+        mg_collab_leave("h"); frame([] {}); CHECK(form_get("h")->title == "Alone"); mg_form_free("h");
+    });
+#else
     test("working together", [] {
         const char* who[] = {"h", "c1", "c2", "c3", "c4"};
         auto until = [&](const std::function<bool()>& ok, double seconds = 8) { const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds); while (std::chrono::steady_clock::now() < end) { frame([] {}); if (ok()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(1)); } return ok(); };
@@ -1514,6 +1522,7 @@ int main(int argc, char** argv) {
         CHECK(mg_collab_join("c1", inv.c_str(), "Nobody there") && until([] { return mg_collab_state("c1") == MG_COLLAB_OFF; }, 15) && *mg_collab_message("c1"));
         for (auto n : who) { mg_collab_leave(n); mg_form_free(n); }
     });
+#endif
     test("designer look and locks", [] {
         CHECK(mg_form_parse("look", "megui form 1\nform title=T size=400,300\nbutton a at=16,16 size=100,32\nbutton b at=16,80 size=140,32\n"));
         Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("look", MG_WINDOW_FILL); mg_frame_end(); };
@@ -1534,6 +1543,7 @@ int main(int argc, char** argv) {
         // Ctrl+K
         tap(256); tap('K', 2); for (const char* c = "Add: Drop"; *c; c++) mg_input_char((unsigned)*c); run(10); tap(257); CHECK(f.items.size() == 3 && f.items.back().kind == F_COMBO);
     });
+#if !defined(__EMSCRIPTEN__)
     test("designer together", [] {
         CHECK(mg_form_parse("team", "megui form 1\nform title=T size=400,300\nbutton a at=16,16 size=100,32\nbutton b at=16,80 size=140,32\n"));
         Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("team", MG_WINDOW_FILL); mg_frame_end(); };
@@ -1563,6 +1573,7 @@ int main(int argc, char** argv) {
         mg_input_button(0, 0); mg_input_button(1, 0); run(3); CHECK(mg_collab_state("other") == MG_COLLAB_JOINED); CHECK(until([&] { return same(); })); for (int k = 0; k < 300; k++) mg_input_key('Z', 1, 2), ui(), mg_input_key('Z', 0, 0); CHECK(until([&] { return same(); }));
         mg_collab_leave("team"); mg_collab_leave("other");
     });
+#endif
     test("parts of pages", [] {
         int open = 1, at = 0, pg = 1, clicks = 0, crumb = -1, fold = 0; float op = 1; char back[32] = ""; Rect ra, rs, rp, rc, rf, ro, rb;
         const char* const s3[] = {"One", "Two", "Three"};
