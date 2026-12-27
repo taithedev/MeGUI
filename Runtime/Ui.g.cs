@@ -38,7 +38,7 @@ public enum Sharing { Off, Connecting, Hosting, Joined }
 public enum DockSide { Center, Left, Right, Top, Bottom, Below, Float, Outside }
 public enum Ease { Linear, In, Out, InOut, Back, Elastic, Bounce }
 /// <summary>How something enters.</summary>
-public enum Entrance { Fade, Up, Down, Left, Right, Zoom, Pop }
+public enum Entrance { Fade, Up, Down, Left, Right, Zoom, Pop, Drop, Bounce, Elastic, Shrink, Rise, Glide }
 /// <summary>Parts of the controls in <see cref="Ui.Look"/>.</summary>
 [Flags]
 public enum LookParts { All = 0, Theme = 1, Accent = 2, Colors = 4, Size = 8, Shape = 16, Glass = 32, Motion = 64, Sound = 128, Share = 256 }
@@ -582,7 +582,7 @@ public static unsafe partial class Ui
     public static void WindowOpacity(float opacity) => Native.mg_window_opacity(opacity);
     /// <summary>The names of all backgrounds that are built in.</summary>
     public static IReadOnlyList<string> Backgrounds { get { var all = new string[Native.mg_background_count()]; for (int i = 0; i < all.Length; i++) all[i] = Str(Native.mg_background_name(i)); return all; } }
-    /// <summary>Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in.</summary>
+    /// <summary>Classic, Space, Nature, Pattern, Tech, Soft, World, Energy or Abstract. Empty when it is not built in.</summary>
     public static string BackgroundGroup(string name) => Str(Native.mg_background_group(name));
     /// <summary>A field that opens a gallery with moving pictures of all of them.</summary>
     public static bool BackgroundPicker(string label, ref string name) => Edit(ref name, 128, (b, n) => Native.mg_background_picker(label, (byte*)b, n));

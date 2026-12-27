@@ -1,5 +1,5 @@
 // Makes the package with the native libraries of every platform:
-//   node tools~/pack.mjs <folder with native-win-x64 and so on> <output folder>
+//   node tools~/pack.mjs <folder with native-win-x64 and so on> <output folder> [folder with designer-win-x64 and so on]
 // Without arguments it only writes the import settings of the library in this repository.
 import fs from "node:fs";
 import path from "node:path";
@@ -64,11 +64,11 @@ function folder(dir, id) {
   fs.writeFileSync(dir + ".meta", `fileFormatVersion: 2\nguid: ${guid}\nfolderAsset: yes\nDefaultImporter:\n  externalObjects: {}\n  userData: \n  assetBundleName: \n  assetBundleVariant: \n`);
 }
 
-const [, , native, out] = process.argv;
+const [, , native, out, designer] = process.argv;
 if (!native) fs.writeFileSync(plugins["win-x64"].file + ".meta", meta(plugins["win-x64"]));
 else {
   fs.mkdirSync(out, { recursive: true });
-  const skip = new Set([native, out].map((p) => path.relative(".", p).split(path.sep)[0])); // both may be in this folder
+  const skip = new Set([native, out, designer].filter(Boolean).map((p) => path.relative(".", p).split(path.sep)[0])); // both may be in this folder
   for (const name of fs.readdirSync(".")) if (!/^\.|^(docs|tools)~$/.test(name) && !skip.has(name)) fs.cpSync(name, path.join(out, name), { recursive: true });
   const home = process.cwd();
   native && process.chdir(out);
@@ -79,6 +79,11 @@ else {
     fs.copyFileSync(from, p.file);
     fs.writeFileSync(p.file + ".meta", meta(p));
     for (let dir = path.posix.dirname(p.file); dir !== "."; dir = path.posix.dirname(dir)) if (!fs.existsSync(dir + ".meta")) folder(dir, 7);
+  }
+  if (designer) for (const [rid, file] of [["win-x64", "megui_designer.exe"], ["linux-x64", "megui_designer"], ["osx", "megui_designer"]]) {
+    fs.mkdirSync("Designer~/" + rid, { recursive: true });
+    fs.copyFileSync(path.join(path.resolve(home, designer), "designer-" + rid, file), `Designer~/${rid}/${file}`);
+    fs.chmodSync(`Designer~/${rid}/${file}`, 0o755);
   }
   console.log("packed " + Object.keys(plugins).length + " platforms");
 }

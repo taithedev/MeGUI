@@ -1,6 +1,6 @@
 {
   "name": "com.taithedev.megui",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "displayName": "MeGUI",
   "description": "A modern immediate-mode GUI for Unity. Finished themes, liquid glass, 913 icons, charts, node editor and docking, with a visual designer for forms.",
   "unity": "2022.3",

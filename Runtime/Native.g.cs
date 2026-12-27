@@ -52,6 +52,7 @@ public static unsafe class Native
     public const int WindowNoShadow = 8;
     public const int WindowGlass = 16;
     public const int DesignerInside = 32;
+    public const int DesignerScripts = 64;
     public const int SidebarFull = 0;
     public const int SidebarStacked = 1;
     public const int SidebarIcons = 2;
@@ -104,6 +105,12 @@ public static unsafe class Native
     public const int MotionRight = 4;
     public const int MotionZoom = 5;
     public const int MotionPop = 6;
+    public const int MotionDrop = 7;
+    public const int MotionBounce = 8;
+    public const int MotionElastic = 9;
+    public const int MotionShrink = 10;
+    public const int MotionRise = 11;
+    public const int MotionGlide = 12;
     public const int ItemHovered = 1;
     public const int ItemHeld = 2;
     public const int ItemClicked = 4;
@@ -817,6 +824,10 @@ public static unsafe class Native
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern nint mg_form_title([MarshalAs(UnmanagedType.LPUTF8Str)] string? form);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_form_control([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, int index);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_form_gives([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, [MarshalAs(UnmanagedType.LPUTF8Str)] string? control);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_form_event([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, [MarshalAs(UnmanagedType.LPUTF8Str)] string? control);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern nint mg_form_event_name([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, int index);
@@ -838,6 +849,8 @@ public static unsafe class Native
     public static extern nint mg_form_code([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, int language, int embed);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_designer([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, uint flags);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_designer_wish([MarshalAs(UnmanagedType.LPUTF8Str)] string? form);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_collab_host([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, [MarshalAs(UnmanagedType.LPUTF8Str)] string? your_name, int port, uint flags);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

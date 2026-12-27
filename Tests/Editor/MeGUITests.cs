@@ -92,8 +92,8 @@ namespace MeGUI
         }
         [Test] public void Backgrounds()
         {
-            Assert.AreEqual(84, Ui.Backgrounds.Count);
-            for (int i = 0; i < 5; i++) { var shader = Resources.Load<Shader>("MeGUIPack" + i); Assert.IsNotNull(shader); Assert.IsTrue(shader.isSupported); Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "pack " + i); }
+            Assert.AreEqual(120, Ui.Backgrounds.Count);
+            for (int i = 0; i < 8; i++) { var shader = Resources.Load<Shader>("MeGUIPack" + i); Assert.IsNotNull(shader); Assert.IsTrue(shader.isSupported); Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "pack " + i); }
             var seen = new Dictionary<int, string>();
             foreach (string name in Ui.Backgrounds)
             {
@@ -144,6 +144,96 @@ namespace MeGUI
                 Picture();
             }
             finally { AssetDatabase.DeleteAsset(path); }
+        }
+        private sealed class First : MeGUIFunctions
+        {
+            public readonly List<string> Got = new();
+            [UIEvent("on")] private void On(bool on) => Got.Add("on " + on);
+            [UIEvent("on")] private void Broken() => throw new InvalidOperationException("on purpose");
+        }
+        private sealed class Second
+        {
+            public readonly List<string> Got = new();
+            [UIEvent("on"), UIEvent("pick")] private void Any(MeGUIView view, string text) => Got.Add("any");
+            [UIEvent("pick")] public void Pick(int index, string choice) => Got.Add(index + " " + choice);
+        }
+        [Test] public void SeveralScriptsHandleOneForm()
+        {
+            var o = new GameObject("form");
+            try
+            {
+                var view = o.AddComponent<MeGUIView>(); var first = o.AddComponent<First>(); var second = new Second();
+                view.file = ScriptableObject.CreateInstance<MeGUIForm>(); view.file.name = "several";
+                view.file.source = "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ncombo pick at=0,60 size=300,0 items=\"x\\ny\" value=0\n";
+                view.Add(first); view.Add(second); view.Add(second); // twice is once
+                Form form = view.Form;
+                void Build() { using (Ui.Window("T", 400, 400)) using (Ui.Content()) form.Show(); view.Send(form); }
+                void Click(float x, float y) { Native.mg_input_mouse(x, y); Frame(Build); Native.mg_input_button(0, 1); Frame(Build); Native.mg_input_button(0, 0); Frame(Build); Frame(Build); }
+                for (int i = 0; i < 10; i++) Frame(Build);
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Exception, "InvalidOperationException: on purpose");
+                Assert.IsTrue(form.Rect("on", out Vector4 r)); Click(r.x + r.z - 12, r.y + r.w / 2);
+                CollectionAssert.AreEqual(new[] { "on True" }, first.Got); CollectionAssert.AreEqual(new[] { "any" }, second.Got); // a mistake in one stops nobody
+                view.Remove(second); UnityEngine.TestTools.LogAssert.Expect(LogType.Exception, "InvalidOperationException: on purpose");
+                Click(r.x + r.z - 12, r.y + r.w / 2);
+                Assert.AreEqual(2, first.Got.Count); Assert.AreEqual(1, second.Got.Count);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(o); }
+        }
+        [Test] public void ScriptsOfAForm()
+        {
+            const string folder = "Assets/MeGUI test scripts", path = folder + "/Sign in.megui";
+            AssetDatabase.CreateFolder("Assets", "MeGUI test scripts");
+            EditorApplication.LockReloadAssemblies();
+            try
+            {
+                File.WriteAllText(path, "megui form 1\nform title=T size=300,200\nbutton ok at=0,0 size=100,30 text=OK\ninput user at=0,40 size=200,0\nlabel info at=0,90 size=90,0 text=Hi\n");
+                AssetDatabase.ImportAsset(path);
+                MeGUIScripts.Create(path);
+                List<MeGUIScripts.Script> all = MeGUIScripts.Of(path);
+                Assert.AreEqual(2, all.Count); Assert.IsTrue(all[0].IsView); Assert.AreEqual("SignIn", all[0].Name); Assert.AreEqual("SignInFunctions", all[1].Name);
+                StringAssert.Contains("void OkClicked()", all[1].Text); StringAssert.Contains("void UserChanged(string text)", all[1].Text); StringAssert.DoesNotContain("info", all[1].Text);
+                MeGUIScripts.Create(path); Assert.AreEqual(2, MeGUIScripts.Of(path).Count);
+                AssetDatabase.CreateFolder(folder, "other"); string twin = folder + "/other/Sign in.megui"; AssetDatabase.CopyAsset(path, twin);
+                Assert.AreEqual(0, MeGUIScripts.Of(twin).Count); AssetDatabase.DeleteAsset(folder + "/other"); // the same name in another folder
+                MeGUIScripts.CreateFunctions(path, new[] { "ok" }, true, "Sign in sounds"); Assert.AreEqual("SignInSounds", MeGUIScripts.Of(path)[2].Name);
+                // somebody wrote code, and adds a control in the designer
+                string file = all[1].Path; File.WriteAllText(file, File.ReadAllText(file).Replace("// Button \"OK\" was clicked", "Debug.Log(\"}\"); // } not the end"));
+                File.AppendAllText(path, "button help at=0,120 size=100,30 text=Help\n");
+                (string where, int line) = MeGUIScripts.EnsureFunction(path, "help");
+                string[] lines = File.ReadAllLines(where);
+                Assert.AreEqual(file, where); StringAssert.Contains("[UIEvent(\"help\")]", lines[line - 2]); StringAssert.Contains("void HelpClicked()", lines[line - 1]);
+                Assert.AreEqual("}", lines[lines.Length - 1]); StringAssert.Contains("Debug.Log(\"}\")", File.ReadAllText(where));
+                Assert.Throws<InvalidOperationException>(() => MeGUIScripts.EnsureFunction(path, "info"));
+                string? keep = Environment.GetEnvironmentVariable("MEGUI_PICTURES");
+                if (!string.IsNullOrEmpty(keep)) foreach (MeGUIScripts.Script s in MeGUIScripts.Of(path)) File.Copy(s.Path, Path.Combine(keep, s.Name + ".cs.txt"), true);
+            }
+            finally { AssetDatabase.DeleteAsset(folder); EditorApplication.UnlockReloadAssemblies(); }
+        }
+        [Test] public void TheDesignerIsAProgram()
+        {
+            if (Application.platform != RuntimePlatform.WindowsEditor) Assert.Ignore("Only Windows has it in this repository.");
+            Assert.IsNotNull(MeGUIDesigner.Program);
+            const string path = "Assets/MeGUI dés.megui";
+            File.WriteAllText(path, "megui form 1\nform title=T size=300,200\n");
+            int mine = 0;
+            try
+            {
+                AssetDatabase.ImportAsset(path);
+                MeGUIDesigner.Open(path);
+                System.Threading.Thread.Sleep(2500);
+                mine = MeGUIDesigner.ProcessOf(path);
+                Assert.AreNotEqual(0, mine); StringAssert.StartsWith("MeGUI dés.megui", MeGUIDesigner.TitleOf(mine));
+                MeGUIDesigner.Open(path); System.Threading.Thread.Sleep(500); // shows the one that runs
+                Assert.AreEqual(mine, MeGUIDesigner.ProcessOf(path));
+                File.WriteAllText(path, "megui form 1\nform title=Saved size=300,200\n"); File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5)); // as when the designer saves
+                MeGUIDesigner.Follow(); StringAssert.Contains("Saved", AssetDatabase.LoadAssetAtPath<MeGUIForm>(path).source);
+                Assert.AreEqual(path, MeGUIDesigner.Inside(Path.GetFullPath(path))); Assert.IsNull(MeGUIDesigner.Inside(Path.GetTempPath() + "x.megui"));
+            }
+            finally
+            {
+                if (mine != 0) using (var p = System.Diagnostics.Process.GetProcessById(mine)) { p.Kill(); p.WaitForExit(3000); }
+                AssetDatabase.DeleteAsset(path);
+            }
         }
         [Test] public void Clipboard()
         {

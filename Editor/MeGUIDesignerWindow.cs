@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MeGUI
 {
-    /// <summary>The visual designer inside the Unity editor.</summary>
+    /// <summary>The designer in a window of Unity, for systems without the program of MeGUIDesigner.</summary>
     internal sealed class MeGUIDesignerWindow : EditorWindow
     {
         [SerializeField] private string _path = "";
@@ -16,8 +16,6 @@ namespace MeGUI
         private double _last;
         private string _problem = "";
 
-        [MenuItem("Window/MeGUI Designer")]
-        private static void Menu() => Open("");
         internal static void Open(string path)
         {
             var w = GetWindow<MeGUIDesignerWindow>("MeGUI Designer");
