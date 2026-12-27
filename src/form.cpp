@@ -315,6 +315,15 @@ std::vector<std::string> form_lines(const std::string& s) {
     for (size_t p = 0; p < s.size();) { size_t e = std::min(s.find('\n', p), s.size()); v.push_back(s.substr(p, e - p)); p = e + 1; }
     return v;
 }
+struct Inside { std::string text, source; };
+static std::map<std::string, Inside>& embedded() { static auto* m = new std::map<std::string, Inside>; return *m; } // it is filled before main starts
+static std::string last_part(const std::string& path) { const size_t p = path.find_last_of("/\\"); return p == path.npos ? path : path.substr(p + 1); }
+bool form_embedded(const char* path, std::string& out, std::string& source) {
+    const std::string name = last_part(path ? path : "");
+    auto it = embedded().find(name);
+    if (it != embedded().end()) { out = it->second.text; source = it->second.source; return true; }
+    return !name.empty() && resource_read(name.c_str(), out);
+}
 bool form_read(const char* path, std::string& out) {
     FILE* f = open_file(path, "rb");
     if (!f) return false;
@@ -963,8 +972,18 @@ int mg_form_parse(const char* form, const char* text) {
     g_error = "Form: " + err;
     return 0;
 }
+int mg_form_embed(const char* name, const char* text, const char* source) {
+    if (!name || !*name || !text) return 0;
+    embedded()[last_part(name)] = {text, source ? source : ""};
+    return 1;
+}
 int mg_form_load(const char* form, const char* path) {
-    std::string s;
+    std::string s, source;
+    if (form_embedded(path, s, source)) {
+        if (!mg_form_parse(form, s.c_str())) return 0;
+        if (Project* p = project_get(form)) { p->path = source; p->file = s; } else { Form& f = form_make(form); f.path = source; f.file = s; }
+        return 1;
+    }
     if (!form_read(path, s)) { g_error = std::string("Cannot read ") + (path ? path : ""); return 0; }
     if (is_project(s)) return mg_project_load(form, path);
     if (!mg_form_parse(form, s.c_str())) return 0;

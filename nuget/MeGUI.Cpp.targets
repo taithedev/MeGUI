@@ -12,4 +12,18 @@
       <AdditionalLibraryDirectories>$(MSBuildThisFileDirectory)lib\$(Platform);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
+  <!-- Every .megui file of the project goes into the program itself, so nothing of MeGUI is beside it. mg_form_load("form.megui") finds it there.
+       <MeGUIForm Remove="other.megui" /> keeps one out, and <MeGUIEmbedForms>false</MeGUIEmbedForms> all of them. -->
+  <ItemGroup Condition="'$(MeGUIEmbedForms)' != 'false'">
+    <MeGUIForm Include="$(MSBuildProjectDirectory)\**\*.megui" Exclude="$(MSBuildProjectDirectory)\$(Platform)\**;$(MSBuildProjectDirectory)\$(Configuration)\**" />
+  </ItemGroup>
+  <Target Name="MeGUIForms" BeforeTargets="ResourceCompile;_ResourceCompile" DependsOnTargets="PrepareForBuild" Condition="'@(MeGUIForm)' != ''">
+    <ItemGroup>
+      <MeGUIFormLine Include="@(MeGUIForm)"><Line>"%(Filename)%(Extension)" MEGUI "$([System.String]::Copy('%(FullPath)').Replace('\','/'))"</Line></MeGUIFormLine>
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntDir)megui_forms.rc" Lines="#pragma code_page(65001);@(MeGUIFormLine->'%(Line)')" Overwrite="true" Encoding="utf-8" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <ResourceCompile Include="$(IntDir)megui_forms.rc"><AdditionalInputs>@(MeGUIForm)</AdditionalInputs></ResourceCompile>
+    </ItemGroup>
+  </Target>
 </Project>

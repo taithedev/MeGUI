@@ -1510,6 +1510,12 @@ int main(int argc, char** argv) {
         CHECK(mg_form_load("pg", path.c_str())); run(5); CHECK(is_project(text()) && form_get("pg")->path == path && !project_get("pg")); // the designer took it
         CHECK(mg_form_parse("pg", "megui form 1\nform title=\"Alone\" size=300,200\n")); ui(); CHECK(!is_project(text())); remove(path.c_str());
     });
+    test("forms inside of the program", [] {
+        CHECK(mg_form_embed("sub/in.megui", "megui form 1\nform title=In size=200,100\nbutton a\n", nullptr) && mg_form_load("in", "anywhere/in.megui") && !strcmp(mg_form_title("in"), "In") && !*mg_form_get("in", "", "path") && !mg_form_live("in"));
+        CHECK(!mg_form_embed("", "x", nullptr) && !mg_form_embed("x", nullptr, nullptr) && !mg_form_load("in", "nothing.megui")); CHECK(mg_form_embed("bad.megui", "x", nullptr) && !mg_form_load("in", "bad.megui") && !strcmp(mg_form_title("in"), "In"));
+        CHECK(mg_form_embed("p.megui", "megui project 1\n==== a\nmegui form 1\n==== b\nmegui form 1\n", nullptr) && mg_form_load("p", "p.megui") && mg_project_page_count("p") == 2); mg_form_free("p");
+        CHECK(form_write("megui_test_src.megui", "megui form 1\nform title=New\n") && mg_form_embed("src.megui", "megui form 1\nform title=Old\n", "megui_test_src.megui") && mg_form_load("s", "src.megui") && !strcmp(mg_form_title("s"), "Old") && mg_form_live("s") && !strcmp(mg_form_title("s"), "New")); remove("megui_test_src.megui");
+    });
     test("files that others change", [] {
         const std::string path = "megui_test_watch.megui", one = "megui form 1\nform title=\"T\" size=300,200\nbutton a at=0,0 size=100,38 text=One\nbutton b at=0,60 size=100,38 text=Two\n";
         CHECK(form_write(path.c_str(), one) && mg_form_load("w", path.c_str()));

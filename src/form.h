@@ -193,8 +193,10 @@ std::string form_quote(const std::string& s);
 bool form_words(const std::string& line, std::vector<std::pair<std::string, std::string>>& out); // key=value
 bool form_read(const char* path, std::string& out);
 bool form_write(const char* path, const std::string& s);
+bool form_embedded(const char* path, std::string& out, std::string& source); // a form inside of the program. source: the file to follow, or ""
 bool open_link(const std::string& address);
 std::string program_beside(const char* name); // the path of a program in the folder of this one, or only its name when it is not there
+bool resource_read(const char* name, std::string& out); // Windows: a resource of the type MEGUI in the program
 std::string user_file(const char* app, const char* name); // where a program keeps things of its user
 std::string form_code(Form& f, int language, bool embed);
 std::string project_code(const Project& p, int language, bool embed);

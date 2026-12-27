@@ -52,6 +52,23 @@ static std::string plain_name(const char* s) {
     while (!o.empty() && (o.back() == '.' || o.back() == ' ')) o.pop_back();
     return o.empty() ? "megui" : o;
 }
+bool resource_read(const char* name, std::string& out) {
+#if defined(_WIN32)
+    wchar_t w[260] = {};
+    if (MultiByteToWideChar(CP_UTF8, 0, name, -1, w, 259) <= 0) return false;
+    HRSRC r = FindResourceW(nullptr, w, L"MEGUI");
+    HGLOBAL m = r ? LoadResource(nullptr, r) : nullptr;
+    const void* p = m ? LockResource(m) : nullptr;
+    if (!p) return false;
+    out.assign((const char*)p, SizeofResource(nullptr, r));
+    while (!out.empty() && !out.back()) out.pop_back();
+    if (out.compare(0, 3, "\xEF\xBB\xBF") == 0) out.erase(0, 3);
+    return true;
+#else
+    (void)name; (void)out;
+    return false;
+#endif
+}
 std::string program_beside(const char* name) {
     std::string me;
 #if defined(_WIN32)

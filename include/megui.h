@@ -595,6 +595,9 @@ MG_API void mg_sound_mix(float* stereo, int frames, int rate); /* left, right, l
  * Draw them in the designer (the megui_designer program, or mg_designer in your own) and give them life here. Controls are asked for by name.
  * Loading a form works before mg_app_open. */
 MG_API int  mg_form_load(const char* form, const char* path);  /* form = the name you give it. 0 when the file is wrong, see mg_error; what was there before stays */
+/* A form inside of the program, so there is no file beside it: from then on mg_form_load finds it by the name of its file. source = the file to follow with mg_form_live, or NULL.
+ * megui_embed_forms(program form.megui) in CMake does this by itself, and so does the NuGet package. On Windows, mg_form_load also finds resources of the type MEGUI. */
+MG_API int  mg_form_embed(const char* name, const char* text, const char* source);
 MG_API int  mg_form_parse(const char* form, const char* text); /* the text of such a file */
 MG_API int  mg_form_live(const char* form);                    /* every frame: takes over changes of the file while the program runs. 1 = it did */
 MG_API int  mg_form_save(const char* form, const char* path);

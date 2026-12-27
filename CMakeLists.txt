@@ -44,6 +44,7 @@ else()
   add_library(megui STATIC ${MEGUI_SOURCES})
 endif()
 add_library(megui::megui ALIAS megui)
+include(cmake/MeGUIForms.cmake) # megui_embed_forms(my_program form.megui): the form is inside of the program
 set(MEGUI_OUTPUT_NAME megui CACHE STRING "File name of the library")
 set_target_properties(megui PROPERTIES OUTPUT_NAME ${MEGUI_OUTPUT_NAME})
 target_include_directories(megui PUBLIC include)
