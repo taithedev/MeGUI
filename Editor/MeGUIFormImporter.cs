@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace MeGUI
 {
-    [ScriptedImporter(1, "megui")]
+    [ScriptedImporter(2, "megui")]
     internal sealed class MeGUIFormImporter : ScriptedImporter
     {
         public override void OnImportAsset(AssetImportContext context)
@@ -17,6 +17,43 @@ namespace MeGUI
             form.source = File.ReadAllText(context.assetPath);
             context.AddObjectToAsset("form", form);
             context.SetMainObject(form);
+            form.backgrounds = Backgrounds(context, form.source).ToArray();
+        }
+
+        /// <summary>Backgrounds people made for this form, with sliders or code. A game cannot compile them while it runs, so it happens here.</summary>
+        private static List<MeGUIForm.OwnBackground> Backgrounds(AssetImportContext context, string source)
+        {
+            var all = new List<MeGUIForm.OwnBackground>();
+            Form form;
+            try { form = Form.Parse("import of " + context.assetPath, source); }
+            catch (System.FormatException e) { context.LogImportError("MeGUI: " + e.Message); return all; }
+            foreach (string page in form.Pages.Count > 0 ? form.Pages.Select(p => p + "/") : new[] { "" })
+            {
+                string name = form.Property(page, "background"), code = form.Property(page, "shader");
+                if (name.Length == 0 || code.Trim().Length == 0 || all.Exists(b => b.name == name)) continue;
+                if (code.Contains("#") || code.Contains("ENDHLSL") || code.Contains("\"")) { context.LogImportWarning($"MeGUI: the background \"{name}\" was left out, because its code has a # or a quote."); continue; } // it may come from somebody else
+                Shader shader = ShaderUtil.CreateShaderAsset(context, $"Shader \"Hidden/MeGUI/{Hash128.Compute(name + code)}\"\n{{\n    SubShader\n    {{\n        Cull Off ZWrite Off ZTest Always\n        Pass\n        {{\n            Blend One OneMinusSrcAlpha\n            HLSLPROGRAM\n            #pragma vertex vert\n            #pragma fragment frag\n            #define MEGUI_EFFECT\n            #include \"Packages/com.taithedev.megui/Runtime/Resources/MeGUIDraw.hlsl\"\n{code}\n            ENDHLSL\n        }}\n    }}\n}}\n", false);
+                string why = shader == null ? "" : Mistake(shader);
+                if (shader == null || why != null) { context.LogImportWarning($"MeGUI: the background \"{name}\" does not compile. {why}"); continue; }
+                shader.name = name;
+                context.AddObjectToAsset("background " + name, shader);
+                all.Add(new MeGUIForm.OwnBackground { name = name, shader = shader });
+            }
+            return all;
+        }
+
+        private static string Mistake(Shader shader) // Unity compiles shaders when they are needed, which is too late to tell somebody
+        {
+            const UnityEditor.Rendering.ShaderCompilerPlatform platform =
+#if UNITY_EDITOR_OSX
+                UnityEditor.Rendering.ShaderCompilerPlatform.Metal;
+#elif UNITY_EDITOR_WIN
+                UnityEditor.Rendering.ShaderCompilerPlatform.D3D;
+#else
+                UnityEditor.Rendering.ShaderCompilerPlatform.Vulkan;
+#endif
+            ShaderData.VariantCompileInfo made = ShaderUtil.GetShaderData(shader).GetSubshader(0).GetPass(0).CompileVariant(UnityEditor.Rendering.ShaderType.Fragment, System.Array.Empty<string>(), platform, EditorUserBuildSettings.activeBuildTarget);
+            return made.Success ? null : string.Join("\n", made.Messages.Where(m => m.severity == UnityEditor.Rendering.ShaderCompilerMessageSeverity.Error).Select(m => m.message));
         }
 
         [MenuItem("Assets/Create/MeGUI/Form", priority = 90)]
@@ -29,6 +66,17 @@ namespace MeGUI
             ProjectWindowUtil.CreateAssetWithContent("New Form.megui", text);
 #endif
         }
+
+        [MenuItem("Assets/Create/MeGUI/Form with pages", priority = 92)]
+        private static void CreateWithPages()
+        {
+#if UNITY_6000_5_OR_NEWER
+            ProjectWindowUtil.CreateAssetWithTextContent("New Pages.megui", Pages);
+#else
+            ProjectWindowUtil.CreateAssetWithContent("New Pages.megui", Pages);
+#endif
+        }
+        internal const string Pages = "megui project 1\nproject title=\"My game\" start=menu change=slide\n==== menu\nmegui form 1\nform title=\"My game\" size=420,240\nlabel title at=0,0 size=420,0 text=\"My game\" style=title anchor=left,top,right\nbutton play at=0,60 size=420,44 text=Play icon=play style=accent anchor=left,top,right\nbutton options at=0,116 size=420,44 text=Settings icon=settings goes=settings anchor=left,top,right\n==== settings\nmegui form 1\nform title=\"My game\" size=420,240\nlabel title at=0,0 size=420,0 text=Settings style=title anchor=left,top,right\nslider volume at=0,60 size=420,0 text=Volume value=80 anchor=left,top,right\nbutton back at=0,140 size=140,34 text=Back icon=arrow-left goes=back\n";
 
         [MenuItem("Assets/Create/MeGUI/Form with scripts", priority = 91)]
         private static void CreateWithScripts()

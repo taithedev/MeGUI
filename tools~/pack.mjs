@@ -84,6 +84,8 @@ else {
     fs.mkdirSync("Designer~/" + rid, { recursive: true });
     fs.copyFileSync(path.join(path.resolve(home, designer), "designer-" + rid, file), `Designer~/${rid}/${file}`);
     fs.chmodSync(`Designer~/${rid}/${file}`, 0o755);
+    const ai = file.replace("designer", "mcp"), made = path.join(path.resolve(home, designer), "designer-" + rid, ai); // the server for AIs
+    if (fs.existsSync(made)) { fs.copyFileSync(made, `Designer~/${rid}/${ai}`); fs.chmodSync(`Designer~/${rid}/${ai}`, 0o755); }
   }
   console.log("packed " + Object.keys(plugins).length + " platforms");
 }

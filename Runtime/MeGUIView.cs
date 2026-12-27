@@ -20,6 +20,14 @@ namespace MeGUI
         public UIEventAttribute(string control) => Control = control;
     }
 
+    /// <summary>This function runs when the page is shown, for forms with several pages.</summary>
+    [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+    public sealed class UIPageAttribute : PreserveAttribute
+    {
+        public string Page { get; }
+        public UIPageAttribute(string page) => Page = page;
+    }
+
     /// <summary>The form a script belongs to, by the name of its file. The editor finds the scripts of a form with it.</summary>
     [AttributeUsage(AttributeTargets.Class)]
     public sealed class UIFormAttribute : Attribute
@@ -34,14 +42,20 @@ namespace MeGUI
     {
         [Tooltip("The form made with the designer.")] public MeGUIForm? file;
 
-        private sealed class Handler { public object Target = null!; public string Control = ""; public MethodInfo Method = null!; }
+        [Tooltip("Forms with pages: the first one. Empty: as chosen in the designer.")] public string page = "";
+
+        private sealed class Handler { public object Target = null!; public string Control = ""; public MethodInfo Method = null!; public bool IsPage; }
         private readonly List<Handler> _handlers = new();
         private readonly List<string> _events = new();
         private Form? _form;
         private bool _checked;
+        private string _page = "";
 
         /// <summary>The form, to read and change its controls.</summary>
-        public Form Form => _form ??= Load();
+        public Form Form => _form ??= Ready(Load());
+        private Form Ready(Form form) { if (page.Length > 0 && !form.Go(page)) Debug.LogWarning($"MeGUI: \"{form.Title}\" has no page \"{page}\".", this); return form; }
+        /// <summary>Shows another page of the form.</summary>
+        public bool Go(string page) => Form.Go(page);
         protected virtual Form Load() => file != null ? file.Open() : throw new InvalidOperationException($"Drag a .megui file onto \"File\" of {GetType().Name} on \"{name}\".");
         /// <summary>Called every frame before the form is drawn, for what changes all the time.</summary>
         protected virtual void OnFrame() { }
@@ -55,6 +69,14 @@ namespace MeGUI
                 foreach (MethodInfo m in t.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                     foreach (UIEventAttribute e in m.GetCustomAttributes(typeof(UIEventAttribute), false))
                         _handlers.Add(new Handler { Target = script, Control = e.Control, Method = m });
+            for (Type? t = script.GetType(); t != null && t != typeof(MeGUIView) && t != typeof(MonoBehaviour) && t != typeof(object); t = t.BaseType)
+                foreach (MethodInfo m in t.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    foreach (UIPageAttribute p in m.GetCustomAttributes(typeof(UIPageAttribute), false))
+                    {
+                        var h = new Handler { Target = script, Control = p.Page, Method = m, IsPage = true };
+                        _handlers.Add(h);
+                        if (p.Page == _page && _page.Length > 0) Call(Form, "", h); // it is already open
+                    }
             _checked = false;
         }
         public void Remove(object script) => _handlers.RemoveAll(h => ReferenceEquals(h.Target, script));
@@ -67,8 +89,13 @@ namespace MeGUI
             Form form;
             try { form = Form; } catch (Exception e) { Debug.LogError("MeGUI: " + e.Message, this); enabled = false; return; } // once, not every frame
             if (!_checked) Check(form);
+            if (form.Page is { Length: > 0 } now && now != _page)
+            {
+                _page = now;
+                foreach (Handler h in _handlers.ToArray()) if (h.IsPage && h.Control == now) Call(form, "", h);
+            }
             OnFrame();
-            form.Window();
+            form.Window(MeGUIScreen.Target != null ? WindowFlags.Fill | WindowFlags.NoControls : WindowFlags.None); // on an object it covers all of it
             Send(form);
         }
         internal void Send(Form form)
@@ -78,11 +105,17 @@ namespace MeGUI
             foreach (string control in _events)
                 foreach (Handler h in _handlers.ToArray()) // a function may add or remove scripts
                 {
-                    if (h.Control != control || (h.Target is UnityEngine.Object o && o == null)) continue;
-                    try { h.Method.Invoke(h.Method.IsStatic ? null : h.Target, Arguments(form, control, h.Method)); }
-                    catch (TargetInvocationException e) { Debug.LogException(e.InnerException ?? e, h.Target as UnityEngine.Object); } // the others still get it
-                    catch (ArgumentException e) { Debug.LogError($"MeGUI: {h.Method.DeclaringType?.Name}.{h.Method.Name}: {e.Message}", h.Target as UnityEngine.Object); }
+                    if (!h.IsPage && Means(h.Control, control)) Call(form, control, h);
                 }
+        }
+        /// <summary>"play" is the control of any page, "menu/play" the one of the page menu.</summary>
+        private static bool Means(string wanted, string control) => wanted == control || (control.Length > wanted.Length && control[control.Length - wanted.Length - 1] == '/' && control.EndsWith(wanted, StringComparison.Ordinal));
+        private void Call(Form form, string control, Handler h)
+        {
+            if (h.Target is UnityEngine.Object o && o == null) return;
+            try { h.Method.Invoke(h.Method.IsStatic ? null : h.Target, Arguments(form, control, h.Method)); }
+            catch (TargetInvocationException e) { Debug.LogException(e.InnerException ?? e, h.Target as UnityEngine.Object); } // the others still get it
+            catch (ArgumentException e) { Debug.LogError($"MeGUI: {h.Method.DeclaringType?.Name}.{h.Method.Name}: {e.Message}", h.Target as UnityEngine.Object); }
         }
         private object[] Arguments(Form form, string control, MethodInfo method)
         {
@@ -102,7 +135,8 @@ namespace MeGUI
         {
             _checked = true;
             foreach (Handler h in _handlers)
-                if (form.Gives(h.Control).Length == 0)
+                if (h.IsPage) { if (Array.IndexOf(new List<string>(form.Pages).ToArray(), h.Control) < 0) Debug.LogWarning($"MeGUI: {h.Method.DeclaringType?.Name}.{h.Method.Name} waits for the page \"{h.Control}\", but \"{form.Title}\" has no such page.", h.Target as UnityEngine.Object); }
+                else if (form.Gives(h.Control).Length == 0 && !new List<string>(form.Controls).Exists(c => Means(h.Control, c) && form.Gives(c).Length > 0))
                     Debug.LogWarning($"MeGUI: {h.Method.DeclaringType?.Name}.{h.Method.Name} waits for \"{h.Control}\", but the form \"{form.Title}\" has no such control that people can use.", h.Target as UnityEngine.Object);
         }
     }

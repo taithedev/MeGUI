@@ -50,10 +50,11 @@ namespace MeGUI
             if (e.isKey) KeyEvent(e);
             else if (e.type == EventType.ScrollWheel) Native.mg_input_scroll(-e.delta.x / 3, -e.delta.y / 3);
         }
-        public void Send(float scale)
+        /// <summary>In pixels of the screen, from the bottom left as everywhere in Unity.</summary>
+        internal static Vector2 Mouse => Input.mousePosition;
+        public void Send(float scale, Vector2 at)
         {
-            Vector3 p = Input.mousePosition;
-            Native.mg_input_mouse(p.x / scale, (Screen.height - p.y) / scale);
+            Native.mg_input_mouse(at.x / scale, at.y / scale);
             for (int i = 0; i < 3; i++) { if (Input.GetMouseButtonDown(i)) Native.mg_input_button(i, 1); if (Input.GetMouseButtonUp(i)) Native.mg_input_button(i, 0); }
         }
 #elif MEGUI_INPUT_SYSTEM
@@ -62,13 +63,14 @@ namespace MeGUI
         private float _next;
         public void OnGUI(Event e) { }
         private static void Typed(char c) { if (c >= 32 && c != 127) Native.mg_input_char(c); }
-        public void Send(float scale)
+        internal static Vector2 Mouse => UnityEngine.InputSystem.Mouse.current?.position.ReadValue() ?? new Vector2(-10, -10);
+        public void Send(float scale, Vector2 at)
         {
-            Mouse? mouse = Mouse.current;
+            UnityEngine.InputSystem.Mouse? mouse = UnityEngine.InputSystem.Mouse.current;
             if (mouse != null)
             {
-                Vector2 p = mouse.position.ReadValue(), wheel = mouse.scroll.ReadValue();
-                Native.mg_input_mouse(p.x / scale, (Screen.height - p.y) / scale);
+                Vector2 wheel = mouse.scroll.ReadValue();
+                Native.mg_input_mouse(at.x / scale, at.y / scale);
                 Button(mouse.leftButton, 0); Button(mouse.rightButton, 1); Button(mouse.middleButton, 2);
                 if (wheel != Vector2.zero) { float n = Mathf.Max(Mathf.Abs(wheel.x), Mathf.Abs(wheel.y)) >= 60 ? 120 : 1; Native.mg_input_scroll(wheel.x / n, wheel.y / n); }
             }
@@ -114,7 +116,8 @@ namespace MeGUI
         }
 #else
         public void OnGUI(Event e) { }
-        public void Send(float scale) { }
+        internal static Vector2 Mouse => new Vector2(-10, -10);
+        public void Send(float scale, Vector2 at) { }
 #endif
 
         /// <summary>The key codes of GLFW, which MeGUI uses everywhere.</summary>

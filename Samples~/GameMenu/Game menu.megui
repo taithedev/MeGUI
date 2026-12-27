@@ -1,0 +1,36 @@
+megui project 1
+project title="Game menu" start=menu change=slide
+==== menu
+megui form 1
+form title="Game menu" size=420,293 theme=nebula background=nebula backdrop=45
+label title at=0,0 size=420,0 text="My game" style=gradient font=44 align=center anchor=left,top,right
+button play at=0,81 size=420,44 text=Play icon=play style=accent sound=whoosh anchor=left,top,right
+button options at=0,137 size=420,44 text=Settings icon=settings goes=settings anchor=left,top,right
+button thanks at=0,193 size=420,44 text=Thanks icon=heart style=ghost goes=credits anchor=left,top,right
+button quit at=0,249 size=420,44 text=Quit icon=power style=ghost anchor=left,top,right
+==== pause
+megui form 1
+form title="Game menu" size=420,193 theme=nebula background=nebula backdrop=45
+label title at=0,0 size=420,0 text=Paused style=title anchor=left,top,right
+button resume at=0,37 size=420,44 text="Go on" icon=play style=accent anchor=left,top,right
+button options at=0,93 size=420,44 text=Settings icon=settings goes=settings anchor=left,top,right
+button leave at=0,149 size=420,44 text="To the main menu" icon=home style=ghost anchor=left,top,right
+==== settings
+megui form 1
+form title="Game menu" size=420,393 theme=nebula background=nebula backdrop=45
+label title at=0,0 size=420,0 text=Settings style=title anchor=left,top,right
+slider volume at=0,37 size=420,0 text=Sounds min=0 max=100 format="%.0f%%" anchor=left,top,right value=80
+slider music at=0,87 size=420,0 text=Music min=0 max=100 format="%.0f%%" anchor=left,top,right value=40
+slider mouse at=0,137 size=420,0 text=Mouse min=0.1 max=5 format="%.1f" anchor=left,top,right value=1
+combo quality at=0,187 size=420,0 text=Quality items=High anchor=left,top,right value=0
+combo resolution at=0,233 size=420,0 text=Resolution items="1920 x 1080" anchor=left,top,right value=0
+toggle full at=0,279 size=420,0 text="Full screen" anchor=left,top,right value=true
+toggle vsync at=0,319 size=420,0 text="Wait for the screen (V-Sync)" anchor=left,top,right value=true
+button back at=0,359 size=204,34 text=Back icon=arrow-left style=accent goes=back
+button reset at=216,359 size=204,34 text="As it was" icon=rotate-left style=ghost anchor=left,top,right
+==== credits
+megui form 1
+form title="Game menu" size=420,101 theme=nebula background=nebula backdrop=45
+label title at=0,0 size=420,0 text=Thanks style=title anchor=left,top,right
+label text at=0,37 size=420,0 text="Made by you, with Unity and MeGUI. Write here who helped." style=dim anchor=left,top,right
+button back at=0,67 size=420,34 text=Back icon=arrow-left style=accent goes=back anchor=left,top,right

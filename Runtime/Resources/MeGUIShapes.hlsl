@@ -105,6 +105,19 @@ vec3 flow(vec2 u, float asp, float t) {
 }
 #endif
 
+// vPos is measured as if nothing was turned. This is where p really is on the screen.
+vec2 mgAt(vec2 p) {
+    float a = float(((vCorners >> 4) & 15u) | ((vCorners >> 20) & 4080u)) * .0015339808;
+    if (a <= 0.) return p;
+    vec2 m = vRect.xy + vRect.zw * .5, q = p - m;
+    return m + vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a));
+}
+// A clip with its ends swapped was made inside of what is turned, so it is turned too.
+bool mgCut() {
+    if (vClip.x > vClip.z) return vPos.x < vClip.z || vPos.y < vClip.w || vPos.x > vClip.x || vPos.y > vClip.y;
+    vec2 p = mgAt(vPos);
+    return p.x < vClip.x || p.y < vClip.y || p.x > vClip.z || p.y > vClip.w;
+}
 // The corner is a circle, or with smoothing a curve that bends in slowly, like the ones of macOS.
 float mgBend(vec2 q, vec2 hs, float r) {
     float s = float((vCorners >> 17) & 127u) / 127.;
@@ -125,7 +138,7 @@ float mgCorner(vec2 q, float four) {
 #ifdef MG_PACK
 // A pack of backgrounds.h draws only those: small enough to be made while the program runs.
 void shade() {
-    if (vPos.x < vClip.x || vPos.y < vClip.y || vPos.x > vClip.z || vPos.y > vClip.w) discard;
+    if (mgCut()) discard;
     vec2 hs = vRect.zw * .5, q = vPos - vRect.xy - hs;
     float m = clamp(.5 - mgBend(q, hs, mgCorner(q, 0.)), 0., 1.);
     if (m <= 0.) discard;
@@ -147,16 +160,16 @@ float mgPane(vec2 p) {
 vec3 mgThrough(vec2 p, vec2 split, float amount) {
     float r = min(amount * 1.6, 1.) * 9.;
     bool plain = dot(split, split) < .1;
-    if (r < .3 && plain) return SHARP(p);
+    if (r < .3 && plain) return SHARP(mgAt(p));
     float turn = r < .3 ? 0. : fract(52.9829189 * fract(dot(floor(vPos), vec2(.06711056, .00583715)))) * 2.4;
     vec3 s = vec3(0., 0., 0.), w = vec3(0., 0., 0.);
     for (int i = 0; i < 18; i++) {
         float k = (float(i) + .5) / 18., a = float(i) * 2.399963 + turn, l = sqrt(k), v = fract(float(i) * .618034 + .3);
         vec3 g = plain ? vec3(1., 1., 1.) : vec3(clamp(v * 2. - .7, 0., 1.), 1. - abs(v * 2. - 1.), clamp(1.3 - v * 2., 0., 1.));
         g *= 1. - k * .7;
-        s += SHARP(p + vec2(cos(a), sin(a)) * l * r + split * (v * 2. - 1.)) * g; w += g;
+        s += SHARP(mgAt(p + vec2(cos(a), sin(a)) * l * r + split * (v * 2. - 1.))) * g; w += g;
     }
-    return mix(s / w, BEHIND(p), smoothstep(.3, .95, amount));
+    return mix(s / w, BEHIND(mgAt(p)), smoothstep(.3, .95, amount));
 }
 // Light on the rim: a thin seam where the edge faces the light and one where the light leaves on the other side. In between it fades away.
 float mgShine(vec2 n, float d, float depth, float angle) {
@@ -184,10 +197,41 @@ void mgLiquid(int k) {
     c += (hash(vPos) - .5) * .008;
     oColor = vec4(clamp(c, 0., 1.), 1.) * m * vC1.a;
 }
+// Figures in a box from -1 to 1. vUV.x: 0 ellipse, 1 heart, 2 cross, from 3 on the points of a star. vUV.y: how far in the inner points are, or how thick it is.
+float mgFigure(vec2 p) {
+    if (vUV.x < .5) { float l = length(p); return vUV.y < 1. ? max(l - 1., vUV.y - l) : l - 1.; }
+    if (vUV.x < 1.5) {
+        p = vec2(abs(p.x) * .60355, (1. - p.y) * .55178);
+        if (p.x + p.y > 1.) return length(p - vec2(.25, .75)) - .353553;
+        vec2 a = p - vec2(0., 1.), b = p - .5 * max(p.x + p.y, 0.);
+        return sqrt(min(dot(a, a), dot(b, b))) * (p.x < p.y ? -1. : 1.);
+    }
+    if (vUV.x < 2.5) { p = abs(p); return min(box(p, vec2(1., vUV.y), 0.), box(p, vec2(vUV.y, 1.), 0.)); }
+    float an = 3.14159265 / vUV.x, bn = MOD(ATAN2(p.x, -p.y) + an, 2. * an) - an;
+    vec2 w = length(p) * vec2(abs(sin(bn)), cos(bn)) - vec2(0., 1.), e = vUV.y * vec2(sin(an), cos(an)) - vec2(0., 1.);
+    return length(w - e * clamp(dot(w, e) / dot(e, e), 0., 1.)) * (e.x * w.y - e.y * w.x < 0. ? -1. : 1.);
+}
+float mgFigurePx(vec2 q, vec2 hs) { // the same in pixels
+    float r = min(vP.x / max(min(hs.x, hs.y), 1.), .9);
+    vec2 s = 1. / (max(hs, vec2(1., 1.)) * (1. - r)), p = q * s;
+    float d = mgFigure(p), x = mgFigure(p + vec2(s.x, 0.)) - mgFigure(p - vec2(s.x, 0.)), y = mgFigure(p + vec2(0., s.y)) - mgFigure(p - vec2(0., s.y));
+    return d / max(length(vec2(x, y)) * .5, min(s.x, s.y) * .25) - r * min(hs.x, hs.y);
+}
 void shade() {
-    if (vPos.x < vClip.x || vPos.y < vClip.y || vPos.x > vClip.z || vPos.y > vClip.w) discard;
+    if (mgCut()) discard;
     int k = int(vP.w + .5);
-    if (k == 1) { oColor = pre(vC0, pow(max(ATLAS(vTex / 2048.), 0.), .88)); return; }
+    if (k == 1) {
+        float v;
+        vec2 lo = min(vUV.xy, vUV.zw), hi = max(vUV.xy, vUV.zw);
+        if ((vCorners & 4278190320u) == 0u && abs(vRect.z - (hi.x - lo.x)) < .01 && abs(vRect.w - (hi.y - lo.y)) < .01) v = ATLAS(vTex / 2048.);
+        else { // turned or stretched: between four texels, never those of another letter
+            vec2 t = vTex - .5, f = fract(t), a = floor(t) + .5, b = a + 1.;
+            #define MG_TEXEL(x_, y_) ((x_) < lo.x || (y_) < lo.y || (x_) > hi.x || (y_) > hi.y ? 0. : ATLAS(vec2(x_, y_) / 2048.))
+            v = mix(mix(MG_TEXEL(a.x, a.y), MG_TEXEL(b.x, a.y), f.x), mix(MG_TEXEL(a.x, b.y), MG_TEXEL(b.x, b.y), f.x), f.y);
+        }
+        oColor = pre(vC0, pow(max(v, 0.), .88));
+        return;
+    }
     vec2 hs = vRect.zw * .5, q = vPos - vRect.xy - hs, u = (vPos - vRect.xy) / max(vRect.zw, vec2(1e-4, 1e-4));
     if (k == 2) { oColor = pre(vC0, clamp(vP.x + .5 - seg(vPos, vUV.xy, vUV.zw), 0., 1.)); return; }
     if (k == 3) {
@@ -207,6 +251,17 @@ void shade() {
         return;
     }
     if (k == 20 || k == 21) { mgLiquid(k); return; }
+    if (k == 24) {
+        float d = mgFigurePx(q, hs);
+        if (vP.z > 0.) { float x = clamp(d / (4. * vP.z) + .5, 0., 1.), a = 1. - x * x * (3. - 2. * x); oColor = pre(vC0, min(a * a * 1.25, 1.)); return; }
+        float m = clamp(.5 - d, 0., 1.), an = vUV.z * 6.2831853;
+        vec2 way = vec2(cos(an), sin(an));
+        vec4 c = mix(vC0, vC1, clamp(dot(u - .5, way) / (abs(way.x) + abs(way.y)) + .5, 0., 1.));
+        c.rgb *= c.a;
+        if (vP.y > 0.) { float e = vC2.a * (1. - clamp(.5 - (d + vP.y), 0., 1.)); c = vec4(vC2.rgb * e, e) + c * (1. - e); }
+        oColor = c * m;
+        return;
+    }
     float d = mgBend(q, hs, mgCorner(q, k == 4 ? vUV.y : (k == 0 || k == 7 || k == 8 || k == 22) ? vP.z : 0.));
     if (k == 4) {
         float s = vP.z, x = clamp(d / (2. * s) * .5 + .5, 0., 1.);
@@ -233,7 +288,7 @@ void shade() {
     }
     if (k == 8) {
         // vC0 carries the tint and window opacity; the panel itself is opaque once it has faded in.
-        c = vec4(mix(BEHIND(vPos), vC0.rgb, vC0.a), 1.);
+        c = vec4(mix(BEHIND(mgAt(vPos)), vC0.rgb, vC0.a), 1.);
         c.rgb += (hash(vPos) - .5) * .012;
         oColor = c * m * vC1.a;
         return;

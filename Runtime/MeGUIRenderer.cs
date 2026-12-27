@@ -83,7 +83,9 @@ namespace MeGUI
         {
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear && (target == null || target.sRGB);
             _material.SetInt(Linear, linear ? 1 : 0);
+            RenderTexture? before = RenderTexture.active;
             Graphics.Blit(_canvas, target, _material, Screen);
+            if (target != null) RenderTexture.active = before; // the game goes on drawing where it did
         }
 
         private void Upload(DrawList* list)
@@ -123,7 +125,7 @@ namespace MeGUI
                 DrawCommand* d = &list->Commands[i];
                 if (d->Blur != 0 && !glow) { Soften(c, target, w, h); behind = _soft!; sharp = _sharp!; c.SetRenderTarget(target); }
                 Texture? texture = d->Texture > 0 && d->Texture <= Ui.Textures.Count ? Ui.Textures[(int)d->Texture - 1] : null;
-                Material? own = d->Effect >= FirstPack ? Pack(d->Effect - FirstPack) : d->Effect > 0 && d->Effect <= Ui.Effects.Count ? Ui.Effects[d->Effect - 1].Material : null;
+                Material? own = d->Effect >= FirstPack ? Pack(d->Effect - FirstPack) : d->Effect > 0 ? Ui.EffectOf(d->Effect) : null;
                 _block.Clear();
                 _block.SetBuffer(Instances, _instances);
                 _block.SetInteger(First, d->First);

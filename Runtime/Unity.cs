@@ -9,7 +9,10 @@ namespace MeGUI
     public static unsafe partial class Ui
     {
         internal static readonly List<Texture?> Textures = new();
-        internal static readonly List<(string Name, Material? Material)> Effects = new();
+        private static readonly Dictionary<string, Material?> _effects = new();
+        private static readonly List<string> _effectNames = new(); // in the order the library knows them
+        private static readonly Dictionary<string, Shader> _own = new(); // backgrounds that belong to a form
+        private static readonly List<Material> _made = new();
         private static readonly Dictionary<Texture, uint> _ids = new();
 
         /// <summary>The number of a texture, for the Native functions that want one.</summary>
@@ -29,8 +32,22 @@ namespace MeGUI
         {
             if (material == null) throw new ArgumentNullException(nameof(material));
             if (Native.mg_effect_register(name, "") == 0) throw new InvalidOperationException("MeGUI is not running yet. Register effects in OnUI or after the first frame.");
-            int at = Effects.FindIndex(e => e.Name == name);
-            if (at < 0) Effects.Add((name, material)); else Effects[at] = (name, material);
+            _effects[name] = material;
+        }
+        /// <summary>The background of a form, made into a shader when its file was imported.</summary>
+        internal static void OwnEffect(string name, Shader? shader)
+        {
+            if (shader == null || (_own.TryGetValue(name, out Shader old) && old == shader)) return;
+            _own[name] = shader;
+            _effects.Remove(name);
+        }
+        internal static Material? EffectOf(int effect)
+        {
+            while (_effectNames.Count < effect) _effectNames.Add(Str(Native.mg_effect_name(_effectNames.Count + 1)));
+            string name = _effectNames[effect - 1];
+            if (_effects.TryGetValue(name, out Material? m)) return m;
+            if (_own.TryGetValue(name, out Shader s) && s != null && s.isSupported) { m = new Material(s) { hideFlags = HideFlags.HideAndDontSave }; _made.Add(m); }
+            return _effects[name] = m;
         }
 
         /// <summary>0xRRGGBBAA, as every color in MeGUI.</summary>
@@ -41,7 +58,7 @@ namespace MeGUI
 
         public static bool Shortcut(KeyCode key, Mods mods = Mods.None) => Shortcut(MeGUIInput.KeyOf(key), mods);
 
-        internal static void Forget() { Textures.Clear(); Effects.Clear(); _ids.Clear(); }
+        internal static void Forget() { Textures.Clear(); _effects.Clear(); _effectNames.Clear(); _ids.Clear(); foreach (Material m in _made) if (m != null) { if (Application.isPlaying) UnityEngine.Object.Destroy(m); else UnityEngine.Object.DestroyImmediate(m); } _made.Clear(); }
     }
 
     public sealed partial class Form
@@ -52,6 +69,7 @@ namespace MeGUI
         public static Form Open(MeGUIForm asset)
         {
             if (asset == null) throw new ArgumentNullException(nameof(asset), "Drag a .megui file onto the field in the Inspector.");
+            asset.Ready();
             Form form = Parse(asset.name, asset.source);
             form._asset = asset; form._source = asset.source;
             return form;
@@ -61,6 +79,7 @@ namespace MeGUI
 #if UNITY_EDITOR
             if (_asset == null || ReferenceEquals(_asset.source, _source) || _asset.source == _source) return;
             _source = _asset.source;
+            _asset.Ready();
             if (Native.mg_form_parse(Name, _source) == 0) Debug.LogWarning($"MeGUI: {_asset.name}: {Ui.Str(Native.mg_error())}", _asset);
 #endif
         }

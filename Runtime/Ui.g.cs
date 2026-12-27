@@ -11,7 +11,8 @@ namespace MeGUI
 {
 [Flags]
 public enum WindowFlags { None = 0, Fill = 1, NoMove = 2, NoResize = 4, NoShadow = 8, /// <summary>Liquid glass with any theme.</summary>
-    Glass = 16 }
+    Glass = 16, /// <summary>No buttons to minimize and close, as on a panel in a game.</summary>
+    NoControls = 32 }
 /// <summary>How the numbers of a chart are drawn.</summary>
 public enum Series { Line, Area, Bars, Scatter }
 [Flags]
@@ -592,6 +593,18 @@ public static unsafe partial class Ui
     /// <summary>Hides controls whose label does not contain the text. Empty turns it off.</summary>
     public static void Filter(string text) => Native.mg_filter(text);
     public static bool ItemHovered => Native.mg_item_hovered() != 0;
+    /// <summary>The text in the clipboard.</summary>
+    public static string Clipboard { get => Str(Native.mg_clipboard_get()); set => Native.mg_clipboard_set(value); }
+    /// <summary>In the browser. Only https:// and http://</summary>
+    public static bool OpenLink(string address) => Native.mg_open_link(address) != 0;
+    /// <summary>A sound that is built in, such as success, pop or coin.</summary>
+    public static int Sound(string name, float volume = 1, float pitch = 1, float pan = 0) => Native.mg_sound_play(name, volume, pitch, pan);
+    /// <summary>Other sounds for all controls: usual, soft, wood, mechanical, glass, bubbles, arcade, messages only, none.</summary>
+    public static bool SoundPack(string name) => Native.mg_ui_sound_pack(name) != 0;
+    public static IReadOnlyList<string> SoundPacks { get { var all = new List<string>(); while (Str(Native.mg_ui_sound_pack_name(all.Count)) is { Length: > 0 } n) all.Add(n); return all; } }
+    /// <summary>Music or the sound of a place, over and over. "" is silence.</summary>
+    public static bool Soundtrack(string name, float volume = .5f) => Native.mg_soundtrack(name, volume) != 0;
+    public static IReadOnlyList<(string Name, string Group, string About)> Soundtracks { get { var all = new (string, string, string)[Native.mg_soundtrack_count()]; for (int i = 0; i < all.Length; i++) all[i] = (Str(Native.mg_soundtrack_name(i)), Str(Native.mg_soundtrack_group(i)), Str(Native.mg_soundtrack_about(i))); return all; } }
     public static bool Shortcut(int key, Mods mods = Mods.None) => Native.mg_shortcut(key, (int)mods) != 0;
     public static string KeyName(int key) => Str(Native.mg_key_name(key));
     /// <summary>Saves every control's value. Passwords are left out.</summary>

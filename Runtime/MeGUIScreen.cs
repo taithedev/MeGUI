@@ -24,6 +24,11 @@ namespace MeGUI
         /// <summary>Somebody types in a text box.</summary>
         public static bool WantsKeyboard { get; internal set; }
 
+        /// <summary>Everything is drawn onto this texture instead of the screen. <see cref="MeGUISurface"/> does it for an object in the scene.</summary>
+        public static RenderTexture? Target { get; set; }
+        /// <summary>Where the pointer is on <see cref="Target"/>, in its pixels from the top left. null = beside it.</summary>
+        public static Func<Vector2?>? Pointer { get; set; }
+
         internal static bool Wanted => Visible && _ui != null;
         internal static void Call()
         {
@@ -31,7 +36,7 @@ namespace MeGUI
                 try { ((Action)d)(); } catch (Exception e) { Debug.LogException(e, d.Target as UnityEngine.Object); }
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Reset() { _ui = null; Scale = 0; Visible = true; WantsMouse = WantsKeyboard = false; } // for play mode without a reload of the scripts
+        private static void Reset() { _ui = null; Target = null; Pointer = null; Scale = 0; Visible = true; WantsMouse = WantsKeyboard = false; } // for play mode without a reload of the scripts
     }
 
     [DefaultExecutionOrder(32000), AddComponentMenu("")]
@@ -72,9 +77,12 @@ namespace MeGUI
         {
             _drawn = false;
             if (!MeGUIScreen.Wanted) { MeGUIScreen.WantsMouse = MeGUIScreen.WantsKeyboard = false; _input.Lost(); return; }
-            float scale = MeGUIScreen.Scale > 0 ? MeGUIScreen.Scale : Screen.dpi > 0 && !Application.isEditor ? Mathf.Clamp(Mathf.Round(Screen.dpi / 96f * 4) / 4, 1, 4) : 1;
-            _input.Send(scale);
-            Native.mg_frame_begin(Screen.width / scale, Screen.height / scale, scale, Time.unscaledDeltaTime);
+            RenderTexture? to = MeGUIScreen.Target;
+            int w = to != null ? to.width : Screen.width, h = to != null ? to.height : Screen.height;
+            float scale = MeGUIScreen.Scale > 0 ? MeGUIScreen.Scale : to != null ? 1 : Screen.dpi > 0 && !Application.isEditor ? Mathf.Clamp(Mathf.Round(Screen.dpi / 96f * 4) / 4, 1, 4) : 1;
+            Vector2 mouse = MeGUIInput.Mouse;
+            _input.Send(scale, to == null ? new Vector2(mouse.x, h - mouse.y) : MeGUIScreen.Pointer?.Invoke() ?? new Vector2(-10, -10));
+            Native.mg_frame_begin(w / scale, h / scale, scale, Time.unscaledDeltaTime);
             MeGUIScreen.Call();
             Native.mg_frame_end();
             MeGUIScreen.WantsMouse = Native.mg_wants_mouse() != 0;
@@ -88,6 +96,7 @@ namespace MeGUI
             {
                 yield return wait;
                 if (!_drawn) continue;
+                if (MeGUIScreen.Target != null) { if (_renderer!.Render(null, false, Color.black)) _renderer.Present(MeGUIScreen.Target); continue; }
                 if (_screen == null || _screen.width != Screen.width || _screen.height != Screen.height)
                 {
                     if (_screen != null) { _screen.Release(); Destroy(_screen); }

@@ -235,6 +235,89 @@ namespace MeGUI
                 AssetDatabase.DeleteAsset(path);
             }
         }
+        private sealed class Menu : MeGUIFunctions
+        {
+            public readonly List<string> Got = new();
+            [UIEvent("menu/go")] private void Go() => Got.Add("menu go");
+            [UIEvent("go")] private void Any() => Got.Add("any go");
+            [UIEvent("o")] private void Part() => Got.Add("wrong"); // only the end of a name
+            [UIPage("more")] private void More() => Got.Add("more, " + Form.Property("more/text", "text"));
+        }
+        [Test] public void Pages()
+        {
+            var o = new GameObject("pages");
+            try
+            {
+                var view = o.AddComponent<MeGUIView>(); var menu = o.AddComponent<Menu>();
+                Form form = Form.Parse("pages", "megui project 1\nproject title=P start=menu\n==== menu\nmegui form 1\nform title=P size=300,200\nbutton go at=0,0 size=300,40 text=Go goes=more\n==== more\nmegui form 1\nform title=P size=300,200\nlabel text at=0,0 size=300,0 text=Hello\nlist lines at=0,40 size=300,100\nbutton go at=0,150 size=300,40 text=Back goes=back\n");
+                typeof(MeGUIView).GetField("_form", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(view, form);
+                view.Add(menu); menu.view = view;
+                var draw = (Action)Delegate.CreateDelegate(typeof(Action), view, typeof(MeGUIView).GetMethod("OnUI", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!);
+                CollectionAssert.AreEqual(new[] { "menu", "more" }, form.Pages); Assert.AreEqual("menu", form.Page);
+                UnityEngine.TestTools.LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("waits for \"o\""));
+                void Click(string control) { for (int i = 0; i < 40; i++) Frame(draw); Assert.IsTrue(form.Rect(control, out Vector4 r), control); Native.mg_input_mouse(r.x + r.z / 2, r.y + r.w / 2); Frame(draw); Native.mg_input_button(0, 1); Frame(draw); Native.mg_input_button(0, 0); Frame(draw); Frame(draw); }
+                Click("menu/go");
+                Assert.AreEqual("more", form.Page); CollectionAssert.AreEqual(new[] { "menu go", "any go", "more, Hello" }, menu.Got);
+                Assert.IsTrue(form.Items("more/lines", new[] { "one", "two" })); Assert.AreEqual("one\ntwo", form.Property("more/lines", "items"));
+                Click("more/go"); Assert.AreEqual("menu", form.Page); Assert.AreEqual("any go", menu.Got[3]); Assert.AreEqual(4, menu.Got.Count);
+                Assert.IsTrue(view.Go("more")); Frame(draw); Assert.AreEqual(5, menu.Got.Count);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(o); }
+        }
+        private static string Own(string code) => "megui form 1\nform title=T size=300,200 background=mine shader=\"" + code + "\"\nlabel a at=0,0 size=300,0 text=Text\n";
+        [Test] public void BackgroundsOfYourOwn()
+        {
+            const string path = "Assets/MeGUI own background.megui";
+            try
+            {
+                File.WriteAllText(path, Own("vec3 effect(vec2 uv, float aspect, float time) { return mix(vec3(1., 0., 0.), vec3(0., 0., 1.), uv.y); }"));
+                AssetDatabase.ImportAsset(path);
+                var asset = AssetDatabase.LoadAssetAtPath<MeGUIForm>(path);
+                Assert.AreEqual(1, asset.backgrounds.Length); Assert.IsTrue(asset.backgrounds[0].shader.isSupported);
+                Form form = asset.Open();
+                for (int i = 0; i < 2; i++) Frame(() => { form.Window(); Ui.Background("mine"); }, 320, 200);
+                Color32[] p = Picture(); Color32 a = p[320 * 5 + 160], b = p[320 * 195 + 160];
+                Assert.IsTrue(Math.Abs(a.r - b.r) > 100 && Math.Abs(a.b - b.b) > 100, a + " " + b);
+
+                File.WriteAllText(path, Own("vec3 effect(vec2 uv, float aspect, float time) { return nothing; }"));
+                AssetDatabase.ImportAsset(path); Assert.AreEqual(0, AssetDatabase.LoadAssetAtPath<MeGUIForm>(path).backgrounds.Length);
+                File.WriteAllText(path, Own("#include \\\"secret\\\"\\nvec3 effect(vec2 uv, float aspect, float time) { return BACK; }"));
+                AssetDatabase.ImportAsset(path); Assert.AreEqual(0, AssetDatabase.LoadAssetAtPath<MeGUIForm>(path).backgrounds.Length);
+            }
+            finally { AssetDatabase.DeleteAsset(path); }
+        }
+        [Test] public void SurfaceInTheWorld()
+        {
+            GameObject o = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            try
+            {
+                var s = o.AddComponent<MeGUISurface>(); s.width = 1000; s.height = 500; s.reach = 5;
+                o.transform.position = new Vector3(3, 2, 10); o.transform.rotation = Quaternion.Euler(0, 90, 0); o.transform.localScale = new Vector3(2, 1, 1);
+                Vector3 front = o.transform.position - o.transform.forward * 2;
+                void At(float right, float up, float x, float y) { Vector2? p = s.Hit(new Ray(front + o.transform.right * right + o.transform.up * up, o.transform.forward)); Assert.IsTrue(p.HasValue); Assert.AreEqual(x, p!.Value.x, .1f); Assert.AreEqual(y, p.Value.y, .1f); }
+                At(0, 0, 500, 250); At(-.9f, .4f, 50, 50); At(.9f, -.4f, 950, 450);
+                Assert.IsNull(s.Hit(new Ray(front + o.transform.right * 1.1f, o.transform.forward)), "beside it");
+                Assert.IsNull(s.Hit(new Ray(front, -o.transform.forward)), "away from it"); Assert.IsNull(s.Hit(new Ray(o.transform.position + o.transform.forward, -o.transform.forward)), "from behind");
+                Assert.IsNull(s.Hit(new Ray(front - o.transform.forward * 4, o.transform.forward)), "too far");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(o); }
+        }
+        [Test] public void GuideAndAI()
+        {
+            MeGUIGuide w = MeGUIGuide.Open(0);
+            try
+            {
+                int drawn = 0; w.Drawn = () => drawn++;
+                foreach (int tab in new[] { 0, 1, 2 }) for (int step = 0; step < (tab == 0 ? 6 : 1); step++) { w.Look(tab, step); w.SendEvent(new Event { type = EventType.Repaint }); }
+                Assert.GreaterOrEqual(drawn, 8); // a mistake while drawing is an error in the Console, which fails this test
+                StringAssert.Contains("\"command\": \"C:/a b/megui_mcp.exe\"", MeGUIGuide.Settings("C:/a b/megui_mcp.exe", "mcpServers"));
+            }
+            finally { w.Close(); }
+            const string path = "Assets/MeGUI guide test/Counter.megui";
+            try { MeGUIGuide.MakeForm(path); Form f = AssetDatabase.LoadAssetAtPath<MeGUIForm>(path).Open(); Assert.AreEqual("click", f.Gives("add")); Assert.AreEqual("switch", f.Gives("fast")); }
+            finally { AssetDatabase.DeleteAsset("Assets/MeGUI guide test"); }
+            Assert.AreEqual(2, Form.Parse("new pages", MeGUIFormImporter.Pages).Pages.Count);
+        }
         [Test] public void Clipboard()
         {
             string before = GUIUtility.systemCopyBuffer;

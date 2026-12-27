@@ -29,11 +29,13 @@ public class Hello : MeGUIBehaviour
 
 Put the script on any object and press Play. There is no canvas, prefab or camera to set up.
 
+**New here?** Open **Window > MeGUI Guide** in Unity, or read the [tutorial](Documentation~/tutorial.md) and the [guide](Documentation~/guide.md).
+
 ## Add it to your project
 
 You need Unity 2022.3 or newer.
 
-**For Windows, Linux and macOS:** download `com.taithedev.megui-1.11.0.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
+**For Windows, Linux and macOS:** download `com.taithedev.megui-1.13.0.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
 
 **For 64-bit Windows only:** press **+**, choose **Install package from git URL** and enter
 
@@ -41,7 +43,9 @@ You need Unity 2022.3 or newer.
 https://github.com/taithedev/MeGUI.git#unity
 ```
 
-Then import the **Showcase** sample from the package's page and put `MeGUIShowcase` on an object.
+Then import a sample from the package's page. **Showcase** has every part of MeGUI: put `MeGUIShowcase` on an object. **Game menu** is a main menu, a pause menu with Escape and settings that are saved: put `GameMenu` on an object and drag its form onto **File**.
+
+![The game menu sample](docs~/menu.png)
 
 ## The designer
 
@@ -58,7 +62,7 @@ A double click on a `.megui` file opens it in the designer again. **Create > MeG
 
 Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size, 20 effects such as neon, rainbow, sparkle or electric, and 13 entrances. The background comes from a gallery of 120, and `Ui.Background("galaxy")` draws one in your own code.
 
-Press Share, and up to 3 others can work on the form with you. You see each other's mouse and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust.
+Press Share, and up to 3 others can work on the form with you, or 4 if you have MeGUI Pro. You see each other's mouse and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust.
 
 In the Write tab you type or paste code instead, and the form appears beside it. It reads MeGUI code in any language and Dear ImGui calls.
 
@@ -100,6 +104,30 @@ public class SignInSounds : MeGUIFunctions
 
 Without all this, `file.Open()` gives you the form, `form.Window()` shows it and `form.Event("ok")` tells about a click. The same file opens in the C++, Rust, C#, Python, JavaScript, Java, Lua and Roblox versions.
 
+## Forms with several pages
+
+**Create > MeGUI > Form with pages** makes a menu with settings. You add pages in the designer, and a button opens one without any code. The window takes the size of the page it shows.
+
+```csharp
+[UIEvent("menu/play")]                       // a control of one page
+void Play() { }
+
+[UIPage("settings")]                         // when the page opens
+void SettingsOpened() => Form.Set("settings/volume", AudioListener.volume * 100);
+```
+
+`Form.Go("settings")`, `Form.Back()` and `Form.Page` do the same from code.
+
+## On an object in the world
+
+Add **MeGUI > Surface** to a Quad, and the interface is on it instead of on the screen: a terminal, a door panel, a television. The mouse works on it, also when the game holds the cursor in the middle.
+
+![A form on an object](docs~/surface.png)
+
+## With Claude, ChatGPT, Gemini or Copilot
+
+**Window > MeGUI with AI** shows what to paste. The AI can then read, change and look at the forms in your Assets folder, and nothing else there. You see each change in the designer and in the running game.
+
 ## Working with the game
 
 | | |
@@ -109,7 +137,8 @@ Without all this, `file.Open()` gives you the form, `form.Window()` shows it and
 | `MeGUIScreen.WantsMouse`, `WantsKeyboard` | True while the pointer is on the interface or someone types. Skip your game's input then |
 | `MeGUIScreen.Scale`, `Visible` | Size of everything, and hiding it |
 | `Ui.Image(texture, width, height)` | Shows any Unity texture, also a `RenderTexture` |
-| `Ui.RegisterEffect(name, material)` | A background effect with your own shader |
+| `Ui.RegisterEffect(name, material)` | A background effect with your own shader. One that was written in the designer becomes a Unity shader by itself |
+| `Ui.Soundtrack("adventure", .4f)`, `Ui.Sound("coin")` | Music and sounds without any files |
 | `Ui.Theme("liquid")` | Glass that bends and blurs the game behind it |
 
 Everything else is the same as in the [C# version](https://github.com/taithedev/MeGUI/tree/csharp#readme), with `Vector2`, `Vector4`, `Color` and `DateTime` in place of the .NET types. The entrance animations are in the enum `Entrance`, because Unity already has a `Motion`.
@@ -120,8 +149,9 @@ Mouse, keyboard and text work with the old Input Manager and with the Input Syst
 
 ## What was tested
 
-- The package tests pass in Unity 2022.3 and Unity 6 on Windows.
-- Built games were checked on Windows with Direct3D 11, Direct3D 12, Vulkan and OpenGL, in Linear and Gamma color, with the built-in render pipeline.
+- The package tests pass in Unity 2022.3 and Unity 6.3 on Windows.
+- The game menu, a background of its own and a Surface were looked at in a built game on Windows with Direct3D 11 and the built-in render pipeline. Clicking on a Surface was only checked by calculation, not by hand.
+- Version 1.11 was checked in built games on Windows with Direct3D 11, Direct3D 12, Vulkan and OpenGL, in Linear and Gamma color, with the built-in render pipeline.
 - Mouse, typing and keys were checked in a built game with the Input System package 1.7.
 - Not tried yet: the Universal and High Definition pipelines, and Linux and macOS, also the designer there. MeGUI draws after the camera is done, so it does not depend on the pipeline. Please open an issue if something looks wrong.
 - Not supported: phones, consoles, the web and Windows on ARM. The library is native code for desktops.
