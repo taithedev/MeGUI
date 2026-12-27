@@ -601,7 +601,7 @@ MG_API const char* mg_form_text(const char* form, const char* control); /* what 
 MG_API int  mg_form_set_text(const char* form, const char* control, const char* text);
 MG_API int  mg_form_rect(const char* form, const char* control, float* xywh); /* where it was drawn. 0 = it is not visible now */
 MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, format, tooltip, page, anchor, enabled, visible, x, y, width, height,
- * and the look: opacity, color, accent, fill, edge, radius, line, shadow, glow, font, effect, motion, delay, turn. control "" = the form itself: title, width, height, theme, background, backdrop, opacity ... */
+ * and the look: opacity, color, accent, fill, edge, radius, line, shadow, glow, font, effect, motion, delay, turn, align. control "" = the form itself: title, width, height, theme, background, backdrop, opacity ... */
 MG_API int  mg_form_set(const char* form, const char* control, const char* property, const char* value);
 /* Animations are made in MeGUI Creator and belong to the form. Those that start with it, or by a click, need no code. mg_form_set(form, "", "play", name) does the same as mg_form_play. */
 MG_API int  mg_form_play(const char* form, const char* animation); /* from its start. 0 = there is none with this name */

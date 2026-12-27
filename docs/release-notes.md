@@ -1,19 +1,16 @@
-**New in 1.11.0: Unity opens the real designer and writes your scripts, 36 more backgrounds, 15 more effects.**
+**New in 1.12.0: MeGUI Creator. Animate your forms, draw, add particles, and work on them with people anywhere.**
 
-- **Unity: the designer is a program now**, not a window of Unity. It stays open while scripts compile and while the game runs, and what you save shows up in Unity at once.
-- **Unity: a form comes with its scripts.** One shows the form, and any number of others have the functions for its controls: `[UIEvent("ok")] void OkClicked()`. Several scripts can handle the same control. "Its function" in the designer opens the right line in your code editor.
-- **120 backgrounds.** The new ones are places, energy and abstract patterns: skyline, volcano, fireworks, jellyfish, portal, runes, vortex, caustics, origami, satin and more.
-- **20 effects for controls.** New: breathe, neon, rainbow, chase, rings, sparkle, orbit, dash, corners, scan, embers, bubbles, electric, spotlight and burst.
-- **13 entrances.** New: drop, bounce, elastic, shrink, rise and glide.
-- **For programs that host the designer:** `MG_DESIGNER_SCRIPTS`, `mg_designer_wish`, `mg_form_control` and `mg_form_gives`.
+- **MeGUI Creator** is the designer with a timeline: 32 ready-made moves, keys for 19 properties, 8 curves and your own, and recording with the mouse.
+- **Animations in forms.** They start with the form, after each other, or on a click, a change or the mouse. Your program starts them with `form.play("name")`.
+- **Shapes, drawings and particles**, every control can be turned, and labels can shimmer, wave or be in the middle.
+- **4 moving starts:** Opening, Game menu, Loading and Celebration.
+- **TypeScript** in the Code and Write tabs, with the names of your controls and animations as types.
+- **Work together from anywhere, up to 3 people.** Through your router, or at a relay you run yourself. Everything is encrypted now, in your own network too.
+- **For your own drawing code:** `mg_group_begin_ex` turns and stretches what is inside, `mg_draw_figure` draws stars, hearts, polygons and rings.
 
-All languages have the new backgrounds, effects and entrances. Forms that use them need 1.11.0 to show them.
+To work together, everybody needs 1.12.0. Older versions show a form without its animations, and do not open one with shapes, drawings or particles.
 
 | File | For |
 |---|---|
-| `megui_designer.exe` | The designer as an app, Windows x64 |
-| `MeGUI.Designer.vsix` | The designer inside Visual Studio 2022 and 2026: close Visual Studio, double-click the file |
-| `com.taithedev.megui-1.11.0.tgz` | Unity: Package Manager > Install package from tarball |
-| `MeGUI.Cpp.1.11.0.nupkg`, `MeGUI.Net.1.11.0.nupkg` | Visual Studio, C++ and C# |
-
-Every language has its own [branch](https://github.com/taithedev/MeGUI) with a guide and examples.
+| `megui_creator` | The Creator, built from the branch MeGUI-Creator |
+| `megui_relay` | The meeting point for a server |

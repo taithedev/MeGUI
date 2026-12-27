@@ -1,4 +1,6 @@
-# MeGUI for C++
+# MeGUI Creator
+
+This branch is MeGUI for C++ with **MeGUI Creator**: the designer with animations, effects, drawings and TypeScript, for up to 3 people anywhere in the world. [Skip to the Creator](#megui-creator-1).
 
 A modern immediate-mode GUI. You write plain code each frame, and it looks finished without styling work.
 
@@ -30,7 +32,7 @@ C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended
 
 ## Add it to your project
 
-**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.11.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
+**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.12.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
 
 **CMake:**
 
@@ -64,7 +66,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_designer` (draws forms, see below), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
+This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_creator` and `megui_designer` (draw forms, see below), `megui_relay` (a meeting point for people who work together), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
 
 ## What you get
 
@@ -127,6 +129,62 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 
 Choose Dear ImGui if you need a ready-made Metal renderer or its long track record.
 
+## MeGUI Creator
+
+Bring an idea to life, not only to its place. Start `megui_creator` from the build folder.
+
+![The Animate tab](docs/previews/creator.png)
+
+1. Press **New** and pick a moving start, such as Opening, Game menu, Loading or Celebration, or draw your own form.
+2. Open **Animate**, select a control and click a move on the left. There are 32: Pop, Drop and bounce, Shake, Float, Fly up and more.
+3. Go to another time and drag, turn or resize the control. That sets keys. **Record a movement** follows your mouse instead.
+4. Press Space to play. Drag keys to another time, and choose the curve between them, or bend your own.
+
+| What | How |
+|---|---|
+| Animate | Place, size, turn, stretch, opacity, colors, corners, shadow, glow, text size, value, and text that writes itself |
+| Start | With the form, after another animation, or when a control is clicked, changed or under the mouse |
+| Shapes | Boxes, circles, triangles, stars, polygons, hearts, crosses and rings, with two colors, outline and glow |
+| Draw | Press P and draw on the form with the mouse. A drawing can draw itself |
+| Particles | Fire, smoke, snow, rain, confetti, sparks, magic, bubbles, hearts, fountain and stars, all adjustable |
+| Keys | Space plays, Home and End jump, `,` and `.` go one step, K sets a key, Ctrl+C and Ctrl+V copy keys |
+
+![A game menu in the preview](docs/previews/creator-preview.png)
+
+**Start an animation from your program:**
+
+```cpp
+if (form.event("ok")) form.play("bye");       // form.play_back("bye") plays it backwards
+if (!form.playing("bye")) { /* it is over */ }
+```
+
+### Work on it together, from anywhere
+
+Press **Share**, choose who can join, and send the invitation to up to 2 others. You see each other's mouse, selection and what everybody is doing. Undo only takes back your own changes.
+
+- **My network**: people in the same network or VPN.
+- **Everywhere**: your router is asked to open a port while you share, and to close it afterwards (UPnP). If your router or internet provider does not allow that, the Creator says so.
+- **Everywhere, at a relay**: works behind every router. Somebody runs `megui_relay` on a server that everybody can reach, and the host types its address. It needs port 47100.
+
+Everything is encrypted with the code in the invitation (ChaCha20-Poly1305). A relay cannot read it. Whoever has the invitation can change the form, so send it only to people you trust.
+
+### TypeScript
+
+The Code tab writes TypeScript that knows the names in your form, so a wrong one is an error while you type:
+
+```ts
+import * as ui from "megui";
+
+type Control = "logo" | "go";
+type Animation = "intro" | "start";
+// ... the types of the form, written for you
+form.run(() => {
+  if (form.event("go")) play("start");
+});
+```
+
+It uses the [JavaScript package](https://github.com/taithedev/MeGUI/tree/javascript). Shapes, drawings, particles and animations need a package with MeGUI 1.12.0, which is not there yet. Other forms work with the one of today. The Write tab reads TypeScript as well.
+
 ## Draw the window in a designer
 
 MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer` in the build folder, and `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
@@ -137,9 +195,9 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 
 ![The Write tab](docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120. A label can be on the left, in the middle or on the right.
 
-**Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. Undo only takes back your own changes. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. The code in the invitation keeps strangers out, but what is sent is not encrypted: use a network you trust.
+**Work on it together.** Press Share, and up to 3 others in your network can join with the invitation you send them, or up to 2 from anywhere. [How it works](#work-on-it-together-from-anywhere).
 
 ![Four people in one form](docs/previews/designer-together.png)
 
@@ -493,6 +551,7 @@ Both Direct3D examples do this in about 90 lines of Win32.
 - Gamepad: the D-pad or left stick moves, A activates, B goes back. `MG_APP_NO_GAMEPAD` turns it off. In your own program, call `mg_input_gamepad`.
 - Double-click a slider's number to type a value.
 - Call MeGUI from one thread.
+- Animations in a form need MeGUI 1.12.0. Older versions show the form without them, and do not open one with shapes, drawings or particles. To work together, everybody needs 1.12.0.
 - Web pages were tested in one Chromium browser on Windows, with mouse and simulated touch. Real phones, Firefox and Safari are not tested yet.
 - The built-in font covers Latin, Greek and Cyrillic. For other scripts call `mg_font_fallback("path/to/font.ttf")`. Right-to-left and complex text shaping are not supported.
 - The full API is in [`include/megui.h`](include/megui.h) and [`include/megui.hpp`](include/megui.hpp).

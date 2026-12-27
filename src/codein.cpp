@@ -266,9 +266,8 @@ struct Reader {
                 v = i - 1;
                 if (is(v, "]")) v = close[(size_t)v] - 1;
                 if (is(v, ">") && is(i, "=")) for (int q = v; q > v - 12 && q > 2; q--) if (is(q, "<")) { v = q - 1; break; } // Array<string>
-                bool call = false; // an argument with a name is no variable
-                for (int q = v; q >= 0 && k[(size_t)q].line == k[(size_t)v].line; q--) call = call || (is(q, "(") && close[(size_t)q] > i);
-                for (int q = v; q > 1 && q > v - 6; q--) if (is(q, ":") && word_at(q - 1) && k[(size_t)q].line == k[(size_t)v].line && !is(q - 2, "(") && !(call && is(q - 2, ","))) { v = q - 1; break; } // name: type = 1
+                auto call = [&] { for (int q = v; q >= 0 && q > v - 400 && k[(size_t)q].line == k[(size_t)v].line; q--) if (is(q, "(") && close[(size_t)q] > i) return true; return false; }; // an argument with a name is no variable
+                for (int q = v; q > 1 && q > v - 6; q--) if (is(q, ":") && word_at(q - 1) && k[(size_t)q].line == k[(size_t)v].line && !is(q - 2, "(") && !(is(q - 2, ",") && call())) { v = q - 1; break; } // name: type = 1
             } else if (is(i, "{") && word_at(i - 1) && word_at(i - 2) && close[(size_t)i] == i + 2) v = i - 1;
             if (v < 0 || !word_at(v)) continue;
             int e = from;
