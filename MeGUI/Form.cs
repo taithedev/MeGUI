@@ -72,7 +72,7 @@ public sealed unsafe class Form
     /// <summary>The lines of a list, drop-down, table or chart. In a table the cells are separated by |, and the first line is the header.</summary>
     public bool Items(string control, IEnumerable<string> lines) => SetProperty(control, "items", string.Join('\n', lines));
     /// <summary>Text from outside as one line or cell: without line breaks, | and ##, which mean something there.</summary>
-    public static string Line(string text) => text.ReplaceLineEndings(" ").Replace('|', '/').Replace("##", "# #");
+    public static string Line(string text) => text.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ').Replace('|', '/').Replace("##", "# #");
 
     /// <summary>The page that is shown. A control of a page is called "page/control".</summary>
     public string Page => Str(Native.mg_project_now(Name));

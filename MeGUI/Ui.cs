@@ -33,7 +33,8 @@ public enum AppFlags
 
 [Flags]
 public enum WindowFlags { None = 0, Fill = 1, NoMove = 2, NoResize = 4, NoShadow = 8, /// <summary>Liquid glass with any theme.</summary>
-    Glass = 16 }
+    Glass = 16, /// <summary>No buttons to minimize and close, as on a panel in a game.</summary>
+    NoControls = 32 }
 /// <summary>How the numbers of a chart are drawn.</summary>
 public enum Series { Line, Area, Bars, Scatter }
 [Flags]

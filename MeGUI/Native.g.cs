@@ -24,6 +24,7 @@ public static unsafe partial class Native
     public const int WindowNoResize = 4;
     public const int WindowNoShadow = 8;
     public const int WindowGlass = 16;
+    public const int WindowNoControls = 32;
     public const int DesignerInside = 32;
     public const int DesignerScripts = 64;
     public const int DesignerCreator = 128;
@@ -1002,6 +1003,9 @@ public static unsafe partial class Native
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_effect_register(string? name, string? shader_code);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_effect_name(int effect);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_ui_sounds(float volume);
