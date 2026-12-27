@@ -47,6 +47,41 @@ cargo run --release --example workspace
 | ![Docking workspace](docs/previews/workspace.png) `--example workspace` | ![World page](docs/previews/world.png) `--example showcase` |
 | ![Build page](docs/previews/build.png) | ![Code editor](docs/previews/editor.png) |
 
+## Draw the window in a designer
+
+MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
+
+![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+
+The Code tab writes the Rust program around your form:
+
+```rust
+use megui::Form;
+
+fn main() -> Result<(), megui::Error> {
+    let form = Form::load("sign_in.megui")?;
+    form.run(|_ui| {
+        if form.event("user") {
+            // Text box "Name" was changed
+            let text = form.text("user");
+        }
+        if form.event("remember") {
+            // Switch "Remember me" was changed
+            let on = form.on("remember");
+        }
+        if form.event("ok") {
+            // Button "Sign in" was clicked
+        }
+    })
+}
+```
+
+- The form is a small text file, `sign_in.megui`. While your program runs, it shows changes as soon as you save them in the designer. The Code tab can also put the form inside the program, so there is no file to ship.
+- Anchors keep edges in place when the window is resized. Cards and tabs hold other controls.
+- Change a form while it runs with `form.set(name, value)`, `form.enable(name, on)`, `form.set_property(name, "text", "…")`.
+- `form.show(&ui)` draws the form inside a window you wrote yourself, next to other controls.
+- The same file opens in every language of MeGUI, in Unity and in Roblox.
+
 ## Common tasks
 
 **Navigation with your own enum.** It only needs `PartialEq`:

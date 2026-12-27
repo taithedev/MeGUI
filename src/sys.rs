@@ -237,6 +237,7 @@ extern "C" {
     pub fn mg_input_gamepad(buttons: c_uint, x: f32, y: f32);
     pub fn mg_wants_mouse() -> c_int;
     pub fn mg_wants_keyboard() -> c_int;
+    pub fn mg_cursor() -> c_int;
     pub fn mg_clipboard_hooks(get: Option<unsafe extern "C" fn() -> *const c_char>, set: Option<unsafe extern "C" fn(*const c_char)>);
     pub fn mg_draw_data() -> *const mg_draw_list;
     pub fn mg_shader_source(shader: c_int) -> *const c_char;

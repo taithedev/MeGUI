@@ -191,6 +191,7 @@ MG_API void mg_input_char(unsigned codepoint);
 MG_API void mg_input_gamepad(unsigned buttons, float x, float y); /* every frame: mg_pad_button bits that are down, and the left stick. mg_app_open does this for you */
 MG_API int  mg_wants_mouse(void);
 MG_API int  mg_wants_keyboard(void);
+MG_API int  mg_cursor(void); /* the mouse pointer it would like: 0 arrow, 1 text, 2 hand, 3 left and right, 4 up and down, 5 diagonal */
 typedef const char* (*mg_clipboard_get_fn)(void);
 typedef void (*mg_clipboard_set_fn)(const char* text);
 MG_API void mg_clipboard_hooks(mg_clipboard_get_fn get, mg_clipboard_set_fn set);

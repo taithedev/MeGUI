@@ -170,7 +170,7 @@ bool read_pairs(const std::string& line, std::vector<Pair>& out) { // words, and
         out.push_back(p);
     }
 }
-bool two(const std::string& s, float& a, float& b) { size_t c = s.find(','); return c != std::string::npos && read_num(s.substr(0, c), a) && read_num(s.substr(c + 1), b); }
+bool two(const std::string& s, float& a, float& b) { size_t c = s.find(','); float x = 0, y = 0; if (c == std::string::npos || !read_num(s.substr(0, c), x) || !read_num(s.substr(c + 1), y)) return false; a = x; b = y; return true; }
 void place(FormItem& i) { i.x = clampf(i.x, -10000, 10000); i.y = clampf(i.y, -10000, 10000); i.w = clampf(i.w, 8, 10000); i.h = clampf(i.h, 0, 10000); }
 void write_items(const Form& f, int parent, int depth, std::string& o) {
     if (depth > 32) return;
