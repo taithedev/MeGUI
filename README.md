@@ -33,7 +33,7 @@ Put the script on any object and press Play. There is no canvas, prefab or camer
 
 You need Unity 2022.3 or newer.
 
-**For Windows, Linux and macOS:** download `com.taithedev.megui-1.8.0.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
+**For Windows, Linux and macOS:** download `com.taithedev.megui-1.8.1.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
 
 **For 64-bit Windows only:** press **+**, choose **Install package from git URL** and enter
 
@@ -51,6 +51,8 @@ Then import the **Showcase** sample from the package's page and put `MeGUIShowca
 4. Save. Right-click the file and choose **Create a script for it**, or copy the code from the Code tab.
 
 ![The designer](docs~/designer.png)
+
+In the Write tab you type or paste code instead, and the form appears beside it. It reads MeGUI code in any language and Dear ImGui calls.
 
 ```csharp
 public class SignIn : MeGUIBehaviour

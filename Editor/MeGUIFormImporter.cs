@@ -18,7 +18,15 @@ namespace MeGUI
         }
 
         [MenuItem("Assets/Create/MeGUI Form", priority = 90)]
-        private static void Create() => ProjectWindowUtil.CreateAssetWithContent("New Form.megui", "megui form 1\nform title=\"My form\" size=420,300\n");
+        private static void Create()
+        {
+            const string text = "megui form 1\nform title=\"My form\" size=420,300\n";
+#if UNITY_6000_5_OR_NEWER
+            ProjectWindowUtil.CreateAssetWithTextContent("New Form.megui", text);
+#else
+            ProjectWindowUtil.CreateAssetWithContent("New Form.megui", text);
+#endif
+        }
 
 #if UNITY_6000_4_OR_NEWER
         [OnOpenAsset]
