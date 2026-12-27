@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace MeGUI
 {
-    /// <summary>A .megui file in the project: one form, or several pages. Double-click it to open the designer.</summary>
+    /// <summary>A .megui file in the project: one form, or several pages. Double-click it to open MeGUI Creator.</summary>
     [HelpURL("https://github.com/taithedev/MeGUI/tree/unity")]
     public sealed class MeGUIForm : ScriptableObject
     {

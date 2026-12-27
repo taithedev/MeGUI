@@ -2,9 +2,9 @@
   "name": "com.taithedev.megui",
   "version": "1.13.0",
   "displayName": "MeGUI",
-  "description": "A modern GUI for Unity. Draw windows with several pages in a designer, or write them in code: finished themes, liquid glass, 150 backgrounds, sounds, music, charts, node editor and docking.",
+  "description": "A modern GUI for Unity. Draw windows with several pages in MeGUI Creator, or write them in code: finished themes, liquid glass, 150 backgrounds, sounds, music, charts, node editor and docking.",
   "unity": "2022.3",
-  "keywords": ["gui", "ui", "imgui", "immediate mode", "designer", "tools", "debug"],
+  "keywords": ["gui", "ui", "imgui", "immediate mode", "designer", "creator", "tools", "debug"],
   "author": { "name": "taithedev", "url": "https://github.com/taithedev" },
   "license": "MIT",
   "documentationUrl": "https://github.com/taithedev/MeGUI/blob/unity/Documentation~/tutorial.md",
@@ -12,7 +12,7 @@
   "licensesUrl": "https://github.com/taithedev/MeGUI/blob/unity/LICENSE.md",
   "dependencies": { "com.unity.modules.imgui": "1.0.0", "com.unity.modules.screencapture": "1.0.0" },
   "samples": [
-    { "displayName": "Showcase", "description": "Every part of MeGUI, and a form made with the designer.", "path": "Samples~/Showcase" },
+    { "displayName": "Showcase", "description": "Every part of MeGUI, and a form made with MeGUI Creator.", "path": "Samples~/Showcase" },
     { "displayName": "Game menu", "description": "A main menu, a pause menu with Escape, and settings that work and are saved.", "path": "Samples~/GameMenu" }
   ]
 }

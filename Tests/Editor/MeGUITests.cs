@@ -209,25 +209,25 @@ namespace MeGUI
             }
             finally { AssetDatabase.DeleteAsset(folder); EditorApplication.UnlockReloadAssemblies(); }
         }
-        [Test] public void TheDesignerIsAProgram()
+        [Test] public void TheCreatorIsAProgram()
         {
             if (Application.platform != RuntimePlatform.WindowsEditor) Assert.Ignore("Only Windows has it in this repository.");
-            Assert.IsNotNull(MeGUIDesigner.Program);
+            Assert.IsNotNull(MeGUICreator.Program);
             const string path = "Assets/MeGUI dés.megui";
             File.WriteAllText(path, "megui form 1\nform title=T size=300,200\n");
             int mine = 0;
             try
             {
                 AssetDatabase.ImportAsset(path);
-                MeGUIDesigner.Open(path);
+                MeGUICreator.Open(path);
                 System.Threading.Thread.Sleep(2500);
-                mine = MeGUIDesigner.ProcessOf(path);
-                Assert.AreNotEqual(0, mine); StringAssert.StartsWith("MeGUI dés.megui", MeGUIDesigner.TitleOf(mine));
-                MeGUIDesigner.Open(path); System.Threading.Thread.Sleep(500); // shows the one that runs
-                Assert.AreEqual(mine, MeGUIDesigner.ProcessOf(path));
+                mine = MeGUICreator.ProcessOf(path);
+                Assert.AreNotEqual(0, mine); StringAssert.StartsWith("MeGUI dés.megui", MeGUICreator.TitleOf(mine));
+                MeGUICreator.Open(path); System.Threading.Thread.Sleep(500); // shows the one that runs
+                Assert.AreEqual(mine, MeGUICreator.ProcessOf(path));
                 File.WriteAllText(path, "megui form 1\nform title=Saved size=300,200\n"); File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5)); // as when the designer saves
-                MeGUIDesigner.Follow(); StringAssert.Contains("Saved", AssetDatabase.LoadAssetAtPath<MeGUIForm>(path).source);
-                Assert.AreEqual(path, MeGUIDesigner.Inside(Path.GetFullPath(path))); Assert.IsNull(MeGUIDesigner.Inside(Path.GetTempPath() + "x.megui"));
+                MeGUICreator.Follow(); StringAssert.Contains("Saved", AssetDatabase.LoadAssetAtPath<MeGUIForm>(path).source);
+                Assert.AreEqual(path, MeGUICreator.Inside(Path.GetFullPath(path))); Assert.IsNull(MeGUICreator.Inside(Path.GetTempPath() + "x.megui"));
             }
             finally
             {

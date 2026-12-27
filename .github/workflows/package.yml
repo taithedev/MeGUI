@@ -38,19 +38,19 @@ jobs:
         with:
           name: native-${{ matrix.rid }}
           path: out
-      - name: The designer, a program without other files
+      - name: MeGUI Creator and the server for AIs, programs without other files
         if: matrix.rid != 'win-x86'
         run: |
           cmake -S . -B app ${{ matrix.options }} -DCMAKE_BUILD_TYPE=Release -DMEGUI_TESTS=OFF -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          cmake --build app --config Release --target megui_designer --parallel
-          mkdir designer
-          for f in app/megui_designer app/Release/megui_designer.exe; do if [ -f $f ]; then cp $f designer/; fi; done
-          [ -n "$(ls designer)" ]
+          cmake --build app --config Release --target megui_creator megui_mcp --parallel
+          mkdir creator
+          for f in app/megui_creator app/megui_mcp app/Release/megui_creator.exe app/Release/megui_mcp.exe; do if [ -f $f ]; then cp $f creator/; fi; done
+          [ $(ls creator | wc -l) = 2 ]
       - if: matrix.rid != 'win-x86'
         uses: actions/upload-artifact@v4
         with:
-          name: designer-${{ matrix.rid }}
-          path: designer
+          name: creator-${{ matrix.rid }}
+          path: creator
   package:
     needs: native
     runs-on: ubuntu-latest
@@ -67,8 +67,8 @@ jobs:
           path: native-all
       - uses: actions/download-artifact@v4
         with:
-          pattern: designer-*
-          path: designer-all
+          pattern: creator-*
+          path: creator-all
       - name: Every function the C# side calls must be in every library
         run: |
           grep -o 'extern [^(]*(' Runtime/Native.g.cs | sed 's/_*($//; s/.* //' | sort -u > want.txt # mg_tabs_ calls mg_tabs
@@ -76,9 +76,9 @@ jobs:
           for f in native-all/*/*; do for n in $(cat want.txt); do grep -aq "$n" "$f" || { echo "::error::$f has no $n"; exit 1; }; done; done
       # npm pack makes the kind of archive the Package Manager installs.
       - run: |
-          node tools~/pack.mjs native-all out/package designer-all
-          cd out && npm pack ./package && tar tzf *.tgz | grep -E "Plugins|Designer~"
-          [ $(tar tzf *.tgz | grep -c "Designer~/.*megui_designer") = 3 ]
+          node tools~/pack.mjs native-all out/package creator-all
+          cd out && npm pack ./package && tar tzf *.tgz | grep -E "Plugins|Creator~"
+          [ $(tar tzf *.tgz | grep -c "Creator~/.*megui_creator") = 3 ]
       - uses: actions/upload-artifact@v4
         with:
           name: unity

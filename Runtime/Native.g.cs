@@ -211,6 +211,14 @@ public static unsafe class Native
     public const int PersonOnline = 1;
     public const int PersonAway = 2;
     public const int PersonBusy = 3;
+    public const int HealthAuto = 0;
+    public const int HealthAccent = 1;
+    public const int HealthAccent2 = 2;
+    public const int HealthParts = 3;
+    public const int LevelsBars = 0;
+    public const int LevelsMirror = 1;
+    public const int LevelsLine = 2;
+    public const int LevelsDots = 3;
     public const int WaveSine = 0;
     public const int WaveTriangle = 1;
     public const int WaveSquare = 2;
@@ -514,6 +522,53 @@ public static unsafe class Native
     public static extern void mg_fold_end();
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_opacity([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, float* value);
+    [DllImport(Lib, EntryPoint = "mg_segmented", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int mg_segmented_([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, byte** items, int count, int* index);
+    public static int mg_segmented(string? label, string[] items, int count, int* index) { using var u = new Texts(items); return mg_segmented_(label, u[0], count, index); }
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_pin([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, byte* buffer, int capacity, int digits, uint flags);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_password([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, byte* buffer, int capacity, [MarshalAs(UnmanagedType.LPUTF8Str)] string? hint);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_password_strength([MarshalAs(UnmanagedType.LPUTF8Str)] string? password);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_clock([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, int* hour, int* minute);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_calendar([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, int* year, int* month, int* day);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_joystick([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, float* x, float* y, float size);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_hold([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, [MarshalAs(UnmanagedType.LPUTF8Str)] string? icon, float seconds, int style);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_bubble([MarshalAs(UnmanagedType.LPUTF8Str)] string? text, [MarshalAs(UnmanagedType.LPUTF8Str)] string? name, [MarshalAs(UnmanagedType.LPUTF8Str)] string? time, int mine);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_countdown([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, float seconds);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_ticker([MarshalAs(UnmanagedType.LPUTF8Str)] string? id, [MarshalAs(UnmanagedType.LPUTF8Str)] string? text, float speed);
+    [DllImport(Lib, EntryPoint = "mg_activity", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void mg_activity_([MarshalAs(UnmanagedType.LPUTF8Str)] string? id, byte** items, int count, int current);
+    public static void mg_activity(string? id, string[] items, int count, int current) { using var u = new Texts(items); mg_activity_(id, u[0], count, current); }
+    [DllImport(Lib, EntryPoint = "mg_price", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int mg_price_([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, [MarshalAs(UnmanagedType.LPUTF8Str)] string? price, [MarshalAs(UnmanagedType.LPUTF8Str)] string? per, [MarshalAs(UnmanagedType.LPUTF8Str)] string? badge, byte** items, int count, [MarshalAs(UnmanagedType.LPUTF8Str)] string? button);
+    public static int mg_price(string? label, string? price, string? per, string? badge, string[] items, int count, string? button) { using var u = new Texts(items); return mg_price_(label, price, per, badge, u[0], count, button); }
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_qr([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, [MarshalAs(UnmanagedType.LPUTF8Str)] string? text, float size);
+    [DllImport(Lib, EntryPoint = "mg_faq", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int mg_faq_([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, byte** questions, byte** answers, int count, int* open);
+    public static int mg_faq(string? label, string[] questions, string[] answers, int count, int* open) { using var u = new Texts(questions, answers); return mg_faq_(label, u[0], u[1], count, open); }
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_health([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, [MarshalAs(UnmanagedType.LPUTF8Str)] string? icon, float value, float most, int style);
+    [DllImport(Lib, EntryPoint = "mg_slots", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int mg_slots_([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, byte** icons, int* counts, int count, int columns, int* selected);
+    public static int mg_slots(string? label, string[] icons, int* counts, int count, int columns, int* selected) { using var u = new Texts(icons); return mg_slots_(label, u[0], counts, count, columns, selected); }
+    [DllImport(Lib, EntryPoint = "mg_radar", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void mg_radar_([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, byte** names, float* values, int count, float most, float height);
+    public static void mg_radar(string? label, string[] names, float* values, int count, float most, float height) { using var u = new Texts(names); mg_radar_(label, u[0], values, count, most, height); }
+    [DllImport(Lib, EntryPoint = "mg_equalizer", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int mg_equalizer_([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, float* values, byte** names, int count, float min, float max, float height);
+    public static int mg_equalizer(string? label, float* values, string[] names, int count, float min, float max, float height) { using var u = new Texts(names); return mg_equalizer_(label, values, u[0], count, min, max, height); }
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_levels([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, float* levels, int count, float height, int style);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_tree_begin([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, [MarshalAs(UnmanagedType.LPUTF8Str)] string? icon, int* selected, int value);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

@@ -40,9 +40,9 @@ namespace MeGUI
     [AddComponentMenu("MeGUI/Form")]
     public class MeGUIView : MeGUIBehaviour
     {
-        [Tooltip("The form made with the designer.")] public MeGUIForm? file;
+        [Tooltip("The form made with MeGUI Creator.")] public MeGUIForm? file;
 
-        [Tooltip("Forms with pages: the first one. Empty: as chosen in the designer.")] public string page = "";
+        [Tooltip("Forms with pages: the first one. Empty: as chosen in MeGUI Creator.")] public string page = "";
 
         private sealed class Handler { public object Target = null!; public string Control = ""; public MethodInfo Method = null!; public bool IsPage; }
         private readonly List<Handler> _handlers = new();

@@ -91,7 +91,7 @@ namespace MeGUI
             string title = Path.GetFileNameWithoutExtension(path).Replace("\"", "'");
             File.WriteAllText(path, $"megui form 1\nform title=\"{title}\" size=420,300\nbutton ok at=276,210 size=104,34 text=OK icon=check style=accent anchor=right,bottom\n");
             AssetDatabase.ImportAsset(path);
-            MeGUIDesigner.Open(path);
+            MeGUICreator.Open(path);
             MeGUIScripts.Place(path);
         }
 
@@ -107,7 +107,7 @@ namespace MeGUI
         private static bool Show(Object asset)
         {
             if (asset is not MeGUIForm) return false;
-            MeGUIDesigner.Open(AssetDatabase.GetAssetPath(asset));
+            MeGUICreator.Open(AssetDatabase.GetAssetPath(asset));
             return true;
         }
     }
@@ -136,7 +136,7 @@ namespace MeGUI
         {
             string path = ((AssetImporter)target).assetPath;
             if (File.Exists(path) && File.GetLastWriteTimeUtc(path) != _read && Event.current.type == EventType.Layout) Look();
-            if (GUILayout.Button("Open in the designer", GUILayout.Height(30))) MeGUIDesigner.Open(path);
+            if (GUILayout.Button("Open in MeGUI Creator", GUILayout.Height(30))) MeGUICreator.Open(path);
             if (_problem.Length > 0) { EditorGUILayout.HelpBox(_problem, MessageType.Error); return; }
             if (!path.StartsWith("Assets/")) { EditorGUILayout.HelpBox("This form belongs to a package. Copy it into Assets to give it scripts.", MessageType.Info); return; }
             if (GUILayout.Button(_scripts.Count == 0 ? "Create its scripts and put it into the scene" : "Put it into the scene", GUILayout.Height(24))) { MeGUIScripts.Place(path); Look(); GUIUtility.ExitGUI(); }

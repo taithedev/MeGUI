@@ -46,11 +46,11 @@ namespace MeGUI
         private static readonly Part[] Steps =
         {
             new Part { Title = "1. Make a form", Text = "A form is a window with buttons, switches and so on. It is one file in your project, ending in .megui.\n\nThe button makes a small one: a counter. Later you make your own with Create > MeGUI in the Project window.", Button = "Make \"Counter.megui\"", Do = () => MakeForm(File_) },
-            new Part { Title = "2. Change how it looks", Text = "Double-click the file, or press the button. The designer opens: a program of its own.\n\nDrag a control from the left onto the form. Click one to change its text, color or effect on the right. The Look of the form itself is there too when nothing is chosen: theme, background, corners.\n\nSave with Ctrl+S. Unity takes it over at once, also while the game runs.", Button = "Open the designer", Do = () => Need(() => MeGUIDesigner.Open(File_)) },
+            new Part { Title = "2. Change how it looks", Text = "Double-click the file, or press the button. MeGUI Creator opens: a program of its own.\n\nDrag a control from the left onto the form. Click one to change its text, color or effect on the right. The Look of the form itself is there too when nothing is chosen: theme, background, corners.\n\nSave with Ctrl+S. Unity takes it over at once, also while the game runs.", Button = "Open the designer", Do = () => Need(() => MeGUICreator.Open(File_)) },
             new Part { Title = "3. Put it into the scene", Text = "The button writes two scripts and puts them onto a new object in the open scene: one shows the form, the other says what its controls do.\n\nWait until Unity has compiled them. Then press Play, and you see the form over your game.", Button = "Write the scripts and put it into the scene", Do = () => Need(() => MeGUIScripts.Place(File_)) },
             new Part { Title = "4. Make the button count", Text = "Each function has the name of its control above it. Open the script with the functions and make it count:", Button = "Open the function of the button", Do = () => Need(() => MeGUIScripts.OpenFunction(File_, "add")),
                 Code = "int _count;\n\n[UIEvent(\"add\")]\nvoid AddClicked()\n{\n    _count += Form.On(\"fast\") ? 10 : 1;\n    Form.Set(\"count\", _count.ToString());\n}" },
-            new Part { Title = "5. More than one page", Text = "Create > MeGUI > Form with pages makes a menu with settings. In the designer you add pages under Pages, and a button gets the page it leads to under \"When it is clicked\". No code is needed for that.\n\nIn a script, a control of a page is called \"page/control\", and a function can run when a page opens:",
+            new Part { Title = "5. More than one page", Text = "Create > MeGUI > Form with pages makes a menu with settings. In MeGUI Creator you add pages under Pages, and a button gets the page it leads to under \"When it is clicked\". No code is needed for that.\n\nIn a script, a control of a page is called \"page/control\", and a function can run when a page opens:",
                 Code = "[UIEvent(\"menu/play\")]\nvoid Play() => Debug.Log(\"Go!\");\n\n[UIPage(\"settings\")]\nvoid SettingsOpened() => Form.Set(\"settings/volume\", AudioListener.volume * 100);\n\n// from any script with a Form:\nForm.Go(\"settings\");" },
             new Part { Title = "6. A whole game menu", Text = "The sample \"Game menu\" has a main menu, a pause menu with Escape, and settings for sound, music, mouse, quality, resolution and full screen. They work, and stay after the game was closed.\n\nImport it in Window > Package Manager > MeGUI > Samples. Put GameMenu on an object and drag the form onto File.\n\nThat was the tutorial. The other tab has answers for when you need them.", Button = "Open the Package Manager", Do = () => UnityEditor.PackageManager.UI.Window.Open("com.taithedev.megui") },
         };
@@ -65,10 +65,10 @@ namespace MeGUI
                 Undo.RegisterCreatedObjectUndo(q, "MeGUI surface"); Selection.activeObject = q;
             } },
             new Part { Title = "Fill a list or a table", Text = "One text for each line. In a table, | is between the cells and the first line is the header.", Code = "Form.Items(\"scores\", new[] { \"Name|Points\", \"Ada|120\", \"Alan|90\" });\nint chosen = (int)Form.Number(\"scores\");" },
-            new Part { Title = "My own background or theme", Text = "In the designer, click the form itself. Under Background, choose \"Your own\": move sliders, or write the shader code. Under Theme, pick your colors. Both belong to the file.\n\nWhen Unity imports the form, it makes a real shader of your background, so it also works in the finished game. If the code has a mistake, the Console says where." },
-            new Part { Title = "Music and sounds", Text = "They are made by MeGUI itself, so you need no files. A button gets its sound in the designer.", Code = "Ui.Soundtrack(\"adventure\", .4f);   // \"\" is silence. All: Ui.Soundtracks\nUi.Sound(\"coin\");\nUi.SoundPack(\"glass\");              // other sounds for all controls" },
+            new Part { Title = "My own background or theme", Text = "In MeGUI Creator, click the form itself. Under Background, choose \"Your own\": move sliders, or write the shader code. Under Theme, pick your colors. Both belong to the file.\n\nWhen Unity imports the form, it makes a real shader of your background, so it also works in the finished game. If the code has a mistake, the Console says where." },
+            new Part { Title = "Music and sounds", Text = "They are made by MeGUI itself, so you need no files. A button gets its sound in MeGUI Creator.", Code = "Ui.Soundtrack(\"adventure\", .4f);   // \"\" is silence. All: Ui.Soundtracks\nUi.Sound(\"coin\");\nUi.SoundPack(\"glass\");              // other sounds for all controls" },
             new Part { Title = "Without a form", Text = "You can also write everything in code. Put the script on any object.", Code = "public class Hello : MeGUIBehaviour\n{\n    protected override void OnUI()\n    {\n        using var window = Ui.Window(\"Hello\", 300, 200);\n        using (Ui.Content())\n            if (Ui.Button(\"Click me\")) Debug.Log(\"Clicked\");\n    }\n}" },
-            new Part { Title = "Enter presses a button", Text = "In the designer, click the text box and choose the button under \"Enter presses\"." },
+            new Part { Title = "Enter presses a button", Text = "In MeGUI Creator, click the text box and choose the button under \"Enter presses\"." },
             new Part { Title = "Nothing shows up", Text = "Look into the Console first.\n\n- MeGUI draws in Play mode, not in the Scene window.\n- Is a form on \"File\" of the script? Is the object active?\n- It needs Direct3D 11 or 12, Vulkan, Metal or OpenGL 4.5, on Windows, Linux or macOS. Phones and the web do not work." },
         };
 
@@ -76,7 +76,7 @@ namespace MeGUI
         {
             get
             {
-                string? p = MeGUIDesigner.Program;
+                string? p = MeGUICreator.Program;
                 string? s = p == null ? null : Path.Combine(Path.GetDirectoryName(p)!, Application.platform == RuntimePlatform.WindowsEditor ? "megui_mcp.exe" : "megui_mcp");
                 return s != null && File.Exists(s) ? s.Replace('\\', '/') : null;
             }
@@ -86,7 +86,7 @@ namespace MeGUI
         {
             string? server = Server;
             GUILayout.Label("Let an AI make and change your forms", _head);
-            GUILayout.Label("It gets tools to read the forms in Assets, change them, and look at a picture of the result. It can only reach .megui files there. You see each change in the designer and in the running game.", _text);
+            GUILayout.Label("It gets tools to read the forms in Assets, change them, and look at a picture of the result. It can only reach .megui files there. You see each change in MeGUI Creator and in the running game.", _text);
             if (server == null) { EditorGUILayout.HelpBox("This package has no AI server for this system. Get megui_mcp from the releases on GitHub.", MessageType.Info); return; }
             string folder = Path.GetFullPath("Assets").Replace('\\', '/');
             Show(new Part { Title = "Claude Code", Text = "Run this in a terminal:", Code = $"claude mcp add megui -- \"{server}\" --folder \"{folder}\"" });

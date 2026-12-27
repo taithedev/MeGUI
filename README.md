@@ -1,6 +1,6 @@
 # MeGUI for Unity
 
-A modern immediate-mode GUI for Unity: menus, debug tools and settings screens that look finished without styling work. You write plain code each frame, or draw the window in a designer that works like the one of WinForms.
+A modern immediate-mode GUI for Unity: menus, debug tools and settings screens that look finished without styling work. You write plain code each frame, or draw the window in MeGUI Creator: drag buttons onto a form, set their look, and animate them.
 
 ![MeGUI over a Unity scene](docs~/glass.png)
 
@@ -47,22 +47,24 @@ Then import a sample from the package's page. **Showcase** has every part of MeG
 
 ![The game menu sample](docs~/menu.png)
 
-## The designer
+## MeGUI Creator
 
-The designer is a program of its own that comes with the package. It opens beside Unity and stays open while scripts compile and while the game runs.
+MeGUI Creator is a program of its own that comes with the package. It opens beside Unity and stays open while scripts compile and while the game runs.
 
-1. In the Project window choose **Create > MeGUI > Form with scripts** and give it a name. You get the form, its scripts and an object in the open scene, and the designer opens.
+1. In the Project window choose **Create > MeGUI > Form with scripts** and give it a name. You get the form, its scripts and an object in the open scene, and MeGUI Creator opens.
 2. Drag controls onto the form, move and resize them, and set text, icons, values, colors and effects on the right.
 3. Save. Unity takes it over at once, also in a running game.
 4. Select a button and press **Its function**. Your code editor opens at the function for it. If there is none yet, it is written first.
 
-A double click on a `.megui` file opens it in the designer again. **Create > MeGUI > Form** makes one without scripts, and **Window > MeGUI Designer** opens the program.
+A double click on a `.megui` file opens it there again. **Create > MeGUI > Form** makes one without scripts, and **Window > MeGUI Creator** opens the program.
 
-![The designer](docs~/designer.png)
+![MeGUI Creator](docs~/creator.png)
 
 Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size, 20 effects such as neon, rainbow, sparkle or electric, and 13 entrances. The background comes from a gallery of 150, and `Ui.Background("galaxy")` draws one in your own code.
 
-Press Share, and up to 3 others can work on the form with you, or 4 if you have MeGUI Pro. You see each other's mouse and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust.
+Press **New** for a gallery of 119 finished forms, from a main menu and an inventory to a shop, and **Blocks** for 81 parts of them. The tab **Animate** has a timeline. With an account, the round button at the top right, your forms are online and you open them on any computer. **Market** has forms other people shared.
+
+Press **Share**, and up to 2 others can work on the form with you, or 4 if you have MeGUI Pro, also over the internet. You see each other's mouse and what everybody is doing. What is sent is encrypted with the code in the invitation.
 
 In the Write tab you type or paste code instead, and the form appears beside it. It reads MeGUI code in any language and Dear ImGui calls.
 
@@ -106,7 +108,7 @@ Without all this, `file.Open()` gives you the form, `form.Window()` shows it and
 
 ## Forms with several pages
 
-**Create > MeGUI > Form with pages** makes a menu with settings. You add pages in the designer, and a button opens one without any code. The window takes the size of the page it shows.
+**Create > MeGUI > Form with pages** makes a menu with settings. You add pages in MeGUI Creator, and a button opens one without any code. The window takes the size of the page it shows.
 
 ```csharp
 [UIEvent("menu/play")]                       // a control of one page
@@ -126,7 +128,7 @@ Add **MeGUI > Surface** to a Quad, and the interface is on it instead of on the 
 
 ## With Claude, ChatGPT, Gemini or Copilot
 
-**Window > MeGUI with AI** shows what to paste. The AI can then read, change and look at the forms in your Assets folder, and nothing else there. You see each change in the designer and in the running game.
+**Window > MeGUI with AI** shows what to paste. The AI can then read, change and look at the forms in your Assets folder, and nothing else there. You see each change in MeGUI Creator and in the running game.
 
 ## Working with the game
 
@@ -137,7 +139,7 @@ Add **MeGUI > Surface** to a Quad, and the interface is on it instead of on the 
 | `MeGUIScreen.WantsMouse`, `WantsKeyboard` | True while the pointer is on the interface or someone types. Skip your game's input then |
 | `MeGUIScreen.Scale`, `Visible` | Size of everything, and hiding it |
 | `Ui.Image(texture, width, height)` | Shows any Unity texture, also a `RenderTexture` |
-| `Ui.RegisterEffect(name, material)` | A background effect with your own shader. One that was written in the designer becomes a Unity shader by itself |
+| `Ui.RegisterEffect(name, material)` | A background effect with your own shader. One that was written in MeGUI Creator becomes a Unity shader by itself |
 | `Ui.Soundtrack("adventure", .4f)`, `Ui.Sound("coin")` | Music and sounds without any files |
 | `Ui.Theme("liquid")` | Glass that bends and blurs the game behind it |
 
@@ -153,13 +155,13 @@ Mouse, keyboard and text work with the old Input Manager and with the Input Syst
 - The game menu, a background of its own and a Surface were looked at in a built game on Windows with Direct3D 11 and the built-in render pipeline. Clicking on a Surface was only checked by calculation, not by hand.
 - Version 1.11 was checked in built games on Windows with Direct3D 11, Direct3D 12, Vulkan and OpenGL, in Linear and Gamma color, with the built-in render pipeline.
 - Mouse, typing and keys were checked in a built game with the Input System package 1.7.
-- Not tried yet: the Universal and High Definition pipelines, and Linux and macOS, also the designer there. MeGUI draws after the camera is done, so it does not depend on the pipeline. Please open an issue if something looks wrong.
+- Not tried yet: the Universal and High Definition pipelines, and Linux and macOS, also MeGUI Creator there. MeGUI draws after the camera is done, so it does not depend on the pipeline. Please open an issue if something looks wrong.
 - Not supported: phones, consoles, the web and Windows on ARM. The library is native code for desktops.
 
 ## Good to know
 
 - MeGUI copies the finished frame to draw glass, which costs a little GPU time at high resolutions.
-- The package has the designer for Windows, Linux and macOS, from the git URL only for Windows. Where it is missing, the designer opens in a window of Unity and closes while the game plays.
+- The package has MeGUI Creator for Windows, Linux and macOS, from the git URL only for Windows. Where it is missing, a designer without the timeline opens in a window of Unity and closes while the game plays.
 - `Runtime/*.g.cs` and the shaders of the shapes and backgrounds are written by `node tools~/port.mjs <cpp checkout> <csharp checkout>`.
 
 ## License

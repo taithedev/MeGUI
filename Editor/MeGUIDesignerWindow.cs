@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace MeGUI
 {
-    /// <summary>The designer in a window of Unity, for systems without the program of MeGUIDesigner.</summary>
+    /// <summary>The designer in a window of Unity, for systems without the program of MeGUICreator.</summary>
     internal sealed class MeGUIDesignerWindow : EditorWindow
     {
         [SerializeField] private string _path = "";

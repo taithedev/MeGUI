@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>Put this on any object and press Play. F1 shows and hides it.</summary>
 public class MeGUIShowcase : MeGUIBehaviour
 {
-    [Tooltip("Optional: a form made with the designer, such as \"Sign in\".")]
+    [Tooltip("Optional: a form made with MeGUI Creator, such as \"Sign in\".")]
     public MeGUIForm form;
 
     enum Page { Controls, Data, Form, Look }
@@ -90,7 +90,7 @@ public class MeGUIShowcase : MeGUIBehaviour
 
     void ShowForm()
     {
-        using (Ui.Card("Made with the designer", "edit")) _form.Show();
+        using (Ui.Card("Made with MeGUI Creator", "edit")) _form.Show();
         if (_form.Event("ok")) Ui.Notify(Level.Info, "Hello", _form.Text("user"));
     }
 
