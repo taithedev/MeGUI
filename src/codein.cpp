@@ -205,7 +205,11 @@ struct Reader {
         if (a < b && word_at(a) && (is(a + 1, "=") || is(a + 1, ":")) && a + 2 < b) { r = read(a + 2, b, deep + 1); r.name = plain(k[(size_t)a].s); return r; }
         if (a >= b || deep > 6) return r;
         if (next[(size_t)a] < b) { r.t = 'f'; return r; }
-        const int stop = std::min(b, a + 3000);
+        int stop = std::min(b, a + 3000);
+        for (int i = a + 1; i < stop; i++) { // x as number
+            if (word_at(i) && (k[(size_t)i].s == "as" || k[(size_t)i].s == "satisfies")) stop = i;
+            else if (is(i, "(") || is(i, "[") || is(i, "{")) i = std::max(i, close[(size_t)i]);
+        }
         while (a < stop && (is(a, "&") || is(a, "*") || is(a, "$") || is(a, "@") || (word_at(a) && (k[(size_t)a].s == "ref" || k[(size_t)a].s == "out" || k[(size_t)a].s == "mut" || k[(size_t)a].s == "new")))) a++;
         if (a >= stop) return r;
         const Tok& f = k[(size_t)a];
@@ -261,7 +265,10 @@ struct Reader {
             if (is(i, "=") || is(i, ":=")) {
                 v = i - 1;
                 if (is(v, "]")) v = close[(size_t)v] - 1;
-                for (int q = v; q > 1 && q > v - 6; q--) if (is(q, ":") && word_at(q - 1) && k[(size_t)q].line == k[(size_t)v].line && !is(q - 2, "(") && !is(q - 2, ",")) { v = q - 1; break; } // name: type = 1
+                if (is(v, ">") && is(i, "=")) for (int q = v; q > v - 12 && q > 2; q--) if (is(q, "<")) { v = q - 1; break; } // Array<string>
+                bool call = false; // an argument with a name is no variable
+                for (int q = v; q >= 0 && k[(size_t)q].line == k[(size_t)v].line; q--) call = call || (is(q, "(") && close[(size_t)q] > i);
+                for (int q = v; q > 1 && q > v - 6; q--) if (is(q, ":") && word_at(q - 1) && k[(size_t)q].line == k[(size_t)v].line && !is(q - 2, "(") && !(call && is(q - 2, ","))) { v = q - 1; break; } // name: type = 1
             } else if (is(i, "{") && word_at(i - 1) && word_at(i - 2) && close[(size_t)i] == i + 2) v = i - 1;
             if (v < 0 || !word_at(v)) continue;
             int e = from;

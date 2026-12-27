@@ -45,6 +45,7 @@ const Speech SPEECH[] = {
     {"//", "if (form.event(\"$n\")) {", "}", "boolean on = form.on(\"$n\");", "float value = form.number(\"$n\");", "float low = form.number(\"$n\", 0), high = form.number(\"$n\", 1);", "int index = (int) form.number(\"$n\"); String choice = form.text(\"$n\");", "String text = form.text(\"$n\");", "", 12},
     {"//", "if (form.Event(\"$n\"))\n{", "}", "bool on = form.On(\"$n\");", "float value = form.Number(\"$n\");", "float low = form.Number(\"$n\", 0), high = form.Number(\"$n\", 1);", "int index = (int)form.Number(\"$n\"); string choice = form.Text(\"$n\");", "string text = form.Text(\"$n\");", "", 8},
     {"--", "form:on(\"$n\", function(value)", "end)", "print(\"$n is\", value)", "print(\"$n is\", value)", "print(\"$n goes from\", value[1], \"to\", value[2])", "print(\"$n is choice\", value)", "print(\"$n is\", value)", "", 0},
+    {"//", "if (form.event(\"$n\")) {", "}", "const on = form.on(\"$n\");", "const value = form.number(\"$n\");", "const low = form.number(\"$n\", 0), high = form.number(\"$n\", 1);", "const index = form.number(\"$n\"), choice = form.text(\"$n\");", "const text = form.text(\"$n\");", "", 2},
 };
 
 void put(std::string& o, int indent, const std::string& text) { // each line of text, indented
@@ -57,7 +58,7 @@ std::string named(const char* pattern, const std::string& name) {
 }
 std::string handlers(const Form& f, int lang) {
     const Speech& s = SPEECH[lang];
-    const int step = lang == MG_CODE_LUA || lang == MG_CODE_JAVASCRIPT ? 2 : 4;
+    const int step = lang == MG_CODE_LUA || lang == MG_CODE_JAVASCRIPT || lang == MG_CODE_TYPESCRIPT ? 2 : 4;
     std::string o;
     for (auto& i : f.items) {
         const char v = FORM_KINDS[i.kind].value;
@@ -68,6 +69,12 @@ std::string handlers(const Form& f, int lang) {
         const char* read = i.kind == F_BUTTON ? s.nothing : v == 'b' ? s.flag : v == 'r' ? s.second : v == 'i' ? s.index : v == 'n' || v == 'k' ? s.number : s.text;
         if (*read) put(o, s.indent + step, named(read, i.name));
         if (*s.end) put(o, s.indent, s.end);
+    }
+    if (!f.clips.empty() && (lang == MG_CODE_CPP || lang == MG_CODE_C || lang == MG_CODE_TYPESCRIPT)) {
+        std::string all;
+        for (auto& c : f.clips) all += (all.empty() ? "" : ", ") + c.name;
+        const std::string& one = f.clips[0].name;
+        put(o, s.indent, "// Animations: " + all + ". To start one: " + (lang == MG_CODE_CPP ? "form.play(\"" + one + "\")" : lang == MG_CODE_C ? "mg_form_play(form, \"" + one + "\")" : "play(\"" + one + "\")"));
     }
     if (o.empty() && lang == MG_CODE_PYTHON) put(o, s.indent, "pass");
     return o;
@@ -112,7 +119,7 @@ std::string raw_equals(const std::string& s, const char* open, const char* close
 
 const char* form_gives(const FormItem& i) {
     if (i.kind == F_BUTTON) return "click";
-    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || (i.kind == F_INPUT && i.style == 2)) return "";
+    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || i.kind == F_PARTICLES || (i.kind == F_INPUT && i.style == 2)) return "";
     switch (FORM_KINDS[i.kind].value) {
     case 'b': return "switch"; case 'n': case 'k': return "number"; case 'r': return "range"; case 'i': return "choice"; case 'm': return "choices";
     case 's': return "text"; case 'c': return "color"; case 'd': return "date"; default: return "";
@@ -155,10 +162,23 @@ std::string form_code(Form& f, int lang, bool embed) {
     case MG_CODE_PYTHON:
         o = "import megui as ui\n\nform = ui.Form." + (embed ? "parse(\"" + name + "\", \"\"\"" + [&] { std::string q; for (auto& l : form_lines(src)) q += escaped(l) + "\n"; return q; }() + "\"\"\")" : "load(\"" + file + "\")") + "\n\n\ndef frame():\n" + body + "\n\nform.run(frame)\n";
         break;
-    case MG_CODE_JAVASCRIPT: {
+    case MG_CODE_JAVASCRIPT: case MG_CODE_TYPESCRIPT: {
         std::string q;
         for (size_t k = 0; k < src.size(); k++) { if (src[k] == '`' || src[k] == '\\' || (src[k] == '$' && k + 1 < src.size() && src[k + 1] == '{')) q += '\\'; q += src[k]; }
-        o = "import * as ui from \"megui\";\n\nconst form = ui.Form." + (embed ? "parse(\"" + name + "\", `" + q + "`)" : "load(\"" + file + "\")") + ";\nform.run(() => {\n" + body + "});\n";
+        const std::string made = "ui.Form." + (embed ? "parse(\"" + name + "\", `" + q + "`)" : "load(\"" + file + "\")");
+        o = "import * as ui from \"megui\";\n\n";
+        if (lang == MG_CODE_JAVASCRIPT) o += "const form = " + made + ";\nform.run(() => {\n" + body + "});\n";
+        else {
+            auto names = [](const std::vector<std::string>& v) { std::string s; for (auto& n : v) s += (s.empty() ? "\"" : " | \"") + escaped(n) + "\""; return s.empty() ? std::string("never") : s; };
+            std::vector<std::string> controls, clips;
+            for (auto& i : f.items) controls.push_back(i.name);
+            for (auto& c : f.clips) clips.push_back(c.name);
+            const std::string type = pascal(name) + (pascal(name) == "Form" ? "Window" : "");
+            o += "// The names in the form. A wrong one is an error while you type, not when the program runs.\ntype Control = " + names(controls) + ";\ntype Animation = " + names(clips) + ";\n";
+            o += "interface " + type + " extends Omit<ui.Form, \"event\" | \"on\" | \"number\" | \"text\" | \"set\" | \"enable\" | \"visible\"> {\n  event(control: Control): boolean;\n  on(control: Control): boolean;\n  number(control: Control, part?: number): number;\n  text(control: Control): string;\n"
+                 "  set(control: Control, value: string | number | boolean, part?: number): boolean;\n  enable(control: Control, on?: boolean): boolean;\n  visible(control: Control, on?: boolean): boolean;\n}\n\n";
+            o += "const form: " + type + " = " + made + ";\nexport const play = (animation: Animation): boolean => form.setProperty(\"\", \"play\", animation);\n\nform.run(() => {\n" + body + "});\n";
+        }
         break;
     }
     case MG_CODE_JAVA: {

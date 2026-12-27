@@ -4,7 +4,10 @@
 namespace mg {
 
 const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
-    {"label", "Label", "text-size", "Show", 160, 0, false, false, 0, "text style", "Normal|Dim|Accent|Title"},
+    {"shape", "Shape", "star", "Create", 120, 120, true, false, 0, "style", "Box|Ellipse|Triangle|Star|Polygon|Heart|Cross|Ring"},
+    {"drawing", "Drawing", "edit", "Create", 260, 180, true, false, 0, "", ""},
+    {"particles", "Particles", "sparkles", "Create", 160, 160, true, false, 'n', "", ""},
+    {"label", "Label", "text-size", "Show", 160, 0, false, false, 0, "text style", "Normal|Dim|Accent|Title|Shimmer|Wave|Rainbow|Gradient"},
     {"markdown", "Rich text", "align-left", "Show", 240, 0, false, false, 0, "text", ""},
     {"icon", "Icon", "star", "Show", 32, 32, true, false, 0, "icon style", "Normal|Dim|Accent"},
     {"badge", "Badge", "tag", "Show", 200, 0, false, false, 0, "text hint style", "Info|Success|Warning|Error"},
@@ -145,6 +148,8 @@ void fresh(FormItem& i, int kind) {
     if (k.value == 'd') { i.num[0] = 2026; i.num[1] = i.num[2] = 1; }
     if (k.value == 'r') i.num[1] = 100;
     if (kind == F_RATING) i.hi = 5;
+    if (kind == F_SHAPE) { i.lo = 45; i.hi = 5; i.step = 90; } // how far in the inner points are, points, direction of the gradient
+    if (kind == F_PARTICLES) i.num[0] = 100;
     if (kind == F_PAGES) i.num[0] = 1;
     if (kind == F_LIST || kind == F_TABLE) i.num[0] = -1; // no row is chosen
 }
@@ -202,10 +207,10 @@ void write_items(const Form& f, int parent, int depth, std::string& o) {
 
 } // namespace
 
-const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked",
-    "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay"};
-const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font"};
-const char* const FORM_STYLE_KEYS[13] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay"};
+const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays",
+    "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn"};
+const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font"};
+const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn"};
 const char* const FORM_EFFECTS = "none|glow|edge|shine|pulse|ripple|breathe|neon|rainbow|chase|rings|sparkle|orbit|dash|corners|scan|embers|bubbles|electric|spotlight|burst";
 const char* const FORM_MOTIONS = "none|fade|up|down|left|right|zoom|pop|drop|bounce|elastic|shrink|rise|glide";
 
@@ -225,6 +230,7 @@ std::string style_get(const FormStyle& s, const std::string& k) {
     if (k == "effect") return word_at(FORM_EFFECTS, s.effect);
     if (k == "motion") return word_at(FORM_MOTIONS, s.motion);
     if (k == "delay") return form_num(s.delay);
+    if (k == "turn") return form_num(s.turn);
     return "";
 }
 bool style_set(FormStyle& s, const std::string& k, const std::string& v) {
@@ -256,6 +262,7 @@ bool style_set(FormStyle& s, const std::string& k, const std::string& v) {
     if (k == "effect") return word(s.effect, FORM_EFFECTS);
     if (k == "motion") return word(s.motion, FORM_MOTIONS);
     if (k == "delay") return number(s.delay, 0, 10, 0);
+    if (k == "turn") return number(s.turn, -360, 360, 0);
     return false;
 }
 void style_theme(const FormStyle& s, bool window) {
@@ -277,6 +284,8 @@ void style_theme(const FormStyle& s, bool window) {
 }
 
 void form_fresh(FormItem& i, int kind) { fresh(i, kind); }
+bool form_read_num(const std::string& s, float& out) { return read_num(s, out); }
+bool form_read_color(const std::string& s, unsigned& out) { return read_color(s, out); }
 Form* form_get(const char* name) { auto it = forms().find(name ? name : ""); return it == forms().end() ? nullptr : it->second.get(); }
 Form& form_make(const char* name) {
     auto& p = forms()[name ? name : ""];
@@ -339,6 +348,8 @@ std::string form_prop(const FormItem& i, const std::string& k) {
     if (k == "at") return form_num(i.x) + "," + form_num(i.y);
     if (k == "size") return form_num(i.w) + "," + form_num(i.h);
     if (k == "kind") return FORM_KINDS[i.kind].id;
+    if (k == "anim") return anim_text(i);
+    if (k == "plays") return plays_text(i);
     if (k == "anchor") {
         std::string o;
         for (auto& a : {std::make_pair(ANCHOR_LEFT, "left"), std::make_pair(ANCHOR_TOP, "top"), std::make_pair(ANCHOR_RIGHT, "right"), std::make_pair(ANCHOR_BOTTOM, "bottom")})
@@ -358,6 +369,7 @@ std::string form_head(const Form& f, const std::string& k) {
     if (k == "titlebar") return f.titlebar ? "true" : "false";
     if (k == "resize") return f.resize ? "true" : "false";
     if (k == "path") return f.path;
+    if (k == "animations") return clips_text(f);
     return style_get(f.look, k);
 }
 bool form_head_set(Form& f, const std::string& k, const std::string& v) {
@@ -370,6 +382,9 @@ bool form_head_set(Form& f, const std::string& k, const std::string& v) {
     else if (k == "backdrop") f.backdrop = clampf(to_num(v, 70), 0, 100);
     else if (k == "titlebar") f.titlebar = to_bool(v);
     else if (k == "resize") f.resize = to_bool(v);
+    else if (k == "animations") clips_read(f, v);
+    else if (k == "play") return form_play(f, v); // so every language can do it
+    else if (k == "stop") return form_stop(f, v);
     else return style_set(f.look, k, v);
     f.w = clampf(f.w, 80, 10000); f.h = clampf(f.h, 60, 10000);
     return true;
@@ -381,6 +396,8 @@ bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string
     else if (k == "hint") i.hint = v;
     else if (k == "items") i.items = v;
     else if (k == "tooltip") i.tooltip = v;
+    else if (k == "anim") anim_read(i, v);
+    else if (k == "plays") plays_read(i, v);
     else if (k == "format") { // it goes to printf: exactly one %f, and nothing longer than a label
         int marks = 0; bool ok = v.size() < 24;
         for (size_t p = 0; p < v.size(); p++) if (v[p] == '%') {
@@ -437,6 +454,8 @@ FormItem& form_add(Form& f, int kind, int parent, float x, float y) {
     if (has_word(k.props, "text")) i.text = k.title;
     if (kind == F_MARKDOWN) i.text = "Some **bold** text and a [link](https://example.com).";
     if (kind == F_ICON) i.icon = "star";
+    if (kind == F_SHAPE) i.style = 3;
+    if (kind == F_PARTICLES) i.items = particles_text(Particles());
     if (kind == F_TILE) { i.icon = "wifi"; i.hint = "On"; i.num[0] = 1; }
     if (kind == F_BADGE) i.hint = "New";
     if (kind == F_ALERT) { i.text = "Good to know"; i.hint = "Something people should read."; }
@@ -537,8 +556,12 @@ static bool draw_text_box(FormItem& i, int room, const std::function<int(char*, 
     return true;
 }
 static void draw_items(Form& f, int parent, int page, float ox, float oy, float dx, float dy, const FormView& view, int depth);
+void turn_point(const Turn& t, float px, float py, float& x, float& y) { // where a point was before everything around px, py was turned
+    const float a = -t.angle * PI / 180, dx = x - px, dy = y - py, sx = std::max(.001f, t.sx), sy = std::max(.001f, t.sy);
+    x = px + (dx * cosf(a) - dy * sinf(a)) / sx; y = py + (dx * sinf(a) + dy * cosf(a)) / sy;
+}
 
-static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, const FormView& view, int depth, const Theme& around) { // around: the theme without what this control changes
+static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, const FormView& view, int depth, const Theme& around, float reveal) { // around: the theme without what this control changes
     const std::string label = i.text + "##" + i.name;
     const char* l = label.c_str();
     const char* fmt = i.format.empty() ? "%.0f" : i.format.c_str();
@@ -550,8 +573,41 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
     int v = (int)i.num[0];
     bool ch = false;
     switch (i.kind) {
+    case F_SHAPE: {
+        const Rect q = alloc(0, r.h > 0 ? r.h : 120);
+        const FormStyle& s = i.look;
+        const Col a = s.fill ? hex(s.fill) : T(MG_COL_ACCENT), b = s.accent ? hex(s.accent) : a, e = s.edge ? hex(s.edge) : T(MG_COL_TEXT), dark{0, 0, 0, .3f + s.shadow * .005f};
+        const float thick = std::max(0.f, s.line), rd = std::max(0.f, s.radius), in = clampf(i.lo, 2, 98) / 100;
+        const int points = i.style == 1 || i.style == 7 ? (int)FIG_ELLIPSE : i.style == 2 ? 3 : i.style == 5 ? (int)FIG_HEART : i.style == 6 ? (int)FIG_CROSS : (int)clampf(i.hi, 3, 24);
+        const float inner = i.style == 3 || i.style == 6 || i.style == 7 ? in : 1.f, em = g->emit;
+        if (i.style == 0) {
+            if (s.shadow > 0) shadow({q.x, q.y + s.shadow * .06f, q.w, q.h}, rd, 6 + s.shadow * .3f, dark);
+            if (s.glow > 0) shadow(q, rd, 6 + s.glow * .3f, fade(a, .3f + s.glow * .007f));
+            g->emit = s.glow / 100;
+            const float w = i.step * PI / 180;
+            const bool down = fabsf(sinf(w)) >= fabsf(cosf(w)), back = (down ? sinf(w) : cosf(w)) < 0;
+            gradient(q, rd, back ? b : a, back ? a : b, down);
+            if (thick > 0) border(q, rd, thick, e);
+        } else {
+            if (s.shadow > 0) figure({q.x, q.y + s.shadow * .06f, q.w, q.h}, points, inner, dark, dark, 0, rd, 0, dark, 3 + s.shadow * .15f);
+            if (s.glow > 0) { const Col c = fade(a, .3f + s.glow * .007f); figure(q, points, inner, c, c, 0, rd, 0, c, 3 + s.glow * .15f); }
+            g->emit = s.glow / 100;
+            figure(q, points, inner, a, b, i.step, rd, thick, e);
+        }
+        g->emit = em;
+        set_last(hash_id(l), q, mouse_in(q));
+        break;
+    }
+    case F_DRAW: { const Rect q = alloc(0, r.h > 0 ? r.h : 180); strokes_draw(strokes_read(i.items), q, reveal); set_last(hash_id(l), q, mouse_in(q)); break; }
+    case F_PARTICLES: {
+        const Rect q = alloc(0, r.h > 0 ? r.h : 160);
+        particles_draw(particles_read(i.items), q, i.num[0], view.clip ? view.time : g->animOn ? g->time : .7f, i.id);
+        set_last(hash_id(l), q, mouse_in(q));
+        break;
+    }
     case F_LABEL:
-        if (i.style == 3) mg_heading(i.text.c_str());
+        if (i.style > 3) { const char* const HOW[] = {"shimmer", "wave", "rainbow", "gradient"}; mg_text_effect(i.text.c_str(), HOW[std::min(i.style - 4, 3)], i.look.font > 0 ? i.look.font : fsz() + 5); }
+        else if (i.style == 3) mg_heading(i.text.c_str());
         else if (i.style == 2) mg_text_colored(i.text.c_str(), unhex(T(MG_COL_ACCENT2)));
         else if (i.style == 1) mg_text_muted(i.text.c_str());
         else mg_text(i.text.c_str());
@@ -702,7 +758,7 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
 // These have a surface of their own that takes the colors and corners. The others get one laid behind them.
 static bool has_surface(int kind) {
     switch (kind) {
-    case F_BUTTON: case F_TILE: case F_COMBO: case F_MULTI: case F_INPUT: case F_TEXTAREA: case F_NUMBER: case F_LIST: case F_TABLE: case F_STAT: case F_CARD: case F_ICONPICKER: case F_ALERT: case F_EFFECT: return true;
+    case F_BUTTON: case F_TILE: case F_COMBO: case F_MULTI: case F_INPUT: case F_TEXTAREA: case F_NUMBER: case F_LIST: case F_TABLE: case F_STAT: case F_CARD: case F_ICONPICKER: case F_ALERT: case F_EFFECT: case F_SHAPE: return true;
     default: return false;
     }
 }
@@ -718,12 +774,33 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
         if ((page >= 0 && i.page != page) || (!i.visible && !view.design)) continue;
         const bool L = i.anchor & ANCHOR_LEFT, R = i.anchor & ANCHOR_RIGHT, U = i.anchor & ANCHOR_TOP, D = i.anchor & ANCHOR_BOTTOM;
         const float mx = L ? 0 : R ? dx : dx * .5f, my = U ? 0 : D ? dy : dy * .5f, gw = L && R ? dx : 0, gh = U && D && FORM_KINDS[i.kind].tall && i.h > 0 ? dy : 0;
-        const Rect r{ox + i.x + mx, oy + i.y + my, std::max(8.f, i.w + gw), i.h > 0 ? std::max(8.f, i.h + gh) : 0};
+        const Pose now = form_pose(f, i, view);
+        const Rect r{ox + i.x + mx + now.x, oy + i.y + my + now.y, std::max(8.f, i.w + gw + now.w), i.h > 0 ? std::max(8.f, i.h + gh + now.h) : 0};
+        struct Kept { FormStyle look; std::string text; float value; } kept;
+        if (now.any) { // it is drawn as it is now, and stays what it was
+            kept = {i.look, now.reveal < 1 ? i.text : "", i.num[0]};
+            i.look = now.look;
+            if (now.has >> A_VALUE & 1 && (FORM_KINDS[i.kind].value == 'n' || FORM_KINDS[i.kind].value == 'b' || FORM_KINDS[i.kind].value == 'i')) i.num[0] = now.value;
+            if (now.reveal < 1 && !i.text.empty()) {
+                const char *p = i.text.c_str(), *e = p + i.text.size();
+                int all = 0;
+                for (const char* q = p; q < e; all++) utf8(q, e);
+                int show = (int)((float)all * now.reveal + .001f);
+                const char* q = p;
+                while (show-- > 0) utf8(q, e);
+                i.text.resize((size_t)(q - p));
+            }
+        }
+        i.turned = Turn(); i.turned.angle = i.look.turn + now.turn; i.turned.sx = now.scale * now.sx; i.turned.sy = now.scale * now.sy;
+        const bool turns = i.turned.angle != 0 || i.turned.sx != 1 || i.turned.sy != 1;
+        const size_t from = g->dl->v.size();
+        const float mouseX = g->mx, mouseY = g->my;
+        if (turns && !view.design) turn_point(i.turned, r.cx(), r.y + std::max(r.h, i.high) * .5f, g->mx, g->my); // clicks hit what one sees
         lay_push(Flow::V, r, M(MG_METRIC_GAP));
         const float gap = i.kind == F_RADIO ? 4.f : top().gap;
         top().gap = gap;
         const float a = g->alpha;
-        g->alpha *= clampf(i.look.opacity, 0, 100) / 100;
+        g->alpha *= clampf(i.look.opacity, 0, 100) / 100 * now.fade;
         if (!i.visible) g->alpha *= .35f;
         const bool enters = i.look.motion > 0 && !view.design;
         if (enters) mg_motion_begin((f.name + ":" + i.name).c_str(), i.look.motion - 1, .5f, i.look.delay);
@@ -735,8 +812,8 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
             const FormStyle& s = i.look;
             const Rect q{r.x, r.y, r.w, std::max(r.h, i.high)};
             const float rd = std::min({M(i.kind == F_CARD ? MG_METRIC_CARD_RADIUS : MG_METRIC_FIELD_RADIUS), q.w * .5f, q.h * .5f});
-            if (q.h > 0 && s.shadow > 0) shadow({q.x, q.y + s.shadow * .06f, q.w, q.h}, rd, 6 + s.shadow * .3f, {0, 0, 0, .25f + s.shadow * .005f}, true);
-            if (q.h > 0 && s.glow > 0) shadow(q, rd, 6 + s.glow * .3f, fade(T(MG_COL_ACCENT), .3f + s.glow * .007f), true);
+            if (q.h > 0 && s.shadow > 0 && i.kind != F_SHAPE) shadow({q.x, q.y + s.shadow * .06f, q.w, q.h}, rd, 6 + s.shadow * .3f, {0, 0, 0, .25f + s.shadow * .005f}, true);
+            if (q.h > 0 && s.glow > 0 && i.kind != F_SHAPE) shadow(q, rd, 6 + s.glow * .3f, fade(T(MG_COL_ACCENT), .3f + s.glow * .007f), true);
             if (q.h > 0 && !has_surface(i.kind)) {
                 if (s.fill) rect(q, rd, hex(s.fill));
                 if (s.edge || s.line > 0) border(q, rd, s.line >= 0 ? s.line : 1.f, s.edge ? hex(s.edge) : T(MG_COL_BORDER));
@@ -745,7 +822,7 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
         if (!i.enabled) mg_disabled_begin(1);
         const size_t depthId = g->ids.size();
         id_push(i.name.c_str());
-        const bool ch = draw_item(f, i, r, gw, gh, view, depth, styled ? around : g->th);
+        const bool ch = draw_item(f, i, r, gw + now.w, gh + now.h, view, depth, styled ? around : g->th, now.reveal);
         while (g->ids.size() > depthId) id_pop();
         if (!i.enabled) mg_disabled_end();
         if (!i.tooltip.empty() && !view.design && !FORM_KINDS[i.kind].box) mg_tooltip(i.tooltip.c_str());
@@ -760,6 +837,17 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
         i.high = i.shown.h;
         lay_pop();
         if (ch && !view.design) i.event = true;
+        if (!view.design && !i.plays.empty()) {
+            const bool over = mouse_in(i.shown), clicks = i.kind == F_BUTTON;
+            for (size_t p = 0; p < i.plays.size(); p++) {
+                const int e = i.plays[p].first;
+                if (e == EV_CLICK ? (clicks ? ch : over && g->pressed[0]) : e == EV_CHANGE ? ch : over && !i.over) form_play(f, i.plays[p].second, 1, e == EV_HOVER ? -1.f : 0.f);
+                else if (e == EV_HOVER && !over && i.over) form_play(f, i.plays[p].second, -1, -1); // back again
+            }
+            i.over = over;
+        }
+        if (turns) { g->mx = mouseX; g->my = mouseY; transform(*g->dl, from, i.shown.cx(), i.shown.cy(), i.turned, g->clips.back()); }
+        if (now.any) { i.look = kept.look; if (now.reveal < 1) i.text = kept.text; if (view.design) i.num[0] = kept.value; }
         low = std::max(low, i.shown.b() + top().gap);
     }
     top().y = low; // so the surroundings can scroll to everything
@@ -769,6 +857,7 @@ void form_draw(Form& f, const Rect& area, const FormView& view) {
     const Theme before = g->th;
     { FormStyle s = f.look; s.fill = s.edge = 0; s.radius = s.line = -1; style_theme(s, true); } // the rest is for the window around it
     for (auto& i : f.items) { i.event = false; i.shown = {}; }
+    if (!view.design) form_advance(f);
     id_push(("form:" + f.name).c_str());
     draw_items(f, 0, -1, area.x, area.y, area.w - f.w, area.h > 0 ? area.h - f.h : 0, view, 0);
     id_pop();
@@ -824,6 +913,7 @@ int mg_form_live(const char* form) {
     }
     next.name = f->name; next.path = f->path; next.looked = now; next.file = s;
     if (next.theme == f->theme) next.themed = f->themed;
+    next.runs = f->runs; next.drawn = f->drawn;
     *f = std::move(next);
     return 1;
 }

@@ -534,6 +534,7 @@ MG_API void mg_motion_end(void);
 MG_API void mg_motion_replay(const char* id);
 MG_API void mg_page_motion(int motion, float seconds, float stagger); /* cards enter one after another on every page change; seconds 0 = off */
 MG_API void mg_group_begin(float x, float y, float scale, float opacity); /* move, scale and fade what follows; clicks use the unmoved place */
+MG_API void mg_group_begin_ex(float x, float y, float scale_x, float scale_y, float degrees, float opacity, float pivot_x, float pivot_y); /* the same with stretching and turning, clockwise. The pivot is a place in the group: 0, 0 its top left corner, .5, .5 its middle. End it with mg_group_end */
 MG_API void mg_group_end(void);
 MG_API void mg_animations(int enabled); /* 0 = everything jumps to its end state, for reduced motion */
 
@@ -599,9 +600,16 @@ MG_API const char* mg_form_text(const char* form, const char* control); /* what 
 MG_API int  mg_form_set_text(const char* form, const char* control, const char* text);
 MG_API int  mg_form_rect(const char* form, const char* control, float* xywh); /* where it was drawn. 0 = it is not visible now */
 MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, format, tooltip, page, anchor, enabled, visible, x, y, width, height,
- * and the look: opacity, color, accent, fill, edge, radius, line, shadow, glow, font, effect, motion, delay. control "" = the form itself: title, width, height, theme, background, backdrop, opacity ... */
+ * and the look: opacity, color, accent, fill, edge, radius, line, shadow, glow, font, effect, motion, delay, turn. control "" = the form itself: title, width, height, theme, background, backdrop, opacity ... */
 MG_API int  mg_form_set(const char* form, const char* control, const char* property, const char* value);
-enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU };
+/* Animations are made in MeGUI Creator and belong to the form. Those that start with it, or by a click, need no code. mg_form_set(form, "", "play", name) does the same as mg_form_play. */
+MG_API int  mg_form_play(const char* form, const char* animation); /* from its start. 0 = there is none with this name */
+MG_API int  mg_form_play_back(const char* form, const char* animation); /* backwards, from where it is */
+MG_API int  mg_form_stop(const char* form, const char* animation); /* everything goes back to how it was. "" = all */
+MG_API int  mg_form_seek(const char* form, const char* animation, float seconds); /* stands still at that time */
+MG_API int  mg_form_playing(const char* form, const char* animation); /* "" = any */
+MG_API const char* mg_form_animation(const char* form, int index); /* the names of all, "" after the last */
+enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU, MG_CODE_TYPESCRIPT };
 MG_API const char* mg_form_code(const char* form, int language, int embed); /* a program for the form. embed: with the form inside instead of a file */
 MG_API int  mg_designer(const char* form, unsigned flags);     /* the designer, a window like mg_window_begin makes. 1 = the user saved */
 MG_API const char* mg_designer_wish(const char* form);         /* with MG_DESIGNER_SCRIPTS, after mg_designer: "scripts", or "function <control>" when the user wants to see its code. "" = nothing */
@@ -673,6 +681,7 @@ MG_API void mg_draw_gradient(float x, float y, float w, float h, float radius, m
 MG_API void mg_draw_border(float x, float y, float w, float h, float radius, float thickness, mg_color_t color);
 MG_API void mg_draw_shadow(float x, float y, float w, float h, float radius, float blur, mg_color_t color);
 MG_API void mg_draw_line(float x1, float y1, float x2, float y2, float thickness, mg_color_t color);
+MG_API void mg_draw_figure(float x, float y, float w, float h, int points, float inner, float round, mg_color_t color, mg_color_t color2, float degrees, float line, mg_color_t line_color); /* points: 0 ellipse, 1 heart, 2 cross, 3 and more a polygon. inner below 1: a ring, a star. color to color2 is a gradient in the direction of degrees */
 MG_API void mg_draw_circle(float x, float y, float radius, mg_color_t color);
 MG_API void mg_draw_text(float x, float y, float size, int bold, mg_color_t color, const char* text);
 MG_API float mg_text_width(const char* text, float size, int bold);

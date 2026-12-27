@@ -101,8 +101,8 @@ button start at=120,176 size=200,40 text="Get started" icon=arrow-right style=ac
 button tour at=120,226 size=200,34 text="Show me around" style=glass anchor=top radius=17 motion=up delay=0.1
 )"},
 };
-const char* const LANGUAGES[] = {"C++", "C", "C#", "Rust", "Lua", "Python", "JavaScript", "Java", "Unity (C#)", "Roblox (Luau)"};
-const char* const ENDINGS[] = {"cpp", "c", "cs", "rs", "lua", "py", "mjs", "java", "cs", "luau"};
+const char* const LANGUAGES[] = {"C++", "C", "C#", "Rust", "Lua", "Python", "JavaScript", "Java", "Unity (C#)", "Roblox (Luau)", "TypeScript"};
+const char* const ENDINGS[] = {"cpp", "c", "cs", "rs", "lua", "py", "mjs", "java", "cs", "luau", "ts"};
 
 enum Drag { D_NONE, D_MOVE, D_SIZE, D_BOX, D_FORM };
 struct Start { int id; Rect r; };
@@ -1209,7 +1209,7 @@ void write_code(Designer& d, Form& f, const Rect& area) {
 void code(Designer& d, Form& f, const Rect& area) {
     lay_push(Flow::V, area, M(MG_METRIC_GAP));
     mg_row_begin(4);
-    mg_combo("##language", &d.lang, LANGUAGES, 10);
+    mg_combo("##language", &d.lang, LANGUAGES, (int)(sizeof LANGUAGES / sizeof *LANGUAGES));
     mg_toggle("Form inside the code", &d.embed);
     std::string s = form_code(f, d.lang, d.embed != 0);
     if (mg_button_ex("Copy", "copy", MG_BUTTON_ACCENT)) { clipboard_set(s); mg_notify(MG_SUCCESS, "Copied", "Paste it into your program.", 2); }

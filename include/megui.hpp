@@ -411,6 +411,13 @@ public:
     int window(unsigned flags = MG_WINDOW_FILL) { return mg_form_window(id(), flags); }
     int show() { return mg_form_show(id()); } // inside the current window
 
+    // Animations made in MeGUI Creator
+    bool play(const char* animation) { return mg_form_play(id(), animation) != 0; }
+    bool play_back(const char* animation) { return mg_form_play_back(id(), animation) != 0; }
+    bool stop(const char* animation = "") { return mg_form_stop(id(), animation) != 0; }
+    bool seek(const char* animation, float seconds) { return mg_form_seek(id(), animation, seconds) != 0; }
+    bool playing(const char* animation = "") const { return mg_form_playing(id(), animation) != 0; }
+
     bool event(const char* control) const { return mg_form_event(id(), control) != 0; } // clicked, or changed by the user, in this frame
     bool on(const char* control) const { return mg_form_number(id(), control, 0) != 0; }
     float number(const char* control, int part = 0) const { return mg_form_number(id(), control, part); }

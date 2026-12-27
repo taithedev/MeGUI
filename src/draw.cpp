@@ -856,6 +856,24 @@ void line(float x1, float y1, float x2, float y2, float t, Col c) {
     }
 }
 void circle(float x, float y, float r, Col c) { rect({x - r, y - r, r * 2, r * 2}, r, c); }
+void figure(const Rect& r, int points, float inner, Col a, Col b, float angle, float round, float t, Col edge, float soft) {
+    if (r.w <= 0 || r.h <= 0) return;
+    Rect q = r;
+    if (points > 2) { // a triangle does not fill the circle around it: the circle gets larger, so the box is full
+        points = std::min(points, 24);
+        float x = 0, up = 1, down = 0;
+        const float in = inner >= 1 ? cosf(PI / (float)points) : clampf(inner, .05f, 1);
+        for (int k = 0; k < points * 2; k++) { const float w = PI * (float)k / (float)points, l = k % 2 ? in : 1.f; x = std::max(x, fabsf(sinf(w)) * l); down = std::max(down, -cosf(w) * l); }
+        const float w = r.w / x, h = 2 * r.h / (up + down);
+        q = {r.cx() - w * .5f, r.y, w, h};
+        inner = in;
+    }
+    if (Inst* i = push_tex(K_FIGURE, q, a, 0, 1 + soft * 2)) {
+        i->c1 = pack(b); i->c2 = pack(edge);
+        i->uv[0] = (float)points; i->uv[1] = points == FIG_ELLIPSE && inner >= 1 ? 1 : clampf(inner, .02f, 1); i->uv[2] = angle / 360 - floorf(angle / 360);
+        i->radius = std::max(0.f, round) * g->scale; i->border = std::max(0.f, t) * g->scale; i->soft = std::max(0.f, soft) * g->scale;
+    }
+}
 void arc(float x, float y, float r, float t, float a0, float a1, Col c0, Col c1) {
     float o = r + t;
     if (Inst* i = push(K_ARC, {x - o, y - o, o * 2, o * 2}, c0)) {
@@ -1068,6 +1086,7 @@ void mg_draw_gradient(float x, float y, float w, float h, float r, mg_color_t a,
 void mg_draw_border(float x, float y, float w, float h, float r, float t, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); border({x, y, w, h}, r, t, hex(c)); } }
 void mg_draw_shadow(float x, float y, float w, float h, float r, float b, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); shadow({x, y, w, h}, r, b, hex(c)); } }
 void mg_draw_line(float a, float b, float c, float d, float t, mg_color_t col) { if (g && g->dl) line(a, b, c, d, t, hex(col)); }
+void mg_draw_figure(float x, float y, float w, float h, int points, float inner, float round, mg_color_t c, mg_color_t c2, float degrees, float t, mg_color_t e) { if (g && g->dl && std::isfinite(x + y + w + h + inner + round + degrees + t)) figure({x, y, w, h}, std::max(0, points), inner, hex(c), hex(c2), degrees, round, t, hex(e)); }
 void mg_draw_circle(float x, float y, float r, mg_color_t c) { if (g && g->dl) circle(x, y, r, hex(c)); }
 void mg_draw_text(float x, float y, float s, int b, mg_color_t c, const char* t) { if (g && g->dl) text(x, y + s * .6f, s, b != 0, hex(c), t); }
 void mg_draw_glass(float x, float y, float w, float h, float r, mg_color_t c) { if (g && g->dl) { Radii q = take_corners(); Shape use(q); glass({x, y, w, h}, r, hex(c), {1, .15f, 0}); } }

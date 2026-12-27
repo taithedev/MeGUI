@@ -1334,7 +1334,7 @@ int main(int argc, char** argv) {
         std::string s; CHECK(form_read("live.megui", s)); s.replace(s.find("text=Go"), 7, "text=New"); s += "button extra at=0,0 size=50,20\n"; CHECK(form_write("live.megui", s));
         f.looked = {}; CHECK(mg_form_live("f") == 1 && !strcmp(mg_form_get("f", "ok", "text"), "New") && !strcmp(mg_form_text("f", "name"), "Eve") && mg_form_number("f", "one", 0) == 0 && f.find("extra"));
         f.looked = {}; CHECK(mg_form_live("f") == 0); CHECK(form_write("live.megui", "half")); f.looked = {}; CHECK(mg_form_live("f") == 0 && f.find("extra")); remove("live.megui");
-        for (int l = 0; l < 10; l++) for (int e = 0; e < 2; e++) { const std::string c = mg_form_code("f", l, e); CHECK(c.find("\"ok\"") != c.npos && c.find("\"two\"") != c.npos && (l == MG_CODE_LUAU || e == 0 || c.find("megui form 1") != c.npos)); }
+        for (int l = 0; l < 11; l++) for (int e = 0; e < 2; e++) { const std::string c = mg_form_code("f", l, e); CHECK(c.find("\"ok\"") != c.npos && c.find("\"two\"") != c.npos && (l == MG_CODE_LUAU || e == 0 || c.find("megui form 1") != c.npos)); }
         CHECK(!strcmp(mg_form_gives("f", "ok"), "click") && !*mg_form_gives("f", "nobody") && *mg_form_control("f", 0) && !*mg_form_control("f", 999) && !*mg_form_control("none", 0) && !*mg_designer_wish("f"));
         CHECK(std::string(mg_form_code("f", MG_CODE_UNITY, 0)).find("[UIEvent(\"ok\")]\n    void OkClicked()") != std::string::npos);
         CHECK(!*mg_form_code("f", 99, 0) && !*mg_form_code("none", 0, 0)); mg_form_free("f"); CHECK(!mg_form_show("f") && !mg_form_window("f", 0) && !mg_form_event("f", "ok") && !*mg_form_event_name("f", 0));
@@ -1351,6 +1351,7 @@ int main(int argc, char** argv) {
             "local volume, on\nvolume = 0.6 on = true -- text(\"x\")\nui.window(\"T\", function()\n ui.card(\"Sound\", \"volume\", function()\n volume = ui.slider(\"Volume\", volume, 0, 2)\n on = ui.toggle(\"On\", on)\n end)\n if ui.button(\"Save\", \"check\", \"accent\") then end\nend)",
             "volume = 0.6\non = True\nwith ui.window(\"T\"):\n  with ui.card(\"Sound\", \"volume\"):\n    volume = ui.slider(\"Volume\", volume, 0, 2)\n    on = ui.toggle(\"On\", on) # text(\"x\")\n  if ui.button(\"Save\", \"check\", style=\"accent\"): pass",
             "let volume = 0.6, on = true;\nui.window(\"T\", () => { ui.card(\"Sound\", \"volume\", () => { volume = ui.slider(\"Volume\", volume, 0, 2); on = ui.toggle(\"On\", on); }); if (ui.button(\"Save\", \"check\", \"accent\")) {} });",
+            "let volume: number = 0.6, on: boolean = true;\nui.window(\"T\", (): void => { ui.card(\"Sound\", \"volume\", () => { volume = ui.slider(\"Volume\", volume as number, 0, 2); on = ui.toggle(\"On\", on); }); if (ui.button(\"Save\", \"check\", \"accent\" as const)) {} });",
             "float volume = 0.6f; boolean on = true;\nwindow(\"T\", () -> { card(\"Sound\", \"volume\", () -> { volume = slider(\"Volume\", volume, 0, 2); on = toggle(\"On\", on); }); if (button(\"Save\", \"check\", ACCENT)) {} });",
             "local w = MeGUI.window({ title = \"T\" })\nlocal c = w:card(\"Sound\", \"volume\")\nlocal volume = c:slider(\"Volume\", { min = 0, max = 2, value = 0.6 })\nc:toggle(\"On\", { value = true })\nw:button(\"Save\", { icon = \"check\", style = \"accent\" })",
         };
@@ -1361,6 +1362,7 @@ int main(int argc, char** argv) {
             CHECK(f.items[0].kind == F_CARD && f.items[0].icon == "volume" && f.items[1].kind == F_SLIDER && f.items[1].hi == 2 && fabsf(f.items[1].num[0] - .6f) < .01f && f.items[2].kind == F_TOGGLE && f.items[2].num[0] == 1); if (f.items[1].hi != 2 || fabsf(f.items[1].num[0] - .6f) > .01f) printf("%s\n->%s\n", s, form_text(f).c_str());
             CHECK(f.items[1].parent == f.items[0].id && f.items[2].parent == f.items[0].id && !f.items[3].parent && f.items[3].kind == F_BUTTON && f.items[3].icon == "check" && f.items[3].style == 1);
         }
+        { Form t = make("const modes: string[] = [\"Low\", \"High\"], more: Array<string> = [\"A\", \"B\", \"C\"];\nlet mode: number = 1;\nui.window(\"T\", () => { mode = ui.combo(\"Mode\", mode, modes); ui.combo(\"More\", 2 as number, more); });"); CHECK(t.items.size() == 2 && prop(t, "mode", "items") == "Low\nHigh" && prop(t, "mode", "value") == "1" && prop(t, "more", "items") == "A\nB\nC"); if (t.items.size() == 2 && prop(t, "more", "items") != "A\nB\nC") printf("%s\n", form_text(t).c_str()); } // TypeScript
         // written by hand
         Form f = make("button \"Save\"\nslider(\"Volume\", 50, 0, 100)\ncard(\"More\")\ntoggle(\"One\")\nrow(2)\nbutton(\"A\")\nbutton(\"B\")\nbutton(\"C\")\ncard(\"Next\")\ninput(\"Name\", hint = \"You\")");
         CHECK(f.items.size() == 9 && f.title == "old" && prop(f, "volume", "value") == "50" && f.find("a")->y == f.find("b")->y && f.find("c")->y > f.find("b")->y && f.find("name")->parent == f.find("next")->id && prop(f, "name", "hint") == "You");
@@ -1373,11 +1375,11 @@ int main(int argc, char** argv) {
         for (auto s : {"", "  \n", "hello world", "x = 1", "print(\"a\")", "form.text(\"user\")", "void button(const char* x);", "// button(\"x\")", "range(10)", "\"button(1)\"", "megui form 2\n"}) { f = make(s, &left); CHECK(f.items.empty() && !left.empty()); }
         // what the designer writes, it reads again
         for (int k = 0; k < F_KIND_COUNT; k++) form_add(f, k, 0, 10.f * (float)k, 5); f.items[0].text = "a \"b\" \\ `c` ${d} ]=] \"# \xC3\xA9\nline"; f.title = "All"; const std::string t = form_text(f);
-        for (int lang = 0; lang < 10; lang++) { Form b; std::string e, n; CHECK(form_from_code(b, form_code(f, lang, true), e, n)); const bool same = form_text(b) == t; CHECK(same); if (!same) printf("  language %d: %s\n", lang, e.c_str()); }
+        for (int lang = 0; lang < 11; lang++) { Form b; std::string e, n; CHECK(form_from_code(b, form_code(f, lang, true), e, n)); const bool same = form_text(b) == t; CHECK(same); if (!same) printf("  language %d: %s\n", lang, e.c_str()); }
         // broken programs: any result, but no crash, and one that can be saved
         std::mt19937 rng(5); const char* const BITS[] = {"card(\"a\")", "(", ")", "{", "}", "[", "]", "\"", "'", "row(2)", "button(\"x\")", "using ", "with ", ":", ";", "\n", "  ", ",", "=", "slider(\"v\", 1, 2)", "columns(3)", "next_column()", "same_line()", "_end()", "card_begin(\"b\")", "card_end()", "[[", "]]", "R\"(", "--", "/*", "*/", "0x", "1e9", "-.5", "..=", "tabs(\"t\", [\"a\", \"b\"])", "page(\"p\")", "combo(\"c\", {", "date(\"d\")", "table(\"t\", {\"A\"})", "table_row()", "table_cell(\"q\")", "radio(\"r\", &q, 1)", "\\", "\xC3", "megui form 1\n", "label l at=1,2 size=3,4\n", "tooltip(\"x\")", "color(\"c\", {1, 0, 0})", "x = "};
         for (int k = 0; k < 6000; k++) {
-            std::string s; if (k % 3 == 0) { s = ALL[rng() % 9]; for (int q = 0; q < 3; q++) s.erase(rng() % s.size(), 1 + rng() % 9); s += BITS[rng() % (sizeof BITS / sizeof *BITS)]; } else for (unsigned q = 0, m = 1 + rng() % 40; q < m; q++) s += BITS[rng() % (sizeof BITS / sizeof *BITS)];
+            std::string s; if (k % 3 == 0) { s = ALL[rng() % (sizeof ALL / sizeof *ALL)]; for (int q = 0; q < 3; q++) s.erase(rng() % s.size(), 1 + rng() % 9); s += BITS[rng() % (sizeof BITS / sizeof *BITS)]; } else for (unsigned q = 0, m = 1 + rng() % 40; q < m; q++) s += BITS[rng() % (sizeof BITS / sizeof *BITS)];
             Form a, b; std::string e, n; if (form_from_code(a, s, e, n)) { const std::string x = form_text(a); const bool good = form_parse(b, x.c_str(), e) && form_text(b) == x; checks++; if (!good) { failed++; printf("  FAILED on %s\n", s.c_str()); break; } } else if (e.empty()) CHECK(!"no reason");
         }
         for (auto bit : {"card(\"a\", ", "{", "card(\"a\") { ", "button(\"x\"); ", "x = [", "same_line() button(\"b\") "}) { std::string s; for (int k = 0; k < 20000; k++) s += bit; const auto at = std::chrono::steady_clock::now(); make(s.c_str()); CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - at).count() < 4); }
@@ -1593,6 +1595,67 @@ int main(int argc, char** argv) {
         CHECK(mg_background_count() == 120); std::set<std::string> names; for (int k = 0; k < mg_background_count(); k++) { names.insert(mg_background_name(k)); CHECK(*mg_background_group(mg_background_name(k))); } CHECK(names.size() == 120);
         int k = 0; Ui ui = [&] { mg_background(mg_background_name(k)); mg_window_begin("W", 300, 200, 0); mg_window_effect(mg_background_name(k), .5f); mg_window_end(); };
         for (; k < 120; k++) { frame(ui); size_t n = 0; for (auto& i : g->back.v) n += i.kind == K_CUSTOM || i.kind >= K_AURORA; CHECK(n || k < 14); } // some of the first ones are made of dots
+    });
+    test("form animations", [] {
+        const char* src = "megui form 1\nform title=T size=400,300 animations=\"intro 1 once open\\nidle 2 swing after=intro\\nhit 0.5\\nover 0.4\"\n"
+            "button ok at=100,100 size=100,40 text=OK plays=\"click hit\\nhover over\" anim=\"intro x 0=-200,linear 1=0\\nintro fade 0=0,linear 1=100\\nhit turn 0=0,linear 0.5=90\\nover scale 0=100,linear 0.4=200\"\n"
+            "label word at=0,0 size=200,0 text=\"H\xC3\xA4llo\" anim=\"intro reveal 0=0,linear 1=100\"\nslider s at=0,200 size=200,0 max=100 anim=\"idle value 0=0,linear 2=80\"\nbutton far at=260,20 size=80,30 text=B turn=90\n";
+        CHECK(mg_form_parse("a", src)); Form& f = *form_get("a"); Form b; std::string err;
+        CHECK(f.clips.size() == 4 && f.clips[0].open && f.clips[1].repeat == 2 && f.clips[1].after == "intro" && f.items[0].anim.size() == 3 && f.items[0].plays.size() == 2);
+        CHECK(form_parse(b, form_text(f).c_str(), err) && form_text(b) == form_text(f));
+        CHECK(!strcmp(mg_form_animation("a", 1), "idle") && !*mg_form_animation("a", 4) && !*mg_form_animation("no", 0));
+        Ui ui = [&] { mg_window_begin("W", 500, 420, 0); mg_content_begin(); mg_form_show("a"); mg_content_end(); mg_window_end(); };
+        frame(ui); frame(ui); CHECK(mg_form_playing("a", "intro") && mg_form_playing("a", "") && !mg_form_playing("a", "idle")); FormItem& ok = f.items[0];
+        const float early = ok.shown.x; CHECK(f.items[1].text == "H\xC3\xA4llo"); settle(ui, 28); const float mid = ok.shown.x; settle(ui, 40); const float end = ok.shown.x;
+        CHECK(early < mid && mid < end && fabsf(end - early - 194) < 8 && fabsf(end - mid - 100) < 12); CHECK(!mg_form_playing("a", "intro") && mg_form_playing("a", "idle")); // the next one follows
+        settle(ui, 60); const float v = f.items[2].num[0]; settle(ui, 60); CHECK(v > 20 && f.items[2].num[0] > v); settle(ui, 100); CHECK(f.items[2].num[0] < 80); // there and back
+        CHECK(ok.look.opacity == 100 && ok.x == 100 && ok.turned.angle == 0); // the form itself stays as it is
+        const Rect r = ok.shown; press(ui, r.cx(), r.cy()); CHECK(mg_form_event("a", "ok") || mg_form_playing("a", "hit")); settle(ui, 40); CHECK(fabsf(ok.turned.angle - 90) < .01f && fabsf(ok.turned.sx - 2) < .01f);
+        // turned by 90 and twice as large: it reacts where one sees it, and not where it was
+        auto hit = [&](float x, float y) { mg_input_mouse(r.cx(), r.cy()); settle(ui, 40); mg_input_mouse(x, y); settle(ui, 40); mg_input_button(0, 1); frame(ui); mg_input_button(0, 0); frame(ui); const int e = mg_form_event("a", "ok"); settle(ui, 40); return e; };
+        CHECK(hit(r.cx(), r.cy() + 90) && hit(r.cx() + 35, r.cy())); CHECK(!hit(r.cx() + 48, r.cy()));
+        mg_input_mouse(5, 5); settle(ui, 40); CHECK(fabsf(ok.turned.sx - 1) < .01f && !mg_form_playing("a", "over")); // and back when the mouse leaves
+        const Rect q = f.items[3].shown; press(ui, q.cx(), q.cy() + 35); CHECK(mg_form_event("a", "far")); press(ui, q.cx() + 35, q.cy()); CHECK(!mg_form_event("a", "far"));
+        // from a program
+        CHECK(mg_form_stop("a", "hit") && !mg_form_stop("a", "hit") && !mg_form_play("a", "no") && !mg_form_play("no", "hit") && !mg_form_seek("a", "hit", NAN)); frame(ui); CHECK(ok.turned.angle == 0);
+        CHECK(mg_form_seek("a", "hit", .25f)); settle(ui, 5); CHECK(fabsf(ok.turned.angle - 45) < .01f && !mg_form_playing("a", "hit")); CHECK(mg_form_play_back("a", "hit")); settle(ui, 30); CHECK(ok.turned.angle == 0);
+        CHECK(mg_form_set("a", "", "play", "hit") && mg_form_playing("a", "hit") && mg_form_set("a", "", "stop", "hit") && !mg_form_playing("a", "hit") && !mg_form_set("a", "", "play", "no"));
+        mg_form_stop("a", ""); settle(ui, 4); CHECK(!mg_form_playing("a", "") && ok.shown.x == r.x); settle([] {}, 5); frame(ui); CHECK(mg_form_playing("a", "intro")); // shown again
+        mg_animations(0); settle(ui, 3); CHECK(!mg_form_playing("a", "intro") && ok.shown.x == r.x); mg_animations(1);
+        // curves: where they start and end, and that they never jump
+        for (int e = 0; e < EASE_COUNT; e++) { AnimKey k; k.ease = e; CHECK(fabsf(anim_ease(k, 0)) < .001f && fabsf(anim_ease(k, 1) - 1) < .001f); if (e != EASE_HOLD) for (float t = 0; t < 1; t += .01f) if (fabsf(anim_ease(k, t + .01f) - anim_ease(k, t)) > .2f) CHECK(false); }
+        AnimKey own; own.ease = EASE_OWN; own.b[0] = 0; own.b[1] = 0; own.b[2] = 1; own.b[3] = 1; for (float t = 0; t < 1; t += .1f) CHECK(fabsf(anim_ease(own, t) - t) < .01f);
+        // odd texts: never a crash, and what was read is written the same way again
+        std::mt19937 rng(8); const char* BITS[] = {"intro", " ", "x", "fade", "color", "0=1", "1=2,back", "=", ",", "curve/0/9/2/1", "#112233", "\n", "1e9", "nan", "-5=3", "0.5=#FF0000FF", "2=7,curve/a", "loop", "after=intro", "open", "click", "hover", "#FFFFFFFF 4 1,2 3,4", "amount=1e8", "life=0"};
+        for (int k = 0; k < 4000; k++) {
+            std::string s; for (unsigned n = rng() % 14; n > 0; n--) { s += BITS[rng() % (sizeof BITS / sizeof *BITS)]; if (rng() % 2) s += " "; }
+            FormItem i, j; anim_read(i, s); anim_read(j, anim_text(i)); if (anim_text(i) != anim_text(j)) { CHECK(false); break; } plays_read(i, s); plays_read(j, plays_text(i)); if (i.plays != j.plays) { CHECK(false); break; }
+            Form c, d; clips_read(c, s); clips_read(d, clips_text(c)); if (clips_text(c) != clips_text(d)) { CHECK(false); break; } const std::string p = particles_text(particles_read(s)), t = strokes_text(strokes_read(s)); if (particles_text(particles_read(p)) != p || strokes_text(strokes_read(t)) != t) { CHECK(false); break; }
+        }
+        // everything that can be drawn, at every stage
+        CHECK(mg_form_parse("all", "megui form 1\nform title=A size=700,500 animations=\"go 1 loop open\"\nparticles p at=0,0 size=100,100 items=\"amount=80 shape=3 spin=90 sway=9 drag=1 area=100\"\ndrawing d at=120,0 size=200,100 items=\"#FF0000FF 5 0,0 500,900 1000,0\\n#00FF00FF 9 500,500\" anim=\"go reveal 0=0 1=100\"\n"));
+        Form& all = *form_get("all"); for (int k = 0; k < 8; k++) { FormItem& s = form_add(all, F_SHAPE, 0, 20.f + 80 * (float)k, 120); s.style = k; s.look.shadow = 40; s.look.glow = 50; s.look.line = 3; s.look.accent = 0xFF00FFFF; anim_read(s, "go turn 0=0 1=360\ngo fill 0=#FF0000FF 1=#0000FFFF\ngo sx 0=100 0.5=0 1=300"); }
+        for (int k = 0; k < F_KIND_COUNT; k++) anim_read(form_add(all, k, 0, 20.f * (float)(k % 30), 200.f + 20 * (float)(k / 30)), "go turn 0=0 1=360\ngo scale 0=0 1=150\ngo reveal 0=0 1=100\ngo value 0=-5 1=1000000\ngo color 0=#FF0000FF 1=#0000FFFF\ngo font 0=6 1=72\ngo w 0=-500 1=500\ngo h 0=-500 1=500");
+        Ui show = [&] { mg_window_begin("W", 800, 600, 0); mg_content_begin(); mg_form_show("all"); mg_content_end(); mg_window_end(); }; settle(show, 130);
+        for (auto& i : all.items) CHECK(i.w > 0 && std::isfinite(i.shown.x));
+        CHECK(std::string(mg_form_code("a", MG_CODE_TYPESCRIPT, 0)).find("type Animation = \"intro\" | \"idle\" | \"hit\" | \"over\";") != std::string::npos);
+    });
+    test("turned things", [] {
+        // the middle goes around the pivot, clips inside turn with it, and those around stay
+        auto angle = [](const Inst& i) { return ((i.corners >> 4 & 15) | (i.corners >> 20 & 4080)) * 360.f / 4096; };
+        auto mid = [](const Inst& i, float x, float y) { return fabsf(i.rect[0] + i.rect[2] / 2 - x) < 1.1f && fabsf(i.rect[1] + i.rect[3] / 2 - y) < 1.1f; };
+        Inst one, two, cut, twice; Rect around;
+        Ui ui = [&] {
+            mg_window_begin("W", 600, 500, 0); auto& v = g->dl->v; around = g->clips.back();
+            mg_group_begin_ex(0, 0, 1, 1, 90, 1, .5f, .5f); mg_draw_rect(100, 100, 100, 20, 0, 0xFFFFFFFF); mg_draw_rect(200, 100, 10, 20, 0, 0xFFFFFFFF); mg_group_end(); one = v[v.size() - 2]; two = v.back();
+            mg_group_begin_ex(0, 0, 2, 1, 45, 1, 0, 0); clip_push({300, 300, 40, 40}); mg_draw_rect(300, 300, 100, 100, 0, 0xFFFFFFFF); clip_pop(); mg_group_end(); cut = v.back();
+            mg_group_begin_ex(0, 0, 1, 1, -45, 1, .5f, .5f); mg_group_begin_ex(0, 0, 1, 1, 45, 1, .5f, .5f); mg_draw_rect(100, 100, 50, 20, 0, 0xFFFFFFFF); mg_group_end(); mg_group_end(); twice = v.back();
+            mg_window_end();
+        };
+        settle(ui, 40);
+        CHECK(fabsf(angle(one) - 90) < .1f && mid(one, 155, 105) && fabsf(one.rect[2] - 100) < .01f && one.clip[0] < one.clip[2]); CHECK(fabsf(angle(two) - 90) < .1f && mid(two, 155, 160));
+        CHECK(cut.clip[0] > cut.clip[2] && fabsf(cut.clip[0] - cut.clip[2] - 80) < .1f && fabsf(cut.clip[1] - cut.clip[3] - 40) < .1f && fabsf(cut.rect[2] - 200) < .1f);
+        CHECK(angle(twice) == 0 && mid(twice, 125, 110)); mg_group_begin_ex(NAN, 0, INFINITY, 1, NAN, 1, 0, 0); mg_group_end();
     });
     test("form styles", [] {
         CHECK(mg_form_parse("s", "megui form 1\nform title=T size=300,200 opacity=50 background=galaxy backdrop=80 fill=#112233FF radius=20\nbutton a at=0,0 size=100,30 opacity=40 color=#FF0000FF fill=#00FF00FF radius=9 line=2 shadow=30 glow=20 font=18 effect=shine motion=up delay=0.5 locked=true\ncard c at=0,50 size=200,100 fill=#010203FF\n  toggle t at=0,0 size=90,0\n"));

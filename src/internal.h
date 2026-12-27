@@ -57,7 +57,7 @@ inline Col mix(Col a, Col b, float t) { return {lerpf(a.r, b.r, t), lerpf(a.g, b
 
 // ---- drawing --------------------------------------------------------------
 
-enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE, K_WAVES, K_GRID, K_NEBULA, K_CUSTOM, K_EDGE, K_SHINE, K_GLASS, K_RIM, K_MASK, K_FLOW };
+enum Kind { K_RECT, K_GLYPH, K_LINE, K_ARC, K_SHADOW, K_SV, K_HUE, K_IMAGE, K_BLUR, K_CHECKER, K_AREA, K_AURORA, K_SILK, K_ECLIPSE, K_WAVES, K_GRID, K_NEBULA, K_CUSTOM, K_EDGE, K_SHINE, K_GLASS, K_RIM, K_MASK, K_FLOW, K_FIGURE };
 enum Corner { C_TL = 1, C_TR = 2, C_BR = 4, C_BL = 8, C_ALL = 15 };
 
 // One instance per primitive, in physical pixels. The whole UI is a single
@@ -65,8 +65,8 @@ enum Corner { C_TL = 1, C_TR = 2, C_BR = 4, C_BL = 8, C_ALL = 15 };
 struct Inst {
     float rect[4];
     float uv[4];
-    float clip[4]; // x0 y0 x1 y1
-    u32 c0, c1, c2, corners; // corners: bits 0-3 which are round, 8-15 how much it glows, 16 too small to block glow, 17-23 smoothing
+    float clip[4]; // x0 y0 x1 y1, or x1 y1 x0 y0 when it was made inside of something that is turned
+    u32 c0, c1, c2, corners; // corners: bits 0-3 which are round, 8-15 how much it glows, 16 too small to block glow, 17-23 smoothing, 4-7 and 24-31 how far it is turned around its middle
     float radius, border, soft, kind; // soft: for filled shapes four radii as 6-bit parts of radius, 0 = all the same
 };
 static_assert(sizeof(Inst) == 80, "instance layout is shared with the shader");
@@ -326,7 +326,8 @@ struct Tween {
 // Something that left the app window. Coordinates are those of the app, so (0, 0) is the app's top left corner.
 struct Surface { u32 id; int kind; Rect r; int pw, ph; DrawList dl; std::string title; };
 
-struct Group { DrawList* dl; size_t from; float x, y, s, a; int motion; float t; Rect clip; };
+struct Turn { float dx = 0, dy = 0, sx = 1, sy = 1, angle = 0, alpha = 1; }; // angle: degrees, clockwise
+struct Group { DrawList* dl; size_t from; float x, y, s, a; int motion; float t; Rect clip; bool turns = false; Turn turn; float px = .5f, py = .5f; Rect box; };
 struct Burst { int kind; float x, y, start; int seed; };
 
 // What can be open, see core.cpp. A function that begins something declares an Opening first: it sees by itself whether that worked.
@@ -498,6 +499,9 @@ void panel(const Rect& r, float radius, Col fill, Col edge, int corners = C_ALL)
 void shadow(const Rect& r, float radius, float blur, Col c, bool hollow = false);
 void line(float x1, float y1, float x2, float y2, float t, Col c);
 void circle(float x, float y, float rad, Col c);
+// Ellipse, Heart and Cross, or the number of points: 3 to 24. inner: 1 = a plain polygon, less = a star, a ring or the width of a cross.
+enum { FIG_ELLIPSE = 0, FIG_HEART = 1, FIG_CROSS = 2 };
+void figure(const Rect& r, int points, float inner, Col a, Col b, float angle, float round, float line, Col edge, float soft = 0);
 void arc(float x, float y, float rad, float t, float a0, float a1, Col c0, Col c1);
 void blur_behind();
 void blur_rect(const Rect& r, float radius, Col tint, int corners = C_ALL);
@@ -529,6 +533,7 @@ u32 pack_color(Col c); // with the current fade applied
 
 float ease(int easing, float t);
 void transform(DrawList& d, size_t from, float px, float py, float dx, float dy, float scale, float alpha, const Rect& outer);
+void transform(DrawList& d, size_t from, float px, float py, const Turn& t, const Rect& outer); // turns and stretches too
 void motion(DrawList& d, size_t from, int kind, float t, const Rect& outer);
 void draw_bursts();
 
