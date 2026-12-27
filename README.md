@@ -1,6 +1,6 @@
 # MeGUI
 
-A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, liquid glass, 913 icons, sound, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in. Write the interface in code, or draw it in a visual designer.
+A modern GUI library for tools, games and dashboards. It looks finished from the first line: 32 themes, liquid glass, 913 icons, sound, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in. Write the interface in code, or draw it in a visual designer.
 
 ![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
 
@@ -11,16 +11,16 @@ A modern GUI library for tools, games and dashboards. It looks finished from the
 | Language | Branch | Start |
 |---|---|---|
 | ⭐ **Rust** | [`rust`](https://github.com/taithedev/MeGUI/tree/rust) | Cargo git dependency |
-| ⭐ **C++17** and C | [`cpp`](https://github.com/taithedev/MeGUI/tree/cpp) | CMake `FetchContent`, or NuGet for Visual Studio |
-| C#, .NET 8+ | [`csharp`](https://github.com/taithedev/MeGUI/tree/csharp) | NuGet, or add the project to your solution |
+| ⭐ **C++17** and C | [`cpp`](https://github.com/taithedev/MeGUI/tree/cpp) | CMake `FetchContent`, or NuGet for Visual Studio. Also runs in web pages |
+| C#: .NET Core 3 to .NET 10, .NET Framework 4.7.2+ | [`csharp`](https://github.com/taithedev/MeGUI/tree/csharp) | NuGet, or add the project to your solution |
 | Python 3.10+ | [`python`](https://github.com/taithedev/MeGUI/tree/python) | `pip install` from GitHub |
-| JavaScript and TypeScript, Node.js 18+ | [`javascript`](https://github.com/taithedev/MeGUI/tree/javascript) | `npm install` from GitHub |
+| JavaScript and TypeScript, Node.js 18+ and web pages | [`javascript`](https://github.com/taithedev/MeGUI/tree/javascript) | `npm install` from GitHub |
 | Java 22+ | [`java`](https://github.com/taithedev/MeGUI/tree/java) | Maven |
 | Lua 5.1 to 5.4, LuaJIT | [`lua`](https://github.com/taithedev/MeGUI/tree/lua) | `bin/megui.exe your.lua` |
 | **Unity** 2022.3+ | [`unity`](https://github.com/taithedev/MeGUI/tree/unity) | Package Manager: tarball or git URL |
 | **Roblox** (Luau) | [`luau`](https://github.com/taithedev/MeGUI/tree/luau) | Insert `MeGUI.rbxm` in Studio, or Rojo |
 
-Each branch has a guide, examples and tests. All but Roblox share one core, so they look the same and have the same controls and effects. Roblox runs no outside code, so that version is written in Luau: it has the same themes, icons and form files, but fewer controls and no bending glass.
+Each branch has a guide, examples and tests. All but Roblox share one core, so they look the same and have the same controls and effects. Roblox runs no outside code, so that version is written in Luau: it has the same themes except the glass ones, the same icons and form files, but fewer controls and no bending glass.
 
 **Visual Studio:** the [releases](https://github.com/taithedev/MeGUI/releases) have a NuGet package for C++ (`MeGUI.Cpp`) and one for C# (`MeGUI.Net`). The guides of both branches say how to add them.
 
@@ -41,6 +41,16 @@ Using another language? Any language that can call C can use the functions in [`
 The Code tab writes the finished program in C++, C, C#, Rust, Lua, Python, JavaScript, Java, Unity or Roblox Luau. The form itself is a small text file that every version of MeGUI opens. In Unity the designer is a window inside the editor.
 
 ![The Code tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-code.png)
+
+## In a web page
+
+C++ programs and the JavaScript version also run in a browser, drawn with WebGL 2, with touch, sound and liquid glass. The [C++ guide](https://github.com/taithedev/MeGUI/tree/cpp#add-it-to-your-project) and the [JavaScript guide](https://github.com/taithedev/MeGUI/tree/javascript#in-a-web-page) show how.
+
+## Let people make it theirs
+
+One call, `ui::look()`, gives the people who use your program controls for theme, colors, size, corners, glass, motion and sounds. Their choice is saved, stays on top of your theme, and text stays readable on any color they pick. It works in every language.
+
+![The look controls](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/look.png)
 
 ## The same slider in every language
 
@@ -69,6 +79,7 @@ The examples rendered every picture.
 | ![Charts](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/charts.png) Charts you pan and zoom | ![Table](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/table.png) Tables with controls and movable columns |
 | ![Command palette](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/palette.png) Command palette on Ctrl+K | ![Frost](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/frost.png) `frost` glass |
 | ![Separate windows](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/windows.png) Drag panels out of the app into desktop windows of their own | ![Docking](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
+| ![Nord](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/nord.png) `nord` | ![Cyber](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/cyber.png) `cyber` |
 | ![Ocean](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/ocean.png) `ocean` | ![Violet](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/violet.png) `violet` with snow and lights |
 | ![Crimson](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/crimson.png) `crimson` with a code editor | ![Eclipse](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/eclipse.png) `eclipse` |
 | ![Burst](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/burst.png) Button effects and confetti | ![Emerald](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/emerald.png) `emerald` dashboard |
@@ -82,6 +93,7 @@ The examples rendered every picture.
 |---|---|---|
 | Visual designer that writes the code | Yes | Separate projects |
 | Themes, icons, shadows and glass | Yes | You style it yourself |
+| A page where users change the look themselves | Yes | You write it |
 | Liquid glass that bends what is behind it | Yes | No |
 | Sound, also for the controls | Yes | No |
 | Animation, springs and transitions | Yes | No |
@@ -94,6 +106,7 @@ The examples rendered every picture.
 | Page layout, settings search, saved values | Yes | You write these |
 | Docking | Yes | Yes, in the docking branch |
 | Vulkan, Direct3D 11, Direct3D 12 and OpenGL | Yes | Yes |
+| Runs in a web page | Yes | Yes |
 | Panels as separate desktop windows, with tabs and splits | Yes | Yes, in the docking branch |
 | Metal | Connect it yourself | Yes |
 | Track record | New | Over ten years in production |
