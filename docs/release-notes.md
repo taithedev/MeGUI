@@ -7,7 +7,7 @@
 - **13 entrances.** New: drop, bounce, elastic, shrink, rise and glide.
 - **For programs that host the designer:** `MG_DESIGNER_SCRIPTS`, `mg_designer_wish`, `mg_form_control` and `mg_form_gives`.
 
-Rust, Python, Java, JavaScript, Lua and Roblox are still at 1.10.0. Forms that use the new backgrounds and effects need 1.11.0 to show them.
+All languages have the new backgrounds, effects and entrances. Forms that use them need 1.11.0 to show them.
 
 | File | For |
 |---|---|
