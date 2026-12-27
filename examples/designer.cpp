@@ -1,9 +1,111 @@
-// The MeGUI designer: draw a user interface, save it, and load it from any language.
+// The MeGUI designer: draw a user interface or write it as code, save it, and load it from any language.
 //   megui_designer [form.megui]
 #include <megui.hpp>
 namespace ui = megui;
 
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <fcntl.h>
+#include <io.h>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+// Inside an editor such as Visual Studio:  megui_designer --inside <window>
+// The editor has the file. Each line it writes here is "name ...", "text ..." (the form) or "theme ...". Lines from here: "ready", "text ...",
+// "bad ..." (it is no form), "save", "focus" and "key ..." (a key that belongs to the editor). Line breaks are written as \n.
+namespace {
+HWND window, parent;
+WNDPROC before;
+std::mutex lock;
+std::vector<std::string> lines;
+bool closed = false, active = false;
+
+void say(const std::string& s) {
+    std::string o;
+    for (char c : s) if (c == '\n') o += "\\n"; else if (c == '\\') o += "\\\\"; else if (c != '\r') o += c;
+    std::fprintf(stdout, "%s\n", o.c_str());
+    std::fflush(stdout);
+}
+std::string plain(const std::string& s) {
+    std::string o;
+    for (size_t i = 0; i < s.size(); i++) if (s[i] == '\\' && i + 1 < s.size()) { i++; o += s[i] == 'n' ? '\n' : s[i]; } else if (s[i] != '\r') o += s[i];
+    return o;
+}
+void listen() {
+    std::string l;
+    for (int c; (c = std::fgetc(stdin)) != EOF;) {
+        if (c != '\n') { l += (char)c; continue; }
+        { std::lock_guard<std::mutex> g(lock); lines.push_back(l); }
+        l.clear();
+        PostMessageW(window, WM_NULL, 0, 0);
+    }
+    { std::lock_guard<std::mutex> g(lock); closed = true; }
+    PostMessageW(window, WM_NULL, 0, 0);
+}
+LRESULT CALLBACK on_message(HWND w, UINT m, WPARAM a, LPARAM b) {
+    if ((m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN || m == WM_MBUTTONDOWN) && GetFocus() != w) SetFocus(w); // a window inside another one gets no focus by itself
+    if (m == WM_MOUSEACTIVATE) return MA_ACTIVATE; // the first click counts too
+    if (m == WM_KILLFOCUS && (GetCapture() == w || GetKeyState(VK_LBUTTON) < 0)) return 0; // the editor moves the focus around during a click and gives it back: the click goes on
+    if (m == WM_LBUTTONUP || m == WM_RBUTTONUP) { const LRESULT r = CallWindowProcW(before, w, m, a, b); if (!active) { active = true; say("focus"); } return r; } // the editor marks its tab only after the click
+    if (m == WM_KILLFOCUS) active = false;
+    if (m == WM_KEYDOWN && (a == VK_F5 || a == VK_F7 || (a == 'B' && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_SHIFT) < 0)))
+        say("key " + std::to_string((int)a) + (GetKeyState(VK_CONTROL) < 0 ? " ctrl" : "") + (GetKeyState(VK_SHIFT) < 0 ? " shift" : ""));
+    return CallWindowProcW(before, w, m, a, b);
+}
+int inside(const char* where) {
+    _setmode(_fileno(stdin), _O_BINARY);
+    std::string id = "form";
+    parent = (HWND)(intptr_t)std::strtoll(where, nullptr, 10);
+    if (!IsWindow(parent)) return 2;
+    RECT r;
+    GetClientRect(parent, &r);
+    if (!mg_app_open("MeGUI Designer", 800, 600, MG_APP_LATER | MG_APP_SINGLE_WINDOW | MG_APP_POWER_SAVE | MG_APP_NO_GAMEPAD)) { say(std::string("bad ") + mg_error()); return 1; }
+    EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM) -> BOOL { wchar_t c[32] = {}; GetClassNameW(w, c, 32); wchar_t t[32] = {}; GetWindowTextW(w, t, 32); if (!wcsncmp(c, L"GLFW", 4) && !wcscmp(t, L"MeGUI Designer")) window = w; return !window; }, 0);
+    if (!window) return 3;
+    SetWindowLongPtrW(window, GWL_STYLE, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
+    SetWindowLongPtrW(window, GWL_EXSTYLE, 0);
+    if (!SetParent(window, parent)) { say("bad The editor's window cannot be used"); return 4; }
+    SetWindowPos(window, nullptr, 0, 0, r.right, r.bottom, SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    before = (WNDPROC)SetWindowLongPtrW(window, GWLP_WNDPROC, (LONG_PTR)on_message);
+    ShowWindow(window, SW_SHOWNA);
+    std::thread(listen).detach();
+    say("ready " + std::to_string((long long)(intptr_t)window));
+    std::string last;
+    bool shown = false;
+    while (mg_app_begin()) {
+        std::vector<std::string> todo;
+        bool stop;
+        { std::lock_guard<std::mutex> g(lock); todo.swap(lines); stop = closed; }
+        if (stop || !IsWindow(parent)) break;
+        for (auto& l : todo) {
+            if (l.compare(0, 5, "name ") == 0) id = plain(l.substr(5));
+            else if (l.compare(0, 5, "text ") == 0) {
+                std::string t = plain(l.substr(5));
+                if (t.find_first_not_of(" \t\n") == t.npos) t = std::string("megui form 1\nform title=\"") + id + "\" size=420,300\n"; // a new file is empty
+                if (mg_form_parse(id.c_str(), t.c_str())) { shown = true; last = mg_form_source(id.c_str()); } else say(std::string("bad ") + mg_error());
+            } else if (l.compare(0, 6, "theme ") == 0) mg_theme(plain(l.substr(6)).c_str());
+        }
+        if (shown) {
+            if (mg_designer(id.c_str(), MG_WINDOW_FILL | MG_DESIGNER_INSIDE)) say("save");
+            const std::string now = mg_form_source(id.c_str());
+            if (now != last) { last = now; say("text " + now); }
+        }
+        mg_app_end();
+    }
+    mg_app_close();
+    std::fflush(stdout);
+    ExitProcess(0); // the other thread still waits for a line
+}
+} // namespace
+#endif
+
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    if (argc > 2 && std::string(argv[1]) == "--inside") return inside(argv[2]);
+#endif
     if (argc > 1 && !mg_form_load("form", argv[1])) std::fprintf(stderr, "%s\n", mg_error());
     return ui::run("MeGUI Designer", 1280, 820, [] { mg_designer("form", MG_WINDOW_FILL); });
 }

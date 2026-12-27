@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+  <Metadata>
+    <Identity Id="MeGUI.Designer.taithedev" Version="1.8.1" Language="en-US" Publisher="taithedev" />
+    <DisplayName>MeGUI Designer</DisplayName>
+    <Description xml:space="preserve">Draw or write the windows of MeGUI inside Visual Studio. Opens .megui files in a visual designer, like the one of WinForms.</Description>
+    <MoreInfo>https://github.com/taithedev/MeGUI</MoreInfo>
+    <License>LICENSE.txt</License>
+    <Tags>gui, ui, designer, C++, C#, forms, megui</Tags>
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.0,19.0)"><ProductArchitecture>amd64</ProductArchitecture></InstallationTarget>
+  </Installation>
+  <Dependencies>
+    <Dependency Id="Microsoft.Framework.NDP" DisplayName="Microsoft .NET Framework" Version="[4.7.2,)" />
+  </Dependencies>
+  <Prerequisites>
+    <Prerequisite Id="Microsoft.VisualStudio.Component.CoreEditor" Version="[17.0,19.0)" DisplayName="Visual Studio core editor" />
+  </Prerequisites>
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.VsPackage" Path="MeGUI.VisualStudio.pkgdef" />
+  </Assets>
+</PackageManifest>

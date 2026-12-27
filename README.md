@@ -30,7 +30,7 @@ C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended
 
 ## Add it to your project
 
-**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.8.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
+**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.8.1.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
 
 **CMake:**
 
@@ -116,6 +116,12 @@ Choose Dear ImGui if you need a ready-made Metal renderer or its long track reco
 MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer` in the build folder, and `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
 
 ![The designer](docs/previews/designer.png)
+
+**Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
+
+![The Write tab](docs/previews/designer-write.png)
+
+**Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The app and the extension are the same designer.
 
 The Code tab writes the C++ program around your form:
 

@@ -63,7 +63,8 @@ enum mg_app_flags {
     MG_APP_POWER_SAVE  = 32, /* sleep while nothing moves */
     MG_APP_SINGLE_WINDOW = 64, /* panels and floating windows cannot leave the app window */
     MG_APP_NO_GAMEPAD  = 128, /* gamepads do not move the focus */
-    MG_APP_SQUARE      = 256 /* a borderless window with square corners */
+    MG_APP_SQUARE      = 256, /* a borderless window with square corners */
+    MG_APP_LATER       = 512 /* opens without showing the window, for programs that put it inside another one */
 };
 
 enum mg_window_flags {
@@ -71,7 +72,8 @@ enum mg_window_flags {
     MG_WINDOW_NO_MOVE   = 2,
     MG_WINDOW_NO_RESIZE = 4,
     MG_WINDOW_NO_SHADOW = 8,
-    MG_WINDOW_GLASS     = 16 /* liquid glass with any theme */
+    MG_WINDOW_GLASS     = 16, /* liquid glass with any theme */
+    MG_DESIGNER_INSIDE  = 32 /* mg_designer only: the program around it opens and saves the form. 1 = the user wants to save */
 };
 
 enum mg_sidebar_style {

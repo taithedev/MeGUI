@@ -1,0 +1,17 @@
+// Tells Visual Studio which window opens .megui files.
+[$RootKey$\Packages\{6d2f0c41-7a53-4b0e-9d1c-3f8f0e52a911}]
+@="MeGUI.VisualStudio.MeGUIPackage"
+"InprocServer32"="$WinDir$\SYSTEM32\MSCOREE.DLL"
+"Class"="MeGUI.VisualStudio.MeGUIPackage"
+"CodeBase"="$PackageFolder$\MeGUI.VisualStudio.dll"
+[$RootKey$\Editors\{a0b1d4c7-5e0d-4d3c-8f8e-6b4c1f7a2d10}]
+@="MeGUI Designer"
+"Package"="{6d2f0c41-7a53-4b0e-9d1c-3f8f0e52a911}"
+"DisplayName"="MeGUI Designer"
+"CommonPhysicalViewAttributes"=dword:00000000
+"EditorTrustLevel"=dword:00000001
+[$RootKey$\Editors\{a0b1d4c7-5e0d-4d3c-8f8e-6b4c1f7a2d10}\LogicalViews]
+"{00000000-0000-0000-0000-000000000000}"=""
+"{7651a702-06e5-11d1-8ebd-00a0c90f26ea}"=""
+[$RootKey$\Editors\{a0b1d4c7-5e0d-4d3c-8f8e-6b4c1f7a2d10}\Extensions]
+"megui"=dword:00000032
