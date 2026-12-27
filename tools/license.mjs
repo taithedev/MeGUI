@@ -1,6 +1,7 @@
 // Licenses of MeGUI Pro. Only the owner of MeGUI needs this.
 //   node tools/license.mjs keygen <private.pem>                    makes the pair of keys. Keep the file secret and keep a copy of it
 //   node tools/license.mjs make <private.pem> [last day, 2027-12-31]  prints a license. Without a day it never ends
+//                                                                  Pro is monthly: give the last day of the month that was paid, and a new license each month
 //   node tools/license.mjs check <64 digits of src/pro.h> <license>
 import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign, verify } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

@@ -1,6 +1,6 @@
 # The marketplace for forms
 
-A small server where people share forms. The designer shows them under **Market**. It keeps forms, names people typed, likes and reports. There are no accounts and no passwords: whoever shares a form gets a key for it, and the designer keeps that key so the person can take the form back.
+A small server where people share forms. The one of MeGUI is [here](https://br-bitter-poetry-bn6mi2c8-market.compute.c-10.us-east-2.aws.neon.tech/), and this is how to run your own. The designer shows them under **Market**. It keeps forms, names people typed, likes and reports. There are no accounts and no passwords: whoever shares a form gets a key for it, and the designer keeps that key so the person can take the form back.
 
 ## On a computer of yours
 
@@ -19,9 +19,16 @@ node server.mjs          # http://127.0.0.1:8787, everything is in the file mark
 
 It speaks HTTP. For the internet, put a proxy with HTTPS before it, such as Caddy.
 
-## On Vercel, with a Postgres database such as Neon
+## On Neon, for free
 
-Deploy this folder and set `DATABASE_URL`, `MARKET_SALT` and `MARKET_ADMIN`. The last two are long secrets you make up. The tables are made at the first visit. This way was written but not yet tried with a real database.
+This is how the one of MeGUI runs: the database and the server are in one [Neon](https://neon.com) project. Make a project in a region that has Functions, such as AWS US East (Ohio), install [its command line](https://neon.com/docs/cli/install), and then in this folder:
+
+```sh
+neon link --no-env-pull
+neon functions deploy market --src neon.mjs --env MARKET_ADMIN=a-long-secret-of-yours
+```
+
+It prints the address. The tables are made at the first visit, and Neon gives the server its database itself.
 
 ## Tell the designer
 

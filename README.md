@@ -228,7 +228,7 @@ vec3 effect(vec2 uv, float aspect, float time) {
 
 **Enter presses a button.** Click a text box and choose the button under "Enter presses".
 
-**The Marketplace.** Press **Market** to look through forms other people shared, open a copy, and share your own. Code and web links of others never come with a form. It needs a server that somebody runs: [how to run one](marketplace/README.md). Its address goes into the tab Address.
+**The Marketplace.** Press **Market** to look through forms other people shared, open a copy, and share your own. Code and web links of others never come with a form. You can also [look at it in the browser](https://br-bitter-poetry-bn6mi2c8-market.compute.c-10.us-east-2.aws.neon.tech/). To run one of your own, for a team or a class, see [marketplace](marketplace/README.md) and type its address into the tab Address.
 
 ![The marketplace](docs/previews/marketplace.png)
 
@@ -287,13 +287,15 @@ megui_embed_forms(my_program sign_in.megui app.megui)
 
 ## MeGUI Pro
 
-MeGUI is free and stays under the MIT license, with everything on this page. **MeGUI Pro** is $20 and adds:
+MeGUI is free and stays under the MIT license, with everything on this page. **MeGUI Pro** is $20 a month and adds:
 
 - up to **5 people** in one form at the same time, everywhere,
 - **62 more icons** for games, tools, food and weather,
 - **32 more sounds**.
 
-You get a license as a text, and paste it into the designer under **Pro**. It is checked on your computer, without the internet. Programs you make never need a license, and the people who use them do not either.
+You get a license as a text for the time you paid for, and paste it into the designer under **Pro**. It is checked on your computer, without the internet. Programs you make never need a license, and the people who use them do not either.
+
+Pro is not on sale yet. This page will say where to get it.
 
 ## Common tasks
 

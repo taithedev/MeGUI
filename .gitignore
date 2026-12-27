@@ -9,3 +9,8 @@ obj/
 # secrets and paid content
 *.pem
 /pro/
+
+# Neon and its settings
+.neon
+.env
+.env.*

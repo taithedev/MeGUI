@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serve } from "./server.mjs";
+import { database } from "./neon.mjs";
 const dir = mkdtempSync(join(tmpdir(), "market-")), admin = "admin-secret-for-the-test";
 let time = 1e12, bad = 0, checks = 0;
 const s = await serve({ port: 0, host: "127.0.0.1", file: join(dir, "t.db"), admin, proxy: true, now: () => ++time });
@@ -26,6 +27,8 @@ try {
   const e = `/api/forms/${evil.j.id}`; for (let k = 0; k < 5; k++) await ask("POST", e + "/report"); check((await ask("GET", e)).status === 200, "one computer cannot hide it"); await ask("POST", e + "/report", undefined, {}, "4.4.4.4"); await ask("POST", e + "/report", undefined, {}, "5.5.5.5"); check((await ask("GET", e)).status === 404 && !(await list("?q=script")).forms.length, "three reports hide it");
   const boss = { authorization: "Bearer " + admin }; await ask("POST", e + "/report", undefined, boss); check((await ask("GET", e)).status === 200, "the owner shows it again"); check((await ask("DELETE", e, undefined, boss)).status === 200, "the owner deletes it");
   check((await ask("GET", "/api/nothing")).status === 404 && (await ask("PUT", "/api/forms")).status === 404 && (await ask("GET", "/api/forms/../../x")).status === 404, "other addresses");
+  let got; const pg = database("postgresql://u:p@ep-a-b-pooler.c-1.example.tech/neondb?sslmode=require", async (url, o) => { got = { url, ...JSON.parse(o.body) }; return got.query.includes("bad") ? new Response("no such table", { status: 400 }) : Response.json({ rows: [{ n: "2" }] }); });
+  check((await pg.q("SELECT ? WHERE a = ?", ["x", 1]))[0].n === "2" && got.url === "https://api.c-1.example.tech/sql" && got.query === "SELECT $1 WHERE a = $2" && got.params.length === 2, "Postgres on Neon"); check(await pg.q("bad").then(() => false, (x) => x.message.includes("no such table") && !x.message.includes("u:p")), "an error of Postgres");
 } catch (x) { bad++; console.log("  FAILED", x); }
 await s.close(); rmSync(dir, { recursive: true, force: true });
 console.log(`${checks} checks, ${bad} failed`); process.exit(bad ? 1 : 0);

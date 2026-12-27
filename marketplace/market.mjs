@@ -1,4 +1,4 @@
-// The marketplace for forms: what it answers. server.mjs runs it anywhere with a file as its database, api/index.mjs on Vercel with Postgres.
+// The marketplace for forms: what it answers. server.mjs runs it anywhere with a file as its database, neon.mjs on Neon with Postgres.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 export const GROUPS = ["Apps", "Sign in", "Settings", "Shop", "Games", "Data", "Messages", "Tools", "Media", "Other"];
