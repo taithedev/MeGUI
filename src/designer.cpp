@@ -1248,7 +1248,7 @@ void properties(Designer& d, Form& f, const Rect& area) {
         const char* p = FORM_KINDS[i->kind].props;
         auto has = [&](const char* w) { std::string s = std::string(" ") + p + " "; return s.find(std::string(" ") + w + " ") != s.npos; };
         std::string name = i->name;
-        if (edit_text("Name", name) && !name.empty()) i->name = form_unique(f, name, i->id);
+        if (edit_text("Name", name) && !name.empty()) form_rename(f, *i, name);
         if (d.scripts && *form_gives(*i)) {
             if (mg_button_ex("Its function", "code", 0)) d.out = "function " + i->name;
             mg_tooltip("Opens the function that runs when somebody uses it (F12)");
@@ -1304,6 +1304,13 @@ void properties(Designer& d, Form& f, const Rect& area) {
             if (mg_combo("When it is clicked", &at, it.data(), (int)it.size())) i->goes = at == 0 ? "" : at == 1 ? "back" : at == 2 ? "close" : at == 3 ? "https://" : d.p.pages[(size_t)at - 4].name;
             if (link) edit_text("Address", i->goes);
             sound_editor("Sound of a click", i->sound);
+        }
+        if (i->kind == F_INPUT) {
+            std::vector<const char*> it{"Nothing"};
+            std::vector<std::string> to{""};
+            int at = 0;
+            for (auto& b : f.items) if (b.kind == F_BUTTON) { if (b.name == i->enter) at = (int)it.size(); it.push_back(b.name.c_str()); to.push_back(b.name); }
+            if (mg_combo("Enter presses", &at, it.data(), (int)it.size())) i->enter = to[(size_t)at];
         }
         if (d.creator && !f.clips.empty()) { mg_separator(); starts_editor(f, *i); }
         mg_separator();

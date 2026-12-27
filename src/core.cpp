@@ -1105,6 +1105,8 @@ void mg_disabled_end(void) {
 void mg_filter(const char* s) { if (g) g->filter = s ? s : ""; }
 int mg_item_hovered(void) { return g && g->last.hover; }
 int mg_item_right_clicked(void) { return g && g->last.right; }
+void mg_clipboard_set(const char* text) { if (g) clipboard_set(text ? text : ""); }
+const char* mg_clipboard_get(void) { static std::string s; s = g ? std::string(clipboard_get()) : std::string(); return s.c_str(); }
 int mg_shortcut(int key, int mods) { return g && take_key(key, mods); }
 float mg_time(void) { return g ? g->time : 0; }
 float mg_fps(void) { return g ? g->fps : 0; }

@@ -135,7 +135,7 @@ std::string change(Form& f, const Json& c) {
     }
     if (what == "set") { set_props(f, name.empty() ? nullptr : &find(f, name), c["props"]); return "changed " + (name.empty() ? "the form" : name); }
     if (what == "remove") { erase(f, find(f, name).id); return "removed " + name; }
-    if (what == "rename") { FormItem& i = find(f, name); i.name = form_unique(f, c["to"].text(), i.id); return "renamed " + name + " to " + i.name; }
+    if (what == "rename") { FormItem& i = find(f, name); form_rename(f, i, c["to"].text()); return "renamed " + name + " to " + i.name; }
     if (what == "move") { FormItem& i = find(f, name); const int to = box(f, c["into"].text()); if (to && f.inside(to, i.id)) throw Wrong{name + " cannot go into itself"}; i.parent = to; i.page = (int)clampf((float)c["tab"].n, 0, 99); set_props(f, &i, c["props"]); return "moved " + name; }
     if (what == "front" || what == "back") { const FormItem i = find(f, name); f.items.erase(f.items.begin() + (&find(f, name) - f.items.data())); f.items.insert(what == "front" ? f.items.end() : f.items.begin(), i); return "moved " + name + " to the " + what; }
     if (what == "insert") {
@@ -161,6 +161,7 @@ std::string guide() {
         "- A property is key=value, with quotes around text with spaces. In quotes, \\n separates lines: items=\"One\\nTwo\". Programs find a control by its name, so give good names.\n"
         "- anchor: left, top, right, bottom. Two opposite sides stretch it with the window.\n"
         "- goes=<page>, back, close or https://... is where a click leads. sound=<name> is heard with it. Pages are in a project, see the tool pages.\n"
+        "- enter=<button> on an input: Enter presses that button, so typing and Enter adds, searches or sends.\n"
         "- Every control: tooltip, enabled, visible, opacity (0-100), color, accent, fill, edge (#RRGGBBAA), radius, line, shadow, glow, font, turn, effect (" + std::string(FORM_EFFECTS) + "), motion (" + FORM_MOTIONS + "), delay.\n"
         "- Of the form: title, size, theme, background, backdrop (0-100), titlebar, resize, sounds, music, and shader or palette for its own background or theme.\n"
         "- A row is about 38 high and a label 20. Leave 8 to 16 between controls. After changes, use look_at_form and mend what overlaps.\n\nKinds: id (usual size) properties [styles]\n";

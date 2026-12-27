@@ -74,6 +74,7 @@ struct FormItem {
     FormStyle look;
     std::vector<AnimPart> anim;
     std::vector<std::pair<int, std::string>> plays; // which animation starts when something happens to it
+    std::string enter; // a text box: the button that Enter presses
     std::string goes, sound; // after a click: the page to show, "back", "close" or an address, and what is heard
     // the value, whatever the kind makes of it
     float num[4] = {0, 0, 0, 0};
@@ -86,6 +87,7 @@ struct FormItem {
 };
 struct Form {
     std::string name, title = "Form", theme, background, path, sounds, music, shader, palette; // shader and palette: the code of its own background and its own theme
+    std::string enters; // the button that Enter pressed in this frame
     std::string went, window; // where the last click wants to go; window: one for all pages of a project
     float came = 1; int comes = 0; // how far a page is here, and from where: 0 it fades in, 1 from the right, -1 from the left, 2 from below
     float w = 480, h = 360;
@@ -151,6 +153,7 @@ std::string form_head(const Form& f, const std::string& key); // the same for th
 bool form_head_set(Form& f, const std::string& key, const std::string& value);
 extern const std::vector<const char*> FORM_KEYS, FORM_HEAD_KEYS; // what is written to a file, in this order
 std::string form_unique(Form& f, const std::string& base, int except = 0);
+void form_rename(Form& f, FormItem& i, const std::string& name);
 void form_fresh(FormItem& i, int kind); // what a new control of this kind has
 FormItem& form_add(Form& f, int kind, int parent, float x, float y);
 void form_draw(Form& f, const Rect& area, const FormView& view);

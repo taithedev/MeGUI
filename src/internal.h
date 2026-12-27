@@ -355,6 +355,7 @@ struct Ctx {
     int fbw = 0, fbh = 0;
     const Renderer* rd = nullptr;
     bool animOn = true, animating = false, effects = false, inFrame = false;
+    bool entered = false; // Enter was pressed in a text box of one line
     int idleFrames = 0;
     // input
     float mx = -1e6f, my = -1e6f, pmx = 0, pmy = 0, wheel = 0, wheelX = 0;

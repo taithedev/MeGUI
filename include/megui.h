@@ -215,6 +215,8 @@ MG_API int  mg_wants_keyboard(void);
 MG_API int  mg_cursor(void); /* the mouse pointer it would like: 0 arrow, 1 text, 2 hand, 3 left and right, 4 up and down, 5 diagonal */
 typedef const char* (*mg_clipboard_get_fn)(void);
 typedef void (*mg_clipboard_set_fn)(const char* text);
+MG_API void mg_clipboard_set(const char* text);
+MG_API const char* mg_clipboard_get(void); /* "" when there is no text in it */
 MG_API void mg_clipboard_hooks(mg_clipboard_get_fn get, mg_clipboard_set_fn set);
 
 /* Write your own renderer (Vulkan, Metal, an engine): start headless, call this after mg_frame_end and draw it.
@@ -617,7 +619,7 @@ MG_API int  mg_form_set_number(const char* form, const char* control, int part, 
 MG_API const char* mg_form_text(const char* form, const char* control); /* what is typed or chosen, or the label */
 MG_API int  mg_form_set_text(const char* form, const char* control, const char* text);
 MG_API int  mg_form_rect(const char* form, const char* control, float* xywh); /* where it was drawn. 0 = it is not visible now */
-MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, format, tooltip, page, anchor, enabled, visible, x, y, width, height,
+MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, enter, format, tooltip, page, anchor, enabled, visible, x, y, width, height,
  * and the look: opacity, color, accent, fill, edge, radius, line, shadow, glow, font, effect, motion, delay, turn, align. control "" = the form itself: title, width, height, theme, background, backdrop, opacity ... */
 MG_API int  mg_form_set(const char* form, const char* control, const char* property, const char* value);
 /* Animations are made in MeGUI Creator and belong to the form. Those that start with it, or by a click, need no code. mg_form_set(form, "", "play", name) does the same as mg_form_play. */

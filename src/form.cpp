@@ -207,7 +207,7 @@ void write_items(const Form& f, int parent, int depth, std::string& o) {
 
 } // namespace
 
-const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays", "goes", "sound",
+const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays", "goes", "sound", "enter",
     "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
 const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font", "sounds", "music", "shader", "palette"};
 const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
@@ -368,6 +368,7 @@ std::string form_prop(const FormItem& i, const std::string& k) {
     if (k == "anim") return anim_text(i);
     if (k == "plays") return plays_text(i);
     if (k == "goes") return i.goes;
+    if (k == "enter") return i.enter;
     if (k == "sound") return i.sound;
     if (k == "anchor") {
         std::string o;
@@ -418,7 +419,7 @@ bool form_head_set(Form& f, const std::string& k, const std::string& v) {
 }
 bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string& v) {
     if (k == "text") i.text = v;
-    else if (k == "name") i.name = form_unique(f, v, i.id);
+    else if (k == "name") form_rename(f, i, v);
     else if (k == "icon") i.icon = v;
     else if (k == "hint") i.hint = v;
     else if (k == "items") i.items = v;
@@ -426,6 +427,7 @@ bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string
     else if (k == "anim") anim_read(i, v);
     else if (k == "plays") plays_read(i, v);
     else if (k == "goes") i.goes = v.substr(0, 1000);
+    else if (k == "enter") i.enter = v.substr(0, 200);
     else if (k == "sound") i.sound = v.substr(0, 60);
     else if (k == "format") { // it goes to printf: exactly one %f, and nothing longer than a label
         int marks = 0; bool ok = v.size() < 24;
@@ -464,6 +466,11 @@ bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string
     else return style_set(i.look, k, v);
     place(i);
     return true;
+}
+void form_rename(Form& f, FormItem& i, const std::string& name) { // Enter still presses it
+    const std::string was = i.name;
+    i.name = form_unique(f, name, i.id);
+    for (auto& o : f.items) if (!was.empty() && o.enter == was) o.enter = i.name;
 }
 std::string form_unique(Form& f, const std::string& base, int except) {
     std::string n = name_of(base), o = n;
@@ -690,9 +697,13 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
         break;
     } break;
     case F_RATING: ch = mg_rating(l, &v, (int)clampf(i.hi, 1, 10)) != 0; i.num[0] = (float)v; break;
-    case F_INPUT:
+    case F_INPUT: {
+        const u64 focus = g->focus;
+        g->entered = false;
         ch = draw_text_box(i, 4096, [&](char* b, int c) { return i.style == 3 ? mg_search(l, b, c, i.hint.c_str()) : mg_input_text(l, b, c, i.hint.c_str(), i.style == 1 ? MG_TEXT_PASSWORD : i.style == 2 ? MG_TEXT_READ_ONLY : 0); });
+        if (g->entered && !i.enter.empty() && !view.design) { f.enters = i.enter; g->focus = focus; } // the next one can be typed at once
         break;
+    }
     case F_TEXTAREA: ch = draw_text_box(i, 65536, [&](char* b, int c) { return mg_text_area(l, b, c, r.h > 0 ? r.h : 110, i.style == 1 ? MG_TEXT_CODE | MG_TEXT_LINE_NUMBERS : i.style == 2 ? MG_TEXT_READ_ONLY : 0); }); break;
     case F_NUMBER: ch = mg_number(l, &i.num[0], i.step > 0 ? i.step : 1, lo, hi, fmt) != 0; break;
     case F_SLIDER: ch = mg_slider_float(l, &i.num[0], lo, hi, fmt) != 0; break;
@@ -890,15 +901,21 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
     top().y = low; // so the surroundings can scroll to everything
 }
 
+static bool form_usable(Form& f, const FormItem& i) { for (const FormItem* p = &i; p; p = f.find(p->parent)) if (!p->enabled || !p->visible) return false; return true; }
 void form_draw(Form& f, const Rect& area, const FormView& view) {
     const Theme before = g->th;
     { FormStyle s = f.look; s.fill = s.edge = 0; s.radius = s.line = -1; style_theme(s, true); } // the rest is for the window around it
     for (auto& i : f.items) { i.event = false; i.shown = {}; }
-    f.went.clear();
+    f.went.clear(); f.enters.clear();
     if (!view.design) form_advance(f);
     id_push(("form:" + f.name).c_str());
     draw_items(f, 0, -1, area.x, area.y, area.w - f.w, area.h > 0 ? area.h - f.h : 0, view, 0);
     id_pop();
+    if (FormItem* i = f.enters.empty() ? nullptr : f.find(f.enters.c_str())) if (i->kind == F_BUTTON && i->shown.w > 0 && form_usable(f, *i) && !i->event) { // as if it was clicked
+        i->event = true; f.went = i->goes;
+        if (!i->sound.empty()) mg_sound_play(i->sound.c_str(), 1, 1, 0);
+        for (size_t p = 0; p < i->plays.size(); p++) if (i->plays[p].first == EV_CLICK) form_play(f, i->plays[p].second, 1, 0);
+    }
     g->th = before;
 }
 
@@ -920,6 +937,7 @@ std::vector<FormProblem> form_problems(Form& f) { // what people would trip over
     std::vector<FormProblem> o;
     for (size_t k = 0; k < f.items.size() && o.size() < 50; k++) {
         FormItem& i = f.items[k];
+        if (!i.enter.empty()) if (FormItem* b = f.find(i.enter.c_str()); !b || b->kind != F_BUTTON) o.push_back({i.id, "Enter in " + i.name + " presses \"" + i.enter.substr(0, 40) + "\", but there is no such button"});
         const Rect r = form_box(i);
         FormItem* p = f.find(i.parent);
         const float w = p ? p->inner.w : f.w, h = p ? p->shown.b() - p->inner.y : f.h;
@@ -948,14 +966,16 @@ std::vector<FormProblem> form_problems(Form& f) { // what people would trip over
 using namespace mg;
 
 namespace {
-FormItem* item(const char* form, const char* control, bool event = false) { // event: only what is on the page that was drawn
+Form* place(const char* form, const char*& control, bool event = false) { // the page it is on. event: only the one that was drawn. control: its name there, "" = the page itself
     Project* p = control ? project_get(form) : nullptr;
-    if (!p) { Form* f = form_get(form); return f ? f->find(control) : nullptr; }
+    if (!p) return form_get(form);
     const char* cut = strchr(control, '/');
     const int page = cut ? p->find(std::string(control, cut)) : event ? p->drawn : p->asked;
     Form* f = event && page != p->drawn ? nullptr : project_form(*p, page);
-    return f ? f->find(cut ? cut + 1 : control) : nullptr;
+    if (cut) control = cut + 1;
+    return f;
 }
+FormItem* item(const char* form, const char* control, bool event = false) { Form* f = place(form, control, event); return f ? f->find(control) : nullptr; }
 Form* drawn(const char* form) { Project* p = project_get(form); return p ? project_form(*p, p->drawn) : form_get(form); }
 std::string answer; // the last text that was handed out
 const char* give(std::string s) { answer = std::move(s); return answer.c_str(); }
@@ -1160,12 +1180,13 @@ int mg_form_rect(const char* form, const char* control, float* r) {
     return 1;
 }
 const char* mg_form_get(const char* form, const char* control, const char* property) {
-    if (control && !*control) { Form* f = form_get(form); return give(f && property ? form_head(*f, property) : ""); }
-    FormItem* i = item(form, control);
+    Form* f = place(form, control);
+    if (control && !*control) return give(f && property ? form_head(*f, property) : "");
+    FormItem* i = f ? f->find(control) : nullptr;
     return give(i && property ? form_prop(*i, property) : "");
 }
 int mg_form_set(const char* form, const char* control, const char* property, const char* value) {
-    Form* f = form_get(form);
+    Form* f = place(form, control);
     if (f && control && !*control) return property && value && form_head_set(*f, property, value);
     FormItem* i = f ? f->find(control) : nullptr;
     return i && property && value && form_prop_set(*f, *i, property, value);

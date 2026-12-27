@@ -1517,6 +1517,29 @@ int main(int argc, char** argv) {
         CHECK(mg_form_embed("p.megui", "megui project 1\n==== a\nmegui form 1\n==== b\nmegui form 1\n", nullptr) && mg_form_load("p", "p.megui") && mg_project_page_count("p") == 2); mg_form_free("p");
         CHECK(form_write("megui_test_src.megui", "megui form 1\nform title=New\n") && mg_form_embed("src.megui", "megui form 1\nform title=Old\n", "megui_test_src.megui") && mg_form_load("s", "src.megui") && !strcmp(mg_form_title("s"), "Old") && mg_form_live("s") && !strcmp(mg_form_title("s"), "New")); remove("megui_test_src.megui");
     });
+    test("enter presses a button", [] {
+        CHECK(mg_form_parse("en", "megui form 1\nform size=300,200\ninput what at=0,0 size=300,30 enter=add\nbutton add at=0,60 size=100,30 text=Add goes=home sound=pop\ninput plain at=0,100 size=300,30\n"));
+        auto frames = [](int n) { bool hit = false; while (n--) { mg_frame_begin(300, 200, 1, 1 / 60.f); mg_form_window("en", MG_WINDOW_FILL); hit |= mg_form_event("en", "add") != 0; mg_frame_end(); } return hit; };
+        auto key = [&](int k) { mg_input_key(k, 1, 0); bool a = frames(1); mg_input_key(k, 0, 0); return frames(2) || a; };
+        auto click = [&](const char* c) { float r[4]; CHECK(mg_form_rect("en", c, r)); mg_input_mouse(r[0] + r[2] / 2, r[1] + r[3] - 10); frames(2); mg_input_button(0, 1); frames(1); mg_input_button(0, 0); return frames(3); };
+        frames(30); click("what"); mg_input_char('a'); frames(2);
+        CHECK(key(257)); CHECK(!strcmp(mg_form_text("en", "what"), "a"));
+        mg_form_set_text("en", "what", ""); frames(1); mg_input_char('b'); frames(2); CHECK(!strcmp(mg_form_text("en", "what"), "b")); CHECK(key(335)); // still in it
+        mg_form_set("en", "add", "enabled", "false"); CHECK(!key(257)); mg_form_set("en", "add", "enabled", "true");
+        click("plain"); CHECK(!key(257));
+        CHECK(mg_form_set("en", "add", "name", "plus")); CHECK(!strcmp(mg_form_get("en", "what", "enter"), "plus")); CHECK(strstr(mg_form_source("en"), "enter=plus"));
+        mg_input_mouse(-1, -1); frames(1);
+    });
+    test("properties of other pages", [] {
+        CHECK(mg_form_parse("pp", "megui project 1\nproject title=P start=a\n==== a\nmegui form 1\nform size=200,100\nlabel x at=0,0 size=100,0 text=1\n==== b\nmegui form 1\nform size=200,100\nlabel x at=0,0 size=100,0 text=2\nlist l at=0,30 size=100,50\n"));
+        CHECK(mg_form_set("pp", "b/l", "items", "one\ntwo")); CHECK(!strcmp(mg_form_get("pp", "b/l", "items"), "one\ntwo"));
+        CHECK(mg_form_set("pp", "x", "text", "3")); CHECK(!strcmp(mg_form_get("pp", "a/x", "text"), "3")); CHECK(!strcmp(mg_form_get("pp", "b/x", "text"), "2"));
+        CHECK(mg_form_set("pp", "b/", "theme", "ocean")); CHECK(!strcmp(mg_form_get("pp", "b/", "theme"), "ocean")); CHECK(!*mg_form_get("pp", "", "theme"));
+        CHECK(!mg_form_set("pp", "c/x", "text", "3")); CHECK(!mg_form_set("pp", "c/", "theme", "ocean")); CHECK(!mg_form_set("pp", nullptr, "theme", "ocean"));
+        CHECK(mg_project_go("pp", "b")); mg_frame_begin(300, 200, 1, 1 / 60.f); mg_form_window("pp", MG_WINDOW_FILL); mg_frame_end();
+        CHECK(!strcmp(mg_form_get("pp", "b/l", "items"), "one\ntwo")); CHECK(!strcmp(mg_form_get("pp", "a/x", "text"), "3"));
+    });
+    test("clipboard", [] { mg_clipboard_set("a\xC3\xA9\nb"); CHECK(!strcmp(mg_clipboard_get(), "a\xC3\xA9\nb")); mg_clipboard_set(nullptr); CHECK(!*mg_clipboard_get()); });
     test("marketplace", [] {
         std::string err; bool less = false;
         // what comes from others: no code of theirs, no links, and nothing that is no form

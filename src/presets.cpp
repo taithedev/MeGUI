@@ -13,14 +13,18 @@ const Preset* preset(const char* name) { if (name) for (auto& p : PRESETS) if (!
 std::vector<int> form_insert(Form& f, const Form& from, int parent, int page, float x, float y) {
     std::vector<int> tops;
     std::map<int, int> ids;
+    std::map<std::string, std::string> names; // Enter presses the button that came with it
+    const size_t first = f.items.size();
     for (auto i : from.items) {
         const int old = i.id;
         i.id = ids[old] = f.next++;
         if (i.parent) i.parent = ids[i.parent];
         else { i.parent = parent; i.page = page; i.x += x; i.y += y; tops.push_back(i.id); }
-        i.name = form_unique(f, i.name);
+        const std::string was = i.name;
+        i.name = names[was] = form_unique(f, i.name);
         f.items.push_back(i);
     }
+    for (size_t k = first; k < f.items.size(); k++) if (auto n = names.find(f.items[k].enter); n != names.end()) f.items[k].enter = n->second;
     return tops;
 }
 
