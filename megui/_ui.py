@@ -1450,6 +1450,120 @@ def visualizer(id: str, bands: int = 32, height: float = 64) -> None:
     _lib.mg_visualizer(_c(id), bands, height)
 
 
+class Form:
+    """A user interface from a file. Draw it in the designer, then ask for its controls by name.
+
+    form = ui.Form.load("login.megui")
+    form.run(lambda: form.event("ok") and sign_in(form.text("user")))
+    """
+
+    def __init__(self, name: str, ok: int):
+        if not ok:
+            raise ValueError(_s(_lib.mg_error()))
+        self.name, self._id = name, _c(name)
+
+    @classmethod
+    def load(cls, path: Path) -> Form:
+        """Reads a file made with the designer."""
+        name = os.fspath(path)
+        return cls(name, _lib.mg_form_load(_c(name), _c(name)))
+
+    @classmethod
+    def parse(cls, name: str, source: str) -> Form:
+        """Reads the text of such a file."""
+        return cls(name, _lib.mg_form_parse(_c(name), _c(source)))
+
+    def run(self, frame: Callable[[], Any], **options: bool) -> None:
+        """Opens the app window and calls ``frame`` until it is closed. The options are those of ``run()``.
+        Saving the file in the designer changes the running program at once."""
+        width, height = self.size
+        for _ in run(self.title, int(width), int(height), **options):
+            self.live()
+            self.window()
+            frame()
+
+    def window(self, fill: bool = True) -> int:
+        """The form as a window. Returns how many controls reported something."""
+        return _lib.mg_form_window(self._id, n.MG_WINDOW_FILL if fill else 0)
+
+    def show(self) -> int:
+        """The form inside the current window."""
+        return _lib.mg_form_show(self._id)
+
+    def live(self) -> bool:
+        """Takes over changes of the file. Call it every frame; ``run`` does."""
+        return _lib.mg_form_live(self._id) != 0
+
+    @builtins.property
+    def size(self) -> tuple[float, float]:
+        """The size of its window."""
+        w, h = c_float(), c_float()
+        _lib.mg_form_size(self._id, byref(w), byref(h))
+        return w.value, h.value
+
+    @builtins.property
+    def title(self) -> str:
+        return _s(_lib.mg_form_title(self._id))
+
+    def event(self, control: str) -> bool:
+        """Whether the control was clicked, or changed by the user, in this frame."""
+        return _lib.mg_form_event(self._id, _c(control)) != 0
+
+    def events(self) -> builtins.list[str]:
+        """The names of all controls with an event in this frame."""
+        found: builtins.list[str] = []
+        while name := _s(_lib.mg_form_event_name(self._id, len(found))):
+            found.append(name)
+        return found
+
+    def on(self, control: str) -> bool:
+        return self.number(control) != 0
+
+    def number(self, control: str, part: int = 0) -> float:
+        """Choices count from 0. ``part``: 0 and 1 of a range, 0 to 2 of a date, 0 to 3 of a color."""
+        return _lib.mg_form_number(self._id, _c(control), part)
+
+    def text(self, control: str) -> str:
+        """What is typed or chosen, or the label of the control."""
+        return _s(_lib.mg_form_text(self._id, _c(control)))
+
+    def set(self, control: str, value: Union[str, float, bool], part: int = 0) -> bool:
+        """False when there is no such control, or no such choice."""
+        if isinstance(value, str):
+            return _lib.mg_form_set_text(self._id, _c(control), _c(value)) != 0
+        return _lib.mg_form_set_number(self._id, _c(control), part, float(value)) != 0
+
+    def property(self, control: str, name: str) -> str:
+        """A property as it is in the file: text, items, enabled, max ..."""
+        return _s(_lib.mg_form_get(self._id, _c(control), _c(name)))
+
+    def set_property(self, control: str, name: str, value: Union[str, float, bool]) -> bool:
+        return _lib.mg_form_set(self._id, _c(control), _c(name), _c(str(value).lower() if isinstance(value, bool) else value)) != 0
+
+    def enable(self, control: str, on: bool = True) -> bool:
+        return self.set_property(control, "enabled", on)
+
+    def visible(self, control: str, on: bool = True) -> bool:
+        return self.set_property(control, "visible", on)
+
+    def rect(self, control: str) -> Optional[tuple[float, float, float, float]]:
+        """Where the control was drawn: x, y, width, height. None when it is not visible."""
+        r = (c_float * 4)()
+        return tuple(r) if _lib.mg_form_rect(self._id, _c(control), r) else None  # type: ignore[return-value]
+
+    def save(self, path: Path) -> bool:
+        return _lib.mg_form_save(self._id, _c(os.fspath(path))) != 0
+
+    @builtins.property
+    def source(self) -> str:
+        """The text of the file."""
+        return _s(_lib.mg_form_source(self._id))
+
+    def designer(self) -> bool:
+        """The designer for this form, as a window that fills the app. True when the user saved."""
+        return _lib.mg_designer(self._id, n.MG_WINDOW_FILL) != 0
+
+
 __all__ = [
     name
     for name, value in builtins.list(globals().items())

@@ -340,4 +340,48 @@ inline void undo_keys() { mg_undo_keys(); } // Ctrl+Z and Ctrl+Y for every contr
 inline void inspector(bool& open) { int o = open; mg_inspector(&o); open = o != 0; }
 inline bool theme_editor() { return mg_theme_editor() != 0; }
 
+// ---- forms -------------------------------------------------------------------------------
+
+// A user interface from a file. Draw it in the designer (the megui_designer program), then ask for its controls by name:
+//   ui::Form form("login.megui");
+//   return form.run([&] { if (form.event("ok")) sign_in(form.text("user")); });
+class Form {
+public:
+    explicit Form(const std::string& name) : name_(name) { if (name.size() > 6 && name.compare(name.size() - 6, 6, ".megui") == 0) load(name); }
+    bool load(const std::string& path) { return ok_ = mg_form_load(id(), path.c_str()) != 0; } // false when the file is wrong, see mg_error
+    bool parse(const char* text) { return ok_ = mg_form_parse(id(), text) != 0; }
+    bool live() { return mg_form_live(id()) != 0; } // every frame: takes over changes of the file at once
+    bool save(const std::string& path) const { return mg_form_save(id(), path.c_str()) != 0; }
+    explicit operator bool() const { return ok_; }
+
+    // Opens the app window for the form and calls frame() until it is closed.
+    template <class F> int run(F&& frame) {
+        if (!ok_ || !mg_form_open(id())) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
+        while (mg_app_begin()) { live(); window(); frame(); mg_app_end(); }
+        mg_app_close();
+        return 0;
+    }
+    int window(unsigned flags = MG_WINDOW_FILL) { return mg_form_window(id(), flags); }
+    int show() { return mg_form_show(id()); } // inside the current window
+
+    bool event(const char* control) const { return mg_form_event(id(), control) != 0; } // clicked, or changed by the user, in this frame
+    bool on(const char* control) const { return mg_form_number(id(), control, 0) != 0; }
+    float number(const char* control, int part = 0) const { return mg_form_number(id(), control, part); }
+    std::string text(const char* control) const { return mg_form_text(id(), control); }
+    bool set(const char* control, bool v) { return mg_form_set_number(id(), control, 0, v ? 1.f : 0.f) != 0; }
+    bool set(const char* control, int v) { return mg_form_set_number(id(), control, 0, (float)v) != 0; }
+    bool set(const char* control, double v, int part = 0) { return mg_form_set_number(id(), control, part, (float)v) != 0; }
+    bool set(const char* control, const char* v) { return mg_form_set_text(id(), control, v) != 0; }
+    bool set(const char* control, const std::string& v) { return set(control, v.c_str()); }
+    std::string get(const char* control, const char* property) const { return mg_form_get(id(), control, property); } // "text", "enabled", "items" ...
+    bool set(const char* control, const char* property, const std::string& v) { return mg_form_set(id(), control, property, v.c_str()) != 0; }
+    bool rect(const char* control, float (&xywh)[4]) const { return mg_form_rect(id(), control, xywh) != 0; } // where it was drawn; false = not visible
+    void enable(const char* control, bool on = true) { set(control, "enabled", on ? "true" : "false"); }
+    void visible(const char* control, bool on = true) { set(control, "visible", on ? "true" : "false"); }
+    const char* id() const { return name_.c_str(); }
+private:
+    std::string name_;
+    bool ok_ = false;
+};
+
 } // namespace megui

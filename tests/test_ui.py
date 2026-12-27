@@ -295,13 +295,36 @@ class Tests(unittest.TestCase):
         self.draw(build)
         self.assertTrue(state["on"] and "on" in heard, heard)
 
+    def test_forms(self):
+        form = ui.Form.parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n")
+        events = []
+
+        def build():
+            form.show()
+            events.extend(form.events())
+
+        self.draw(build, 30)
+        x, y, w, h = form.rect("on")
+        self.click(x + w - 12, y + h / 2, build)
+        self.assertEqual(events, ["on"])
+        self.assertTrue(form.on("on") and form.event("on"))
+        self.assertEqual((form.text("name"), form.text("pick"), form.number("pick"), form.number("span", 1)), ("Ada", "y", 1, 80))
+        self.assertTrue(form.set("pick", "x") and form.set("on", False) and form.set("name", "Eve") and not form.set("no", 1))
+        self.assertEqual((form.on("on"), form.number("pick"), form.text("name"), form.rect("no")), (False, 0, "Eve", None))
+        self.assertTrue(form.enable("on", False) and form.set_property("on", "text", "Off") and not form.set_property("on", "nothing", 1))
+        self.assertEqual((form.property("on", "enabled"), form.title, form.size[0] >= 300, "text=Off" in form.source), ("false", "T", True, True))
+        with self.screen.frame():
+            form.designer()
+        with self.assertRaisesRegex(ValueError, "Line 1"):
+            ui.Form.parse("bad", "nothing")
+
     def test_names(self):
         self.assertEqual(len(ui.themes()), 12)
         self.assertIn("home", ui.icons())
         self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.7.0")
+        self.assertEqual(ui.__version__, "1.8.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 

@@ -157,6 +157,16 @@ MG_WAVE_TRIANGLE = 1
 MG_WAVE_SQUARE = 2
 MG_WAVE_SAW = 3
 MG_WAVE_NOISE = 4
+MG_CODE_CPP = 0
+MG_CODE_C = 1
+MG_CODE_CSHARP = 2
+MG_CODE_RUST = 3
+MG_CODE_LUA = 4
+MG_CODE_PYTHON = 5
+MG_CODE_JAVASCRIPT = 6
+MG_CODE_JAVA = 7
+MG_CODE_UNITY = 8
+MG_CODE_LUAU = 9
 
 
 class mg_draw_command(Structure):
@@ -422,6 +432,28 @@ FUNCTIONS = {
     "mg_visualizer": (None, [c_char_p, c_int, c_float]),
     "mg_sound_external": (None, [c_int]),
     "mg_sound_mix": (None, [POINTER(c_float), c_int, c_int]),
+    "mg_form_load": (c_int, [c_char_p, c_char_p]),
+    "mg_form_parse": (c_int, [c_char_p, c_char_p]),
+    "mg_form_live": (c_int, [c_char_p]),
+    "mg_form_save": (c_int, [c_char_p, c_char_p]),
+    "mg_form_source": (c_char_p, [c_char_p]),
+    "mg_form_free": (None, [c_char_p]),
+    "mg_form_open": (c_int, [c_char_p]),
+    "mg_form_window": (c_int, [c_char_p, c_uint]),
+    "mg_form_show": (c_int, [c_char_p]),
+    "mg_form_size": (c_int, [c_char_p, POINTER(c_float), POINTER(c_float)]),
+    "mg_form_title": (c_char_p, [c_char_p]),
+    "mg_form_event": (c_int, [c_char_p, c_char_p]),
+    "mg_form_event_name": (c_char_p, [c_char_p, c_int]),
+    "mg_form_number": (c_float, [c_char_p, c_char_p, c_int]),
+    "mg_form_set_number": (c_int, [c_char_p, c_char_p, c_int, c_float]),
+    "mg_form_text": (c_char_p, [c_char_p, c_char_p]),
+    "mg_form_set_text": (c_int, [c_char_p, c_char_p, c_char_p]),
+    "mg_form_rect": (c_int, [c_char_p, c_char_p, POINTER(c_float)]),
+    "mg_form_get": (c_char_p, [c_char_p, c_char_p, c_char_p]),
+    "mg_form_set": (c_int, [c_char_p, c_char_p, c_char_p, c_char_p]),
+    "mg_form_code": (c_char_p, [c_char_p, c_int, c_int]),
+    "mg_designer": (c_int, [c_char_p, c_uint]),
     "mg_push_id": (None, [c_char_p]),
     "mg_pop_id": (None, []),
     "mg_disabled_begin": (None, [c_int]),
