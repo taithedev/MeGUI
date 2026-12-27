@@ -69,6 +69,7 @@ std::string form_num(float v);                             // the same text in e
 bool form_read(const char* path, std::string& out);
 bool form_write(const char* path, const std::string& s);
 std::string form_code(Form& f, int language, bool embed);
+bool form_from_code(Form& f, const std::string& text, std::string& err, std::string& note); // the other way: draws what the code asks for
 bool has_file_dialog(); // Windows, while the app has a window
 std::string file_dialog(bool save, const char* filter_name, const char* extension); // "" = cancelled, or the system has none
 

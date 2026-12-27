@@ -262,7 +262,7 @@ int mg_app_open(const char* title, int w, int h, unsigned flags) {
             glfwGetWindowSize(win, &ww, &wh);
             glfwSetWindowPos(win, x + (mw - ww) / 2, y + std::max(0, (mh - wh) / 2));
         }
-        glfwShowWindow(win);
+        if (!(flags & MG_APP_LATER)) glfwShowWindow(win);
     }
     last = glfwGetTime();
     return 1;

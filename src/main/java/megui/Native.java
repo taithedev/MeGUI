@@ -19,11 +19,13 @@ public final class Native {
     public static final int MG_APP_SINGLE_WINDOW = 64;
     public static final int MG_APP_NO_GAMEPAD = 128;
     public static final int MG_APP_SQUARE = 256;
+    public static final int MG_APP_LATER = 512;
     public static final int MG_WINDOW_FILL = 1;
     public static final int MG_WINDOW_NO_MOVE = 2;
     public static final int MG_WINDOW_NO_RESIZE = 4;
     public static final int MG_WINDOW_NO_SHADOW = 8;
     public static final int MG_WINDOW_GLASS = 16;
+    public static final int MG_DESIGNER_INSIDE = 32;
     public static final int MG_SIDEBAR_FULL = 0;
     public static final int MG_SIDEBAR_STACKED = 1;
     public static final int MG_SIDEBAR_ICONS = 2;

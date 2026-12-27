@@ -287,7 +287,7 @@ public class UiTest {
         check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.8.0", "version");
+        same(version(), "1.8.1", "version");
     }
 
     public static void main(String[] args) {
