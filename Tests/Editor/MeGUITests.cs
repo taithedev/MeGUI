@@ -92,8 +92,8 @@ namespace MeGUI
         }
         [Test] public void Backgrounds()
         {
-            Assert.AreEqual(120, Ui.Backgrounds.Count);
-            for (int i = 0; i < 8; i++) { var shader = Resources.Load<Shader>("MeGUIPack" + i); Assert.IsNotNull(shader); Assert.IsTrue(shader.isSupported); Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "pack " + i); }
+            Assert.AreEqual(150, Ui.Backgrounds.Count);
+            for (int i = 0; i < 10; i++) { var shader = Resources.Load<Shader>("MeGUIPack" + i); Assert.IsNotNull(shader); Assert.IsTrue(shader.isSupported); Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "pack " + i); }
             var seen = new Dictionary<int, string>();
             foreach (string name in Ui.Backgrounds)
             {

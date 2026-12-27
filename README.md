@@ -60,7 +60,7 @@ A double click on a `.megui` file opens it in the designer again. **Create > MeG
 
 ![The designer](docs~/designer.png)
 
-Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size, 20 effects such as neon, rainbow, sparkle or electric, and 13 entrances. The background comes from a gallery of 120, and `Ui.Background("galaxy")` draws one in your own code.
+Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size, 20 effects such as neon, rainbow, sparkle or electric, and 13 entrances. The background comes from a gallery of 150, and `Ui.Background("galaxy")` draws one in your own code.
 
 Press Share, and up to 3 others can work on the form with you, or 4 if you have MeGUI Pro. You see each other's mouse and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust.
 

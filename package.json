@@ -2,7 +2,7 @@
   "name": "com.taithedev.megui",
   "version": "1.13.0",
   "displayName": "MeGUI",
-  "description": "A modern GUI for Unity. Draw windows with several pages in a designer, or write them in code: finished themes, liquid glass, 120 backgrounds, sounds, music, charts, node editor and docking.",
+  "description": "A modern GUI for Unity. Draw windows with several pages in a designer, or write them in code: finished themes, liquid glass, 150 backgrounds, sounds, music, charts, node editor and docking.",
   "unity": "2022.3",
   "keywords": ["gui", "ui", "imgui", "immediate mode", "designer", "tools", "debug"],
   "author": { "name": "taithedev", "url": "https://github.com/taithedev" },

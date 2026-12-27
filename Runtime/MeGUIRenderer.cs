@@ -17,7 +17,7 @@ namespace MeGUI
             Src = Shader.PropertyToID("uSrc"), Lit = Shader.PropertyToID("uLit"), Size = Shader.PropertyToID("uSize"), How = Shader.PropertyToID("uHow"), Linear = Shader.PropertyToID("_MeGUILinear");
 
         private readonly Material _material;
-        private readonly Material?[] _packs = new Material?[8]; // most of the backgrounds, loaded when one of them is shown
+        private readonly Material?[] _packs = new Material?[16]; // most of the backgrounds, loaded when one of them is shown
         private readonly MaterialPropertyBlock _block = new();
         private readonly CommandBuffer _commands = new() { name = "MeGUI" };
         private Texture2D? _atlas;
