@@ -1460,6 +1460,56 @@ int main(int argc, char** argv) {
         mg_input_mouse(500, 330); ui(); mg_input_button(0, 1); ui(); mg_input_button(0, 0); for (int k = 0; k < 40; k++) ui();
         CHECK(g->popups.empty()); CHECK(form_get("g")->items.size() == 3); for (auto& q : form_problems(*form_get("g"))) { printf("  %s\n", q.text.c_str()); CHECK(false); }
     });
+    test("projects", [] {
+        const char* const T = "megui project 1\nproject title=\"My app\" start=home change=slide\n==== home\nmegui form 1\nform title=Home size=300,200\nbutton next at=0,0 size=120,38 text=Next goes=list sound=pop\nbutton web at=0,50 size=120,38 text=Out goes=nowhere\ninput who at=0,100 size=200\n==== list\nmegui form 1\nform title=List size=400,300 theme=nord\nbutton next at=0,0 size=120,38 text=Back goes=back\nbutton ok at=0,50 size=120,38 text=Ok\n";
+        CHECK(mg_form_parse("app", T)); CHECK(mg_project_page_count("app") == 2 && !strcmp(mg_project_now("app"), "home") && !strcmp(mg_project_page("app", 1), "list") && !*mg_project_page("app", 2));
+        const std::string once = mg_form_source("app"); CHECK(mg_form_parse("app", once.c_str()) && once == mg_form_source("app"));
+        std::vector<std::string> events; std::string typed;
+        Ui ui = [&] { mg_form_window("app", MG_WINDOW_FILL); for (const char* n : {"next", "home/next", "list/next", "home/web", "list/ok"}) if (mg_form_event("app", n)) { events.push_back(n); typed = mg_form_text("app", "who"); } };
+        frame(ui); frame(ui); CHECK(mg_form_set_text("app", "who", "Ada"));
+        float r[4]; auto push = [&](const char* n) { CHECK(mg_form_rect("app", n, r)); ::press(ui, r[0] + 20, r[1] + 15); };
+        mg_sound_external(1); push("next"); CHECK((events == std::vector<std::string>{"next", "home/next"}) && typed == "Ada" && !strcmp(mg_project_now("app"), "list")); // the click is still about the page it was on
+        float w = 0, h = 0; mg_form_size("app", &w, &h); CHECK(w > 400);
+        for (int k = 0; k < 40; k++) frame(ui); CHECK(form_get("app")->came >= 1); events.clear();
+        CHECK(!mg_form_event("app", "home/next")); push("ok"); CHECK(events == std::vector<std::string>{"list/ok"}); events.clear();
+        push("next"); CHECK(!strcmp(mg_project_now("app"), "home") && !strcmp(mg_form_text("app", "home/who"), "Ada")); for (int k = 0; k < 40; k++) frame(ui);
+        events.clear(); push("web"); CHECK(!strcmp(mg_project_now("app"), "home") && events.size() == 1); // a page that is not there
+        CHECK(mg_project_go("app", "list") && !mg_project_go("app", "x") && mg_project_back("app") && !mg_project_back("app") && !mg_project_go("nothing", "x") && !mg_project_go("app", nullptr));
+        for (int l = 0; l < 11; l++) { const std::string c = mg_form_code("app", l, 1); CHECK(l == MG_CODE_LUAU || c.find("home/web") != c.npos || c.find("list/ok") != c.npos || l == MG_CODE_UNITY); }
+        // files, and changes of them while the program runs
+        const std::string path = std::string("megui_test_app.megui"); CHECK(mg_form_save("app", path.c_str()) && mg_form_load("app", path.c_str())); mg_form_set_text("app", "home/who", "Bob"); mg_project_go("app", "list");
+        std::string t = mg_form_source("app"); t.replace(t.find("Ok"), 2, "Fine"); std::this_thread::sleep_for(std::chrono::milliseconds(450)); CHECK(!mg_form_live("app")); CHECK(form_write(path.c_str(), t)); std::this_thread::sleep_for(std::chrono::milliseconds(450));
+        CHECK(mg_form_live("app") && !strcmp(mg_project_now("app"), "list") && !strcmp(mg_form_get("app", "ok", "text"), "Fine") && !strcmp(mg_form_text("app", "home/who"), "Bob")); remove(path.c_str());
+        mg_project_free("app"); CHECK(!mg_form_window("app", 0) && !*mg_form_source("app") && !form_get("app/home"));
+        // wrong ones
+        for (const char* bad : {"megui project 1", "megui project 2\n==== a\nmegui form 1\n", "megui project 1\nproject title=\"x\n==== a\nmegui form 1\n", "megui project 1\n==== a\nnonsense\n", "megui project 1\n==== a\n"}) { CHECK(!mg_form_parse("bad", bad) && *mg_error()); CHECK(!mg_project_page_count("bad")); }
+        CHECK(mg_form_parse("two", "megui project 1\n==== a\nmegui form 1\n==== a\nmegui form 1\n==== ../..\\x\nmegui form 1\n") && !strcmp(mg_project_page("two", 1), "a 2") && !strcmp(mg_project_page("two", 2), "x")); mg_form_free("two");
+        CHECK(mg_project_add("new", "one", "") && mg_project_add("new", nullptr, "") && !mg_project_add("new", "one", "") && mg_project_page_count("new") == 2 && !strcmp(mg_project_now("new"), "one")); mg_form_free("new");
+    });
+    test("designer pages", [] {
+        CHECK(mg_form_parse("pg", "megui form 1\nform title=\"First\" size=300,200\nbutton go at=0,0 size=120,38 text=Go\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("pg", MG_WINDOW_FILL); mg_frame_end(); };
+        auto run = [&](int n) { for (int k = 0; k < n; k++) ui(); };
+        auto tap = [&](int k, int m = 0) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); run(40); };
+        auto find = [&](const char* what) { tap('K', 2); for (const char* c = what; *c; c++) mg_input_char((unsigned char)*c); run(3); tap(257); };
+        auto click = [&](float x, float y, int b = 0) { mg_input_mouse(x, y); run(2); mg_input_button(b, 1); ui(); mg_input_button(b, 0); run(40); };
+        auto text = [] { return std::string(mg_form_source("pg")); };
+        run(30); find("Add a page"); CHECK(!is_project(text())); click(640, 225);
+        CHECK(is_project(text()) && text().find("==== home") != std::string::npos && text().find("==== page\n") != std::string::npos);
+        Form& f = *form_get("pg"); CHECK(f.items.empty()); // the new one is open
+        find("Page: home"); CHECK(f.items.size() == 1);
+        f.items[0].goes = "page"; run(40); CHECK(text().find("goes=\"page\"") != std::string::npos || text().find("goes=page") != std::string::npos);
+        find("Page: page"); CHECK(f.items.empty()); find("Page: home"); tap('Z', 2); CHECK(f.items[0].goes.empty()); tap('Y', 2); CHECK(f.items[0].goes == "page"); // each page has its own steps
+        // the preview follows the button
+        find("Go to: Preview"); { const Rect r = form_get("designer preview")->items[0].shown; CHECK(r.w > 50); click(r.cx(), r.cy()); CHECK(f.items.empty()); }
+        find("Go to: Design");
+        // renamed: what goes there still finds it. The menu of a page is on its right button
+        click(130, 83, 1); tap('A', 2); for (const char* c = "about/us "; *c; c++) mg_input_char((unsigned char)*c); run(2); tap(257); CHECK(text().find("==== aboutus\n") != std::string::npos); tap(256); find("Page: home"); CHECK(f.items.size() == 1 && f.items[0].goes == "aboutus"); find("Page: aboutus");
+        const std::string path = std::string("megui_test_pages.megui"); CHECK(mg_form_save("pg", path.c_str()));
+        CHECK(mg_form_load("run", path.c_str()) && mg_project_page_count("run") == 2); mg_form_free("run");
+        CHECK(mg_form_load("pg", path.c_str())); run(5); CHECK(is_project(text()) && form_get("pg")->path == path && !project_get("pg")); // the designer took it
+        CHECK(mg_form_parse("pg", "megui form 1\nform title=\"Alone\" size=300,200\n")); ui(); CHECK(!is_project(text())); remove(path.c_str());
+    });
     test("designer write", [] {
         CHECK(mg_form_parse("w", "megui form 1\nform title=T size=400,300\n"));
         Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("w", MG_WINDOW_FILL); mg_frame_end(); };

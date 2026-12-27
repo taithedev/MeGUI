@@ -126,9 +126,18 @@ const char* form_gives(const FormItem& i) {
     }
 }
 
-std::string form_code(Form& f, int lang, bool embed) {
+static std::string code_of(Form& f, const std::string& src, int lang, bool embed);
+std::string form_code(Form& f, int lang, bool embed) { return code_of(f, form_text(f), lang, embed); }
+std::string project_code(const Project& p, int lang, bool embed) { // one form with the controls of all pages, by their long names
+    Form all;
+    std::string err;
+    all.name = p.name; all.path = p.path; all.title = p.title;
+    for (auto& q : p.pages) { Form f; if (!form_parse(f, q.text.c_str(), err)) continue; for (auto& i : f.items) { if (!i.goes.empty() && i.kind == F_BUTTON) continue; all.items.push_back(i); all.items.back().name = q.name + "/" + i.name; } }
+    return code_of(all, project_text(p), lang, embed);
+}
+static std::string code_of(Form& f, const std::string& src, int lang, bool embed) {
     if (lang < 0 || lang >= (int)(sizeof SPEECH / sizeof *SPEECH)) return "";
-    const std::string name = stem(f), file = name + ".megui", body = handlers(f, lang), src = form_text(f);
+    const std::string name = stem(f), file = name + ".megui", body = handlers(f, lang);
     std::string o;
     switch (lang) {
     case MG_CODE_CPP:

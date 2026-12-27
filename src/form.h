@@ -74,6 +74,7 @@ struct FormItem {
     FormStyle look;
     std::vector<AnimPart> anim;
     std::vector<std::pair<int, std::string>> plays; // which animation starts when something happens to it
+    std::string goes, sound; // after a click: the page to show, "back", "close" or an address, and what is heard
     // the value, whatever the kind makes of it
     float num[4] = {0, 0, 0, 0};
     std::string str;
@@ -84,7 +85,9 @@ struct FormItem {
     Rect shown, inner; // in the units it was drawn in; inner: where the coordinates of its children start
 };
 struct Form {
-    std::string name, title = "Form", theme, background, path;
+    std::string name, title = "Form", theme, background, path, sounds, music;
+    std::string went, window; // where the last click wants to go; window: one for all pages of a project
+    float came = 1; int comes = 0; // how far a page is here, and from where: 0 it fades in, 1 from the right, -1 from the left, 2 from below
     float w = 480, h = 360;
     bool titlebar = true, resize = true;
     FormStyle look;
@@ -168,11 +171,26 @@ const Preset* preset(int index);
 const Preset* preset(const char* name);
 const Preset* preset_gallery(const char* key, bool whole, float height);
 void form_mini(Form& f, const Rect& r, bool frame); // a small picture of it
+struct Page { std::string name, text; };
+struct Project { std::string name, title, path, change = "fade"; std::vector<Page> pages; std::vector<std::string> was; int start = 0, now = -1, drawn = -1, asked = -1; std::string file; std::chrono::steady_clock::time_point looked; int find(const std::string& page) const; };
+Project* project_get(const char* name); // these also make every mg_form_* function work with the name of a project
+Form* project_form(Project& p, int page);
+void project_follow(Project& p); // goes where the last click wants to go
+void form_takeover(Form& now, Form& next, const std::string& was); // next becomes now, with what people entered
+bool designer_whole(const char* form, std::string& text); // the designer has a project in this form
+void designer_forget(const char* form);
+bool is_project(const std::string& text);
+bool project_parse(Project& p, const std::string& text, std::string& err);
+std::string project_text(const Project& p);
+std::string page_name(const Project& p, const std::string& wanted, int except);
+std::string form_quote(const std::string& s);
+bool form_words(const std::string& line, std::vector<std::pair<std::string, std::string>>& out); // key=value
 bool form_read(const char* path, std::string& out);
 bool form_write(const char* path, const std::string& s);
 bool open_link(const std::string& address);
 std::string user_file(const char* app, const char* name); // where a program keeps things of its user
 std::string form_code(Form& f, int language, bool embed);
+std::string project_code(const Project& p, int language, bool embed);
 bool form_from_code(Form& f, const std::string& text, std::string& err, std::string& note); // the other way: draws what the code asks for
 bool has_file_dialog(); // Windows, while the app has a window
 std::string file_dialog(bool save, const char* filter_name, const char* extension); // "" = cancelled, or the system has none

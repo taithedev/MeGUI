@@ -190,6 +190,9 @@ struct Designer {
     std::string preview, event; float pw = 0, ph = 0; float grabW = 0, grabH = 0; bool sizing = false;
     std::vector<char> path = std::vector<char>(1024);
     bool saveAs = false;
+    bool many = false; Project p; int page = 0, pageOf = 0; bool pageFresh = false; std::vector<char> pageName; // many: a project. Its open page is the form, the others are texts
+    struct Steps { std::vector<Past> undo, redo; };
+    std::map<std::string, Steps> steps; std::vector<int> trail; // what can be taken back on each page; trail: the way in the preview
 };
 std::map<std::string, Designer>& all() { static std::map<std::string, Designer> d; return d; }
 
@@ -231,12 +234,98 @@ void step(Designer& d, Form& f, std::vector<Past>& from, std::vector<Past>& to) 
 void undo_step(Designer& d, Form& f) { step(d, f, d.undo, d.redo); }
 void redo_step(Designer& d, Form& f) { std::string t = form_text(f); if (t == d.last) step(d, f, d.redo, d.undo); }
 
-void begin(Designer& d, Form& f, const std::string& text, const std::string& path) {
+std::string whole(Designer& d, Form& f) { // what is in the file
+    if (!d.many) return form_text(f);
+    d.p.pages[(size_t)d.page].text = form_text(f);
+    return project_text(d.p);
+}
+void open_page(Designer& d, Form& f, int k) {
+    if (!d.many || k < 0 || k >= (int)d.p.pages.size() || k == d.page) return;
+    const bool shared = collab_state(f.name) != MG_COLLAB_OFF; // the others follow
+    commit(d, f, true);
+    d.p.pages[(size_t)d.page].text = form_text(f);
+    if (shared) d.steps.clear(); else d.steps[d.p.pages[(size_t)d.page].name] = {d.undo, d.redo};
     std::string err;
+    d.page = k;
+    form_parse(f, d.p.pages[(size_t)k].text.c_str(), err);
+    const auto was = d.steps.find(d.p.pages[(size_t)k].name);
+    d.undo = was == d.steps.end() || shared ? std::vector<Past>() : was->second.undo; d.redo = was == d.steps.end() || shared ? std::vector<Past>() : was->second.redo;
+    d.sel.clear(); d.log.clear();
+    d.last = d.seen = form_text(f);
+    d.placed = false; d.pw = 0;
+}
+void make_project(Designer& d, Form& f) { // the form becomes its first page
+    if (d.many) return;
+    d.p = Project();
+    d.p.title = f.title;
+    d.p.pages.push_back({"home", form_text(f)});
+    d.many = true; d.page = 0; d.steps.clear(); d.trail.clear();
+    f.path.clear(); // the file of the form stays as it is
+    d.placed = false;
+}
+void add_page(Designer& d, Form& f, const std::string& name, const std::string& text) {
+    make_project(d, f);
+    if (d.p.pages.size() >= 100) { mg_notify(MG_WARNING, "Too many pages", "A project can have 100.", 4); return; }
+    Form n;
+    std::string err;
+    if (!form_parse(n, text.c_str(), err)) return;
+    if (n.theme.empty()) n.theme = f.theme; // pages belong together
+    if (n.background.empty()) { n.background = f.background; n.backdrop = f.backdrop; }
+    const std::string first = page_name(d.p, name, -1);
+    d.p.pages.insert(d.p.pages.begin() + d.page + 1, Page{first, form_text(n)});
+    if (d.p.start > d.page) d.p.start++;
+    open_page(d, f, d.page + 1);
+}
+void each_page(Designer& d, Form& f, const std::function<bool(Form&)>& change) { // change: 1 = it did
+    for (int k = 0; k < (int)d.p.pages.size(); k++) {
+        if (k == d.page) { change(f); continue; }
+        Form n;
+        std::string err;
+        if (form_parse(n, d.p.pages[(size_t)k].text.c_str(), err) && change(n)) { d.p.pages[(size_t)k].text = form_text(n); d.steps.erase(d.p.pages[(size_t)k].name); }
+    }
+}
+void rename_page(Designer& d, Form& f, int k, const std::string& wanted) {
+    const std::string was = d.p.pages[(size_t)k].name, now = page_name(d.p, wanted, k);
+    if (was == now) return;
+    d.p.pages[(size_t)k].name = now;
+    auto it = d.steps.find(was);
+    if (it != d.steps.end()) { d.steps[now] = it->second; d.steps.erase(was); }
+    each_page(d, f, [&](Form& n) { bool any = false; for (auto& i : n.items) if (i.goes == was) { i.goes = now; any = true; } return any; });
+}
+void remove_page(Designer& d, Form& f, int k) {
+    if (d.p.pages.size() < 2) return;
+    if (k == d.page) open_page(d, f, k ? k - 1 : 1);
+    d.steps.erase(d.p.pages[(size_t)k].name);
+    d.p.pages.erase(d.p.pages.begin() + k);
+    if (d.page > k) d.page--;
+    if (d.p.start > k || d.p.start >= (int)d.p.pages.size()) d.p.start = std::max(0, d.p.start - 1);
+    d.trail.clear();
+}
+void move_page(Designer& d, int k, int to) {
+    if (to < 0 || to >= (int)d.p.pages.size()) return;
+    std::swap(d.p.pages[(size_t)k], d.p.pages[(size_t)to]);
+    for (int* at : {&d.page, &d.p.start}) *at = *at == k ? to : *at == to ? k : *at;
+}
+std::vector<FormProblem> problems(Designer& d, Form& f) {
+    std::vector<FormProblem> o = form_problems(f);
+    for (auto& i : f.items) if (!i.goes.empty() && i.goes != "back" && i.goes != "close" && i.goes.compare(0, 7, "http://") && i.goes.compare(0, 8, "https://") && (!d.many || d.p.find(i.goes) < 0)) o.push_back({i.id, i.name + " goes to \"" + i.goes.substr(0, 40) + "\", but there is no such page"});
+    return o;
+}
+void begin(Designer& d, Form& f, const std::string& all, const std::string& path) {
+    std::string err, text = all;
+    if (is_project(all)) {
+        Project p;
+        if (!project_parse(p, all, err)) { mg_notify(MG_ERROR, "This project cannot be opened", err.c_str(), 6); return; }
+        d.p = std::move(p);
+        d.many = true; d.page = d.p.start;
+        text = d.p.pages[(size_t)d.page].text;
+    } else { Form test; if (form_parse(test, all.c_str(), err)) d.many = false; }
+    d.steps.clear(); d.trail.clear();
     if (!form_parse(f, text.c_str(), err)) { mg_notify(MG_ERROR, "This form cannot be opened", err.c_str(), 6); return; }
     f.path = path;
     d.sel.clear(); d.undo.clear(); d.redo.clear(); d.log.clear();
-    d.last = d.seen = d.saved = form_text(f);
+    d.last = d.seen = form_text(f);
+    d.saved = whole(d, f);
     d.placed = false; d.pw = 0;
 }
 bool open_path(Designer& d, Form& f, const std::string& path) {
@@ -248,8 +337,10 @@ bool open_path(Designer& d, Form& f, const std::string& path) {
 bool save_to(Designer& d, Form& f, std::string path) {
     if (path.empty()) return false;
     if (path.find_last_of('.') == path.npos || path.find_last_of('.') < path.find_last_of("/\\") + 1) path += ".megui";
-    if (!mg_form_save(f.name.c_str(), path.c_str())) { mg_notify(MG_ERROR, "Cannot save", mg_error(), 6); return false; }
-    f.file = d.saved = form_text(f);
+    const std::string all = whole(d, f);
+    if (!form_write(path.c_str(), all)) { mg_notify(MG_ERROR, "Cannot save", path.c_str(), 6); return false; }
+    f.path = path;
+    f.file = d.saved = all;
     mg_notify(MG_SUCCESS, "Saved", short_name(f).c_str(), 2);
     return true;
 }
@@ -277,7 +368,7 @@ void act(Designer& d, Form& f, const std::string& wish) {
     }
 }
 void ask(Designer& d, Form& f, const std::string& wish) { // looks after unsaved changes first
-    if (form_text(f) == d.saved) { act(d, f, wish); return; }
+    if (whole(d, f) == d.saved) { act(d, f, wish); return; }
     d.wish = wish;
     mg_modal_open("designer unsaved");
 }
@@ -1035,6 +1126,63 @@ void align_buttons(Designer& d, Form& f) {
         mg_tooltip(TIPS[k]);
     }
 }
+void sound_editor(const char* label, std::string& s) {
+    std::vector<const char*> it{"None"};
+    int at = 0;
+    for (int k = 0; k < mg_sound_preset_count(); k++) { it.push_back(mg_sound_preset(k)); if (s == it.back()) at = k + 1; }
+    if (!s.empty() && !at) { it.push_back(s.c_str()); at = (int)it.size() - 1; } // one of the program itself
+    if (mg_combo(label, &at, it.data(), (int)it.size())) { const std::string now = at ? it[(size_t)at] : ""; s = now; if (at) mg_sound_play(now.c_str(), .7f, 1, 0); }
+}
+void music_editor(Form& f) {
+    std::vector<const char*> it{"As before"};
+    int at = 0;
+    for (int k = 0; *mg_ui_sound_pack_name(k); k++) { it.push_back(mg_ui_sound_pack_name(k)); if (f.sounds == it.back()) at = k + 1; }
+    if (mg_combo("Control sounds", &at, it.data(), (int)it.size())) { f.sounds = at ? it[(size_t)at] : ""; if (at) mg_sound_play("tap", .5f, 1, 0); }
+    it = {"As before", "none"};
+    at = f.music == "none" ? 1 : 0;
+    for (int k = 0; k < mg_soundtrack_count(); k++) { it.push_back(mg_soundtrack_name(k)); if (f.music == it.back()) at = k + 2; }
+    const bool plays = !f.music.empty() && f.music == mg_soundtrack_now();
+    if (mg_combo("Soundtrack", &at, it.data(), (int)it.size())) { f.music = at ? it[(size_t)at] : ""; if (*mg_soundtrack_now()) mg_soundtrack(at > 1 ? it[(size_t)at] : "", .6f); }
+    if (at > 1) {
+        mg_text_muted(mg_soundtrack_about(at - 2));
+        if (mg_button_ex(plays ? "Stop##soundtrack" : "Listen##soundtrack", plays ? "square" : "play", 0)) mg_soundtrack(plays ? "" : f.music.c_str(), .6f);
+    }
+}
+void page_strip(Designer& d, Form& f, const Rect& area) { // the pages of a project
+    clip_push(area);
+    float wide = 0;
+    std::vector<float> w;
+    for (auto& q : d.p.pages) { w.push_back(std::min(200.f, text_w(q.name.c_str(), nullptr, fsz(), 1)) + 44); wide += w.back() + 6; }
+    const float room = area.w - 40, by = wide > room ? room / wide : 1; // narrower, so all of them stay in sight
+    float x = area.x;
+    int go = -1;
+    for (int k = 0; k < (int)d.p.pages.size(); k++) {
+        const Rect r{x, area.y, std::max(20.f, w[(size_t)k] * by), area.h};
+        const u64 id = hash(hash_id("page"), std::to_string(k).c_str());
+        const Hit h = hit(id, r);
+        const bool on = k == d.page;
+        panel(r, M(MG_METRIC_FIELD_RADIUS), on ? mix(T(MG_COL_FIELD), fade(T(MG_COL_ACCENT), .3f), 1) : fade(T(MG_COL_FIELD), h.hover ? .9f : .45f), on ? T(MG_COL_ACCENT) : T(MG_COL_BORDER));
+        icon(k == d.p.start ? "home" : "file", r.x + 16, r.cy(), 14, on ? T(MG_COL_ACCENT2) : T(MG_COL_TEXT_DIM));
+        text_fit(r.x + 29, r.cy(), r.w - 34, fsz(), on ? 1 : 0, on ? T(MG_COL_TEXT) : T(MG_COL_TEXT_DIM), d.p.pages[(size_t)k].name.c_str());
+        focus_ring(h, r, M(MG_METRIC_FIELD_RADIUS));
+        set_last(id, r, h.hover);
+        mg_tooltip(k == d.p.start ? "The program starts here. Right click for more" : "Right click for more");
+        if (h.click) go = k;
+        if (h.hover && g->pressed[1]) { go = k; d.pageOf = k; d.pageFresh = true; mg_popup_open("designer page menu"); }
+        x += r.w + 6 * by;
+    }
+    const Rect r{x, area.y, 32, area.h};
+    const u64 id = hash_id("page add");
+    const Hit h = hit(id, r);
+    if (h.hover) rect(r, M(MG_METRIC_FIELD_RADIUS), fade(T(MG_COL_TEXT), .08f));
+    icon("plus", r.cx(), r.cy(), 16, h.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_DIM));
+    focus_ring(h, r, M(MG_METRIC_FIELD_RADIUS));
+    set_last(id, r, h.hover);
+    mg_tooltip("Add a page");
+    if (h.click) mg_modal_open("designer page");
+    clip_pop();
+    if (go >= 0) { d.trail.clear(); open_page(d, f, go); }
+}
 void properties(Designer& d, Form& f, const Rect& area) {
     lay_push(Flow::V, area, M(MG_METRIC_GAP));
     const bool one = d.sel.size() == 1;
@@ -1092,6 +1240,17 @@ void properties(Designer& d, Form& f, const Rect& area) {
         int fixed = i->locked;
         if (mg_toggle("Locked in place", &fixed)) i->locked = fixed != 0;
         if (!FORM_KINDS[i->kind].box) edit_text("Tooltip", i->tooltip);
+        if (!FORM_KINDS[i->kind].box) {
+            const bool link = i->goes.compare(0, 4, "http") == 0;
+            std::vector<std::string> to{"Nothing", "Go to the page before", "Close the window", "Open a web address"};
+            int at = i->goes.empty() ? 0 : i->goes == "back" ? 1 : i->goes == "close" ? 2 : link ? 3 : -1;
+            if (d.many) for (auto& q : d.p.pages) { if (q.name == i->goes && !link) at = (int)to.size(); to.push_back("Go to " + q.name); }
+            std::vector<const char*> it;
+            for (auto& s : to) it.push_back(s.c_str());
+            if (mg_combo("When it is clicked", &at, it.data(), (int)it.size())) i->goes = at == 0 ? "" : at == 1 ? "back" : at == 2 ? "close" : at == 3 ? "https://" : d.p.pages[(size_t)at - 4].name;
+            if (link) edit_text("Address", i->goes);
+            sound_editor("Sound of a click", i->sound);
+        }
         if (d.creator && !f.clips.empty()) { mg_separator(); starts_editor(f, *i); }
         mg_separator();
         look_editor(d, i->look, i->kind, theme_of(f, true));
@@ -1118,6 +1277,7 @@ void properties(Designer& d, Form& f, const Rect& area) {
         int bar = f.titlebar, size = f.resize;
         if (mg_toggle("Title bar", &bar)) f.titlebar = bar != 0;
         if (mg_toggle("Can be resized", &size)) f.resize = size != 0;
+        music_editor(f);
         mg_separator();
         look_editor(d, f.look, -1, theme_of(f, false));
         mg_text_muted("Drag a control from the left onto the form, or click it. Click a control to change it.");
@@ -1221,9 +1381,10 @@ void bar(Designer& d, Form& f, const Rect& area) { // below the canvas
     if (button("in", "zoom-in", "", "Larger")) to = d.zoom * 1.25f;
     if (to > 0) { to = clampf(to, .25f, 3); d.x += d.view[3] * .5f * (1 / d.zoom - 1 / to); d.y += d.view[4] * .5f * (1 / d.zoom - 1 / to); d.zoom = to; }
     if (d.creator && d.mode == 0 && button("pen", d.pen ? "x" : "pen", d.pen ? "Stop drawing" : "Draw", "Draw with the mouse, right on the form (P)")) d.pen = d.pen ? 0 : 1;
-    const auto p = form_problems(f);
+    const auto p = problems(d, f);
     if (button("blocks", "layers", "Blocks", "Parts that are ready to use (Ctrl+B)")) mg_modal_open("designer blocks");
     if (button("pro", mg_pro() ? "check-circle" : "gem", "Pro", mg_pro() ? "MeGUI Pro is on" : "What MeGUI Pro has")) mg_modal_open("designer pro");
+    if (!d.many && button("pages", "file-plus", "Pages", "Makes a project with several pages")) mg_modal_open("designer page");
     if (button("check", p.empty() ? "check" : "warning", p.empty() ? "No problems" : std::to_string(p.size()) + (p.size() == 1 ? " problem" : " problems"), "What does not fit, overlaps or has no text")) if (!p.empty()) mg_popup_open("designer problems");
     std::string t;
     if (FormItem* i = d.sel.size() == 1 ? f.find(d.sel[0]) : nullptr) t = i->name + "   " + form_num(i->x) + ", " + form_num(i->y) + "   " + form_num(i->w) + " x " + form_num(box_of(*i).h);
@@ -1245,7 +1406,7 @@ void preview(Designer& d, Form& f, const Rect& whole) {
     }
     const std::string t = form_text(f);
     Form& v = form_make(PREVIEW);
-    if (d.preview != t || d.pw <= 0) { std::string err; form_parse(v, t.c_str(), err); d.preview = t; d.pw = f.w; d.ph = f.h; d.event = "Try it. Drag the corner to see what sticks to which side."; }
+    if (d.preview != t || d.pw <= 0) { std::string err; form_parse(v, t.c_str(), err); d.preview = t; d.pw = f.w; d.ph = f.h; if (d.event.empty() || !d.many) d.event = "Try it. Drag the corner to see what sticks to which side."; }
     const float p = M(MG_METRIC_PADDING), hh = head_h(v);
     panel(area, M(MG_METRIC_CARD_RADIUS), fade(T(MG_COL_FIELD), .4f), T(MG_COL_BORDER));
     clip_push(area.inset(1));
@@ -1262,6 +1423,19 @@ void preview(Designer& d, Form& f, const Rect& whole) {
         form_draw(v, c, {});
         scroll_end();
         g->alpha = solid;
+    }
+    if (!v.went.empty()) {
+        const std::string to = v.went;
+        v.went.clear();
+        const int k = to == "back" ? (d.trail.empty() ? -1 : d.trail.back()) : d.many ? d.p.find(to) : -1;
+        if (to.compare(0, 4, "http") == 0) open_link(to);
+        if (k >= 0 && k < (int)d.p.pages.size() && k != d.page) {
+            if (to == "back") d.trail.pop_back(); else d.trail.push_back(d.page);
+            open_page(d, f, k);
+            d.event = "This is " + d.p.pages[(size_t)k].name + " now.";
+            clip_pop();
+            return;
+        }
     }
     for (auto& i : v.items) if (i.event) d.event = i.name + (i.kind == F_BUTTON ? " was clicked" : " is now " + std::string(FORM_KINDS[i.kind].value == 's' ? "\"" + i.str.substr(0, 60) + "\"" : FORM_KINDS[i.kind].value == 'i' ? "\"" + std::string(mg_form_text(PREVIEW, i.name.c_str())) + "\"" : form_prop(i, "value")));
     const Rect grip{win.r() - 12, win.b() - 12, 18, 18};
@@ -1327,7 +1501,9 @@ void code(Designer& d, Form& f, const Rect& area) {
     mg_row_begin(4);
     mg_combo("##language", &d.lang, LANGUAGES, (int)(sizeof LANGUAGES / sizeof *LANGUAGES));
     mg_toggle("Form inside the code", &d.embed);
-    std::string s = form_code(f, d.lang, d.embed != 0);
+    whole(d, f);
+    if (d.many) { d.p.name = f.name; d.p.path = f.path; }
+    std::string s = d.many ? project_code(d.p, d.lang, d.embed != 0) : form_code(f, d.lang, d.embed != 0);
     if (mg_button_ex("Copy", "copy", MG_BUTTON_ACCENT)) { clipboard_set(s); mg_notify(MG_SUCCESS, "Copied", "Paste it into your program.", 2); }
     if (has_file_dialog() && mg_button_ex("Save the code", "save", 0)) { std::string p = file_dialog(true, LANGUAGES[d.lang], ENDINGS[d.lang]); if (!p.empty()) mg_notify(form_write(p.c_str(), s) ? MG_SUCCESS : MG_ERROR, "Save the code", p.c_str(), 3); }
     mg_row_end();
@@ -1362,6 +1538,32 @@ void dialogs(Designer& d, Form& f) {
             if (h.click) { begin(d, f, t.text, ""); d.saved = ""; mg_popup_close(); }
         }
         mg_modal_end();
+    }
+    if (mg_modal_begin("designer page", d.many ? "Add a page" : "Pages", 860)) {
+        mg_text_muted(d.many ? "Take one of these, or start with an empty one." : "Your form becomes the first page of a project. All pages are in one file, and a button can go from one to the other.");
+        if (mg_button_ex("Empty page", "file-plus", MG_BUTTON_ACCENT)) { char size[64]; snprintf(size, sizeof size, "%g,%g", (double)f.w, (double)f.h); add_page(d, f, "page", "megui form 1\nform title=" + form_quote(f.title) + " size=" + size + "\n"); mg_popup_close(); }
+        if (const Preset* p = preset_gallery("page", true, 420)) { std::string n; for (const char* c = p->name; *c; c++) n += (char)tolower((u8)*c); add_page(d, f, n, p->text); mg_popup_close(); }
+        mg_modal_end();
+    }
+    if (d.many && mg_popup_begin("designer page menu", 250)) {
+        const int k = std::min(d.pageOf, (int)d.p.pages.size() - 1);
+        const bool fresh = d.pageFresh;
+        if (d.pageFresh) { d.pageName.assign(64, 0); snprintf(d.pageName.data(), d.pageName.size(), "%s", d.p.pages[(size_t)k].name.c_str()); d.pageFresh = false; }
+        mg_input_text("Name", d.pageName.data(), (int)d.pageName.size(), "", 0);
+        if (fresh) { g->focus = g->last.id; g->focusVisible = false; }
+        if (!fresh && !typing() && d.p.pages[(size_t)k].name != d.pageName.data()) { rename_page(d, f, k, d.pageName.data()); snprintf(d.pageName.data(), d.pageName.size(), "%s", d.p.pages[(size_t)k].name.c_str()); }
+        if (k != d.p.start && mg_menu_item("Start with this page", "home", "")) d.p.start = k;
+        if (k > 0 && mg_menu_item("Move to the left", "arrow-left", "")) move_page(d, k, k - 1);
+        if (k + 1 < (int)d.p.pages.size() && mg_menu_item("Move to the right", "arrow-right", "")) move_page(d, k, k + 1);
+        if (mg_menu_item("Duplicate##page", "copy", "")) { const std::string n = d.p.pages[(size_t)k].name, t = form_text(f); add_page(d, f, n, t); }
+        if (d.p.pages.size() > 1 && mg_menu_item("Delete##page", "trash", "")) { const Page gone = d.p.pages[(size_t)k]; remove_page(d, f, k); mg_notify(MG_INFO, "Page deleted", (gone.name + " is gone from the project.").c_str(), 3); }
+        mg_separator();
+        edit_text("Title of the project", d.p.title);
+        const char* const HOW[] = {"fade", "slide", "rise", "none"}; const char* const SAID[] = {"Fade", "Slide", "Rise", "No movement"};
+        int how = 0;
+        for (int q = 0; q < 4; q++) if (d.p.change == HOW[q]) how = q;
+        if (mg_combo("Pages change with", &how, SAID, 4)) d.p.change = HOW[how];
+        mg_popup_end();
     }
     if (mg_modal_begin("designer blocks", "Blocks", 860)) {
         if (const Preset* p = preset_gallery("blocks", false, 500)) {
@@ -1488,7 +1690,7 @@ void dialogs(Designer& d, Form& f) {
         mg_popup_end();
     }
     if (mg_popup_begin("designer problems", 330)) {
-        const auto p = form_problems(f);
+        const auto p = problems(d, f);
         int n = 0;
         for (auto& q : p) if (n++ < 12 && mg_menu_item((q.text + "##" + std::to_string(n)).c_str(), "warning", "")) { d.sel = {q.id}; for (int k = q.id; k;) { FormItem *c = f.find(k), *b = c ? f.find(c->parent) : nullptr; if (b && b->kind == F_TABS) b->num[0] = (float)c->page; k = b ? b->id : 0; } }
         if (p.size() > 12) mg_text_muted(("and " + std::to_string(p.size() - 12) + " more").c_str());
@@ -1530,6 +1732,8 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (!inside && mg_palette_item("Open", "folder", "Ctrl+O")) ask(d, f, "open");
     if (!inside && mg_palette_item("Save", "save", "Ctrl+S")) save(d, f, false);
     if (mg_palette_item("Blocks: sign in, cards, charts and more", "layers", "Ctrl+B")) mg_modal_open("designer blocks");
+    if (mg_palette_item("Add a page", "file-plus", "")) mg_modal_open("designer page");
+    if (d.many) for (int k = 0; k < (int)d.p.pages.size(); k++) if (mg_palette_item(("Page: " + d.p.pages[(size_t)k].name).c_str(), "file", "")) { open_page(d, f, k); break; }
     if (mg_palette_item("MeGUI Pro", "gem", "")) mg_modal_open("designer pro");
     if (mg_palette_item("Work together", "users", "")) mg_modal_open("designer share");
     const char* const M4[] = {"Design", "Write", "Preview", "Code", "Animate"}; const char* const I4[] = {"edit", "code", "play", "file-text", "film"};
@@ -1552,9 +1756,25 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
 
 } // namespace
 
+bool mg::designer_whole(const char* form, std::string& text) {
+    auto it = all().find(form ? form : "");
+    Form* f = it == all().end() || !it->second.many ? nullptr : form_get(form);
+    if (!f) return false;
+    text = whole(it->second, *f);
+    return true;
+}
+void mg::designer_forget(const char* form) { auto it = all().find(form ? form : ""); if (it != all().end()) it->second.many = false; }
+
 extern "C" int mg_designer(const char* form, unsigned flags) {
     if (!g || g->win || !form) return 0;
     Designer& d = all()[form];
+    if (Project* p = project_get(form)) { // somebody loaded a project into it
+        mg_project_source(form);
+        const std::string t = project_text(*p), path = p->path;
+        mg_project_free(form);
+        d.form = form;
+        begin(d, form_make(form), t, path);
+    }
     if (!form_get(form)) begin(d, form_make(form), flags & MG_DESIGNER_CREATOR ? MOVING[0].text : TEMPLATES[1].text, "");
     Form& f = *form_get(form);
     if (d.form.empty()) { d.form = form; d.last = d.seen = d.saved = form_text(f); }
@@ -1568,10 +1788,11 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     const bool plain = g->plain;
     g->plain = true; // the designer has its own undo
     hear(d, f);
+    if (d.many && collab_state(f.name) == MG_COLLAB_JOINED) { d.many = false; f.path.clear(); } // it is the form of somebody else now
     d.me.pointer = false;
     clean(d, f);
     if (mg_window_begin("MeGUI Designer", 1180, 760, flags)) {
-        const bool dirty = !inside && form_text(f) != d.saved;
+        const bool dirty = !inside && whole(d, f) != d.saved;
         mg_header_begin();
         mg_title(d.creator ? "Creator" : "Designer", inside ? f.name.c_str() : (short_name(f) + (dirty ? "  \xE2\x80\xA2  changed" : "")).c_str());
         if (!inside && mg_button_ex("New", "file-plus", MG_BUTTON_GHOST)) ask(d, f, "new");
@@ -1600,7 +1821,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
         if (mg_icon_button("redo", "rotate-right", "Redo (Ctrl+Y)")) redo_step(d, f);
         if (mg_icon_button("grid", d.snap ? "grid" : "grid-dots", d.snap ? "Grid: on" : "Grid: off")) d.snap = !d.snap;
         if (mg_icon_button("fit", "maximize", "Show the whole form")) d.placed = false;
-        if (!inside && flags & MG_WINDOW_FILL && mg_window_controls() && form_text(f) != d.saved) { g->wantClose = false; ask(d, f, "close"); }
+        if (!inside && flags & MG_WINDOW_FILL && mg_window_controls() && whole(d, f) != d.saved) { g->wantClose = false; ask(d, f, "close"); }
         mg_header_end();
         if (!typing()) {
             if (take_key('Z', 2)) undo_step(d, f);
@@ -1631,6 +1852,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
         }
         else if (d.mode == 0 || d.mode == ANIMATE || (d.mode == 1 && !typing())) keys(d, f);
         mg_content_begin();
+        if (d.many) { page_strip(d, f, alloc(0, 30)); }
         const Layout l = top();
         const float gap = 10, left = d.mode == 0 ? 186.f : 0.f, right = d.mode == 0 ? 292.f : 0.f, h = std::max(120.f, l.bottom - l.y);
         const Rect mid{l.x + (left > 0 ? left + gap : 0), l.y, std::max(100.f, l.w - left - right - (left > 0 ? 2 * gap : 0)), h};
@@ -1689,7 +1911,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     d.me.mode = d.mode; d.me.picked.clear(); d.me.doing = doing(d, f);
     for (int id : d.sel) if (FormItem* i = f.find(id)) if (d.me.picked.size() < 100) d.me.picked.push_back(i->name);
     collab_presence(f.name, d.me);
-    if (!inside && !d.out.empty() && (f.path.empty() || form_text(f) != d.saved) && !save(d, f, false)) d.out.clear(); // the scripts read the file
+    if (!inside && !d.out.empty() && (f.path.empty() || whole(d, f) != d.saved) && !save(d, f, false)) d.out.clear(); // the scripts read the file
     return inside ? wants : d.saved != before && !f.path.empty();
 }
 extern "C" const char* mg_designer_wish(const char* form) {

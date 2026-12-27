@@ -207,9 +207,9 @@ void write_items(const Form& f, int parent, int depth, std::string& o) {
 
 } // namespace
 
-const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays",
+const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays", "goes", "sound",
     "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
-const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font"};
+const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font", "sounds", "music"};
 const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
 const char* const FORM_ALIGNS = "left|center|right";
 const char* const FORM_EFFECTS = "none|glow|edge|shine|pulse|ripple|breathe|neon|rainbow|chase|rings|sparkle|orbit|dash|corners|scan|embers|bubbles|electric|spotlight|burst";
@@ -289,7 +289,12 @@ void style_theme(const FormStyle& s, bool window) {
 void form_fresh(FormItem& i, int kind) { fresh(i, kind); }
 bool form_read_num(const std::string& s, float& out) { return read_num(s, out); }
 bool form_read_color(const std::string& s, unsigned& out) { return read_color(s, out); }
-Form* form_get(const char* name) { auto it = forms().find(name ? name : ""); return it == forms().end() ? nullptr : it->second.get(); }
+Form* form_get(const char* name) {
+    auto it = forms().find(name ? name : "");
+    if (it != forms().end()) return it->second.get();
+    Project* p = project_get(name);
+    return p ? project_form(*p, p->now) : nullptr;
+}
 Form& form_make(const char* name) {
     auto& p = forms()[name ? name : ""];
     if (!p) { p = std::make_unique<Form>(); p->name = name ? name : ""; }
@@ -353,6 +358,8 @@ std::string form_prop(const FormItem& i, const std::string& k) {
     if (k == "kind") return FORM_KINDS[i.kind].id;
     if (k == "anim") return anim_text(i);
     if (k == "plays") return plays_text(i);
+    if (k == "goes") return i.goes;
+    if (k == "sound") return i.sound;
     if (k == "anchor") {
         std::string o;
         for (auto& a : {std::make_pair(ANCHOR_LEFT, "left"), std::make_pair(ANCHOR_TOP, "top"), std::make_pair(ANCHOR_RIGHT, "right"), std::make_pair(ANCHOR_BOTTOM, "bottom")})
@@ -373,6 +380,8 @@ std::string form_head(const Form& f, const std::string& k) {
     if (k == "resize") return f.resize ? "true" : "false";
     if (k == "path") return f.path;
     if (k == "animations") return clips_text(f);
+    if (k == "sounds") return f.sounds;
+    if (k == "music") return f.music;
     return style_get(f.look, k);
 }
 bool form_head_set(Form& f, const std::string& k, const std::string& v) {
@@ -386,6 +395,8 @@ bool form_head_set(Form& f, const std::string& k, const std::string& v) {
     else if (k == "titlebar") f.titlebar = to_bool(v);
     else if (k == "resize") f.resize = to_bool(v);
     else if (k == "animations") clips_read(f, v);
+    else if (k == "sounds") f.sounds = v.substr(0, 60);
+    else if (k == "music") f.music = v.substr(0, 60);
     else if (k == "play") return form_play(f, v); // so every language can do it
     else if (k == "stop") return form_stop(f, v);
     else return style_set(f.look, k, v);
@@ -401,6 +412,8 @@ bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string
     else if (k == "tooltip") i.tooltip = v;
     else if (k == "anim") anim_read(i, v);
     else if (k == "plays") plays_read(i, v);
+    else if (k == "goes") i.goes = v.substr(0, 1000);
+    else if (k == "sound") i.sound = v.substr(0, 60);
     else if (k == "format") { // it goes to printf: exactly one %f, and nothing longer than a label
         int marks = 0; bool ok = v.size() < 24;
         for (size_t p = 0; p < v.size(); p++) if (v[p] == '%') {
@@ -485,6 +498,8 @@ FormItem& form_add(Form& f, int kind, int parent, float x, float y) {
     return f.items.back();
 }
 
+std::string form_quote(const std::string& s) { return quote(s); }
+bool form_words(const std::string& line, std::vector<std::pair<std::string, std::string>>& out) { std::vector<Pair> p; if (!read_pairs(line, p)) return false; for (auto& q : p) if (!q.word) out.push_back({q.key, q.value}); return true; }
 bool form_parse(Form& f, const char* text, std::string& err) {
     Form n;
     n.name = f.name; n.path = f.path;
@@ -842,6 +857,10 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
         i.high = i.shown.h;
         lay_pop();
         if (ch && !view.design) i.event = true;
+        if (!view.design && i.enabled && (!i.goes.empty() || !i.sound.empty())) {
+            const char* gives = form_gives(i);
+            if (*gives ? ch : mouse_in(i.shown) && g->pressed[0]) { if (!i.sound.empty()) mg_sound_play(i.sound.c_str(), 1, 1, 0); f.went = i.goes; }
+        }
         if (!view.design && !i.plays.empty()) {
             const bool over = mouse_in(i.shown), clicks = i.kind == F_BUTTON;
             for (size_t p = 0; p < i.plays.size(); p++) {
@@ -862,11 +881,26 @@ void form_draw(Form& f, const Rect& area, const FormView& view) {
     const Theme before = g->th;
     { FormStyle s = f.look; s.fill = s.edge = 0; s.radius = s.line = -1; style_theme(s, true); } // the rest is for the window around it
     for (auto& i : f.items) { i.event = false; i.shown = {}; }
+    f.went.clear();
     if (!view.design) form_advance(f);
     id_push(("form:" + f.name).c_str());
     draw_items(f, 0, -1, area.x, area.y, area.w - f.w, area.h > 0 ? area.h - f.h : 0, view, 0);
     id_pop();
     g->th = before;
+}
+
+void form_takeover(Form& f, Form& next, const std::string& before) {
+    Form was;
+    std::string err;
+    form_parse(was, before.c_str(), err);
+    for (auto& i : next.items) {
+        const FormItem *o = f.find(i.name.c_str()), *w = was.find(i.name.c_str());
+        if (o && w && o->kind == i.kind && w->kind == i.kind && form_prop(*w, "value") == form_prop(i, "value")) { memcpy(i.num, o->num, sizeof i.num); i.str = o->str; }
+    }
+    next.name = f.name; next.window = f.window;
+    if (next.theme == f.theme) next.themed = f.themed;
+    next.runs = f.runs; next.drawn = f.drawn;
+    f = std::move(next);
 }
 
 std::vector<FormProblem> form_problems(Form& f) { // what people would trip over
@@ -901,7 +935,15 @@ std::vector<FormProblem> form_problems(Form& f) { // what people would trip over
 using namespace mg;
 
 namespace {
-FormItem* item(const char* form, const char* control) { Form* f = form_get(form); return f ? f->find(control) : nullptr; }
+FormItem* item(const char* form, const char* control, bool event = false) { // event: only what is on the page that was drawn
+    Project* p = control ? project_get(form) : nullptr;
+    if (!p) { Form* f = form_get(form); return f ? f->find(control) : nullptr; }
+    const char* cut = strchr(control, '/');
+    const int page = cut ? p->find(std::string(control, cut)) : event ? p->drawn : p->asked;
+    Form* f = event && page != p->drawn ? nullptr : project_form(*p, page);
+    return f ? f->find(cut ? cut + 1 : control) : nullptr;
+}
+Form* drawn(const char* form) { Project* p = project_get(form); return p ? project_form(*p, p->drawn) : form_get(form); }
 std::string answer; // the last text that was handed out
 const char* give(std::string s) { answer = std::move(s); return answer.c_str(); }
 }
@@ -909,9 +951,10 @@ const char* give(std::string s) { answer = std::move(s); return answer.c_str(); 
 extern "C" {
 
 int mg_form_parse(const char* form, const char* text) {
+    if (text && is_project(text)) return mg_project_parse(form, text);
     std::string err;
     const bool isNew = !form_get(form);
-    if (form_parse(form_make(form), text, err)) return 1;
+    if (form_parse(form_make(form), text, err)) { if (project_get(form)) mg_project_free(form); designer_forget(form); return 1; }
     if (isNew) forms().erase(form ? form : "");
     g_error = "Form: " + err;
     return 0;
@@ -919,6 +962,7 @@ int mg_form_parse(const char* form, const char* text) {
 int mg_form_load(const char* form, const char* path) {
     std::string s;
     if (!form_read(path, s)) { g_error = std::string("Cannot read ") + (path ? path : ""); return 0; }
+    if (is_project(s)) return mg_project_load(form, path);
     if (!mg_form_parse(form, s.c_str())) return 0;
     Form& f = form_make(form);
     f.path = path; f.file = s;
@@ -926,6 +970,32 @@ int mg_form_load(const char* form, const char* path) {
 }
 // Keeps what people entered; only what the file itself changed is taken over.
 int mg_form_live(const char* form) {
+    if (Project* p = project_get(form)) {
+        const auto t = std::chrono::steady_clock::now();
+        std::string s, err;
+        if (p->path.empty() || t - p->looked < std::chrono::milliseconds(400)) return 0;
+        p->looked = t;
+        if (!form_read(p->path.c_str(), s) || s == p->file) return 0;
+        Project next, was;
+        next.name = was.name = p->name;
+        if (!project_parse(next, s, err)) return 0;
+        project_parse(was, p->file, err);
+        const std::string now = p->now >= 0 ? p->pages[(size_t)p->now].name : "";
+        for (auto& q : p->pages) if (next.find(q.name) < 0) mg_form_free((p->name + "/" + q.name).c_str());
+        for (auto& q : next.pages) {
+            Form made;
+            form_parse(made, q.text.c_str(), err);
+            const int k = was.find(q.name);
+            Form& f = form_make((p->name + "/" + q.name).c_str());
+            form_takeover(f, made, k < 0 ? "" : was.pages[(size_t)k].text);
+            f.window = p->name;
+        }
+        next.path = p->path; next.file = s; next.looked = t; next.was = p->was;
+        next.now = next.find(now) < 0 ? next.start : next.find(now);
+        next.drawn = next.asked = next.now;
+        *p = std::move(next);
+        return 1;
+    }
     Form* f = form_get(form);
     if (!f || f->path.empty()) return 0;
     const auto now = std::chrono::steady_clock::now();
@@ -934,29 +1004,25 @@ int mg_form_live(const char* form) {
     std::string s;
     if (!form_read(f->path.c_str(), s) || s == f->file) return 0;
     const bool first = f->file.empty();
-    Form was, next;
+    Form next;
     std::string err;
     if (first) { f->file = s; return 0; }
     if (!form_parse(next, s.c_str(), err)) return 0; // half written, or wrong: keep showing the old one
-    form_parse(was, f->file.c_str(), err);
-    for (auto& i : next.items) {
-        const FormItem *o = f->find(i.name.c_str()), *w = was.find(i.name.c_str());
-        if (o && w && o->kind == i.kind && w->kind == i.kind && form_prop(*w, "value") == form_prop(i, "value")) { memcpy(i.num, o->num, sizeof i.num); i.str = o->str; }
-    }
-    next.name = f->name; next.path = f->path; next.looked = now; next.file = s;
-    if (next.theme == f->theme) next.themed = f->themed;
-    next.runs = f->runs; next.drawn = f->drawn;
-    *f = std::move(next);
+    next.path = f->path; next.looked = now; next.file = s;
+    form_takeover(*f, next, f->file);
     return 1;
 }
 int mg_form_save(const char* form, const char* path) {
+    std::string whole;
+    if (designer_whole(form, whole)) { if (!form_write(path, whole)) { g_error = std::string("Cannot write ") + (path ? path : ""); return 0; } form_get(form)->path = path; return 1; }
+    if (project_get(form)) return mg_project_save(form, path);
     Form* f = form_get(form);
     if (!f || !form_write(path, form_text(*f))) { g_error = std::string("Cannot write ") + (path ? path : ""); return 0; }
     f->path = path;
     return 1;
 }
-const char* mg_form_source(const char* form) { Form* f = form_get(form); return give(f ? form_text(*f) : ""); }
-void mg_form_free(const char* form) { forms().erase(form ? form : ""); }
+const char* mg_form_source(const char* form) { std::string whole; if (designer_whole(form, whole)) return give(whole); if (project_get(form)) return mg_project_source(form); Form* f = form_get(form); return give(f ? form_text(*f) : ""); }
+void mg_form_free(const char* form) { if (project_get(form)) mg_project_free(form); else forms().erase(form ? form : ""); }
 int mg_form_size(const char* form, float* w, float* h) {
     Form* f = form_get(form);
     const float p = 2 * (g ? M(MG_METRIC_PADDING) : 14.f);
@@ -966,19 +1032,38 @@ int mg_form_size(const char* form, float* w, float* h) {
 }
 const char* mg_form_title(const char* form) { Form* f = form_get(form); return give(f ? f->title : ""); }
 
+static void form_sounds(const Form& f) {
+    if (!f.sounds.empty() && mg_ui_sound_pack(f.sounds.c_str()) && sound_ui() <= 0) mg_ui_sounds(.5f);
+    if (!f.music.empty()) mg_soundtrack(f.music == "none" ? "" : f.music.c_str(), .6f);
+}
+const char* mg_form_goes(const char* form) { Form* f = form_get(form); return give(f ? f->went : ""); }
 int mg_form_show(const char* form) {
     Form* f = form_get(form);
     if (!g || !f || g->lay.empty()) return 0;
     Layout& l = top();
-    form_draw(*f, {l.x, l.y, l.w, std::max(0.f, l.bottom - l.y)}, {});
+    if (f->themed != g) { f->themed = g; if (!f->theme.empty() && !g->win) mg_theme(f->theme.c_str()); form_sounds(*f); }
+    Rect area{l.x, l.y, l.w, std::max(0.f, l.bottom - l.y)};
+    const float solid = g->alpha;
+    if (f->came < 1) { // a page that comes in
+        f->came = std::min(1.f, f->came + std::min(g->dt, .05f) / .26f);
+        g->animating = true;
+        const float left = powf(1 - f->came, 3);
+        g->alpha *= 1 - left;
+        if (f->comes == 2) area.y += 36 * left; else area.x += 60 * left * (float)f->comes;
+    }
+    form_draw(*f, area, {});
+    g->alpha = solid;
+    if (f->went.compare(0, 8, "https://") == 0 || f->went.compare(0, 7, "http://") == 0) { open_link(f->went); f->went.clear(); }
+    else if (f->went == "close") { g->wantClose = true; f->went.clear(); }
     int n = 0;
     for (auto& i : f->items) n += i.event;
+    if (Project* p = project_get(form)) project_follow(*p);
     return n;
 }
 int mg_form_window(const char* form, unsigned flags) {
     Form* f = form_get(form);
     if (!g || !f || g->win) return 0;
-    if (f->themed != g) { f->themed = g; if (!f->theme.empty()) mg_theme(f->theme.c_str()); }
+    if (f->themed != g) { f->themed = g; if (!f->theme.empty()) mg_theme(f->theme.c_str()); form_sounds(*f); }
     const Theme before = g->th;
     style_theme(f->look, true);
     const float seen = clampf(f->look.opacity, 0, 100) / 100;
@@ -990,7 +1075,7 @@ int mg_form_window(const char* form, unsigned flags) {
     if (!f->resize) flags |= MG_WINDOW_NO_RESIZE;
     for (auto& i : f->items) i.event = false;
     int n = 0;
-    if (mg_window_begin((f->title + "##" + f->name).c_str(), w, h, flags)) {
+    if (mg_window_begin((f->title + "##" + (f->window.empty() ? f->name : f->window)).c_str(), w, h, flags)) {
         if (!f->background.empty() && !(flags & MG_WINDOW_FILL && liquid())) mg_window_effect(f->background.c_str(), f->backdrop / 100);
         if (f->titlebar) {
             mg_header_begin();
@@ -1007,14 +1092,14 @@ int mg_form_window(const char* form, unsigned flags) {
     return n;
 }
 
-int mg_form_event(const char* form, const char* control) { FormItem* i = item(form, control); return i && i->event; }
+int mg_form_event(const char* form, const char* control) { FormItem* i = item(form, control, true); return i && i->event; }
 const char* mg_form_control(const char* form, int index) {
     Form* f = form_get(form);
     return give(f && index >= 0 && index < (int)f->items.size() ? f->items[(size_t)index].name : "");
 }
 const char* mg_form_gives(const char* form, const char* control) { FormItem* i = item(form, control); return i ? form_gives(*i) : ""; }
 const char* mg_form_event_name(const char* form, int index) {
-    if (Form* f = form_get(form)) for (auto& i : f->items) if (i.event && index-- == 0) return give(i.name);
+    if (Form* f = drawn(form)) for (auto& i : f->items) if (i.event && index-- == 0) return give(i.name);
     return "";
 }
 float mg_form_number(const char* form, const char* control, int part) { FormItem* i = item(form, control); return i && part >= 0 && part < 4 ? i->num[part] : 0; }
@@ -1062,6 +1147,6 @@ int mg_form_set(const char* form, const char* control, const char* property, con
     FormItem* i = f ? f->find(control) : nullptr;
     return i && property && value && form_prop_set(*f, *i, property, value);
 }
-const char* mg_form_code(const char* form, int language, int embed) { Form* f = form_get(form); return give(f ? form_code(*f, language, embed != 0) : ""); }
+const char* mg_form_code(const char* form, int language, int embed) { if (Project* p = project_get(form)) { mg_project_source(form); return give(project_code(*p, language, embed != 0)); } Form* f = form_get(form); return give(f ? form_code(*f, language, embed != 0) : ""); }
 
 } // extern "C"
