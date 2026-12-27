@@ -232,6 +232,7 @@ struct Window {
     float grabX = 0, grabY = 0; Rect grabRect;
     float rightW = 0, bottomH = 0; // sizes measured last frame
     float savedAlpha = 1; bool inContent = false;
+    float fitW = 0, fitH = 0; bool fitting = false; // a form in it: the size it should have, and it is on its way there
     Rect bar; int barFrame = -10; // the floating tab bar, it covers the page
     bool bare = false; // liquid glass without a sheet of its own: its sidebar and cards are the glass
     size_t clipDepth = 0, layDepth = 0, idDepth = 0;

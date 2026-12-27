@@ -1535,9 +1535,35 @@ int main(int argc, char** argv) {
         CHECK(mg_form_set("pp", "b/l", "items", "one\ntwo")); CHECK(!strcmp(mg_form_get("pp", "b/l", "items"), "one\ntwo"));
         CHECK(mg_form_set("pp", "x", "text", "3")); CHECK(!strcmp(mg_form_get("pp", "a/x", "text"), "3")); CHECK(!strcmp(mg_form_get("pp", "b/x", "text"), "2"));
         CHECK(mg_form_set("pp", "b/", "theme", "ocean")); CHECK(!strcmp(mg_form_get("pp", "b/", "theme"), "ocean")); CHECK(!*mg_form_get("pp", "", "theme"));
+        CHECK(!strcmp(mg_form_control("pp", 0), "a/x")); CHECK(!strcmp(mg_form_control("pp", 2), "b/l")); CHECK(!*mg_form_control("pp", 3)); CHECK(!*mg_form_control("pp", -1));
         CHECK(!mg_form_set("pp", "c/x", "text", "3")); CHECK(!mg_form_set("pp", "c/", "theme", "ocean")); CHECK(!mg_form_set("pp", nullptr, "theme", "ocean"));
         CHECK(mg_project_go("pp", "b")); mg_frame_begin(300, 200, 1, 1 / 60.f); mg_form_window("pp", MG_WINDOW_FILL); mg_frame_end();
         CHECK(!strcmp(mg_form_get("pp", "b/l", "items"), "one\ntwo")); CHECK(!strcmp(mg_form_get("pp", "a/x", "text"), "3"));
+        auto one = [] { mg_frame_begin(300, 200, 1, 1 / 60.f); mg_form_window("pp", MG_WINDOW_FILL); mg_frame_end(); };
+        for (int k = 0; k < 40; k++) one();
+        float r[4]; CHECK(mg_form_rect("pp", "b/l", r)); mg_input_mouse(r[0] + 20, r[1] + 45); one(); one(); mg_input_button(0, 1); one(); mg_input_button(0, 0);
+        bool named = false; for (int k = 0; k < 3; k++) { one(); named |= !strcmp(mg_form_event_name("pp", 0), "b/l"); } CHECK(named); mg_input_mouse(-1, -1); one();
+    });
+    test("a window takes the size of its page", [] {
+        CHECK(mg_form_parse("fit", "megui project 1\nproject title=P start=a\n==== a\nmegui form 1\nform title=Fit size=300,100\n==== b\nmegui form 1\nform title=Fit size=400,300\n"));
+        auto run = [](int n) { while (n--) { mg_frame_begin(900, 700, 1, 1 / 60.f); mg_form_window("fit", 0); mg_frame_end(); } };
+        auto win = [] { for (auto& w : g->windows) if (w->title == "Fit") return w->r; return Rect{}; };
+        run(3); const Rect a = win(); CHECK(a.w > 300 && a.w < 360 && a.h < 200); float w = 0, h = 0; mg_form_size("fit", &w, &h); CHECK(w == a.w + 100 && h == a.h + 200);
+        CHECK(mg_project_go("fit", "b")); run(3); const Rect m = win(); CHECK(m.h > a.h && m.h < a.h + 200); run(120); const Rect b = win();
+        CHECK(b.w == w && b.h == h && fabsf(b.cx() - a.cx()) < .6f && fabsf(b.cy() - a.cy()) < .6f);
+        CHECK(mg_project_back("fit")); run(120); CHECK(win().w == a.w && win().h == a.h);
+        for (auto& q : g->windows) if (q->title == "Fit") q->r.w += 80; // somebody made it wider
+        CHECK(mg_project_go("fit", "b")); run(60); CHECK(win().w == a.w + 80 && win().h == a.h);
+        CHECK(mg_project_back("fit")); run(2); mg_project_free("fit");
+    });
+    test("a window without buttons to close it", [] {
+        auto icons = [](unsigned flags) { int n = 0; for (int k = 0; k < 3; k++) { mg_frame_begin(600, 400, 1, 1 / 60.f); mg_window_begin("bare", 600, 400, flags); mg_header_begin(); mg_title("T", ""); mg_header_right(); const size_t before = g->dl->v.size(); mg_window_controls(); n = (int)(g->dl->v.size() - before); mg_header_end(); mg_window_end(); mg_frame_end(); } return n; };
+        CHECK(icons(MG_WINDOW_FILL) > 0); CHECK(icons(MG_WINDOW_FILL | MG_WINDOW_NO_CONTROLS) == 0);
+    });
+    test("names of effects", [] {
+        CHECK(!*mg_effect_name(0)); const char* code = "vec3 effect(vec2 uv, float aspect, float time) { return ACCENT; }\n";
+        CHECK(mg_effect_register("mine to name", code)); int k = 1; while (*mg_effect_name(k) && strcmp(mg_effect_name(k), "mine to name")) k++;
+        CHECK(!strcmp(mg_effect_name(k), "mine to name")); CHECK(!*mg_effect_name(k + 1)); CHECK(!*mg_effect_name(-1));
     });
     test("clipboard", [] { mg_clipboard_set("a\xC3\xA9\nb"); CHECK(!strcmp(mg_clipboard_get(), "a\xC3\xA9\nb")); mg_clipboard_set(nullptr); CHECK(!*mg_clipboard_get()); });
     test("marketplace", [] {

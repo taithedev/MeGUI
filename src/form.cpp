@@ -1066,12 +1066,29 @@ int mg_form_save(const char* form, const char* path) {
 }
 const char* mg_form_source(const char* form) { std::string whole; if (designer_whole(form, whole)) return give(whole); if (project_get(form)) return mg_project_source(form); Form* f = form_get(form); return give(f ? form_text(*f) : ""); }
 void mg_form_free(const char* form) { if (project_get(form)) mg_project_free(form); else forms().erase(form ? form : ""); }
+static void window_size(const Form& f, float& w, float& h) { const float p = 2 * (g ? M(MG_METRIC_PADDING) : 14.f); w = f.w + p; h = f.h + p + (f.titlebar ? (g ? M(MG_METRIC_HEADER_HEIGHT) : 54.f) : 0); }
 int mg_form_size(const char* form, float* w, float* h) {
     Form* f = form_get(form);
-    const float p = 2 * (g ? M(MG_METRIC_PADDING) : 14.f);
-    if (w) *w = f ? f->w + p : 0;
-    if (h) *h = f ? f->h + p + (f->titlebar ? (g ? M(MG_METRIC_HEADER_HEIGHT) : 54.f) : 0) : 0;
+    float a = 0, b = 0;
+    if (f) window_size(*f, a, b);
+    if (Project* p = project_get(form)) for (size_t k = 0; k < p->pages.size(); k++) if (Form* q = project_form(*p, (int)k)) { float c, d; window_size(*q, c, d); a = std::max(a, c); b = std::max(b, d); } // room for every page
+    if (w) *w = a;
+    if (h) *h = b;
     return f != nullptr;
+}
+static void window_fit(Window& w, float width, float height) { // it takes the size of the page that is shown, unless somebody made it larger or smaller
+    if (w.fitW != width || w.fitH != height) {
+        w.fitting = w.fitW > 0 && (w.fitting || (fabsf(w.r.w - w.fitW) < 1 && fabsf(w.r.h - w.fitH) < 1));
+        w.fitW = width; w.fitH = height;
+    }
+    if (w.dragging && w.dragEdge) w.fitting = false;
+    if (!w.fitting) return;
+    const float toW = w.outside ? width : std::min(width, std::max(w.minW, g->w)), toH = w.outside ? height : std::min(height, std::max(w.minH, g->h)), k = g->animOn ? 1 - expf(-16 * motion_dt()) : 1.f;
+    float dw = (toW - w.r.w) * k, dh = (toH - w.r.h) * k;
+    if (fabsf(toW - w.r.w) < .5f && fabsf(toH - w.r.h) < .5f) { dw = toW - w.r.w; dh = toH - w.r.h; w.fitting = false; if (toW != width || toH != height) { w.fitW = width; w.fitH = height; } }
+    w.r.x -= dw / 2; w.r.y -= dh / 2; w.r.w += dw; w.r.h += dh;
+    if (!w.outside) { w.r.x = clampf(w.r.x, 0, std::max(0.f, g->w - w.r.w)); w.r.y = clampf(w.r.y, 0, std::max(0.f, g->h - w.r.h)); }
+    g->animating = true;
 }
 const char* mg_form_title(const char* form) { Form* f = form_get(form); return give(f ? f->title : ""); }
 
@@ -1114,11 +1131,14 @@ int mg_form_window(const char* form, unsigned flags) {
     if (f->look.shadow > 0) g->th.m[MG_METRIC_SHADOW] = f->look.shadow / 40;
     mg_window_opacity(seen);
     float w, h;
-    mg_form_size(form, &w, &h);
+    window_size(*f, w, h);
     if (!f->resize) flags |= MG_WINDOW_NO_RESIZE;
     for (auto& i : f->items) i.event = false;
     int n = 0;
-    if (mg_window_begin((f->title + "##" + (f->window.empty() ? f->name : f->window)).c_str(), w, h, flags)) {
+    const std::string title = f->title + "##" + (f->window.empty() ? f->name : f->window);
+    if (!(flags & MG_WINDOW_FILL)) for (auto& q : g->windows) if (q->id == hash(hash(14695981039346656037ull, "window:"), title.c_str()) && q->frame >= 0) window_fit(*q, w, h);
+    if (mg_window_begin(title.c_str(), w, h, flags)) {
+        if (!(flags & MG_WINDOW_FILL) && g->win->fitW <= 0) { g->win->fitW = w; g->win->fitH = h; }
         if (!f->background.empty() && !(flags & MG_WINDOW_FILL && liquid())) mg_window_effect(f->background.c_str(), f->backdrop / 100);
         if (f->titlebar) {
             mg_header_begin();
@@ -1137,12 +1157,16 @@ int mg_form_window(const char* form, unsigned flags) {
 
 int mg_form_event(const char* form, const char* control) { FormItem* i = item(form, control, true); return i && i->event; }
 const char* mg_form_control(const char* form, int index) {
+    if (Project* p = project_get(form)) { // of all pages
+        for (size_t k = 0; k < p->pages.size() && index >= 0; k++) if (Form* f = project_form(*p, (int)k)) { if (index < (int)f->items.size()) return give(p->pages[k].name + "/" + f->items[(size_t)index].name); index -= (int)f->items.size(); }
+        return "";
+    }
     Form* f = form_get(form);
     return give(f && index >= 0 && index < (int)f->items.size() ? f->items[(size_t)index].name : "");
 }
 const char* mg_form_gives(const char* form, const char* control) { FormItem* i = item(form, control); return i ? form_gives(*i) : ""; }
 const char* mg_form_event_name(const char* form, int index) {
-    if (Form* f = drawn(form)) for (auto& i : f->items) if (i.event && index-- == 0) return give(i.name);
+    if (Form* f = drawn(form)) for (auto& i : f->items) if (i.event && index-- == 0) { Project* p = project_get(form); return give(p && p->drawn >= 0 && p->drawn < (int)p->pages.size() ? p->pages[(size_t)p->drawn].name + "/" + i.name : i.name); }
     return "";
 }
 float mg_form_number(const char* form, const char* control, int part) { FormItem* i = item(form, control); return i && part >= 0 && part < 4 ? i->num[part] : 0; }

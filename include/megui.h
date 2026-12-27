@@ -74,6 +74,7 @@ enum mg_window_flags {
     MG_WINDOW_NO_RESIZE = 4,
     MG_WINDOW_NO_SHADOW = 8,
     MG_WINDOW_GLASS     = 16, /* liquid glass with any theme */
+    MG_WINDOW_NO_CONTROLS = 32, /* no buttons to minimize and close, as on a panel in a game */
     MG_DESIGNER_INSIDE  = 32 /* mg_designer only: the program around it opens and saves the form. 1 = the user wants to save */,
     MG_DESIGNER_SCRIPTS = 64 /* mg_designer only: the program around it writes scripts, see mg_designer_wish */,
     MG_DESIGNER_CREATOR = 128 /* mg_designer only: MeGUI Creator, the designer with a timeline for animations */
@@ -554,6 +555,7 @@ MG_API void mg_text_effect(const char* text, const char* effect, float size); /*
 /* Your own background: vec3 effect(vec2 uv, float aspect, float time). uv is 0..1 down and 0..aspect across.
  * Use BACK, BACK2, ACCENT, MOUSE, hash, vnoise, fbm. 0 = did not compile, see mg_error. Then use its name like a built-in one. */
 MG_API int  mg_effect_register(const char* name, const char* shader_code);
+MG_API const char* mg_effect_name(int effect); /* of a draw command: the name it was registered with. For a renderer of your own. Forms register their own backgrounds by themselves */
 
 /* ---- sound -------------------------------------------------------------------------
  * Plays through the system's output, from any number of sounds at once. Built in: hover, type, tick, click, tab, on, off, open, close, info,
@@ -608,9 +610,9 @@ MG_API void mg_form_free(const char* form);
 MG_API int  mg_form_open(const char* form);                    /* mg_app_open with the size and title of the form */
 MG_API int  mg_form_window(const char* form, unsigned flags);  /* the form in a window of its own. How many controls reported something */
 MG_API int  mg_form_show(const char* form);                    /* the form inside the current window */
-MG_API int  mg_form_size(const char* form, float* width, float* height); /* of its window */
+MG_API int  mg_form_size(const char* form, float* width, float* height); /* of its window. A project: of the largest page */
 MG_API const char* mg_form_title(const char* form);
-MG_API const char* mg_form_control(const char* form, int index); /* the names of all controls, "" after the last */
+MG_API const char* mg_form_control(const char* form, int index); /* the names of all controls, "" after the last. In a project "page/control", as in mg_form_event_name */
 MG_API const char* mg_form_gives(const char* form, const char* control); /* what an event of it is about: click, switch, number, range, choice, choices, text, date, color, or "" when it has none */
 MG_API int  mg_form_event(const char* form, const char* control); /* 1 = clicked, or changed by the user, in this frame */
 MG_API const char* mg_form_event_name(const char* form, int index); /* the names of all of them, "" after the last */

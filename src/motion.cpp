@@ -462,6 +462,7 @@ void mg_text_effect(const char* s, const char* effect, float size) {
     }
     g->emit = em;
 }
+const char* mg_effect_name(int effect) { return g && effect > 0 && effect <= (int)g->customFx.size() ? g->customFx[(size_t)effect - 1].c_str() : ""; }
 int mg_effect_register(const char* name, const char* code) {
     if (!g || !name || !*name || !code) return 0;
     int at = -1;
