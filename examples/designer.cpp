@@ -1,17 +1,20 @@
 // The MeGUI designer: draw a user interface or write it as code, save it, and load it from any language.
-//   megui_designer [form.megui]
+//   megui_designer [form.megui] [--project <file>]
+// With --project, an editor such as Unity runs beside it. It gets a line in that file for each thing it should do: "scripts <form>" or "function <control> <form>", with tabs between.
 #include <megui.hpp>
+#include <cstdio>
+#include <string>
+#include <vector>
 namespace ui = megui;
 
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 #include <fcntl.h>
 #include <io.h>
 #include <mutex>
-#include <string>
 #include <thread>
-#include <vector>
 
 // Inside an editor such as Visual Studio:  megui_designer --inside <window>
 // The editor has the file. Each line it writes here is "name ...", "text ..." (the form) or "theme ...". Lines from here: "ready", "text ...",
@@ -106,6 +109,32 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     if (argc > 2 && std::string(argv[1]) == "--inside") return inside(argv[2]);
 #endif
-    if (argc > 1 && !mg_form_load("form", argv[1])) std::fprintf(stderr, "%s\n", mg_error());
-    return ui::run("MeGUI Designer", 1280, 820, [] { mg_designer("form", MG_WINDOW_FILL); });
+    std::vector<std::string> args(argv, argv + argc);
+#ifdef _WIN32
+    if (LPWSTR* wide = CommandLineToArgvW(GetCommandLineW(), &argc)) { // file names in any language
+        args.assign((size_t)argc, "");
+        for (int i = 0; i < argc; i++) { char b[4096] = {}; WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, b, sizeof b - 1, nullptr, nullptr); args[(size_t)i] = b; }
+        LocalFree(wide);
+    }
+#endif
+    const std::string path = args.size() > 1 ? args[1] : "", project = args.size() > 3 && args[2] == "--project" ? args[3] : "";
+    if (!path.empty() && !mg_form_load("form", path.c_str())) std::fprintf(stderr, "%s\n", mg_error());
+    const size_t at = path.find_last_of("/\\") + 1; // 0 without a folder
+    const std::string title = path.empty() ? "MeGUI Designer" : path.substr(at) + " - MeGUI Designer";
+    return ui::run(title.c_str(), 1280, 820, [&] {
+        mg_designer("form", MG_WINDOW_FILL | (project.empty() ? 0u : (unsigned)MG_DESIGNER_SCRIPTS));
+        std::string wish = mg_designer_wish("form");
+        if (wish.empty() || project.empty()) return;
+        const size_t space = wish.find(' ');
+        if (space != wish.npos) wish[space] = '\t';
+#ifdef _WIN32
+        wchar_t wide[4096] = {};
+        MultiByteToWideChar(CP_UTF8, 0, project.c_str(), -1, wide, 4095);
+        FILE* f = nullptr;
+        if (_wfopen_s(&f, wide, L"ab")) f = nullptr;
+#else
+        FILE* f = std::fopen(project.c_str(), "ab");
+#endif
+        if (f) { std::fprintf(f, "%s\t%s\n", wish.c_str(), mg_form_get("form", "", "path")); std::fclose(f); mg_notify(MG_SUCCESS, "Scripts", "Look at your editor.", 3); }
+    });
 }

@@ -30,7 +30,7 @@ C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended
 
 ## Add it to your project
 
-**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.10.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
+**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.11.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
 
 **CMake:**
 
@@ -93,7 +93,7 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 - **Data:** line, area, bar and scatter charts with zoom and a legend, donut, heatmap, gauges, stat tiles, tables with resizable, movable and hideable columns and controls in cells, selecting many rows, trees, logs, lists with a million rows
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
 - **Motion:** 7 easing curves, springs, keyframes, entrance transitions, staggered page changes
-- **Effects:** bloom, 84 backgrounds with a gallery to choose from, your own shader backgrounds, button and text effects, confetti
+- **Effects:** bloom, 120 backgrounds with a gallery to choose from, your own shader backgrounds, button and text effects, confetti
 - **Liquid glass:** refraction, blur, color fringes, light on the rim, drops that merge. For the whole app or a single button
 - **Sound:** 20 built-in sounds, WAV files, your own samples and tones, pitch, pan, loops, a spectrum, optional sounds for every control
 - **Look:** 32 themes that cross-fade, controls with which your users change the look, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
@@ -137,7 +137,7 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 
 ![The Write tab](docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 84.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
 
 **Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. Undo only takes back your own changes. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. The code in the invitation keeps strangers out, but what is sent is not encrypted: use a network you trust.
 
@@ -185,7 +185,7 @@ ui::theme("violet");          // ocean violet rose frost crimson eclipse lunar e
                               // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                               // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui::accent(0x22C55EFF);       // 0xRRGGBBAA
-ui::background("aurora");     // every frame. 84 to choose from: galaxy ocean matrix plasma ... see ui::background_names()
+ui::background("aurora");     // every frame. 120 to choose from: galaxy ocean matrix plasma ... see ui::background_names()
 ui::window_effect("snow");    // inside the current window
 mg_zoom(1.25f);
 ```
@@ -273,7 +273,8 @@ Do you have an audio engine already? `mg_ui_event()` tells you what people did, 
 ```cpp
 ui::bloom(0.7f);                               // accent colors glow, text stays sharp
 if (ui::button("Buy", ui::Button::Accent)) ui::burst("confetti");  // confetti sparks ring
-ui::effect("shine");                           // on the previous item: glow edge shine pulse ripple
+ui::effect("shine");                           // on the previous item: glow edge shine pulse ripple breathe neon rainbow chase rings
+                                               // sparkle orbit dash corners scan embers bubbles electric spotlight burst
 ui::text_effect("New season", "shimmer", 22);  // shimmer wave rainbow type gradient
 ```
 

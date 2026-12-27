@@ -329,7 +329,7 @@ int main(int argc, char** argv) {
         for (const char* n : all) { frame([&] { mg_background(n); }); size_t c = 0; for (auto& q : g->out.v) c += q.rect[2] > 0; CHECK(c > 0); }
         CHECK(mg_effect_register("mine", "vec3 effect(vec2 uv, float a, float t) { return BACK; }") && mg_effect_register("mine", "x") && mg_effect_register("other", "y"));
         frame([] { mg_background("mine"); mg_background("other"); }); CHECK(g->out.cmds.size() == 2 && g->out.cmds[1].fx == 2);
-        for (const char* n : {"glow", "edge", "shine", "pulse", "ripple", "nope"}) settle(page([&] { mg_button("B"); mg_item_effect(n, 1); }), 3);
+        for (const char* n : {"glow", "edge", "shine", "pulse", "ripple", "breathe", "neon", "rainbow", "chase", "rings", "sparkle", "orbit", "dash", "corners", "scan", "embers", "bubbles", "electric", "spotlight", "burst", "nope"}) settle(page([&] { mg_button("B"); mg_item_effect(n, 1); }), 3);
         for (const char* n : {"shimmer", "wave", "rainbow", "type", "gradient", "nope"}) settle(page([&] { mg_text_effect("Text \xC3\xB6 \xFF", n, 0); mg_text_effect("", n, 0); }), 5);
         for (const char* n : {"confetti", "sparks", "ring", "nope"}) for (int i = 0; i < 9; i++) mg_burst(n, 100, 100);
         frame([] {}); CHECK(g->bursts.size() == 12); settle([] {}, 200); CHECK(g->bursts.empty());
@@ -1335,6 +1335,8 @@ int main(int argc, char** argv) {
         f.looked = {}; CHECK(mg_form_live("f") == 1 && !strcmp(mg_form_get("f", "ok", "text"), "New") && !strcmp(mg_form_text("f", "name"), "Eve") && mg_form_number("f", "one", 0) == 0 && f.find("extra"));
         f.looked = {}; CHECK(mg_form_live("f") == 0); CHECK(form_write("live.megui", "half")); f.looked = {}; CHECK(mg_form_live("f") == 0 && f.find("extra")); remove("live.megui");
         for (int l = 0; l < 10; l++) for (int e = 0; e < 2; e++) { const std::string c = mg_form_code("f", l, e); CHECK(c.find("\"ok\"") != c.npos && c.find("\"two\"") != c.npos && (l == MG_CODE_LUAU || e == 0 || c.find("megui form 1") != c.npos)); }
+        CHECK(!strcmp(mg_form_gives("f", "ok"), "click") && !*mg_form_gives("f", "nobody") && *mg_form_control("f", 0) && !*mg_form_control("f", 999) && !*mg_form_control("none", 0) && !*mg_designer_wish("f"));
+        CHECK(std::string(mg_form_code("f", MG_CODE_UNITY, 0)).find("[UIEvent(\"ok\")]\n    void OkClicked()") != std::string::npos);
         CHECK(!*mg_form_code("f", 99, 0) && !*mg_form_code("none", 0, 0)); mg_form_free("f"); CHECK(!mg_form_show("f") && !mg_form_window("f", 0) && !mg_form_event("f", "ok") && !*mg_form_event_name("f", 0));
     });
     test("code to form", [] {
@@ -1588,9 +1590,9 @@ int main(int argc, char** argv) {
         press(ui, rb.cx(), rb.cy()); type(ui, "galaxy"); settle(ui); CHECK(!g->popups.empty()); { const Rect q = g->popups.back()->r; press(ui, q.x + 70, q.y + 110); } settle(ui); CHECK(!strcmp(back, "galaxy") && g->popups.empty());
     });
     test("backgrounds", [] {
-        CHECK(mg_background_count() == 84); std::set<std::string> names; for (int k = 0; k < mg_background_count(); k++) { names.insert(mg_background_name(k)); CHECK(*mg_background_group(mg_background_name(k))); } CHECK(names.size() == 84);
+        CHECK(mg_background_count() == 120); std::set<std::string> names; for (int k = 0; k < mg_background_count(); k++) { names.insert(mg_background_name(k)); CHECK(*mg_background_group(mg_background_name(k))); } CHECK(names.size() == 120);
         int k = 0; Ui ui = [&] { mg_background(mg_background_name(k)); mg_window_begin("W", 300, 200, 0); mg_window_effect(mg_background_name(k), .5f); mg_window_end(); };
-        for (; k < 84; k++) { frame(ui); size_t n = 0; for (auto& i : g->back.v) n += i.kind == K_CUSTOM || i.kind >= K_AURORA; CHECK(n || k < 14); } // some of the first ones are made of dots
+        for (; k < 120; k++) { frame(ui); size_t n = 0; for (auto& i : g->back.v) n += i.kind == K_CUSTOM || i.kind >= K_AURORA; CHECK(n || k < 14); } // some of the first ones are made of dots
     });
     test("form styles", [] {
         CHECK(mg_form_parse("s", "megui form 1\nform title=T size=300,200 opacity=50 background=galaxy backdrop=80 fill=#112233FF radius=20\nbutton a at=0,0 size=100,30 opacity=40 color=#FF0000FF fill=#00FF00FF radius=9 line=2 shadow=30 glow=20 font=18 effect=shine motion=up delay=0.5 locked=true\ncard c at=0,50 size=200,100 fill=#010203FF\n  toggle t at=0,0 size=90,0\n"));
