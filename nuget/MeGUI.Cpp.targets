@@ -17,9 +17,9 @@
   <ItemGroup Condition="'$(MeGUIEmbedForms)' != 'false'">
     <MeGUIForm Include="$(MSBuildProjectDirectory)\**\*.megui" Exclude="$(MSBuildProjectDirectory)\$(Platform)\**;$(MSBuildProjectDirectory)\$(Configuration)\**" />
   </ItemGroup>
-  <Target Name="MeGUIForms" BeforeTargets="ResourceCompile;_ResourceCompile" DependsOnTargets="PrepareForBuild" Condition="'@(MeGUIForm)' != ''">
+  <Target Name="MeGUIForms" BeforeTargets="PrepareForBuild" Condition="'@(MeGUIForm)' != ''">
     <ItemGroup>
-      <MeGUIFormLine Include="@(MeGUIForm)"><Line>"%(Filename)%(Extension)" MEGUI "$([System.String]::Copy('%(FullPath)').Replace('\','/'))"</Line></MeGUIFormLine>
+      <MeGUIFormLine Include="@(MeGUIForm)"><Line>F_$([System.Uri]::EscapeDataString('%(Filename)%(Extension)').Replace('%25','_').Replace('(','_28').Replace(')','_29').Replace('!','_21')) MEGUI "$([System.String]::Copy('%(FullPath)').Replace('\','/'))"</Line></MeGUIFormLine>
     </ItemGroup>
     <WriteLinesToFile File="$(IntDir)megui_forms.rc" Lines="#pragma code_page(65001);@(MeGUIFormLine->'%(Line)')" Overwrite="true" Encoding="utf-8" WriteOnlyWhenDifferent="true" />
     <ItemGroup>
