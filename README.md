@@ -23,7 +23,7 @@ Ui.Run("Hello MeGUI", 460, 380, () =>
 
 ## Add it to your project
 
-**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.8.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
+**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.8.1.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
 
 ```sh
 dotnet nuget add source C:/packages --name MeGUI
@@ -61,6 +61,12 @@ dotnet run --project examples/Showcase
 MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
 
 ![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+
+**Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
+
+![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
+
+**Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The app and the extension are the same designer.
 
 The Code tab writes the C# program around your form:
 

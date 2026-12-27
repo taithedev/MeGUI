@@ -18,11 +18,13 @@ public static unsafe partial class Native
     public const int AppSingleWindow = 64;
     public const int AppNoGamepad = 128;
     public const int AppSquare = 256;
+    public const int AppLater = 512;
     public const int WindowFill = 1;
     public const int WindowNoMove = 2;
     public const int WindowNoResize = 4;
     public const int WindowNoShadow = 8;
     public const int WindowGlass = 16;
+    public const int DesignerInside = 32;
     public const int SidebarFull = 0;
     public const int SidebarStacked = 1;
     public const int SidebarIcons = 2;

@@ -6,7 +6,7 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.8.0", "version");
+Check(Ui.Version == "1.8.1", "version");
 Check(Ui.Themes.Count == 12 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
