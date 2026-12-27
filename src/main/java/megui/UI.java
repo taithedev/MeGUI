@@ -39,6 +39,10 @@ public final class UI {
     private UI() {}
 
     public enum Level { INFO, SUCCESS, WARNING, ERROR }
+    /** Whether somebody is there, for {@link #avatar} and {@link #person}. */
+    public enum Presence { NOTHING, ONLINE, AWAY, BUSY }
+    /** What a placeholder stands for, see {@link #skeleton}. */
+    public enum Skeleton { TEXT, BLOCK, PERSON }
     /** Parts of the controls in {@link #look(LookPart...)}. */
     public enum LookPart { THEME, ACCENT, COLORS, SIZE, SHAPE, GLASS, MOTION, SOUND, SHARE }
     public enum Style { DEFAULT, ACCENT, GHOST, DANGER, GLASS }
@@ -522,6 +526,42 @@ public final class UI {
     /** A text field that offers matching items while people type. */
     public static String inputSuggest(String label, String text, String hint, List<String> items) { return edit(text, 4096, n -> mg_input_suggest(c(label), editor, n, c(hint), c(items), items.size())); }
 
+    // ---- parts of pages -------------------------------------------------------------------------------------
+
+    /** A message on the page. */
+    public static void alert(String title, Object text, Level level) { mg_alert(c(title), c(text), level.ordinal(), MemorySegment.NULL); }
+    /** A message with a button that closes it: {@code shown = alert("Careful", "...", Level.WARNING, shown);} */
+    public static boolean alert(String title, Object text, Level level, boolean open) { return whole(i(open), v -> mg_alert(c(title), c(text), level.ordinal(), v)) != 0; }
+    /** A round picture with the first letters. Size 0 is the usual one. True when clicked. */
+    public static boolean avatar(String name, double size, Presence presence) { return did(mg_avatar(c(name), f(size), presence.ordinal())); }
+    /** Several that overlap, the rest as +3. {@code most} 0 shows all. The one that was clicked. */
+    public static OptionalInt avatars(String id, List<String> names, double size, int most) { return clicked(mg_avatars(c(id), c(names), names.size(), f(size), most)); }
+    private static OptionalInt clicked(int index) { return index < 0 ? OptionalInt.empty() : OptionalInt.of(index); }
+    /** A picture with two lines. */
+    public static void person(String name, Object detail, Presence presence) { mg_person(c(name), c(detail), presence.ordinal()); }
+    /** Where somebody is in a process. The number of items means all done. */
+    public static int steps(String id, int current, List<String> items) { return whole(current, v -> mg_steps(c(id), c(items), items.size(), v)); }
+    /** The way to this page. The one that was clicked. */
+    public static OptionalInt breadcrumbs(String id, List<String> items) { return clicked(mg_breadcrumbs(c(id), c(items), items.size())); }
+    /** Page numbers from 1 to {@code count}. */
+    public static int pages(String id, int page, int count) { return whole(page, v -> mg_pages(c(id), v, count)); }
+    /** {@code Ctrl+K} drawn as keys, with a label. */
+    public static void keyCaps(String keys, String label) { mg_key_caps(c(keys), c(label)); }
+    /** Holds the place of something that is still loading. Width 0 fills, height 0 is the usual one. */
+    public static void skeleton(Skeleton kind, double width, double height) { mg_skeleton(kind.ordinal(), f(width), f(height)); }
+    /** For a page or list with nothing in it. Height 0 is automatic. */
+    public static void empty(String icon, String title, Object text, double height) { mg_empty(c(icon), c(title), c(text), f(height)); }
+    /** A line that opens and closes what the function adds: {@code more = fold("More", "", more, () -> ...);} */
+    public static boolean fold(String label, String icon, boolean open, Runnable build) {
+        need(build);
+        A.set(JAVA_INT, 0, i(open));
+        boolean shown = mg_fold_begin(c(label), c(icon), A) != 0, value = A.get(JAVA_INT, 0) != 0;
+        if (shown) part(build, Native::mg_fold_end);
+        return value;
+    }
+    /** A slider from 0 to 1 that shows how much one can see through. */
+    public static double opacity(String label, double value) { return real(value, v -> mg_opacity(c(label), v)); }
+
     // ---- charts, and tables with controls ------------------------------------------------------------------------
 
     public static void chart(String id, double height, Runnable build) { chart(id, height, false, true, build); }
@@ -734,9 +774,17 @@ public final class UI {
     public static void accent(int rgba) { mg_accent(rgba, rgba); }
     public static void accent(int rgba, int gradientEnd) { mg_accent(rgba, gradientEnd); }
     public static void zoom(double factor) { mg_zoom(f(factor)); }
-    /** none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name. */
+    /** none, one of {@link #backgrounds}, or a registered name. */
     public static void background(String effect) { mg_background(c(effect)); }
     public static void windowEffect(String effect, double opacity) { mg_window_effect(c(effect), f(opacity)); }
+    /** How much one sees of the next window and everything in it, from 0 to 1. */
+    public static void windowOpacity(double opacity) { mg_window_opacity(f(opacity)); }
+    /** The names of all backgrounds that are built in. */
+    public static List<String> backgrounds() { return java.util.stream.IntStream.range(0, mg_background_count()).mapToObj(i -> text(mg_background_name(i))).toList(); }
+    /** Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in. */
+    public static String backgroundGroup(String name) { return text(mg_background_group(c(name))); }
+    /** A field that opens a gallery with moving pictures of all of them. */
+    public static String backgroundPicker(String label, String name) { return edit(name, 128, n -> mg_background_picker(c(label), editor, n)); }
     public static void disabled(boolean disabled, Runnable build) { need(build); mg_disabled_begin(i(disabled)); part(build, Native::mg_disabled_end); }
     /** Keeps the state of equal labels apart, for example in a loop. */
     public static void id(Object id, Runnable build) { need(build); mg_push_id(c(id)); part(build, Native::mg_pop_id); }

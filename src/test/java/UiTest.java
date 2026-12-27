@@ -283,16 +283,45 @@ public class UiTest {
         screen.frame(form::designer);
         fails(IllegalArgumentException.class, () -> megui.Form.parse("bad", "nothing"), "a wrong form");
     }
+    static boolean noticed = true, unfolded; static int stage = 1, leafed = 3, inside; static double see = .5; static String back = "galaxy"; static Item place;
+    static void parts() {
+        Runnable build = () -> {
+            noticed = alert("Careful", "Text", Level.WARNING, noticed); alert("Saved", "", Level.SUCCESS); place = item("at", 0, 1);
+            unfolded = fold("More", "layers", unfolded, () -> { inside++; text("inside"); });
+            check(!avatar("Ada Lovelace", 0, Presence.ONLINE) && avatars("team", List.of("Ada", "Grace", "Alan"), 30, 2).isEmpty(), "avatars");
+            person("Ada", "Host", Presence.AWAY); stage = steps("s", stage, List.of("One", "Two", "Three")); check(breadcrumbs("b", List.of("Home", "Here")).isEmpty(), "breadcrumbs");
+            leafed = pages("p", leafed, 20); keyCaps("Ctrl+K", "Find"); skeleton(Skeleton.PERSON, 0, 0); empty("inbox", "Nothing", "Later", 0); see = opacity("Opacity", see); back = backgroundPicker("Background", back);
+        };
+        draw(30, build);
+        click(place.x() + 60, place.y() + 26, build);
+        draw(30, build);
+        check(unfolded && inside > 0, "fold opens");
+        check(noticed && stage == 1 && leafed == 3 && see == .5 && back.equals("galaxy"), "parts change nothing by themselves");
+        check(backgrounds().size() == 84 && backgrounds().contains("plasma") && backgroundGroup("ocean").equals("Nature") && backgroundGroup("nope").isEmpty(), "backgrounds");
+    }
+    static boolean until(java.util.function.BooleanSupplier ok) {
+        for (int k = 0; k < 4000; k++) { draw(1, () -> {}); if (ok.getAsBoolean()) return true; try { Thread.sleep(1); } catch (InterruptedException e) { return false; } }
+        return false;
+    }
+    static void together() {
+        megui.Form a = megui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), b = megui.Form.parse("b", "megui form 1\nform title=Mine\n");
+        check(a.opacity(.6) && a.property("", "opacity").equals("60") && a.setProperty("a", "opacity", 40) && a.property("a", "opacity").equals("40"), "opacity");
+        check(!b.join("nonsense", "Grace") && a.sharing() == megui.Form.Sharing.OFF && a.members().isEmpty(), "no invitation");
+        check(b.join(a.host("Ada", 0, true), "Grace") && until(() -> b.sharing() == megui.Form.Sharing.JOINED && a.members().size() == 2 && b.title().equals("T")), "joining: " + b.sharingMessage());
+        check(a.sharing() == megui.Form.Sharing.HOSTING && b.members().get(0).name().equals("Ada") && a.members().get(1).name().equals("Grace"), "members");
+        check(b.setProperty("a", "text", "Changed") && until(() -> a.property("a", "text").equals("Changed")), "a change arrives");
+        a.leave(); check(until(() -> b.sharing() == megui.Form.Sharing.OFF) && b.title().equals("T"), "leaving");
+    }
     static void names() {
         same(themes().size(), 32, "themes");
         check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.9.0", "version");
+        same(version(), "1.10.0", "version");
     }
 
     public static void main(String[] args) {
-        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::stylesAndGlass, UiTest::sounds, UiTest::forms, UiTest::names)) with(test);
+        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::stylesAndGlass, UiTest::sounds, UiTest::forms, UiTest::parts, UiTest::together, UiTest::names)) with(test);
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

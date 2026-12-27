@@ -169,6 +169,13 @@ public final class Native {
     public static final int MG_OUTSIDE_WINDOW = 0;
     public static final int MG_OUTSIDE_POPUP = 1;
     public static final int MG_OUTSIDE_LABEL = 2;
+    public static final int MG_SKELETON_TEXT = 0;
+    public static final int MG_SKELETON_BLOCK = 1;
+    public static final int MG_SKELETON_PERSON = 2;
+    public static final int MG_PERSON_NOTHING = 0;
+    public static final int MG_PERSON_ONLINE = 1;
+    public static final int MG_PERSON_AWAY = 2;
+    public static final int MG_PERSON_BUSY = 3;
     public static final int MG_WAVE_SINE = 0;
     public static final int MG_WAVE_TRIANGLE = 1;
     public static final int MG_WAVE_SQUARE = 2;
@@ -184,6 +191,11 @@ public final class Native {
     public static final int MG_CODE_JAVA = 7;
     public static final int MG_CODE_UNITY = 8;
     public static final int MG_CODE_LUAU = 9;
+    public static final int MG_COLLAB_THIS_COMPUTER = 1;
+    public static final int MG_COLLAB_OFF = 0;
+    public static final int MG_COLLAB_CONNECTING = 1;
+    public static final int MG_COLLAB_HOSTING = 2;
+    public static final int MG_COLLAB_JOINED = 3;
 
     private static final SymbolLookup LIBRARY = Loader.load();
     private static MethodHandle find(String name, FunctionDescriptor type) {
@@ -336,6 +348,11 @@ public final class Native {
         try { return (MemorySegment) mg_draw_data_.invokeExact(); } catch (Throwable error) { throw failed(error); }
     }
 
+    private static final MethodHandle mg_background_shader_ = find("mg_background_shader", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+    public static MemorySegment mg_background_shader(int effect) {
+        try { return (MemorySegment) mg_background_shader_.invokeExact(effect); } catch (Throwable error) { throw failed(error); }
+    }
+
     private static final MethodHandle mg_shader_source_ = find("mg_shader_source", FunctionDescriptor.of(ADDRESS, JAVA_INT));
     public static MemorySegment mg_shader_source(int shader) {
         try { return (MemorySegment) mg_shader_source_.invokeExact(shader); } catch (Throwable error) { throw failed(error); }
@@ -379,6 +396,11 @@ public final class Native {
     private static final MethodHandle mg_window_position_ = find("mg_window_position", FunctionDescriptor.ofVoid(JAVA_FLOAT, JAVA_FLOAT));
     public static void mg_window_position(float x, float y) {
         try { mg_window_position_.invokeExact(x, y); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_window_opacity_ = find("mg_window_opacity", FunctionDescriptor.ofVoid(JAVA_FLOAT));
+    public static void mg_window_opacity(float opacity) {
+        try { mg_window_opacity_.invokeExact(opacity); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_window_begin_ = find("mg_window_begin", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_FLOAT, JAVA_FLOAT, JAVA_INT));
@@ -779,6 +801,71 @@ public final class Native {
     private static final MethodHandle mg_loading_ = find("mg_loading", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_FLOAT));
     public static void mg_loading(MemorySegment title, MemorySegment status, float fraction) {
         try { mg_loading_.invokeExact(title, status, fraction); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_alert_ = find("mg_alert", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
+    public static int mg_alert(MemorySegment title, MemorySegment text, int level, MemorySegment open) {
+        try { return (int) mg_alert_.invokeExact(title, text, level, open); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_avatar_ = find("mg_avatar", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_FLOAT, JAVA_INT));
+    public static int mg_avatar(MemorySegment name, float size, int state) {
+        try { return (int) mg_avatar_.invokeExact(name, size, state); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_avatars_ = find("mg_avatars", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_FLOAT, JAVA_INT));
+    public static int mg_avatars(MemorySegment id, MemorySegment names, int count, float size, int most) {
+        try { return (int) mg_avatars_.invokeExact(id, names, count, size, most); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_person_ = find("mg_person", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, JAVA_INT));
+    public static void mg_person(MemorySegment name, MemorySegment detail, int state) {
+        try { mg_person_.invokeExact(name, detail, state); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_steps_ = find("mg_steps", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, ADDRESS));
+    public static int mg_steps(MemorySegment id, MemorySegment items, int count, MemorySegment current) {
+        try { return (int) mg_steps_.invokeExact(id, items, count, current); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_breadcrumbs_ = find("mg_breadcrumbs", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+    public static int mg_breadcrumbs(MemorySegment id, MemorySegment items, int count) {
+        try { return (int) mg_breadcrumbs_.invokeExact(id, items, count); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_pages_ = find("mg_pages", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+    public static int mg_pages(MemorySegment id, MemorySegment page, int count) {
+        try { return (int) mg_pages_.invokeExact(id, page, count); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_key_caps_ = find("mg_key_caps", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
+    public static void mg_key_caps(MemorySegment keys, MemorySegment label) {
+        try { mg_key_caps_.invokeExact(keys, label); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_skeleton_ = find("mg_skeleton", FunctionDescriptor.ofVoid(JAVA_INT, JAVA_FLOAT, JAVA_FLOAT));
+    public static void mg_skeleton(int kind, float width, float height) {
+        try { mg_skeleton_.invokeExact(kind, width, height); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_empty_ = find("mg_empty", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS, ADDRESS, JAVA_FLOAT));
+    public static void mg_empty(MemorySegment icon, MemorySegment title, MemorySegment text, float height) {
+        try { mg_empty_.invokeExact(icon, title, text, height); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_fold_begin_ = find("mg_fold_begin", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+    public static int mg_fold_begin(MemorySegment label, MemorySegment icon, MemorySegment open) {
+        try { return (int) mg_fold_begin_.invokeExact(label, icon, open); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_fold_end_ = find("mg_fold_end", FunctionDescriptor.ofVoid());
+    public static void mg_fold_end() {
+        try { mg_fold_end_.invokeExact(); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_opacity_ = find("mg_opacity", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
+    public static int mg_opacity(MemorySegment label, MemorySegment value) {
+        try { return (int) mg_opacity_.invokeExact(label, value); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_tree_begin_ = find("mg_tree_begin", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, JAVA_INT));
@@ -1271,6 +1358,26 @@ public final class Native {
         try { mg_window_effect_.invokeExact(effect, opacity); } catch (Throwable error) { throw failed(error); }
     }
 
+    private static final MethodHandle mg_background_count_ = find("mg_background_count", FunctionDescriptor.of(JAVA_INT));
+    public static int mg_background_count() {
+        try { return (int) mg_background_count_.invokeExact(); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_background_name_ = find("mg_background_name", FunctionDescriptor.of(ADDRESS, JAVA_INT));
+    public static MemorySegment mg_background_name(int index) {
+        try { return (MemorySegment) mg_background_name_.invokeExact(index); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_background_group_ = find("mg_background_group", FunctionDescriptor.of(ADDRESS, ADDRESS));
+    public static MemorySegment mg_background_group(MemorySegment name) {
+        try { return (MemorySegment) mg_background_group_.invokeExact(name); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_background_picker_ = find("mg_background_picker", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
+    public static int mg_background_picker(MemorySegment label, MemorySegment name, int capacity) {
+        try { return (int) mg_background_picker_.invokeExact(label, name, capacity); } catch (Throwable error) { throw failed(error); }
+    }
+
     private static final MethodHandle mg_draw_glass_ = find("mg_draw_glass", FunctionDescriptor.ofVoid(JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_INT));
     public static void mg_draw_glass(float x, float y, float w, float h, float radius, int tint) {
         try { mg_draw_glass_.invokeExact(x, y, w, h, radius, tint); } catch (Throwable error) { throw failed(error); }
@@ -1599,6 +1706,51 @@ public final class Native {
     private static final MethodHandle mg_designer_ = find("mg_designer", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT));
     public static int mg_designer(MemorySegment form, int flags) {
         try { return (int) mg_designer_.invokeExact(form, flags); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_host_ = find("mg_collab_host", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT));
+    public static int mg_collab_host(MemorySegment form, MemorySegment your_name, int port, int flags) {
+        try { return (int) mg_collab_host_.invokeExact(form, your_name, port, flags); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_invitation_ = find("mg_collab_invitation", FunctionDescriptor.of(ADDRESS, ADDRESS));
+    public static MemorySegment mg_collab_invitation(MemorySegment form) {
+        try { return (MemorySegment) mg_collab_invitation_.invokeExact(form); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_join_ = find("mg_collab_join", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS));
+    public static int mg_collab_join(MemorySegment form, MemorySegment invitation, MemorySegment your_name) {
+        try { return (int) mg_collab_join_.invokeExact(form, invitation, your_name); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_leave_ = find("mg_collab_leave", FunctionDescriptor.ofVoid(ADDRESS));
+    public static void mg_collab_leave(MemorySegment form) {
+        try { mg_collab_leave_.invokeExact(form); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_state_ = find("mg_collab_state", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+    public static int mg_collab_state(MemorySegment form) {
+        try { return (int) mg_collab_state_.invokeExact(form); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_message_ = find("mg_collab_message", FunctionDescriptor.of(ADDRESS, ADDRESS));
+    public static MemorySegment mg_collab_message(MemorySegment form) {
+        try { return (MemorySegment) mg_collab_message_.invokeExact(form); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_count_ = find("mg_collab_count", FunctionDescriptor.of(JAVA_INT, ADDRESS));
+    public static int mg_collab_count(MemorySegment form) {
+        try { return (int) mg_collab_count_.invokeExact(form); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_member_ = find("mg_collab_member", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT));
+    public static MemorySegment mg_collab_member(MemorySegment form, int index) {
+        try { return (MemorySegment) mg_collab_member_.invokeExact(form, index); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_collab_doing_ = find("mg_collab_doing", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT));
+    public static MemorySegment mg_collab_doing(MemorySegment form, int index) {
+        try { return (MemorySegment) mg_collab_doing_.invokeExact(form, index); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_push_id_ = find("mg_push_id", FunctionDescriptor.ofVoid(ADDRESS));

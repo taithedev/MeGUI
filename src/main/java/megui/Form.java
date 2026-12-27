@@ -19,6 +19,10 @@ import java.util.Optional;
  */
 public final class Form {
     public record Rect(double x, double y, double width, double height) {}
+    /** Somebody in a shared form, and what they are editing. */
+    public record Member(String name, String doing) {}
+    /** Whether the form is shared, see {@link #host}. */
+    public enum Sharing { OFF, CONNECTING, HOSTING, JOINED }
 
     private final String name;
     private final MemorySegment id;
@@ -95,6 +99,28 @@ public final class Form {
     public boolean save(String path) { return mg_form_save(id, UI.c(path)) != 0; }
     /** The text of the file. */
     public String source() { return UI.text(mg_form_source(id)); }
+    /** How much one sees of the whole form, from 0 to 1. Controls have the property {@code opacity}, from 0 to 100. */
+    public boolean opacity(double opacity) { return setProperty("", "opacity", Math.round(opacity * 100)); }
+    /** Lets up to 3 others work on this form. Returns the invitation for them. What is sent is not encrypted: use it in networks you trust. */
+    public String host(String yourName) { return host(yourName, 0, false); }
+    /** Port 0 is automatic. {@code thisComputer}: only programs on this computer can join. */
+    public String host(String yourName, int port, boolean thisComputer) {
+        if (mg_collab_host(id, UI.c(yourName), port, thisComputer ? MG_COLLAB_THIS_COMPUTER : 0) == 0) throw new IllegalStateException(UI.text(mg_error()));
+        return UI.text(mg_collab_invitation(id));
+    }
+    /** Replaces this form by the one of the host as soon as it is connected, see {@link #sharing}. False when that is no invitation. */
+    public boolean join(String invitation, String yourName) { return mg_collab_join(id, UI.c(invitation), UI.c(yourName)) != 0; }
+    /** When the host leaves it ends for everybody. All keep the form. */
+    public void leave() { mg_collab_leave(id); }
+    public Sharing sharing() { return Sharing.values()[mg_collab_state(id)]; }
+    /** Why sharing ended or did not work. */
+    public String sharingMessage() { return UI.text(mg_collab_message(id)); }
+    /** Everybody in the form, you too. */
+    public List<Member> members() {
+        List<Member> all = new ArrayList<>();
+        for (int i = 0, n = mg_collab_count(id); i < n; i++) all.add(new Member(UI.text(mg_collab_member(id, i)), UI.text(mg_collab_doing(id, i))));
+        return all;
+    }
     /** The designer for this form, as a window that fills the app. True when the user saved. */
     public boolean designer() { return mg_designer(id, MG_WINDOW_FILL) != 0; }
 }
