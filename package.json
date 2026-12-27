@@ -1,0 +1,17 @@
+{
+  "name": "com.taithedev.megui",
+  "version": "1.8.0",
+  "displayName": "MeGUI",
+  "description": "A modern immediate-mode GUI for Unity. Finished themes, liquid glass, 913 icons, charts, node editor and docking, with a visual designer for forms. Works with the built-in, Universal and High Definition render pipelines.",
+  "unity": "2022.3",
+  "keywords": ["gui", "ui", "imgui", "immediate mode", "designer", "tools", "debug"],
+  "author": { "name": "taithedev", "url": "https://github.com/taithedev" },
+  "license": "MIT",
+  "documentationUrl": "https://github.com/taithedev/MeGUI/tree/unity",
+  "changelogUrl": "https://github.com/taithedev/MeGUI/tree/unity",
+  "licensesUrl": "https://github.com/taithedev/MeGUI/blob/unity/LICENSE.md",
+  "dependencies": { "com.unity.modules.imgui": "1.0.0", "com.unity.modules.screencapture": "1.0.0" },
+  "samples": [
+    { "displayName": "Showcase", "description": "Every part of MeGUI, and a form made with the designer.", "path": "Samples~/Showcase" }
+  ]
+}

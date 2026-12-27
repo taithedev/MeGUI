@@ -1,0 +1,9 @@
+megui form 1
+form title="Sign in" size=320,306
+icon logo at=142,0 size=36,36 icon=user style=accent
+label welcome at=0,48 size=320,0 text="Welcome back" style=title anchor=left,top,right
+label sub at=0,76 size=320,0 text="Sign in to continue." style=dim anchor=left,top,right
+input user at=0,112 size=320,0 text=Name hint="Your name" anchor=left,top,right
+input password at=0,172 size=320,0 text=Password style=password anchor=left,top,right
+checkbox remember at=0,234 size=320,0 text="Keep me signed in" value=true anchor=left,top,right
+button ok at=0,272 size=320,34 text="Sign in" icon=arrow-right style=accent anchor=left,right,bottom

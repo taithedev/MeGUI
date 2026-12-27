@@ -1,0 +1,75 @@
+name: package
+on:
+  push:
+    branches: [unity]
+  pull_request:
+    branches: [unity]
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64, os: windows-2022, options: -A x64 }
+          - { rid: win-x86, os: windows-2022, options: -A Win32 }
+          - { rid: linux-x64, os: ubuntu-22.04 }
+          - { rid: osx, os: macos-latest, options: '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' } # one library for both kinds of Mac
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cpp
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xorg-dev libwayland-dev libxkbcommon-dev
+      - run: >
+          cmake -S . -B build ${{ matrix.options }} -DCMAKE_BUILD_TYPE=Release -DMEGUI_SHARED=ON -DMEGUI_OUTPUT_NAME=megui_native -DMEGUI_EXAMPLES=OFF -DMEGUI_TESTS=OFF
+          -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - run: |
+          cmake --build build --config Release --parallel 2>&1 | tee log.txt || {
+            grep -A3 -E "error|rror:" log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+      - run: |
+          mkdir out
+          for f in build/libmegui_native.so build/libmegui_native.dylib build/Release/megui_native.dll; do if [ -e $f ]; then cp -L $f out/; fi; done
+          [ -n "$(ls out)" ]
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.rid }}
+          path: out
+  package:
+    needs: native
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: native-*
+          path: native-all
+      - name: Every function the C# side calls must be in every library
+        run: |
+          grep -o 'extern [^(]*(' Runtime/Native.g.cs | sed 's/($//; s/.* //' | sort -u > want.txt
+          for f in native-all/*/*; do for n in $(cat want.txt); do grep -aq "$n" "$f" || { echo "::error::$f has no $n"; exit 1; }; done; done
+      # npm pack makes the kind of archive the Package Manager installs.
+      - run: |
+          node tools~/pack.mjs native-all out/package
+          cd out && npm pack ./package && tar tzf *.tgz | grep Plugins
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unity
+          path: out/*.tgz
+      - name: Attach the package to the release of this version
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          V=v$(node -p "require('./package.json').version")
+          gh release view "$V" > /dev/null 2>&1 || gh release create "$V" --target cpp --title "MeGUI ${V#v}" --notes "Every language has its own branch." || true
+          gh release upload "$V" out/*.tgz --clobber

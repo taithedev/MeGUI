@@ -1,0 +1,145 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace MeGUI
+{
+    public sealed class MeGUITests
+    {
+        private MeGUIRenderer _renderer = null!;
+        [SetUp] public void Start() { if (MeGUIRenderer.Problem != null) Assert.Ignore(MeGUIRenderer.Problem); Assert.IsTrue(MeGUIContext.Acquire(this)); _renderer = new MeGUIRenderer(); Ui.Animations(false); }
+        [TearDown] public void Stop() { _renderer?.Dispose(); MeGUIContext.Release(this); }
+
+        private static void Frame(Action build, int w = 800, int h = 600, float scale = 1) { Native.mg_frame_begin(w, h, scale, 1 / 60f); build(); Native.mg_frame_end(); }
+        private Color32[] Picture(Texture? behind = null)
+        {
+            Assert.IsTrue(_renderer.Render(behind, false, Color.black));
+            RenderTexture canvas = _renderer.Canvas!;
+            var t = new Texture2D(canvas.width, canvas.height, TextureFormat.RGBA32, false, true);
+            RenderTexture.active = canvas; t.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = null;
+            Color32[] p = t.GetPixels32();
+            string? to = Environment.GetEnvironmentVariable("MEGUI_PICTURES");
+            if (!string.IsNullOrEmpty(to)) File.WriteAllBytes(Path.Combine(to, TestContext.CurrentContext.Test.Name + ".png"), t.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(t);
+            return p;
+        }
+        // Rows of a texture go up in Unity.
+        private static Color32 At(Color32[] p, int x, int y, int w = 800, int h = 600) => p[(h - 1 - y) * w + x];
+        private static void Near(Color32 a, Color32 b, int most = 2) => Assert.IsTrue(Math.Abs(a.r - b.r) <= most && Math.Abs(a.g - b.g) <= most && Math.Abs(a.b - b.b) <= most, $"{a} is not {b}");
+
+        [Test] public void Shapes()
+        {
+            Frame(() => { Native.mg_draw_rect(10, 20, 100, 50, 0, 0xFF0000FF); Native.mg_draw_rect(400, 500, 50, 50, 0, 0x00FF0080); });
+            Color32[] p = Picture();
+            Near(At(p, 60, 45), new Color32(255, 0, 0, 255)); Near(At(p, 60, 10), new Color32(0, 0, 0, 255)); Near(At(p, 60, 80), new Color32(0, 0, 0, 255)); Near(At(p, 425, 525), new Color32(0, 128, 0, 255));
+        }
+        [Test] public void Behind()
+        {
+            var t = new Texture2D(1, 2, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+            t.SetPixels32(new[] { new Color32(10, 20, 200, 255), new Color32(200, 20, 10, 255) }); t.Apply();
+            Frame(() => { });
+            Color32[] p = Picture(t);
+            Near(At(p, 5, 5), new Color32(200, 20, 10, 255)); Near(At(p, 5, 595), new Color32(10, 20, 200, 255));
+            UnityEngine.Object.DestroyImmediate(t);
+        }
+        [Test] public void GlassShowsWhatIsBehindIt()
+        {
+            void Build() { Native.mg_draw_rect(0, 0, 800, 600, 0, 0x2040C0FF); Native.mg_draw_glass(200, 200, 300, 200, 20, 0xFFFFFF00); }
+            for (int i = 0; i < 3; i++) Frame(Build);
+            Color32 c = At(Picture(), 350, 300);
+            Assert.Greater(c.b, c.g + 40); Assert.Greater(c.g, c.r);
+        }
+        [Test] public void Images()
+        {
+            var t = new Texture2D(1, 2, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+            t.SetPixels32(new[] { new Color32(0, 0, 255, 255), new Color32(255, 0, 0, 255) }); t.Apply();
+            uint id = Ui.TextureId(t);
+            Assert.AreEqual(id, Ui.TextureId(t));
+            for (int i = 0; i < 3; i++) Frame(() => { using (Ui.Window("Images")) using (Ui.Content()) Ui.Image(t, 200, 200); });
+            Color32[] p = Picture();
+            int red = 0, blue = 0, firstRed = 0, firstBlue = 0;
+            for (int y = 0; y < 600; y++) { Color32 c = At(p, 120, y); if (c.r > 240 && c.b < 20) { red++; if (firstRed == 0) firstRed = y; } if (c.b > 240 && c.r < 20) { blue++; if (firstBlue == 0) firstBlue = y; } }
+            Assert.Greater(red, 40); Assert.Greater(blue, 40); Assert.Less(firstRed, firstBlue, "upside down");
+            UnityEngine.Object.DestroyImmediate(t);
+        }
+        [Test] public void Showcase()
+        {
+            var list = new List<string> { "Grüße", "日本語", "" };
+            int page = 1, choice = 1; bool on = true; float volume = .6f;
+            Ui.Theme("violet"); Ui.Bloom(.6f);
+            for (int i = 0; i < 40; i++) Frame(() =>
+            {
+                using (Ui.Window("Showcase"))
+                {
+                    using (Ui.Sidebar()) { Ui.Brand("MeGUI", "Unity", "box"); Ui.Nav("Audio", "music", ref page, 0); Ui.Nav("Video", "monitor", ref page, 1); }
+                    using (Ui.Header()) Ui.Title("Video", "Everything in one place");
+                    using (Ui.Content()) using (Ui.Columns(2))
+                    {
+                        using (Ui.Card("Controls", "sliders")) { Ui.Toggle("Vertical sync", ref on); Ui.Slider("Volume", ref volume, 0, 1); Ui.Combo("Names", ref choice, list.ToArray()); Ui.Button("Apply", ButtonStyle.Accent, "check"); }
+                        Ui.NextColumn();
+                        using (Ui.Card("Load", "chart")) { Ui.PlotLine("load", new float[] { 1, 4, 2, 6, 5, 9 }); Ui.Gauge("CPU", "62%", .62f); }
+                    }
+                }
+            }, 1000, 640);
+            Assert.AreEqual(1, choice);
+            Color32[] p = Picture();
+            var colors = new HashSet<int>(); foreach (Color32 c in p) colors.Add(c.r << 16 | c.g << 8 | c.b);
+            Assert.Greater(colors.Count, 500);
+        }
+        [Test] public void ClickAndType()
+        {
+            Form form = Form.Parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0\n");
+            void Build() { using (Ui.Window("T", 400, 400)) using (Ui.Content()) form.Show(); }
+            void Click(float x, float y) { Native.mg_input_mouse(x, y); Frame(Build); Native.mg_input_button(0, 1); Frame(Build); Native.mg_input_button(0, 0); Frame(Build); Frame(Build); }
+            for (int i = 0; i < 10; i++) Frame(Build);
+            Assert.IsTrue(form.Rect("on", out Vector4 r)); Click(r.x + r.z - 12, r.y + r.w / 2);
+            Assert.IsTrue(form.On("on"));
+            Assert.IsTrue(form.Rect("name", out r)); Click(r.x + 60, r.y + r.w - 12);
+            var input = new MeGUIInput();
+            foreach (char c in "Zoë") input.KeyEvent(new Event { type = EventType.KeyDown, character = c });
+            Frame(Build);
+            Assert.AreEqual("Zoë", form.Text("name"));
+            input.KeyEvent(new Event { type = EventType.KeyDown, keyCode = KeyCode.Backspace }); Frame(Build);
+            Assert.AreEqual("Zo", form.Text("name"));
+            Assert.IsTrue(Native.mg_wants_keyboard() != 0);
+        }
+
+        [Test] public void Forms()
+        {
+            const string path = "Assets/MeGUI test form.megui";
+            File.WriteAllText(path, "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ncombo pick at=0,60 size=300,0 items=\"x\\ny\" value=1\n");
+            try
+            {
+                AssetDatabase.ImportAsset(path);
+                var asset = AssetDatabase.LoadAssetAtPath<MeGUIForm>(path);
+                Assert.IsNotNull(asset);
+                Form form = asset.Open();
+                Frame(() => form.Window());
+                Assert.AreEqual("y", form.Text("pick")); Assert.IsTrue(form.Set("on", true) && form.On("on") && !form.Set("no", 1f));
+                asset.source = asset.source.Replace("text=On", "text=Power"); // as when the designer saves
+                Frame(() => form.Window());
+                Assert.AreEqual("Power", form.Property("on", "text"));
+                Assert.Throws<FormatException>(() => Form.Parse("bad", "nothing"));
+                for (int i = 0; i < 5; i++) Frame(() => form.Designer(), 1200, 760);
+                Picture();
+            }
+            finally { AssetDatabase.DeleteAsset(path); }
+        }
+        [Test] public void Clipboard()
+        {
+            string before = GUIUtility.systemCopyBuffer;
+            try { GUIUtility.systemCopyBuffer = "Grüße"; Assert.AreEqual("Grüße", Ui.Str(MeGUIContext.Get())); }
+            finally { GUIUtility.systemCopyBuffer = before; }
+        }
+        [Test] public void Keys() { Assert.AreEqual(65, MeGUIInput.KeyOf(KeyCode.A)); Assert.AreEqual(48, MeGUIInput.KeyOf(KeyCode.Alpha0)); Assert.AreEqual(257, MeGUIInput.KeyOf(KeyCode.Return)); Assert.AreEqual(0, MeGUIInput.KeyOf(KeyCode.None)); }
+        [Test] public void EveryFunctionIsInTheLibrary()
+        {
+            foreach (var m in typeof(Native).GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                if ((m.Attributes & System.Reflection.MethodAttributes.PinvokeImpl) != 0) Assert.DoesNotThrow(() => System.Runtime.InteropServices.Marshal.Prelink(m), m.Name);
+        }
+    }
+}

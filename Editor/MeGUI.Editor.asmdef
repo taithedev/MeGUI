@@ -1,0 +1,8 @@
+{
+    "name": "MeGUI.Editor",
+    "rootNamespace": "MeGUI",
+    "references": ["MeGUI"],
+    "includePlatforms": ["Editor"],
+    "allowUnsafeCode": true,
+    "autoReferenced": true
+}
