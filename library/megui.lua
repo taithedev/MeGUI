@@ -400,7 +400,7 @@ function ui.background(effect) end
 ---The names of all backgrounds that are built in.
 ---@return string[]
 function ui.backgrounds() end
----Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in.
+---Classic, Space, Nature, Pattern, Tech, Soft, World, Energy or Abstract. Empty when it is not built in.
 ---@param name string
 ---@return string
 function ui.background_group(name) end
@@ -608,7 +608,7 @@ function ui.drop_target(type) end
 function ui.list(id, height, count, row_height, row) end
 
 ---@alias megui.Ease "linear"|"in"|"out"|"in_out"|"back"|"elastic"|"bounce"
----@alias megui.Motion "fade"|"up"|"down"|"left"|"right"|"zoom"|"pop"
+---@alias megui.Motion "fade"|"up"|"down"|"left"|"right"|"zoom"|"pop"|"drop"|"bounce"|"elastic"|"shrink"|"rise"|"glide"
 
 ---Follows the target smoothly. Call it every frame with the same id.
 ---@param id string
@@ -1120,6 +1120,13 @@ function ui.Form:live() end
 function ui.Form:size() end
 ---@return string
 function ui.Form:title() end
+---The names of all its controls.
+---@return string[]
+function ui.Form:controls() end
+---What an event of the control is about: click, switch, number, range, choice, choices, text, date, color, or "" when it has none.
+---@param control string
+---@return string
+function ui.Form:gives(control) end
 ---Whether the control was clicked, or changed by the user, in this frame.
 ---@param control string
 ---@return boolean

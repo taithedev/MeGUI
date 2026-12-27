@@ -83,7 +83,7 @@ static void bounds(const DrawList& d, size_t from, float& cx, float& cy) {
 void motion(DrawList& d, size_t from, int kind, float t, const Rect& outer) {
     if (t >= 1) return;
     g->animating = true;
-    float e = ease(kind == MG_MOTION_POP ? MG_EASE_BACK : MG_EASE_OUT, t), a = ease(MG_EASE_OUT, clampf(t * 1.4f, 0, 1)), dx = 0, dy = 0, s = 1, cx, cy;
+    float e = ease(kind == MG_MOTION_POP ? MG_EASE_BACK : kind == MG_MOTION_DROP || kind == MG_MOTION_BOUNCE ? MG_EASE_BOUNCE : kind == MG_MOTION_ELASTIC ? MG_EASE_ELASTIC : MG_EASE_OUT, t), a = ease(MG_EASE_OUT, clampf(t * 1.4f, 0, 1)), dx = 0, dy = 0, s = 1, cx, cy;
     bounds(d, from, cx, cy);
     float off = 28 * (1 - e);
     switch (kind) {
@@ -93,12 +93,40 @@ void motion(DrawList& d, size_t from, int kind, float t, const Rect& outer) {
     case MG_MOTION_RIGHT: dx = -off * 1.4f; break;
     case MG_MOTION_ZOOM: s = .88f + .12f * e; break;
     case MG_MOTION_POP: s = .6f + .4f * e; break;
+    case MG_MOTION_DROP: dy = -2.4f * off; break;
+    case MG_MOTION_BOUNCE: dy = 2 * off; break;
+    case MG_MOTION_ELASTIC: s = .7f + .3f * e; break;
+    case MG_MOTION_SHRINK: s = 1.3f - .3f * e; break;
+    case MG_MOTION_RISE: dy = 3.4f * off; break;
+    case MG_MOTION_GLIDE: dx = -5 * off; break;
     default: break;
     }
     transform(d, from, cx, cy, dx, dy, s, a, outer);
 }
 
 // ---- item effects ----------------------------------------------------------------
+
+static float rnd(int i, int k) {
+    u32 h = (u32)i * 374761393u + (u32)k * 668265263u;
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return ((h ^ (h >> 16)) & 0xFFFFFF) / 16777216.f;
+}
+static float part(float x) { return x - floorf(x); }
+static Col spectrum(float h, float a) { auto c = [&](float o) { return clampf(fabsf(fmodf(h * 6 + o, 6.f) - 3) - 1, 0, 1) * .8f + .2f; }; return {c(0), c(4), c(2), a}; }
+static void along(const Rect& r, float p, float& x, float& y) { // the point a part of the way around the border, from the top left
+    float d = part(p) * 2 * (r.w + r.h);
+    if (d < r.w) { x = r.x + d; y = r.y; return; }
+    if ((d -= r.w) < r.h) { x = r.r(); y = r.y + d; return; }
+    if ((d -= r.h) < r.w) { x = r.r() - d; y = r.b(); return; }
+    x = r.x; y = r.b() - (d - r.w);
+}
+static void runner(const Rect& r, float rd, float at, float length, float k, Col a, Col b) { // a light running along the border
+    if (Inst* i = push(K_EDGE, r, fade(b, clampf(k, 0, 1)))) {
+        i->c1 = pack_color(fade(a, clampf(k, 0, 1)));
+        i->uv[0] = part(at); i->uv[1] = length;
+        i->radius = std::min(rd, std::min(r.w, r.h) * .5f) * g->scale; i->border = 1.6f * g->scale;
+    }
+}
 
 static void item_effect(const char* name, float k) {
     const Item it = g->last;
@@ -145,17 +173,107 @@ static void item_effect(const char* name, float k) {
             circle(r.x + s.a[0], r.y + s.a[1], reach, {1, 1, 1, .22f * k * (1 - p)});
             clip_pop();
         }
+    } else if (!strcmp(name, "burst")) {
+        if (g->animOn && it.hover && g->pressed[0]) mg_burst("sparks", g->mx, g->my);
+    } else if (!strcmp(name, "spotlight")) {
+        const float v = anim(id, 0, it.hover ? 1.f : 0.f);
+        State& s = st(id);
+        if (it.hover) { s.a[1] = g->mx; s.a[2] = g->my; }
+        if (v > .01f) {
+            clip_push(r.inset(1));
+            for (int i = 0; i < 6; i++) circle(s.a[1], s.a[2], 14 + 13.f * (float)i, fade(b, .055f * k * v));
+            clip_pop();
+            border(r, rd, 1.2f, fade(b, .5f * k * v));
+        }
+    } else if (!strcmp(name, "breathe")) {
+        g->effects = g->effects || g->animOn;
+        const float v = .5f - .5f * cosf(t * 1.9f);
+        shadow(r, rd, 10 + 16 * v, fade(a, (.2f + .45f * v) * k), true);
+        border(r, rd, 1.2f, fade(b, (.25f + .5f * v) * k));
+    } else if (!strcmp(name, "neon")) {
+        g->effects = g->effects || g->animOn;
+        const float off = g->animOn && rnd((int)(t * 14), 5) > .93f && part(t * .19f) < .3f ? .35f : 1.f; // a tube that is not quite well
+        g->emit = k * off;
+        shadow(r, rd, 16, fade(a, .6f * k * off), true);
+        border(r, rd, 2.2f, fade(b, .95f * k * off));
+        border(r.inset(4), std::max(0.f, rd - 4), 1, fade(b, .4f * k * off));
+    } else if (!strcmp(name, "rainbow")) {
+        g->effects = g->effects || g->animOn;
+        g->emit = .8f * k;
+        for (int i = 0; i < 6; i++) { const Col c = spectrum((float)i / 6, 1); runner(r, rd, (float)i / 6 + t * .15f, .17f, k, c, c); }
+    } else if (!strcmp(name, "chase")) {
+        g->effects = g->effects || g->animOn;
+        g->emit = k;
+        for (int i = 0; i < 3; i++) runner(r, rd, t * .35f + (float)i / 3, .09f, k, a, mix(b, hex(0xFFFFFFFF), .3f));
+    } else if (!strcmp(name, "rings")) {
+        g->effects = g->effects || g->animOn;
+        g->emit = 1;
+        if (g->animOn) for (int i = 0; i < 3; i++) { const float p = part(t * .45f + (float)i / 3); border(r.inset(-16 * p), rd + 16 * p, 1.4f, fade(i % 2 ? a : b, (1 - p) * (1 - p) * .8f * k)); }
+    } else if (!strcmp(name, "corners")) {
+        g->effects = g->effects || g->animOn;
+        g->emit = .7f * k;
+        const Rect q = r.inset(-4 - 2 * sinf(t * 3)); const float n = std::min({14.f, q.w * .3f, q.h * .4f}); const Col c = fade(b, k);
+        for (int i = 0; i < 4; i++) {
+            const float x = i % 2 ? q.r() : q.x, y = i > 1 ? q.b() : q.y;
+            line(x, y, x + (i % 2 ? -n : n), y, 2, c); line(x, y, x, y + (i > 1 ? -n : n), 2, c);
+        }
+    } else if (!strcmp(name, "dash")) {
+        g->effects = g->effects || g->animOn;
+        const int n = std::min(120, std::max(6, (int)((r.w + r.h) / 7)));
+        const Rect q = r.inset(-3);
+        for (int i = 0; i < n; i++) {
+            float x0, y0, x1, y1; const float p = ((float)i + part(t * 1.4f)) / (float)n;
+            along(q, p, x0, y0); along(q, p + .5f / (float)n, x1, y1);
+            if (x0 == x1 || y0 == y1) line(x0, y0, x1, y1, 1.6f, fade(b, .9f * k)); // not across a corner
+        }
+    } else if (!strcmp(name, "orbit")) {
+        g->effects = g->effects || g->animOn;
+        g->emit = k;
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 7; j++) { float x, y; along(r, t * .16f + (float)i / 3 - (float)j * .008f, x, y); circle(x, y, 3.2f - .35f * (float)j, fade(i == 1 ? a : b, (1 - (float)j / 7) * k)); }
+    } else if (!strcmp(name, "sparkle")) {
+        g->effects = g->effects || g->animOn;
+        g->emit = k;
+        for (int i = 0; i < 9; i++) {
+            const float s = t * .7f + rnd(i, 1), p = part(s), v = sinf(p * PI); const int n = (int)floorf(s);
+            float x, y; along(r.inset(4 - 10 * rnd(i, n + 9)), rnd(i, n + 2), x, y);
+            const float q = (2.5f + 4 * rnd(i, n + 5)) * v; const Col c = fade(mix(b, hex(0xFFFFFFFF), .6f), v * k);
+            line(x - q, y, x + q, y, 1.3f, c); line(x, y - q, x, y + q, 1.3f, c);
+        }
+    } else if (!strcmp(name, "electric")) {
+        g->effects = g->effects || g->animOn;
+        g->emit = k;
+        const int n = std::min(90, std::max(10, (int)((r.w + r.h) / 6))), beat = (int)(t * 16);
+        float x0 = 0, y0 = 0, fx = 0, fy = 0;
+        for (int i = 0; i <= n; i++) {
+            float x, y; along(r, (float)i / (float)n, x, y);
+            x += (rnd(i, beat) - .5f) * 7; y += (rnd(i, beat + 77) - .5f) * 7;
+            if (i == n) { x = fx; y = fy; }
+            if (i) line(x0, y0, x, y, 1.3f, fade(mix(b, hex(0xFFFFFFFF), .35f), (.45f + .55f * rnd(i / 5, beat)) * k)); else { fx = x; fy = y; }
+            x0 = x; y0 = y;
+        }
+    } else if (!strcmp(name, "scan") || !strcmp(name, "embers") || !strcmp(name, "bubbles")) { // inside the item
+        g->effects = g->effects || g->animOn;
+        if (!g->animOn) { g->emit = em; return; }
+        clip_push(r.inset(1));
+        if (*name == 's') {
+            const float y = r.y + r.h * (.5f - .5f * cosf(t * 1.7f));
+            g->emit = .6f * k;
+            for (int i = 0; i < 5; i++) rect({r.x, y - 1 - 3.f * (float)i, r.w, 2 + 6.f * (float)i}, 0, fade(b, (i ? .07f : .8f) * k));
+        } else {
+            const bool hot = *name == 'e'; const int n = std::min(40, std::max(8, (int)(r.w / 9)));
+            g->emit = hot ? k : 0;
+            for (int i = 0; i < n; i++) {
+                const float p = part(rnd(i, 1) + t * (.25f + .4f * rnd(i, 2))), x = r.x + r.w * rnd(i, 3) + sinf(t * 2 + (float)i) * 4, y = r.b() + 4 - (r.h + 8) * p, q = hot ? 1.8f * (1 - p) + .4f : 1.5f + 3.5f * rnd(i, 4);
+                if (hot) circle(x, y, q, fade(mix(T(MG_COL_WARNING), T(MG_COL_DANGER), p), (1 - p) * k)); else border({x - q, y - q, q * 2, q * 2}, q, 1, fade(b, .7f * (1 - p * p) * k));
+            }
+        }
+        clip_pop();
     }
     g->emit = em;
 }
 
 // ---- bursts ----------------------------------------------------------------------
 
-static float rnd(int i, int k) {
-    u32 h = (u32)i * 374761393u + (u32)k * 668265263u;
-    h = (h ^ (h >> 13)) * 1274126177u;
-    return ((h ^ (h >> 16)) & 0xFFFFFF) / 16777216.f;
-}
 void draw_bursts() {
     float em = g->emit;
     for (size_t n = 0; n < g->bursts.size();) {

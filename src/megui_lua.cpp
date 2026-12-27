@@ -742,7 +742,7 @@ int easing(lua_State* L, int i, const char* d = "out") {
     static const char* const E[] = {"linear", "in", "out", "in_out", "back", "elastic", "bounce", nullptr};
     return luaL_checkoption(L, i, d, E);
 }
-const char* const MOTIONS[] = {"fade", "up", "down", "left", "right", "zoom", "pop", nullptr};
+const char* const MOTIONS[] = {"fade", "up", "down", "left", "right", "zoom", "pop", "drop", "bounce", "elastic", "shrink", "rise", "glide", nullptr};
 int animate(lua_State* L) { lua_pushnumber(L, mg_animate(str(L, 1), num(L, 2), optnum(L, 3, .25), easing(L, 4))); return 1; }
 int animate_color(lua_State* L) { lua_pushnumber(L, mg_animate_color(str(L, 1), color(L, 2), optnum(L, 3, .25), easing(L, 4))); return 1; }
 int spring(lua_State* L) { lua_pushnumber(L, mg_spring(str(L, 1), num(L, 2), optnum(L, 3, 200), optnum(L, 4, 18))); return 1; }
@@ -1028,6 +1028,12 @@ int form_show(lua_State* L) { lua_pushinteger(L, mg_form_show(form(L))); return 
 int form_live(lua_State* L) { return boolean(L, mg_form_live(form(L)) != 0); }
 int form_size(lua_State* L) { float w = 0, h = 0; mg_form_size(form(L), &w, &h); lua_pushnumber(L, w); lua_pushnumber(L, h); return 2; }
 int form_title(lua_State* L) { lua_pushstring(L, mg_form_title(form(L))); return 1; }
+int form_controls(lua_State* L) {
+    const char* f = form(L);
+    lua_newtable(L);
+    for (int i = 0;; i++) { const char* s = mg_form_control(f, i); if (!*s) return 1; lua_pushstring(L, s); lua_rawseti(L, -2, i + 1); }
+}
+int form_gives(lua_State* L) { const char* c = str(L, 2); lua_pushstring(L, mg_form_gives(form(L), c)); return 1; }
 int form_event(lua_State* L) { const char* c = str(L, 2); return boolean(L, mg_form_event(form(L), c) != 0); }
 int form_events(lua_State* L) {
     const char* f = form(L);
@@ -1097,7 +1103,7 @@ const luaL_Reg FORM[] = {{"load", form_load}, {"parse", form_parse},
 #ifndef MEGUI_LUA_NO_APP
     {"run", form_run},
 #endif
-    {"window", form_window}, {"show", form_show}, {"live", form_live}, {"size", form_size}, {"title", form_title}, {"event", form_event}, {"events", form_events}, {"on", form_on}, {"number", form_number},
+    {"window", form_window}, {"show", form_show}, {"live", form_live}, {"size", form_size}, {"title", form_title}, {"controls", form_controls}, {"gives", form_gives}, {"event", form_event}, {"events", form_events}, {"on", form_on}, {"number", form_number},
     {"text", form_text}, {"set", form_set}, {"property", form_property}, {"set_property", form_set_property}, {"enable", form_enable}, {"visible", form_visible}, {"rect", form_rect}, {"save", form_save},
     {"source", form_source}, {"designer", form_designer},
     {"set_opacity", form_set_opacity}, {"host", form_host}, {"join", form_join}, {"leave", form_leave}, {"sharing", form_sharing}, {"members", form_members}, {nullptr, nullptr}};

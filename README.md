@@ -70,7 +70,7 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 84.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
 
 **Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
 
@@ -156,7 +156,7 @@ ui.theme("violet")        -- ocean violet rose frost crimson eclipse lunar emera
                           -- nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                           -- sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui.accent(0x22C55EFF)     -- 0xRRGGBBAA
-ui.background("aurora")   -- every frame. 84 to choose from: galaxy ocean matrix plasma ... see ui.backgrounds()
+ui.background("aurora")   -- every frame. 120 to choose from: galaxy ocean matrix plasma ... see ui.backgrounds()
 ```
 
 **Let people change the look themselves**
@@ -250,7 +250,8 @@ end)
 ui.bloom(0.7)                                  -- accent colors glow, text stays sharp
 ui.page_motion("up")                           -- cards enter one by one
 if ui.button("Buy") then ui.burst("confetti") end  -- confetti sparks ring
-ui.effect("shine")                             -- on the previous item: glow edge shine pulse ripple
+ui.effect("shine")                             -- on the previous item: glow edge shine pulse ripple breathe neon rainbow chase rings
+                                               -- sparkle orbit dash corners scan embers bubbles electric spotlight burst
 ui.text_effect("New season", "shimmer", 22)    -- shimmer wave rainbow type gradient
 
 local width = ui.animate("width", open and 240 or 60, 0.3, "in_out")

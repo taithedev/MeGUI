@@ -15,7 +15,7 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.10.0", "version")
+check(ui.version == "1.11.0", "version")
 check(#ui.themes() == 32 and #ui.icons() >= 200, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
@@ -188,6 +188,7 @@ os.remove(file)
 
 -- forms
 local form, events = ui.Form.parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n"), {}
+check(form:controls()[1] == "on" and form:gives("on") == "switch" and form:gives("nobody") == "", "controls of a form")
 local function draw_form() form:show(); for _, e in ipairs(form:events()) do events[#events + 1] = e end end
 run(30, draw_form)
 local fx, fy, fw, fh = form:rect("on")
@@ -225,7 +226,7 @@ end
 run(30, parts); click(p.at[1], p.at[2], parts); run(30, parts)
 check(p.fold and p.inside > 0, "fold opens")
 check(p.open and p.step == 1 and p.page == 3 and p.see == 0.5 and p.back == "galaxy" and not p.clicked, "parts change nothing by themselves")
-check(#ui.backgrounds() == 84 and ui.background_group("ocean") == "Nature" and ui.background_group("nope") == "", "backgrounds")
+check(#ui.backgrounds() == 120 and ui.background_group("ocean") == "Nature" and ui.background_group("nope") == "", "backgrounds")
 
 -- working together
 local a, b = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), ui.Form.parse("b", "megui form 1\nform title=Mine\n")

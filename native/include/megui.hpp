@@ -33,7 +33,7 @@ enum class Button { Default, Accent, Ghost, Danger, Glass };
 enum class Level { Info, Success, Warning, Error };
 enum class Sidebar { Full, Stacked, Icons };
 enum class Ease { Linear, In, Out, InOut, Back, Elastic, Bounce };
-enum class Motion { Fade, Up, Down, Left, Right, Zoom, Pop };
+enum class Motion { Fade, Up, Down, Left, Right, Zoom, Pop, Drop, Bounce, Elastic, Shrink, Rise, Glide };
 
 // Accepts {"a", "b"}, std::vector<std::string> and std::vector<const char*>.
 class Items {
