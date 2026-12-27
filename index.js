@@ -642,3 +642,42 @@ export function createTone(name, wave, fromHz, toHz, seconds, volume = 1) { retu
 export function soundLevel() { native.mg_sound_level(f32, f32b); return { left: f32[0], right: f32b[0] }; }
 export function soundSpectrum(bands = 32) { const v = new Float32Array(bands); native.mg_sound_spectrum(v, bands); return v; }
 export function visualizer(id, bands = 32, height = 64) { native.mg_visualizer(id, bands, height); }
+
+/**
+ * A user interface from a file. Draw it in the designer, then ask for its controls by name.
+ *   const form = ui.Form.load("login.megui");
+ *   form.run(() => { if (form.event("ok")) signIn(form.text("user")); });
+ */
+export class Form {
+  constructor(name, ok) {
+    if (!ok) throw new Error(native.mg_error());
+    this.name = name;
+  }
+  static load(path) { return new Form(path, native.mg_form_load(path, path)); }
+  static parse(name, source) { return new Form(name, native.mg_form_parse(name, source)); }
+  run(options, frame) {
+    [options, frame] = late([options, frame]);
+    body(frame, "run");
+    const { width, height } = this.size;
+    return open(this.title, width, height, options, () => { this.live(); this.window(); frame(); });
+  }
+  window(fill = true) { return native.mg_form_window(this.name, fill ? 1 : 0); }
+  show() { return native.mg_form_show(this.name); }
+  live() { return native.mg_form_live(this.name) !== 0; }
+  get size() { native.mg_form_size(this.name, f32, f32b); return { width: f32[0], height: f32b[0] }; }
+  get title() { return native.mg_form_title(this.name); }
+  event(control) { return native.mg_form_event(this.name, control) !== 0; }
+  events() { const all = []; for (let name; (name = native.mg_form_event_name(this.name, all.length)); ) all.push(name); return all; }
+  on(control) { return this.number(control) !== 0; }
+  number(control, part = 0) { return native.mg_form_number(this.name, control, part); }
+  text(control) { return native.mg_form_text(this.name, control); }
+  set(control, value, part = 0) { return (typeof value === "string" ? native.mg_form_set_text(this.name, control, value) : native.mg_form_set_number(this.name, control, part, Number(value))) !== 0; }
+  property(control, name) { return native.mg_form_get(this.name, control, name); }
+  setProperty(control, name, value) { return native.mg_form_set(this.name, control, name, String(value)) !== 0; }
+  enable(control, on = true) { return this.setProperty(control, "enabled", on); }
+  visible(control, on = true) { return this.setProperty(control, "visible", on); }
+  rect(control) { return native.mg_form_rect(this.name, control, f32) ? { x: f32[0], y: f32[1], width: f32[2], height: f32[3] } : null; }
+  save(path) { return native.mg_form_save(this.name, path) !== 0; }
+  get source() { return native.mg_form_source(this.name); }
+  designer() { return native.mg_designer(this.name, 1) !== 0; }
+}

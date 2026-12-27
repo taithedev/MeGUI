@@ -217,12 +217,29 @@ test("sounds", () => {
   assert.ok(on && heard.includes("on"), String(heard));
 });
 
+test("forms", () => {
+  const form = ui.Form.parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n"), events = [];
+  const build = () => { form.show(); events.push(...form.events()); };
+  draw(build, 30);
+  const r = form.rect("on");
+  click(r.x + r.width - 12, r.y + r.height / 2, build);
+  assert.deepEqual(events, ["on"]);
+  assert.ok(form.on("on") && form.event("on"));
+  assert.deepEqual([form.text("name"), form.text("pick"), form.number("pick"), form.number("span", 1)], ["Ada", "y", 1, 80]);
+  assert.ok(form.set("pick", "x") && form.set("on", false) && form.set("name", "Eve") && !form.set("no", 1));
+  assert.deepEqual([form.on("on"), form.number("pick"), form.text("name"), form.rect("no")], [false, 0, "Eve", null]);
+  assert.ok(form.enable("on", false) && form.setProperty("on", "text", "Off") && !form.setProperty("on", "nothing", 1));
+  assert.ok(form.property("on", "enabled") === "false" && form.title === "T" && form.size.width >= 300 && form.source.includes("text=Off"));
+  screen.frame(() => form.designer());
+  assert.throws(() => ui.Form.parse("bad", "nothing"), /Line 1/);
+});
+
 test("names and types", () => {
   assert.equal(ui.themes().length, 12);
   assert.ok(ui.icons().length >= 200 && ui.icons().includes("home"));
   assert.ok(ui.theme("violet") && !ui.theme("nope"));
   assert.equal(ui.keyName(70), "F");
   assert.equal(ui.version, JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
-  const types = new Set([...readFileSync(new URL("../index.d.ts", import.meta.url), "utf8").matchAll(/export (?:function|const) (\w+)/g)].map((m) => m[1]));
+  const types = new Set([...readFileSync(new URL("../index.d.ts", import.meta.url), "utf8").matchAll(/export (?:function|const|class) (\w+)/g)].map((m) => m[1]));
   assert.deepEqual([...types].sort(), Object.keys(ui).sort());
 });

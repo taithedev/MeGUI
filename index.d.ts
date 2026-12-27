@@ -412,3 +412,48 @@ export function soundLevel(): { left: number; right: number };
 export function soundSpectrum(bands?: number): Float32Array;
 /** Bars that move with the sound. */
 export function visualizer(id: string, bands?: number, height?: number): void;
+
+/** A user interface from a file. Draw it in the designer, then ask for its controls by name. */
+export class Form {
+  private constructor();
+  /** Reads a file made with the designer. Throws when the file is wrong. */
+  static load(path: string): Form;
+  /** Reads the text of such a file. */
+  static parse(name: string, source: string): Form;
+  readonly name: string;
+  /** Opens the app window for the form. Saving the file in the designer changes the running program at once. */
+  run(frame: () => void): Promise<void>;
+  run(options: AppOptions, frame: () => void): Promise<void>;
+  /** The form as a window, which fills the app or floats in it. Returns how many controls reported something. */
+  window(fill?: boolean): number;
+  /** The form inside the current window. */
+  show(): number;
+  /** Takes over changes of the file. Call it every frame; run() does. */
+  live(): boolean;
+  /** The size of its window. */
+  readonly size: { width: number; height: number };
+  readonly title: string;
+  /** Whether the control was clicked, or changed by the user, in this frame. */
+  event(control: string): boolean;
+  /** The names of all controls with an event in this frame. */
+  events(): string[];
+  on(control: string): boolean;
+  /** Choices count from 0. part: 0 and 1 of a range, 0 to 2 of a date, 0 to 3 of a color. */
+  number(control: string, part?: number): number;
+  /** What is typed or chosen, or the label of the control. */
+  text(control: string): string;
+  /** False when there is no such control, or no such choice. */
+  set(control: string, value: string | number | boolean, part?: number): boolean;
+  /** A property as it is in the file: text, items, enabled, max ... */
+  property(control: string, name: string): string;
+  setProperty(control: string, name: string, value: string | number | boolean): boolean;
+  enable(control: string, on?: boolean): boolean;
+  visible(control: string, on?: boolean): boolean;
+  /** Where the control was drawn. null when it is not visible. */
+  rect(control: string): { x: number; y: number; width: number; height: number } | null;
+  save(path: string): boolean;
+  /** The text of the file. */
+  readonly source: string;
+  /** The designer for this form, as a window that fills the app. True when the user saved. */
+  designer(): boolean;
+}

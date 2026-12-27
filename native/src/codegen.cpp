@@ -1,0 +1,158 @@
+// Writes a small program around a form, in each language. The form stays a file of its own, or goes into the program.
+#include "form.h"
+
+namespace mg {
+namespace {
+
+std::string stem(const Form& f) {
+    std::string s = f.path.empty() ? f.name : f.path;
+    size_t a = s.find_last_of("/\\");
+    if (a != s.npos) s.erase(0, a + 1);
+    a = s.find_last_of('.');
+    if (a != s.npos && a > 0) s.resize(a);
+    std::string o;
+    for (char c : s) o += isalnum((u8)c) || c == '_' ? c : '_';
+    if (o.empty() || isdigit((u8)o[0])) o = "form" + o;
+    return o;
+}
+std::string pascal(const std::string& s) {
+    std::string o;
+    bool up = true;
+    for (char c : s) { if (c == '_') { up = true; continue; } o += up ? (char)toupper((u8)c) : c; up = false; }
+    return o.empty() ? "Form" : o;
+}
+std::string escaped(const std::string& s) { // for a normal string literal, in every language here
+    std::string o;
+    for (char c : s) if (c == '"' || c == '\\') { o += '\\'; o += c; } else if (c == '\n') o += "\\n"; else if ((u8)c >= 32) o += c;
+    return o;
+}
+std::string one_line(std::string s) { for (char& c : s) if ((u8)c < 32) c = ' '; if (s.size() > 60) { s.resize(57); while (!s.empty() && ((u8)s.back() & 0xC0) == 0x80) s.pop_back(); if (!s.empty() && (u8)s.back() >= 0xC0) s.pop_back(); s += "..."; } return s; }
+
+// How a language says the same few things. $n is the name of the control.
+struct Speech {
+    const char *comment, *when, *end;          // around a handler
+    const char *flag, *number, *second, *index, *text, *nothing;
+    int indent;
+};
+const Speech SPEECH[] = {
+    {"//", "if (form.event(\"$n\")) {", "}", "bool on = form.on(\"$n\");", "float value = form.number(\"$n\");", "float low = form.number(\"$n\", 0), high = form.number(\"$n\", 1);", "int index = (int)form.number(\"$n\"); std::string choice = form.text(\"$n\");", "std::string text = form.text(\"$n\");", "", 8},
+    {"//", "if (mg_form_event(form, \"$n\")) {", "}", "int on = mg_form_number(form, \"$n\", 0) != 0;", "float value = mg_form_number(form, \"$n\", 0);", "float low = mg_form_number(form, \"$n\", 0), high = mg_form_number(form, \"$n\", 1);", "int index = (int)mg_form_number(form, \"$n\", 0);", "const char* text = mg_form_text(form, \"$n\"); /* copy it to keep it */", "", 8},
+    {"//", "if (form.Event(\"$n\"))\n{", "}", "bool on = form.On(\"$n\");", "float value = form.Number(\"$n\");", "float low = form.Number(\"$n\", 0), high = form.Number(\"$n\", 1);", "int index = (int)form.Number(\"$n\"); string choice = form.Text(\"$n\");", "string text = form.Text(\"$n\");", "", 4},
+    {"//", "if form.event(\"$n\") {", "}", "let on = form.on(\"$n\");", "let value = form.number(\"$n\");", "let (low, high) = (form.number_at(\"$n\", 0), form.number_at(\"$n\", 1));", "let (index, choice) = (form.number(\"$n\") as i32, form.text(\"$n\"));", "let text = form.text(\"$n\");", "", 8},
+    {"--", "if form:event(\"$n\") then", "end", "local on = form:on(\"$n\")", "local value = form:number(\"$n\")", "local low, high = form:number(\"$n\", 0), form:number(\"$n\", 1)", "local index, choice = form:number(\"$n\"), form:text(\"$n\") -- the first is 0", "local text = form:text(\"$n\")", "", 2},
+    {"#", "if form.event(\"$n\"):", "", "on = form.on(\"$n\")", "value = form.number(\"$n\")", "low, high = form.number(\"$n\", 0), form.number(\"$n\", 1)", "index, choice = int(form.number(\"$n\")), form.text(\"$n\")", "text = form.text(\"$n\")", "pass", 4},
+    {"//", "if (form.event(\"$n\")) {", "}", "const on = form.on(\"$n\");", "const value = form.number(\"$n\");", "const low = form.number(\"$n\", 0), high = form.number(\"$n\", 1);", "const index = form.number(\"$n\"), choice = form.text(\"$n\");", "const text = form.text(\"$n\");", "", 2},
+    {"//", "if (form.event(\"$n\")) {", "}", "boolean on = form.on(\"$n\");", "float value = form.number(\"$n\");", "float low = form.number(\"$n\", 0), high = form.number(\"$n\", 1);", "int index = (int) form.number(\"$n\"); String choice = form.text(\"$n\");", "String text = form.text(\"$n\");", "", 12},
+    {"//", "if (form.Event(\"$n\"))\n{", "}", "bool on = form.On(\"$n\");", "float value = form.Number(\"$n\");", "float low = form.Number(\"$n\", 0), high = form.Number(\"$n\", 1);", "int index = (int)form.Number(\"$n\"); string choice = form.Text(\"$n\");", "string text = form.Text(\"$n\");", "", 8},
+    {"--", "form:on(\"$n\", function(value)", "end)", "print(\"$n is\", value)", "print(\"$n is\", value)", "print(\"$n goes from\", value[1], \"to\", value[2])", "print(\"$n is choice\", value)", "print(\"$n is\", value)", "", 0},
+};
+
+void put(std::string& o, int indent, const std::string& text) { // each line of text, indented
+    for (auto& l : form_lines(text)) o += (l.empty() ? "" : std::string((size_t)indent, ' ') + l) + "\n";
+}
+std::string named(const char* pattern, const std::string& name) {
+    std::string s = pattern;
+    for (size_t p; (p = s.find("$n")) != s.npos;) s.replace(p, 2, name);
+    return s;
+}
+std::string handlers(const Form& f, int lang) {
+    const Speech& s = SPEECH[lang];
+    const int step = lang == MG_CODE_LUA || lang == MG_CODE_JAVASCRIPT ? 2 : 4;
+    std::string o;
+    for (auto& i : f.items) {
+        const char v = FORM_KINDS[i.kind].value;
+        if ((!v && i.kind != F_BUTTON) || i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT) continue; // nothing people can change
+        if (i.kind == F_INPUT && i.style == 2) continue;
+        put(o, s.indent, named(s.when, i.name));
+        const std::string label = one_line(i.text.empty() ? i.name : i.text);
+        put(o, s.indent + step, std::string(s.comment) + " " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (i.kind == F_BUTTON ? " was clicked" : " was changed"));
+        const char* read = i.kind == F_BUTTON ? s.nothing : v == 'b' ? s.flag : v == 'r' ? s.second : v == 'i' ? s.index : v == 'n' || v == 'k' ? s.number : s.text;
+        if (*read) put(o, s.indent + step, named(read, i.name));
+        if (*s.end) put(o, s.indent, s.end);
+    }
+    if (o.empty() && lang == MG_CODE_PYTHON) put(o, s.indent, "pass");
+    return o;
+}
+std::string raw_cpp(const std::string& s) { // several pieces: compilers limit the length of one
+    std::string o;
+    for (size_t p = 0; p < s.size();) {
+        size_t n = std::min<size_t>(8000, s.size() - p);
+        if (p + n < s.size()) { size_t e = s.rfind('\n', p + n); if (e != s.npos && e > p) n = e + 1 - p; else while (n > 1 && ((u8)s[p + n] & 0xC0) == 0x80) n--; }
+        o += (p ? "\n" : "") + std::string("R\"megui(") + s.substr(p, n) + ")megui\"";
+        p += n;
+    }
+    return o;
+}
+std::string raw_equals(const std::string& s, const char* open, const char* close) { // [==[ ... ]==]
+    std::string e = "=";
+    while (s.find("]" + e + "]") != s.npos) e += "=";
+    return open + e + "[\n" + s + "]" + e + close;
+}
+
+} // namespace
+
+std::string form_code(Form& f, int lang, bool embed) {
+    if (lang < 0 || lang >= (int)(sizeof SPEECH / sizeof *SPEECH)) return "";
+    const std::string name = stem(f), file = name + ".megui", body = handlers(f, lang), src = form_text(f);
+    std::string o;
+    switch (lang) {
+    case MG_CODE_CPP:
+        o = "#include <megui.hpp>\nnamespace ui = megui;\n\n";
+        if (embed) o += "static const char* const FORM =\n" + raw_cpp(src) + ";\n\n";
+        o += "int main() {\n    ui::Form form(\"" + name + "\");\n    if (!form." + (embed ? "parse(FORM)" : "load(\"" + file + "\")") + ") { std::fprintf(stderr, \"%s\\n\", mg_error()); return 1; }\n    return form.run([&] {\n" + body + "    });\n}\n";
+        break;
+    case MG_CODE_C:
+        o = "#include <megui.h>\n#include <stdio.h>\n\n";
+        if (embed) { o += "static const char* const FORM =\n"; for (auto& l : form_lines(src)) o += "    \"" + escaped(l) + "\\n\"\n"; o.back() = ';'; o += "\n\n"; }
+        o += "int main(void) {\n    const char* form = \"" + name + "\";\n    if (!mg_form_" + (embed ? "parse(form, FORM)" : "load(form, \"" + file + "\")") + " || !mg_form_open(form)) { fprintf(stderr, \"%s\\n\", mg_error()); return 1; }\n    while (mg_app_begin()) {\n        mg_form_window(form, MG_WINDOW_FILL);\n" + body + "        mg_app_end();\n    }\n    mg_app_close();\n    return 0;\n}\n";
+        break;
+    case MG_CODE_CSHARP: {
+        o = "using MeGUI;\n\n";
+        std::string q = src;
+        for (size_t p = 0; (p = q.find('"', p)) != q.npos; p += 2) q.insert(p, "\"");
+        o += "var form = Form." + (embed ? "Parse(\"" + name + "\", @\"" + q + "\")" : "Load(\"" + file + "\")") + ";\nform.Run(() =>\n{\n" + body + "});\n";
+        break;
+    }
+    case MG_CODE_RUST: {
+        std::string h = "#";
+        while (src.find("\"" + h) != src.npos) h += "#";
+        o = "use megui::Form;\n\n";
+        if (embed) o += "const FORM: &str = r" + h + "\"" + src + "\"" + h + ";\n\n";
+        o += "fn main() -> Result<(), megui::Error> {\n    let form = Form::" + (embed ? "parse(\"" + name + "\", FORM)" : "load(\"" + file + "\")") + "?;\n    form.run(|_ui| {\n" + body + "    })\n}\n";
+        break;
+    }
+    case MG_CODE_LUA:
+        o = "local ui = require \"megui\"\n\nlocal form = ui.Form." + (embed ? "parse(\"" + name + "\", " + raw_equals(src, "[", "]") + ")" : "load(\"" + file + "\")") + "\nform:run(function()\n" + body + "end)\n";
+        break;
+    case MG_CODE_PYTHON:
+        o = "import megui as ui\n\nform = ui.Form." + (embed ? "parse(\"" + name + "\", \"\"\"" + [&] { std::string q; for (auto& l : form_lines(src)) q += escaped(l) + "\n"; return q; }() + "\"\"\")" : "load(\"" + file + "\")") + "\n\n\ndef frame():\n" + body + "\n\nform.run(frame)\n";
+        break;
+    case MG_CODE_JAVASCRIPT: {
+        std::string q;
+        for (size_t k = 0; k < src.size(); k++) { if (src[k] == '`' || src[k] == '\\' || (src[k] == '$' && k + 1 < src.size() && src[k + 1] == '{')) q += '\\'; q += src[k]; }
+        o = "import * as ui from \"megui\";\n\nconst form = ui.Form." + (embed ? "parse(\"" + name + "\", `" + q + "`)" : "load(\"" + file + "\")") + ";\nform.run(() => {\n" + body + "});\n";
+        break;
+    }
+    case MG_CODE_JAVA: {
+        o = "import megui.Form;\n\npublic class " + pascal(name) + " {\n";
+        if (embed) { o += "    static final String FORM = \"\"\"\n"; for (auto& l : form_lines(src)) o += "        " + escaped(l) + "\n"; o += "        \"\"\";\n\n"; }
+        o += "    public static void main(String[] args) {\n        Form form = Form." + (embed ? "parse(\"" + name + "\", FORM)" : "load(\"" + file + "\")") + ";\n        form.run(() -> {\n" + body + "        });\n    }\n}\n";
+        break;
+    }
+    case MG_CODE_UNITY: {
+        std::string q = src;
+        for (size_t p = 0; (p = q.find('"', p)) != q.npos; p += 2) q.insert(p, "\"");
+        o = "using MeGUI;\nusing UnityEngine;\n\n// Put this on an object in the scene." + std::string(embed ? "" : " Drag " + file + " onto \"File\".") + "\npublic class " + pascal(name) + " : MeGUIBehaviour\n{\n";
+        o += embed ? "    const string Source = @\"" + q + "\";\n" : "    public MeGUIForm file;\n";
+        o += "    Form form;\n\n    void Start() { form = Form.Parse(\"" + name + "\", " + (embed ? "Source" : "file.source") + "); }\n\n    protected override void OnUI()\n    {\n        form.Window();\n" + body + "    }\n}\n";
+        break;
+    }
+    case MG_CODE_LUAU:
+        o = "-- A LocalScript. MeGUI is the ModuleScript in ReplicatedStorage.\nlocal MeGUI = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"MeGUI\"))\n\nlocal form = MeGUI.form(" + raw_equals(src, "[", "]") + ")\n\n" + body;
+        break;
+    default: break;
+    }
+    return o;
+}
+
+} // namespace mg
