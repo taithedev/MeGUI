@@ -9,6 +9,15 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
     {"icon", "Icon", "star", "Show", 32, 32, true, false, 0, "icon style", "Normal|Dim|Accent"},
     {"badge", "Badge", "tag", "Show", 200, 0, false, false, 0, "text hint style", "Info|Success|Warning|Error"},
     {"separator", "Line", "minus", "Show", 240, 0, false, false, 0, "", ""},
+    {"alert", "Message", "info", "Show", 300, 0, false, false, 0, "text hint style", "Info|Success|Warning|Error"},
+    {"avatar", "Person", "user", "Show", 220, 0, false, false, 0, "text hint style", "Nothing|Online|Away|Busy"},
+    {"steps", "Steps", "list-check", "Show", 320, 0, false, false, 'i', "items value", ""},
+    {"crumbs", "Path", "chevron-right", "Show", 280, 0, false, false, 'i', "items value", ""},
+    {"pages", "Page numbers", "layers", "Show", 280, 0, false, false, 'n', "max value", ""},
+    {"keys", "Key caps", "keyboard", "Show", 180, 0, false, false, 0, "text hint", ""},
+    {"skeleton", "Placeholder", "hourglass", "Show", 240, 60, true, false, 0, "style", "Text|Block|Round"},
+    {"empty", "Empty state", "inbox", "Show", 280, 150, true, false, 0, "text hint icon", ""},
+    {"effect", "Moving picture", "sparkles", "Show", 260, 140, true, false, 's', "value", ""},
     {"button", "Button", "play", "Input", 130, 32, true, false, 0, "text icon style", "Normal|Accent|Ghost|Danger|Glass"},
     {"toggle", "Switch", "toggle-on", "Input", 220, 0, false, false, 'b', "text value", ""},
     {"checkbox", "Checkbox", "check-square", "Input", 200, 0, false, false, 'b', "text value", ""},
@@ -43,7 +52,6 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
 namespace {
 std::map<std::string, std::unique_ptr<Form>>& forms() { static std::map<std::string, std::unique_ptr<Form>> f; return f; }
 
-const char* const THE_KEYS[] = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible"};
 
 // Numbers are read and written here, because the C library follows the language of the system.
 bool read_num(const std::string& s, float& out) {
@@ -137,6 +145,7 @@ void fresh(FormItem& i, int kind) {
     if (k.value == 'd') { i.num[0] = 2026; i.num[1] = i.num[2] = 1; }
     if (k.value == 'r') i.num[1] = 100;
     if (kind == F_RATING) i.hi = 5;
+    if (kind == F_PAGES) i.num[0] = 1;
     if (kind == F_LIST || kind == F_TABLE) i.num[0] = -1; // no row is chosen
 }
 
@@ -147,6 +156,13 @@ std::string quote(const std::string& s) {
     std::string o = "\"";
     for (char c : s) { if (c == '"' || c == '\\') { o += '\\'; o += c; } else if (c == '\n') o += "\\n"; else if (c != '\r') o += c; }
     return o + "\"";
+}
+bool read_color(const std::string& s, unsigned& out) { // #RRGGBB or #RRGGBBAA
+    std::string h = !s.empty() && s[0] == '#' ? s.substr(1) : s;
+    if (h.size() == 6) h += "FF";
+    if (h.size() != 8 || h.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) return false;
+    out = (unsigned)strtoul(h.c_str(), nullptr, 16);
+    return true;
 }
 struct Pair { std::string key, value; bool word = false; }; // word: without a value
 bool read_pairs(const std::string& line, std::vector<Pair>& out) { // words, and key=value
@@ -178,7 +194,7 @@ void write_items(const Form& f, int parent, int depth, std::string& o) {
         FormItem d;
         fresh(d, i.kind);
         o += std::string((size_t)depth * 2, ' ') + FORM_KINDS[i.kind].id + " " + i.name + " at=" + form_num(i.x) + "," + form_num(i.y) + " size=" + form_num(i.w) + "," + form_num(i.h);
-        for (const char* k : THE_KEYS) { std::string v = form_prop(i, k); if (v != form_prop(d, k)) o += std::string(" ") + k + "=" + quote(v); }
+        for (const char* k : FORM_KEYS) { std::string v = form_prop(i, k); if (v != form_prop(d, k)) o += std::string(" ") + k + "=" + quote(v); }
         o += "\n";
         write_items(f, i.id, depth + 1, o);
     }
@@ -186,6 +202,81 @@ void write_items(const Form& f, int parent, int depth, std::string& o) {
 
 } // namespace
 
+const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked",
+    "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay"};
+const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font"};
+const char* const FORM_STYLE_KEYS[13] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay"};
+const char* const FORM_EFFECTS = "none|glow|edge|shine|pulse|ripple";
+const char* const FORM_MOTIONS = "none|fade|up|down|left|right|zoom|pop";
+
+std::string style_get(const FormStyle& s, const std::string& k) {
+    auto color = [](unsigned c) { char b[16]; snprintf(b, sizeof b, "#%08X", c); return c ? std::string(b) : std::string(); };
+    auto size = [](float v) { return v < 0 ? std::string() : form_num(v); };
+    if (k == "opacity") return form_num(s.opacity);
+    if (k == "color") return color(s.color);
+    if (k == "accent") return color(s.accent);
+    if (k == "fill") return color(s.fill);
+    if (k == "edge") return color(s.edge);
+    if (k == "radius") return size(s.radius);
+    if (k == "line") return size(s.line);
+    if (k == "shadow") return form_num(s.shadow);
+    if (k == "glow") return form_num(s.glow);
+    if (k == "font") return s.font > 0 ? form_num(s.font) : "";
+    if (k == "effect") return word_at(FORM_EFFECTS, s.effect);
+    if (k == "motion") return word_at(FORM_MOTIONS, s.motion);
+    if (k == "delay") return form_num(s.delay);
+    return "";
+}
+bool style_set(FormStyle& s, const std::string& k, const std::string& v) {
+    auto color = [&](unsigned& c) {
+        if (v.empty() || v == "none") { c = 0; return true; }
+        unsigned n = 0;
+        if (!read_color(v, n)) return false;
+        c = n ? n : 0x01010100u; // 0 stands for the theme
+        return true;
+    };
+    auto number = [&](float& to, float lo, float hi, float none) {
+        if (v.empty()) { to = none; return true; }
+        float n = 0;
+        if (!read_num(v, n)) return false;
+        to = clampf(n, lo, hi);
+        return true;
+    };
+    auto word = [&](int& to, const char* list) { const int n = index_in(list, v.empty() ? "none" : v); if (n >= 0) to = n; return n >= 0; };
+    if (k == "opacity") return number(s.opacity, 0, 100, 100);
+    if (k == "color") return color(s.color);
+    if (k == "accent") return color(s.accent);
+    if (k == "fill") return color(s.fill);
+    if (k == "edge") return color(s.edge);
+    if (k == "radius") return number(s.radius, 0, 200, -1);
+    if (k == "line") return number(s.line, 0, 20, -1);
+    if (k == "shadow") return number(s.shadow, 0, 100, 0);
+    if (k == "glow") return number(s.glow, 0, 100, 0);
+    if (k == "font") { const bool ok = number(s.font, 0, 72, 0); if (s.font > 0) s.font = std::max(6.f, s.font); return ok; }
+    if (k == "effect") return word(s.effect, FORM_EFFECTS);
+    if (k == "motion") return word(s.motion, FORM_MOTIONS);
+    if (k == "delay") return number(s.delay, 0, 10, 0);
+    return false;
+}
+void style_theme(const FormStyle& s, bool window) {
+    Col* c = g->th.c; float* m = g->th.m;
+    if (s.color) { const Col k = hex(s.color); c[MG_COL_TEXT] = k; c[MG_COL_TEXT_DIM] = fade(k, .74f); c[MG_COL_TEXT_FAINT] = fade(k, .5f); }
+    if (s.accent) {
+        const Col k = hex(s.accent);
+        c[MG_COL_ACCENT] = k; c[MG_COL_ACCENT2] = mix(k, {1, 1, 1, k.a}, .22f);
+        c[MG_COL_ON_ACCENT] = k.r * .299f + k.g * .587f + k.b * .114f > .62f ? hex(0x14181BFF) : hex(0xFFFFFFFF);
+    }
+    if (s.fill) { const Col k = hex(s.fill); if (window) c[MG_COL_WINDOW] = k; else c[MG_COL_CARD] = c[MG_COL_FIELD] = k; }
+    if (s.edge) c[MG_COL_BORDER] = hex(s.edge);
+    if (s.line >= 0) m[MG_METRIC_BORDER_WIDTH] = s.line;
+    if (s.font > 0) m[MG_METRIC_FONT_SIZE] = s.font;
+    if (s.radius >= 0) {
+        if (window) m[MG_METRIC_WINDOW_RADIUS] = s.radius;
+        else m[MG_METRIC_CARD_RADIUS] = m[MG_METRIC_FIELD_RADIUS] = m[MG_METRIC_BUTTON_RADIUS] = s.radius;
+    }
+}
+
+void form_fresh(FormItem& i, int kind) { fresh(i, kind); }
 Form* form_get(const char* name) { auto it = forms().find(name ? name : ""); return it == forms().end() ? nullptr : it->second.get(); }
 Form& form_make(const char* name) {
     auto& p = forms()[name ? name : ""];
@@ -240,6 +331,7 @@ std::string form_prop(const FormItem& i, const std::string& k) {
     if (k == "page") return std::to_string(i.page);
     if (k == "enabled") return i.enabled ? "true" : "false";
     if (k == "visible") return i.visible ? "true" : "false";
+    if (k == "locked") return i.locked ? "true" : "false";
     if (k == "x") return form_num(i.x);
     if (k == "y") return form_num(i.y);
     if (k == "width") return form_num(i.w);
@@ -253,7 +345,33 @@ std::string form_prop(const FormItem& i, const std::string& k) {
             if (i.anchor & a.first) o += (o.empty() ? "" : ",") + std::string(a.second);
         return o.empty() ? "none" : o;
     }
-    return "";
+    return style_get(i.look, k);
+}
+std::string form_head(const Form& f, const std::string& k) {
+    if (k == "title") return f.title;
+    if (k == "size") return form_num(f.w) + "," + form_num(f.h);
+    if (k == "width") return form_num(f.w);
+    if (k == "height") return form_num(f.h);
+    if (k == "theme") return f.theme;
+    if (k == "background") return f.background;
+    if (k == "backdrop") return form_num(f.backdrop);
+    if (k == "titlebar") return f.titlebar ? "true" : "false";
+    if (k == "resize") return f.resize ? "true" : "false";
+    return style_get(f.look, k);
+}
+bool form_head_set(Form& f, const std::string& k, const std::string& v) {
+    if (k == "title") f.title = v;
+    else if (k == "size") { if (!two(v, f.w, f.h)) return false; }
+    else if (k == "width") f.w = to_num(v, f.w);
+    else if (k == "height") f.h = to_num(v, f.h);
+    else if (k == "theme") f.theme = v;
+    else if (k == "background") f.background = v;
+    else if (k == "backdrop") f.backdrop = clampf(to_num(v, 70), 0, 100);
+    else if (k == "titlebar") f.titlebar = to_bool(v);
+    else if (k == "resize") f.resize = to_bool(v);
+    else return style_set(f.look, k, v);
+    f.w = clampf(f.w, 80, 10000); f.h = clampf(f.h, 60, 10000);
+    return true;
 }
 bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string& v) {
     if (k == "text") i.text = v;
@@ -281,6 +399,7 @@ bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string
     else if (k == "page") i.page = (int)clampf(to_num(v), 0, 99);
     else if (k == "enabled") i.enabled = to_bool(v);
     else if (k == "visible") i.visible = to_bool(v);
+    else if (k == "locked") i.locked = to_bool(v);
     else if (k == "x") i.x = to_num(v, i.x);
     else if (k == "y") i.y = to_num(v, i.y);
     else if (k == "width") i.w = to_num(v, i.w);
@@ -295,7 +414,7 @@ bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string
         if (s.find(",right,") != s.npos) i.anchor |= ANCHOR_RIGHT;
         if (s.find(",bottom,") != s.npos) i.anchor |= ANCHOR_BOTTOM;
     }
-    else return false;
+    else return style_set(i.look, k, v);
     place(i);
     return true;
 }
@@ -319,6 +438,14 @@ FormItem& form_add(Form& f, int kind, int parent, float x, float y) {
     if (kind == F_ICON) i.icon = "star";
     if (kind == F_TILE) { i.icon = "wifi"; i.hint = "On"; i.num[0] = 1; }
     if (kind == F_BADGE) i.hint = "New";
+    if (kind == F_ALERT) { i.text = "Good to know"; i.hint = "Something people should read."; }
+    if (kind == F_AVATAR) { i.text = "Ada Lovelace"; i.hint = "Engineer"; i.style = 1; }
+    if (kind == F_PAGES) { i.hi = 10; i.num[0] = 1; }
+    if (kind == F_KEYS) { i.text = "Search"; i.hint = "Ctrl+K"; }
+    if (kind == F_EMPTY) { i.text = "Nothing here yet"; i.hint = "What you add shows up here."; i.icon = "inbox"; }
+    if (kind == F_EFFECT) i.str = "galaxy";
+    if (kind == F_STEPS) i.num[0] = 1;
+    if (kind == F_CRUMBS) i.num[0] = 2;
     if (kind == F_STAT) { i.str = "1,280"; i.hint = "+12%"; i.style = 1; }
     if (kind == F_GAUGE || kind == F_PROGRESS || kind == F_SLIDER || kind == F_KNOB) i.num[0] = 50;
     if (kind == F_RATING) i.num[0] = 4;
@@ -328,6 +455,8 @@ FormItem& form_add(Form& f, int kind, int parent, float x, float y) {
     else if (kind == F_DONUT) i.items = "Music = 40\nGames = 35\nWork = 25";
     else if (kind == F_TABLE) i.items = "Name | Size | Kind\nPhotos | 2.4 GB | Folder\nNotes | 12 KB | Text";
     else if (kind == F_TABS) i.items = "General\nMore";
+    else if (kind == F_CRUMBS) i.items = "Home\nProjects\nMeGUI";
+    else if (kind == F_STEPS) i.items = "Account\nAddress\nDone";
     else if (has_word(k.props, "items")) i.items = "First\nSecond\nThird";
     f.items.push_back(i);
     return f.items.back();
@@ -358,14 +487,8 @@ bool form_parse(Form& f, const char* text, std::string& err) {
         if (p[0].key == "form") {
             for (size_t k = 1; k < p.size(); k++) {
                 auto& q = p[k];
-                if (q.key == "title") n.title = q.value;
-                else if (q.key == "size") { if (!two(q.value, n.w, n.h)) return fail("size needs two numbers"); }
-                else if (q.key == "theme") n.theme = q.value;
-                else if (q.key == "background") n.background = q.value;
-                else if (q.key == "titlebar") n.titlebar = to_bool(q.value);
-                else if (q.key == "resize") n.resize = to_bool(q.value);
+                if (!form_head_set(n, q.key, q.value) && q.key == "size") return fail("size needs two numbers"); // what a newer version added is skipped
             }
-            n.w = clampf(n.w, 80, 10000); n.h = clampf(n.h, 60, 10000);
             continue;
         }
         int kind = -1;
@@ -395,11 +518,9 @@ bool form_parse(Form& f, const char* text, std::string& err) {
     return true;
 }
 std::string form_text(const Form& f) {
+    const Form d;
     std::string o = "megui form 1\nform title=" + quote(f.title) + " size=" + form_num(f.w) + "," + form_num(f.h);
-    if (!f.theme.empty()) o += " theme=" + quote(f.theme);
-    if (!f.background.empty()) o += " background=" + quote(f.background);
-    if (!f.titlebar) o += " titlebar=false";
-    if (!f.resize) o += " resize=false";
+    for (const char* k : FORM_HEAD_KEYS) if (strcmp(k, "title") && strcmp(k, "size")) { const std::string v = form_head(f, k); if (v != form_head(d, k)) o += std::string(" ") + k + "=" + quote(v); }
     o += "\n";
     write_items(f, 0, 0, o);
     return o;
@@ -416,7 +537,7 @@ static bool draw_text_box(FormItem& i, int room, const std::function<int(char*, 
 }
 static void draw_items(Form& f, int parent, int page, float ox, float oy, float dx, float dy, const FormView& view, int depth);
 
-static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, const FormView& view, int depth) {
+static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, const FormView& view, int depth, const Theme& around) { // around: the theme without what this control changes
     const std::string label = i.text + "##" + i.name;
     const char* l = label.c_str();
     const char* fmt = i.format.empty() ? "%.0f" : i.format.c_str();
@@ -443,6 +564,22 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
     }
     case F_BADGE: mg_badge(l, i.hint.c_str(), i.style); break;
     case F_SEPARATOR: mg_separator(); break;
+    case F_ALERT: mg_alert(l, i.hint.c_str(), i.style, nullptr); break;
+    case F_AVATAR: mg_person(l, i.hint.c_str(), i.style); break;
+    case F_STEPS: if (n) { v = std::max(0, std::min(n, v)); ch = mg_steps(l, it.data(), n, &v) != 0; i.num[0] = (float)v; } break;
+    case F_CRUMBS: if (n) { const int k = mg_breadcrumbs(l, it.data(), n); if (k >= 0) { ch = true; i.num[0] = (float)k; } } break;
+    case F_PAGES: ch = mg_pages(l, &v, (int)clampf(i.hi, 1, 9999)) != 0; i.num[0] = (float)v; break;
+    case F_KEYS: mg_key_caps(i.hint.c_str(), l); break;
+    case F_SKELETON: mg_skeleton(i.style, 0, r.h > 0 ? r.h : 60); break;
+    case F_EMPTY: mg_empty(i.icon.c_str(), i.text.c_str(), i.hint.c_str(), r.h > 0 ? r.h : 150); break;
+    case F_EFFECT: {
+        const Rect q = alloc(0, r.h > 0 ? r.h : 140);
+        rect(q, M(MG_METRIC_CARD_RADIUS), T(MG_COL_BACKGROUND));
+        effect(i.str.c_str(), q, M(MG_METRIC_CARD_RADIUS), 1);
+        if (i.look.edge || i.look.line > 0) border(q, M(MG_METRIC_CARD_RADIUS), M(MG_METRIC_BORDER_WIDTH), T(MG_COL_BORDER));
+        set_last(hash_id(l), q, mouse_in(q));
+        break;
+    }
     case F_BUTTON: {
         const bool own = r.h > 0;
         if (own) mg_style_metric(MG_METRIC_ROW_HEIGHT, std::max(16.f, r.h - 4)); // a button is 4 higher than a row
@@ -533,7 +670,11 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
     case F_CARD: {
         mg_panel_begin(l, i.icon.c_str(), r.h > 0 ? r.h : 180);
         i.inner = {top().x, top().y, top().w, 0};
+        const Theme mine = g->th; // what is inside takes over the text and the accent, not the surface
+        g->th = around;
+        { FormStyle s; s.color = i.look.color; s.accent = i.look.accent; s.font = i.look.font; style_theme(s, false); }
         draw_items(f, i.id, -1, top().x, top().y, dx, dy, view, depth + 1);
+        g->th = mine;
         mg_panel_end();
         break;
     }
@@ -542,7 +683,11 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
         clip_push({r.x - 8, top().y - 4, r.w + 16, std::max(0.f, r.b() - top().y + 8)});
         i.inner = {r.x, top().y, r.w, 0};
         id_push(std::to_string(v).c_str());
+        const Theme mine = g->th;
+        g->th = around;
+        { FormStyle s; s.color = i.look.color; s.accent = i.look.accent; s.font = i.look.font; style_theme(s, false); }
         draw_items(f, i.id, v, r.x, top().y, dx, dy, view, depth + 1);
+        g->th = mine;
         id_pop();
         clip_pop();
         top().y = std::max(top().y, r.b() + top().gap);
@@ -551,6 +696,14 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
     default: break;
     }
     return ch;
+}
+
+// These have a surface of their own that takes the colors and corners. The others get one laid behind them.
+static bool has_surface(int kind) {
+    switch (kind) {
+    case F_BUTTON: case F_TILE: case F_COMBO: case F_MULTI: case F_INPUT: case F_TEXTAREA: case F_NUMBER: case F_LIST: case F_TABLE: case F_STAT: case F_CARD: case F_ICONPICKER: case F_ALERT: case F_EFFECT: return true;
+    default: return false;
+    }
 }
 
 // dx, dy: how much larger the surroundings are than they were drawn. page -1 = all.
@@ -569,16 +722,41 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
         const float gap = i.kind == F_RADIO ? 4.f : top().gap;
         top().gap = gap;
         const float a = g->alpha;
+        g->alpha *= clampf(i.look.opacity, 0, 100) / 100;
         if (!i.visible) g->alpha *= .35f;
+        const bool enters = i.look.motion > 0 && !view.design;
+        if (enters) mg_motion_begin((f.name + ":" + i.name).c_str(), i.look.motion - 1, .5f, i.look.delay);
+        const bool styled = !i.look.plain();
+        Theme around;
+        if (styled) {
+            around = g->th;
+            style_theme(i.look, false);
+            const FormStyle& s = i.look;
+            const Rect q{r.x, r.y, r.w, std::max(r.h, i.high)};
+            const float rd = std::min({M(i.kind == F_CARD ? MG_METRIC_CARD_RADIUS : MG_METRIC_FIELD_RADIUS), q.w * .5f, q.h * .5f});
+            if (q.h > 0 && s.shadow > 0) shadow({q.x, q.y + s.shadow * .06f, q.w, q.h}, rd, 6 + s.shadow * .3f, {0, 0, 0, .25f + s.shadow * .005f}, true);
+            if (q.h > 0 && s.glow > 0) shadow(q, rd, 6 + s.glow * .3f, fade(T(MG_COL_ACCENT), .3f + s.glow * .007f), true);
+            if (q.h > 0 && !has_surface(i.kind)) {
+                if (s.fill) rect(q, rd, hex(s.fill));
+                if (s.edge || s.line > 0) border(q, rd, s.line >= 0 ? s.line : 1.f, s.edge ? hex(s.edge) : T(MG_COL_BORDER));
+            }
+        }
         if (!i.enabled) mg_disabled_begin(1);
         const size_t depthId = g->ids.size();
         id_push(i.name.c_str());
-        const bool ch = draw_item(f, i, r, gw, gh, view, depth);
+        const bool ch = draw_item(f, i, r, gw, gh, view, depth, styled ? around : g->th);
         while (g->ids.size() > depthId) id_pop();
         if (!i.enabled) mg_disabled_end();
         if (!i.tooltip.empty() && !view.design && !FORM_KINDS[i.kind].box) mg_tooltip(i.tooltip.c_str());
+        if (i.look.effect > 0) {
+            g->last.r = {r.x, r.y, r.w, std::max(r.h, i.high)}; g->last.radius = M(i.kind == F_CARD ? MG_METRIC_CARD_RADIUS : MG_METRIC_FIELD_RADIUS);
+            mg_item_effect(word_at(FORM_EFFECTS, i.look.effect).c_str(), 1);
+        }
+        if (enters) mg_motion_end();
+        if (styled) g->th = around;
         g->alpha = a;
         i.shown = {r.x, r.y, r.w, std::max({r.h, top().y - gap - r.y, 8.f})};
+        i.high = i.shown.h;
         lay_pop();
         if (ch && !view.design) i.event = true;
         low = std::max(low, i.shown.b() + top().gap);
@@ -587,10 +765,13 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
 }
 
 void form_draw(Form& f, const Rect& area, const FormView& view) {
+    const Theme before = g->th;
+    { FormStyle s = f.look; s.fill = s.edge = 0; s.radius = s.line = -1; style_theme(s, true); } // the rest is for the window around it
     for (auto& i : f.items) { i.event = false; i.shown = {}; }
     id_push(("form:" + f.name).c_str());
     draw_items(f, 0, -1, area.x, area.y, area.w - f.w, area.h > 0 ? area.h - f.h : 0, view, 0);
     id_pop();
+    g->th = before;
 }
 
 } // namespace mg
@@ -675,13 +856,19 @@ int mg_form_window(const char* form, unsigned flags) {
     Form* f = form_get(form);
     if (!g || !f || g->win) return 0;
     if (f->themed != g) { f->themed = g; if (!f->theme.empty()) mg_theme(f->theme.c_str()); }
-    if (!f->background.empty() && flags & MG_WINDOW_FILL) mg_background(f->background.c_str());
+    const Theme before = g->th;
+    style_theme(f->look, true);
+    const float seen = clampf(f->look.opacity, 0, 100) / 100;
+    if (!f->background.empty() && flags & MG_WINDOW_FILL && liquid()) { const float a = g->alpha; g->alpha *= seen; mg_background(f->background.c_str()); g->alpha = a; } // glass shows what is behind it
+    if (f->look.shadow > 0) g->th.m[MG_METRIC_SHADOW] = f->look.shadow / 40;
+    mg_window_opacity(seen);
     float w, h;
     mg_form_size(form, &w, &h);
     if (!f->resize) flags |= MG_WINDOW_NO_RESIZE;
     for (auto& i : f->items) i.event = false;
     int n = 0;
     if (mg_window_begin((f->title + "##" + f->name).c_str(), w, h, flags)) {
+        if (!f->background.empty() && !(flags & MG_WINDOW_FILL && liquid())) mg_window_effect(f->background.c_str(), f->backdrop / 100);
         if (f->titlebar) {
             mg_header_begin();
             mg_title(f->title.c_str(), "");
@@ -693,6 +880,7 @@ int mg_form_window(const char* form, unsigned flags) {
         mg_content_end();
     }
     mg_window_end();
+    g->th = before;
     return n;
 }
 
@@ -735,9 +923,14 @@ int mg_form_rect(const char* form, const char* control, float* r) {
     r[0] = i->shown.x; r[1] = i->shown.y; r[2] = i->shown.w; r[3] = i->shown.h;
     return 1;
 }
-const char* mg_form_get(const char* form, const char* control, const char* property) { FormItem* i = item(form, control); return give(i && property ? form_prop(*i, property) : ""); }
+const char* mg_form_get(const char* form, const char* control, const char* property) {
+    if (control && !*control) { Form* f = form_get(form); return give(f && property ? form_head(*f, property) : ""); }
+    FormItem* i = item(form, control);
+    return give(i && property ? form_prop(*i, property) : "");
+}
 int mg_form_set(const char* form, const char* control, const char* property, const char* value) {
     Form* f = form_get(form);
+    if (f && control && !*control) return property && value && form_head_set(*f, property, value);
     FormItem* i = f ? f->find(control) : nullptr;
     return i && property && value && form_prop_set(*f, *i, property, value);
 }

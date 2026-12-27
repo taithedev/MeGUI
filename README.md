@@ -70,6 +70,19 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 84.
+
+**Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
+
+```lua
+local form = ui.Form.load("window.megui")
+local invitation = form:host("Ada")                  -- send this text to up to 3 others
+-- on the other computers: form:join(invitation, "Grace")
+for _, m in ipairs(form:members()) do ui.person(m.name, m.doing, "online") end
+```
+
+![Four people in one form](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-together.png)
+
 **Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The app and the extension are the same designer.
 
 The Code tab writes the Lua program around your form:
@@ -143,7 +156,7 @@ ui.theme("violet")        -- ocean violet rose frost crimson eclipse lunar emera
                           -- nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                           -- sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui.accent(0x22C55EFF)     -- 0xRRGGBBAA
-ui.background("aurora")   -- every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+ui.background("aurora")   -- every frame. 84 to choose from: galaxy ocean matrix plasma ... see ui.backgrounds()
 ```
 
 **Let people change the look themselves**
@@ -188,6 +201,21 @@ ui.visualizer("spectrum")
 ```
 
 The glass bends whatever is behind it, so give the app a background. `theme_editor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
+
+**Parts of pages**
+
+```lua
+ui.alert("Update ready", "Restart to use it.")
+ui.person("Ada Lovelace", "Engineer", "online")
+step = ui.steps("order", step, { "Cart", "Address", "Done" })
+page = ui.pages("results", page, 20)                          -- 1 2 3 ... 20
+ui.key_caps("Ctrl+K", "Search")
+more = ui.fold("More options", "sliders", more, function() beta = ui.toggle("Beta", beta) end)
+if loading then ui.skeleton("person") end                     -- holds the place until it is there
+if #items == 0 then ui.empty("inbox", "Nothing here yet", "What you add shows up here.") end
+```
+
+Also `ui.avatar`, `ui.avatars` and `ui.breadcrumbs`.
 
 **Phone-style controls, and 913 icons**
 

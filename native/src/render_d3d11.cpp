@@ -307,6 +307,7 @@ bool start(std::string& err) {
 
 bool direct3d_shaders_ready() {
     for (const char* t : {"vs_4_0", "ps_4_0", "vs_5_0", "ps_5_0"}) if (!find_ready(main_source(MG_SHADER_NO_EFFECT), t) || !find_ready(post_source(), t)) return false;
+    for (int k = 0; k < MG_PACK_COUNT; k++) for (const char* t : {"ps_4_0", "ps_5_0"}) if (!find_ready(main_source(mg_pack_source(k).c_str()), t)) return false;
     return true;
 }
 bool d3d11_init(void* device, void* context, std::string& err) {

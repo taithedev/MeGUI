@@ -15,7 +15,7 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.9.0", "version")
+check(ui.version == "1.10.0", "version")
 check(#ui.themes() == 32 and #ui.icons() >= 200, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
@@ -210,6 +210,32 @@ local function switch()
 end
 run(30, switch); click(at[1], at[2], switch); frame(switch)
 check(heard.v and heard.on, "events for your own audio engine")
+
+-- parts of pages
+local p = { open = true, fold = false, step = 1, page = 3, see = 0.5, back = "galaxy", inside = 0 }
+local function parts()
+  p.open = ui.alert("Careful", "Text", "warning", p.open); ui.alert("Saved")
+  local r = ui.item("at", 0, 1); p.at = { r.x + 60, r.y + 26 }
+  p.fold = ui.fold("More", "layers", p.fold, function() p.inside = p.inside + 1; ui.text("inside") end)
+  p.clicked = p.clicked or ui.avatar("Ada Lovelace", 0, "online") or ui.avatars("team", { "Ada", "Grace", "Alan" }, 30, 2) or ui.breadcrumbs("b", { "Home", "Here" })
+  ui.person("Ada", "Host", "away"); p.step = ui.steps("s", p.step, { "One", "Two", "Three" }); p.page = ui.pages("p", p.page, 20)
+  ui.key_caps("Ctrl+K", "Find"); ui.skeleton("person"); ui.empty("inbox", "Nothing", "Later")
+  p.see = ui.opacity("Opacity", p.see); p.back = ui.background_picker("Background", p.back)
+end
+run(30, parts); click(p.at[1], p.at[2], parts); run(30, parts)
+check(p.fold and p.inside > 0, "fold opens")
+check(p.open and p.step == 1 and p.page == 3 and p.see == 0.5 and p.back == "galaxy" and not p.clicked, "parts change nothing by themselves")
+check(#ui.backgrounds() == 84 and ui.background_group("ocean") == "Nature" and ui.background_group("nope") == "", "backgrounds")
+
+-- working together
+local a, b = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), ui.Form.parse("b", "megui form 1\nform title=Mine\n")
+local function wait_until(ok) local stop = os.clock() + 8; repeat t.frame(function() end); if ok() then return true end until os.clock() > stop return false end
+check(a:set_opacity(0.6) and a:property("", "opacity") == "60" and a:set_property("a", "opacity", 40) and a:property("a", "opacity") == "40", "opacity")
+check(not b:join("nonsense", "Grace") and a:sharing() == "off" and #a:members() == 0, "no invitation")
+check(b:join(a:host("Ada", 0, true), "Grace") and wait_until(function() return b:sharing() == "joined" and #a:members() == 2 and b:title() == "T" end), "joining")
+check(a:sharing() == "hosting" and b:members()[1].name == "Ada" and a:members()[2].name == "Grace", "members")
+check(b:set_property("a", "text", "Changed") and wait_until(function() return a:property("a", "text") == "Changed" end), "a change arrives")
+a:leave(); check(wait_until(function() return b:sharing() == "off" end) and b:title() == "T", "leaving")
 t.stop()
 
 -- the editor annotations match the module

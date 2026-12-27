@@ -394,9 +394,101 @@ function ui.icons() end
 ---@param gradient_end? integer
 function ui.accent(rgba, gradient_end) end
 function ui.zoom(factor) end
----@param effect "none"|"aurora"|"silk"|"eclipse"|"stars"|"particles"|"snow"|"lights"
+---"none", one of ui.backgrounds(), or a registered name.
+---@param effect string
 function ui.background(effect) end
----@param effect "none"|"aurora"|"silk"|"eclipse"|"stars"|"particles"|"snow"|"lights"
+---The names of all backgrounds that are built in.
+---@return string[]
+function ui.backgrounds() end
+---Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in.
+---@param name string
+---@return string
+function ui.background_group(name) end
+---A field that opens a gallery with moving pictures of all of them.
+---@param label string
+---@param name string
+---@return string name
+---@return boolean changed
+function ui.background_picker(label, name) end
+---How much one sees of the next window and everything in it, from 0 to 1.
+---@param opacity number
+function ui.window_opacity(opacity) end
+
+---@alias megui.Presence "nothing"|"online"|"away"|"busy"
+---A message on the page. With open it has a button that closes it.
+---@param title string
+---@param text? string
+---@param level? "info"|"success"|"warning"|"error"
+---@param open? boolean
+---@return boolean open
+function ui.alert(title, text, level, open) end
+---A round picture with the first letters.
+---@param name string
+---@param size? number
+---@param presence? megui.Presence
+---@return boolean clicked
+function ui.avatar(name, size, presence) end
+---Several that overlap, the rest as +3. most 0 shows all.
+---@param id string
+---@param names string[]
+---@param size? number
+---@param most? integer
+---@return integer? clicked
+function ui.avatars(id, names, size, most) end
+---A picture with two lines.
+---@param name string
+---@param detail? string
+---@param presence? megui.Presence
+function ui.person(name, detail, presence) end
+---Where somebody is in a process. One more than the number of items means all done.
+---@param id string
+---@param current integer Starts at 1.
+---@param items string[]
+---@return integer current
+---@return boolean changed
+function ui.steps(id, current, items) end
+---The way to this page.
+---@param id string
+---@param items string[]
+---@return integer? clicked
+function ui.breadcrumbs(id, items) end
+---Page numbers from 1 to count.
+---@param id string
+---@param page integer
+---@param count integer
+---@return integer page
+---@return boolean changed
+function ui.pages(id, page, count) end
+---"Ctrl+K" drawn as keys, with a label.
+---@param keys string
+---@param label? string
+function ui.key_caps(keys, label) end
+---Holds the place of something that is still loading. Width 0 fills.
+---@param kind? "text"|"block"|"person"
+---@param width? number
+---@param height? number
+function ui.skeleton(kind, width, height) end
+---For a page or list with nothing in it.
+---@param icon string
+---@param title string
+---@param text? string
+---@param height? number
+function ui.empty(icon, title, text, height) end
+---A line that opens and closes what the function adds.
+---@param label string
+---@param icon string
+---@param open boolean
+---@param build fun()
+---@return boolean open
+---@overload fun(label: string, open: boolean, build: fun()): boolean
+function ui.fold(label, icon, open, build) end
+---A slider from 0 to 1 that shows how much one can see through.
+---@param label string
+---@param value number
+---@return number value
+---@return boolean changed
+function ui.opacity(label, value) end
+---@param effect string
 ---@param opacity? number
 function ui.window_effect(effect, opacity) end
 function ui.animations(enabled) end
@@ -1087,5 +1179,28 @@ function ui.Form:source() end
 ---The designer for this form, as a window that fills the app. True when the user saved.
 ---@return boolean
 function ui.Form:designer() end
+---How much one sees of the whole form, from 0 to 1. Controls have the property "opacity", from 0 to 100.
+---@param opacity number
+---@return boolean
+function ui.Form:set_opacity(opacity) end
+---Lets up to 3 others work on this form. What is sent is not encrypted: use it in networks you trust.
+---@param your_name string
+---@param port? integer 0 is automatic.
+---@param this_computer? boolean Only programs on this computer can join.
+---@return string invitation
+function ui.Form:host(your_name, port, this_computer) end
+---Replaces this form by the one of the host as soon as it is connected, see sharing. False when that is no invitation.
+---@param invitation string
+---@param your_name string
+---@return boolean
+function ui.Form:join(invitation, your_name) end
+---When the host leaves it ends for everybody. All keep the form.
+function ui.Form:leave() end
+---@return "off"|"connecting"|"hosting"|"joined" state
+---@return string message Why it ended or did not work.
+function ui.Form:sharing() end
+---Everybody in the form, you too, and what they are editing.
+---@return { name: string, doing: string }[]
+function ui.Form:members() end
 
 return ui

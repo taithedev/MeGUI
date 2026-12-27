@@ -3,6 +3,7 @@
 // Lua errors use longjmp, so no function here may own a C++ object that needs a destructor.
 #include "megui.h"
 #include <vector>
+#include <cstdio>
 #include <cstring>
 extern "C" {
 #include <lauxlib.h>
@@ -871,6 +872,66 @@ int sound_spectrum(lua_State* L) {
 int visualizer(lua_State* L) { mg_visualizer(str(L, 1), (int)luaL_optnumber(L, 2, 32), optnum(L, 3, 64)); return 0; }
 
 int window_effect(lua_State* L) { mg_window_effect(str(L, 1), optnum(L, 2, 1)); return 0; }
+int window_opacity(lua_State* L) { mg_window_opacity(num(L, 1)); return 0; }
+int backgrounds(lua_State* L) {
+    lua_newtable(L);
+    for (int i = 0; i < mg_background_count(); i++) { lua_pushstring(L, mg_background_name(i)); lua_rawseti(L, -2, i + 1); }
+    return 1;
+}
+int background_group(lua_State* L) { lua_pushstring(L, mg_background_group(str(L, 1))); return 1; }
+int background_picker(lua_State* L) {
+    int cap;
+    const char* label = str(L, 1);
+    char* b = buffer(L, 2, 128, &cap);
+    return text_result(L, 2, b, mg_background_picker(label, b, cap));
+}
+
+// ---- parts of pages -----------------------------------------------------------
+
+const char* const PRESENCE[] = {"nothing", "online", "away", "busy", nullptr};
+const char* const SKELETONS[] = {"text", "block", "person", nullptr};
+int alert(lua_State* L) { // (title [, text, level, open]) -> open
+    const char *title = str(L, 1), *text = opt(L, 2);
+    int l = level(L, 3), open = lua_isnoneornil(L, 4) || lua_toboolean(L, 4);
+    mg_alert(title, text, l, lua_isnoneornil(L, 4) ? nullptr : &open);
+    return boolean(L, open != 0);
+}
+int clicked(lua_State* L, int i) { if (i < 0) lua_pushnil(L); else lua_pushinteger(L, i + 1); return 1; }
+int avatar(lua_State* L) { const char* name = str(L, 1); return boolean(L, mg_avatar(name, optnum(L, 2, 0), luaL_checkoption(L, 3, "nothing", PRESENCE)) != 0); }
+int avatars(lua_State* L) {
+    int n;
+    const char* id = str(L, 1);
+    float size = optnum(L, 3, 0);
+    int most = (int)luaL_optnumber(L, 4, 0);
+    const char** names = list(L, 2, &n);
+    return clicked(L, mg_avatars(id, names, n, size, most));
+}
+int person(lua_State* L) { const char *name = str(L, 1), *detail = opt(L, 2); mg_person(name, detail, luaL_checkoption(L, 3, "nothing", PRESENCE)); return 0; }
+int steps(lua_State* L) { return pick(L, mg_steps); }
+int breadcrumbs(lua_State* L) { int n; const char* id = str(L, 1); const char** items = list(L, 2, &n); return clicked(L, mg_breadcrumbs(id, items, n)); }
+int pages(lua_State* L) {
+    const char* id = str(L, 1);
+    int page = integer(L, 2), r = mg_pages(id, &page, integer(L, 3));
+    lua_pushinteger(L, page);
+    lua_pushboolean(L, r);
+    return 2;
+}
+int key_caps(lua_State* L) { mg_key_caps(str(L, 1), opt(L, 2)); return 0; }
+int skeleton(lua_State* L) { int kind = luaL_checkoption(L, 1, "text", SKELETONS); mg_skeleton(kind, optnum(L, 2, 0), optnum(L, 3, 0)); return 0; }
+int empty(lua_State* L) { mg_empty(str(L, 1), str(L, 2), opt(L, 3), optnum(L, 4, 0)); return 0; }
+int fold(lua_State* L) { // (label, [icon,] open, fn) -> open
+    int fn = find_function(L, 2);
+    const char* label = str(L, 1);
+    int open = lua_toboolean(L, fn - 1);
+    if (mg_fold_begin(label, fn > 3 ? opt(L, 2) : "", &open)) body(L, fn, mg_fold_end);
+    return boolean(L, open != 0);
+}
+int opacity(lua_State* L) {
+    float v = num(L, 2), was = v;
+    int r = mg_opacity(str(L, 1), &v);
+    if (v == was) { lua_pushvalue(L, 2); lua_pushboolean(L, r); return 2; }
+    return number_result(L, v, r);
+}
 int animations(lua_State* L) { mg_animations(lua_toboolean(L, 1)); return 0; }
 int disabled(lua_State* L) { mg_disabled_begin(lua_toboolean(L, 1)); return body(L, 2, mg_disabled_end); }
 int id(lua_State* L) { mg_push_id(str(L, 1)); return body(L, 2, mg_pop_id); }
@@ -1002,13 +1063,44 @@ int form_rect(lua_State* L) {
 int form_save(lua_State* L) { const char* p = str(L, 2); return boolean(L, mg_form_save(form(L), p) != 0); }
 int form_source(lua_State* L) { lua_pushstring(L, mg_form_source(form(L))); return 1; }
 int form_designer(lua_State* L) { return boolean(L, mg_designer(form(L), MG_WINDOW_FILL) != 0); }
+int form_set_opacity(lua_State* L) { char v[16]; snprintf(v, sizeof v, "%.0f", luaL_checknumber(L, 2) * 100); return boolean(L, mg_form_set(form(L), "", "opacity", v) != 0); }
+int form_host(lua_State* L) { // form:host(your_name [, port, this_computer]) -> invitation
+    const char* name = str(L, 2);
+    int port = (int)luaL_optnumber(L, 3, 0);
+    unsigned flags = lua_toboolean(L, 4) ? unsigned(MG_COLLAB_THIS_COMPUTER) : 0u;
+    const char* f = form(L);
+    if (!mg_collab_host(f, name, port, flags)) return luaL_error(L, "MeGUI: %s", mg_error());
+    lua_pushstring(L, mg_collab_invitation(f));
+    return 1;
+}
+int form_join(lua_State* L) { const char *invitation = str(L, 2), *name = str(L, 3); return boolean(L, mg_collab_join(form(L), invitation, name) != 0); }
+int form_leave(lua_State* L) { mg_collab_leave(form(L)); return 0; }
+int form_sharing(lua_State* L) { // -> state, message
+    static const char* const STATES[] = {"off", "connecting", "hosting", "joined"};
+    const char* f = form(L);
+    lua_pushstring(L, STATES[mg_collab_state(f) & 3]);
+    lua_pushstring(L, mg_collab_message(f));
+    return 2;
+}
+int form_members(lua_State* L) { // -> { { name = , doing = }, ... }
+    const char* f = form(L);
+    lua_newtable(L);
+    for (int i = 0; i < mg_collab_count(f); i++) {
+        lua_newtable(L);
+        lua_pushstring(L, mg_collab_member(f, i)); lua_setfield(L, -2, "name");
+        lua_pushstring(L, mg_collab_doing(f, i)); lua_setfield(L, -2, "doing");
+        lua_rawseti(L, -2, i + 1);
+    }
+    return 1;
+}
 const luaL_Reg FORM[] = {{"load", form_load}, {"parse", form_parse},
 #ifndef MEGUI_LUA_NO_APP
     {"run", form_run},
 #endif
     {"window", form_window}, {"show", form_show}, {"live", form_live}, {"size", form_size}, {"title", form_title}, {"event", form_event}, {"events", form_events}, {"on", form_on}, {"number", form_number},
     {"text", form_text}, {"set", form_set}, {"property", form_property}, {"set_property", form_set_property}, {"enable", form_enable}, {"visible", form_visible}, {"rect", form_rect}, {"save", form_save},
-    {"source", form_source}, {"designer", form_designer}, {nullptr, nullptr}};
+    {"source", form_source}, {"designer", form_designer},
+    {"set_opacity", form_set_opacity}, {"host", form_host}, {"join", form_join}, {"leave", form_leave}, {"sharing", form_sharing}, {"members", form_members}, {nullptr, nullptr}};
 
 // ---- headless, for tests -----------------------------------------------------------------------------
 
@@ -1045,7 +1137,8 @@ const luaL_Reg FUNCS[] = {
     F(animate), F(animate_color), F(spring), F(ease), F(loop), F(pulse), F(keyframes), F(motion), F(replay), F(page_motion), F(group), F(bloom), F(emission), F(effect), F(burst), F(text_effect), F(register_effect),
     F(theme_metric), F(theme_color), F(theme_add), F(theme_save), F(theme_load), F(styled), F(corners), F(glass), F(draw_glass), F(draw_glass_pair), F(draw_rim),
     F(ui_sounds), F(ui_sound), F(ui_event), F(play), F(play_loop), F(set_sound), F(stop_sound), F(is_playing), F(sound_volume), F(load_sound), F(create_sound), F(create_tone), F(sound_level), F(sound_spectrum), F(visualizer),
-    F(theme), F(themes), F(icons), F(accent), F(zoom), F(background), F(window_effect), F(animations), F(disabled), F(id), F(filter), F(item_hovered), F(shortcut), F(key_name), {"time", time_}, F(fps), F(stats),
+    F(theme), F(themes), F(icons), F(accent), F(zoom), F(background), F(backgrounds), F(background_group), F(background_picker), F(window_effect), F(window_opacity),
+    F(alert), F(avatar), F(avatars), F(person), F(steps), F(breadcrumbs), F(pages), F(key_caps), F(skeleton), F(empty), F(fold), F(opacity), F(animations), F(disabled), F(id), F(filter), F(item_hovered), F(shortcut), F(key_name), {"time", time_}, F(fps), F(stats),
     F(save_state), F(load_state), F(screenshot), F(font), F(font_fallback), F(register_icon), F(item), F(mouse), F(draw_rect), F(draw_line), F(draw_circle), F(draw_text), F(draw_icon), F(text_width),
     {nullptr, nullptr}};
 } // namespace

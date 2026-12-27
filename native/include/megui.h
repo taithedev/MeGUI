@@ -44,6 +44,7 @@
 #  pragma comment(lib, "gdi32.lib")
 #  pragma comment(lib, "shell32.lib")
 #  pragma comment(lib, "ole32.lib")
+#  pragma comment(lib, "ws2_32.lib")
 #endif
 
 #ifdef __cplusplus
@@ -215,7 +216,7 @@ MG_API void mg_clipboard_hooks(mg_clipboard_get_fn get, mg_clipboard_set_fn set)
 
 /* Write your own renderer (Vulkan, Metal, an engine): start headless, call this after mg_frame_end and draw it.
  * Each instance is a quad: draw 4 vertices as a triangle strip per instance with the shaders from mg_shader_source. */
-typedef struct mg_draw_command { int first, count; unsigned texture; int blur; /* 1 = copy and blur the target first */ int effect; /* 0, or the nth registered effect */ } mg_draw_command;
+typedef struct mg_draw_command { int first, count; unsigned texture; int blur; /* 1 = copy and blur the target first */ int effect; /* 0, the nth registered effect, or 1000 and up: see mg_background_shader */ } mg_draw_command;
 typedef struct mg_draw_list {
     const void* instances;     /* 80 bytes each: rect, uv, clip (float4), three RGBA8 colors, uint corners and glow, float4 radius, border, softness, kind */
     int instance_count, instance_size;
@@ -229,6 +230,7 @@ typedef struct mg_draw_list {
 enum mg_shader { MG_SHADER_GLSL_VERTEX = 0, MG_SHADER_GLSL_FRAGMENT = 1, MG_SHADER_GLSL_POST_VERTEX = 2, MG_SHADER_GLSL_POST_FRAGMENT = 3, MG_SHADER_HLSL = 4, MG_SHADER_HLSL_POST = 5,
     MG_SHADER_VULKAN_VERTEX = 6, MG_SHADER_VULKAN_FRAGMENT = 7, MG_SHADER_VULKAN_POST_VERTEX = 8, MG_SHADER_VULKAN_POST_FRAGMENT = 9 }; /* the last four are GLSL 4.50 */
 MG_API const mg_draw_list* mg_draw_data(void);
+MG_API const char* mg_background_shader(int effect); /* for a draw command whose effect is 1000 or more: the code that goes where a registered effect does, before the part that uses it */
 MG_API const char* mg_shader_source(int shader); /* HLSL entry points are vs and ps. The post shader does blur and bloom */
 
 /* Separate windows. mg_app_open does all of this for you. In your own program, call mg_outside_frame before every
@@ -257,6 +259,7 @@ MG_API void mg_outside_close(unsigned id); /* its close button: closes the panel
 /* ---- windows and page structure ------------------------------------------ */
 
 MG_API void mg_window_position(float x, float y); /* next window, first use only. Beyond the app window it starts as a separate window */
+MG_API void mg_window_opacity(float opacity); /* 0 to 1, for the next window and everything in it. In an app that is borderless the desktop shows through */
 MG_API int  mg_window_begin(const char* title, float width, float height, unsigned flags);
 MG_API void mg_window_end(void); /* always call, even when begin returned 0 */
 MG_API int  mg_window_controls(void); /* minimize and close buttons; 1 when close was clicked */
@@ -353,6 +356,24 @@ MG_API void mg_progress(const char* label, float fraction);
 MG_API void mg_spinner(float size);
 MG_API void mg_notify(int level, const char* title, const char* text, float seconds);
 MG_API void mg_loading(const char* title, const char* status, float fraction); /* full window; fraction < 0 = unknown */
+
+/* ---- parts of pages ---------------------------------------------------------- */
+
+enum mg_skeleton_kind { MG_SKELETON_TEXT = 0, MG_SKELETON_BLOCK = 1, MG_SKELETON_PERSON = 2 };
+enum mg_person_state { MG_PERSON_NOTHING = 0, MG_PERSON_ONLINE = 1, MG_PERSON_AWAY = 2, MG_PERSON_BUSY = 3 };
+MG_API int  mg_alert(const char* title, const char* text, int level, int* open); /* a message on the page. open: NULL = no close button. 1 = closed now */
+MG_API int  mg_avatar(const char* name, float size, int state); /* a round picture with the first letters, the same color for the same name. size 0 = 36. 1 = clicked */
+MG_API int  mg_avatars(const char* id, const char* const* names, int count, float size, int most); /* several that overlap, the rest as +3. most 0 = all. Returns the one that was clicked, or -1 */
+MG_API void mg_person(const char* name, const char* detail, int state); /* a picture with two lines */
+MG_API int  mg_steps(const char* id, const char* const* items, int count, int* current); /* where somebody is in a process. current = count: all done. 1 = another one was clicked */
+MG_API int  mg_breadcrumbs(const char* id, const char* const* items, int count); /* the way to this page. Returns the one that was clicked, or -1 */
+MG_API int  mg_pages(const char* id, int* page, int count); /* page numbers from 1 to count, with ... where there is no room */
+MG_API void mg_key_caps(const char* keys, const char* label); /* "Ctrl+K" drawn as keys. label may be NULL */
+MG_API void mg_skeleton(int kind, float width, float height); /* holds the place of something that is still loading. width 0 = fill */
+MG_API void mg_empty(const char* icon, const char* title, const char* text, float height); /* for a page or list with nothing in it. height 0 = automatic */
+MG_API int  mg_fold_begin(const char* label, const char* icon, int* open); /* a line that opens and closes what follows. 1 = open: call mg_fold_end */
+MG_API void mg_fold_end(void);
+MG_API int  mg_opacity(const char* label, float* value); /* a slider from 0 to 1 that shows how much one can see through */
 
 /* ---- data ------------------------------------------------------------------ */
 
@@ -475,9 +496,15 @@ MG_API void mg_style_pop(int count); /* the last count changes */
 MG_API void mg_corners(float top_left, float top_right, float bottom_right, float bottom_left); /* radii of the next window, card, button or mg_draw_* shape */
 MG_API void mg_zoom(float factor);
 /* flow is a wallpaper of broad ribbons that shows off glass */
-/* none, aurora, silk, eclipse, waves, grid, nebula, flow, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name */
+/* "none", one of the names below, or a registered name. The first 14 are the classic ones: aurora, silk, flow, eclipse, waves, grid, nebula, stars,
+ * particles, fireflies, snow, rain, confetti, lights. 70 more come in the groups Space, Nature, Pattern, Tech and Soft, for example galaxy, ocean,
+ * hexagons, matrix and plasma. Their shaders are made when one of the group is shown for the first time. */
 MG_API void mg_background(const char* effect); /* behind everything. Call it every frame */
 MG_API void mg_window_effect(const char* effect, float opacity);
+MG_API int  mg_background_count(void);
+MG_API const char* mg_background_name(int index);
+MG_API const char* mg_background_group(const char* name); /* Classic, Space, Nature, Pattern, Tech or Soft; "" = not built in */
+MG_API int  mg_background_picker(const char* label, char* name, int capacity); /* a field that opens a gallery with moving pictures of all of them. 1 = another one was chosen */
 
 /* ---- liquid glass --------------------------------------------------------------
  * Glass bends, blurs and tints everything already drawn behind it, also in your own scene when MeGUI is embedded.
@@ -566,11 +593,27 @@ MG_API int  mg_form_set_number(const char* form, const char* control, int part, 
 MG_API const char* mg_form_text(const char* form, const char* control); /* what is typed or chosen, or the label */
 MG_API int  mg_form_set_text(const char* form, const char* control, const char* text);
 MG_API int  mg_form_rect(const char* form, const char* control, float* xywh); /* where it was drawn. 0 = it is not visible now */
-MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, format, tooltip, page, anchor, enabled, visible, x, y, width, height */
+MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, format, tooltip, page, anchor, enabled, visible, x, y, width, height,
+ * and the look: opacity, color, accent, fill, edge, radius, line, shadow, glow, font, effect, motion, delay. control "" = the form itself: title, width, height, theme, background, backdrop, opacity ... */
 MG_API int  mg_form_set(const char* form, const char* control, const char* property, const char* value);
 enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU };
 MG_API const char* mg_form_code(const char* form, int language, int embed); /* a program for the form. embed: with the form inside instead of a file */
 MG_API int  mg_designer(const char* form, unsigned flags);     /* the designer, a window like mg_window_begin makes. 1 = the user saved */
+
+/* Several people in one form, up to 4 with the host. The designer has a button for this; here it is for your own programs.
+ * It works directly between computers that reach each other: in one network, over a VPN, or with the port forwarded. There is no server in between.
+ * The code in the invitation keeps others out, but what is sent is NOT encrypted: use it in networks you trust. */
+enum mg_collab_flags { MG_COLLAB_THIS_COMPUTER = 1 /* only programs on this computer can join */ };
+enum mg_collab_status { MG_COLLAB_OFF = 0, MG_COLLAB_CONNECTING = 1, MG_COLLAB_HOSTING = 2, MG_COLLAB_JOINED = 3 };
+MG_API int  mg_collab_host(const char* form, const char* your_name, int port, unsigned flags); /* port 0 = automatic. 0 = failed, see mg_error */
+MG_API const char* mg_collab_invitation(const char* form);     /* of a host: what the others need, such as 192.168.1.20:47110#ABCDEFGH */
+MG_API int  mg_collab_join(const char* form, const char* invitation, const char* your_name); /* replaces the form by the one of the host as soon as it is connected. 0 = that is no invitation */
+MG_API void mg_collab_leave(const char* form);                 /* when the host leaves it ends for everybody. All keep the form */
+MG_API int  mg_collab_state(const char* form);                 /* mg_collab_status */
+MG_API const char* mg_collab_message(const char* form);        /* why it ended or did not work */
+MG_API int  mg_collab_count(const char* form);                 /* members, you too */
+MG_API const char* mg_collab_member(const char* form, int index); /* a name */
+MG_API const char* mg_collab_doing(const char* form, int index);  /* what this member edits, for example "Moving save" */
 
 /* ---- utilities ----------------------------------------------------------------- */
 
