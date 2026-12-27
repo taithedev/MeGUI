@@ -61,6 +61,25 @@ public sealed unsafe class Form
     public bool Save(string path) => Native.mg_form_save(Name, path) != 0;
     /// <summary>The text of the file.</summary>
     public string Source => Str(Native.mg_form_source(Name));
+    /// <summary>How much one sees of the whole form, from 0 to 1. Controls have the property <c>opacity</c>, from 0 to 100.</summary>
+    public bool Opacity(float opacity) => SetProperty("", "opacity", ((int)(opacity * 100 + .5f)).ToString());
+
+    /// <summary>Lets up to 3 others work on this form. Returns the invitation for them, or throws. What is sent is not encrypted: use it in networks you trust.</summary>
+    /// <param name="yourName">What the others see.</param><param name="port">0 is automatic.</param><param name="thisComputer">Only programs on this computer can join.</param>
+    public string Host(string yourName, int port = 0, bool thisComputer = false)
+    {
+        if (Native.mg_collab_host(Name, yourName, port, thisComputer ? 1u : 0u) == 0) throw new InvalidOperationException(Str(Native.mg_error()));
+        return Str(Native.mg_collab_invitation(Name));
+    }
+    /// <summary>Replaces this form by the one of the host as soon as it is connected, see <see cref="Sharing"/>. False when that is no invitation.</summary>
+    public bool Join(string invitation, string yourName) => Native.mg_collab_join(Name, invitation, yourName) != 0;
+    /// <summary>When the host leaves it ends for everybody. All keep the form.</summary>
+    public void Leave() => Native.mg_collab_leave(Name);
+    public Sharing Sharing => (Sharing)Native.mg_collab_state(Name);
+    /// <summary>Why sharing ended or did not work.</summary>
+    public string SharingMessage => Str(Native.mg_collab_message(Name));
+    /// <summary>The name of everybody in the form, you too, and what they are editing.</summary>
+    public IReadOnlyList<(string Name, string Doing)> Members { get { var all = new (string, string)[Native.mg_collab_count(Name)]; for (int i = 0; i < all.Length; i++) all[i] = (Str(Native.mg_collab_member(Name, i)), Str(Native.mg_collab_doing(Name, i))); return all; } }
     /// <summary>The designer for this form, as a window. True when the user saved.</summary>
     public bool Designer(WindowFlags flags = WindowFlags.Fill) => Native.mg_designer(Name, (uint)flags) != 0;
 }

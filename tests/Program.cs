@@ -9,7 +9,7 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.9.0", "version");
+Check(Ui.Version == "1.10.0", "version");
 Check(Ui.Themes.Count == 32 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
@@ -184,6 +184,29 @@ unsafe
     Check(form.Enable("on", false) && form.Property("on", "enabled") == "false" && form.SetProperty("on", "text", "Off") && !form.SetProperty("on", "nothing", "1") && form.Source.Contains("text=Off") && form.Title == "T" && form.Size.X >= 300, "form properties");
     Native.mg_frame_begin(1200, 800, 1, 1 / 60f); form.Designer(); Native.mg_frame_end();
     string message = ""; try { Form.Parse("bad", "nothing"); } catch (FormatException e) { message = e.Message; } Check(message.Contains("Line 1"), "a wrong form says why");
+}
+{ // parts of pages
+    bool noticed = true, fold = false; int stage = 1, leafed = 3, inside = 0; float see = .5f, atX = 0, atY = 0; string behind = "galaxy"; var none = true;
+    void Draw() { Native.mg_frame_begin(800, 900, 1, 1 / 60f); Ui.WindowOpacity(.5f); using (Ui.Window("Parts", 600, 880)) using (Ui.Content()) {
+        Ui.Alert("Careful", "Text", Level.Warning, ref noticed); Ui.Alert("Saved"); Ui.Item("at", 0, 1, out var at); atX = at.X + 60; atY = at.Y + 26;
+        using (var more = Ui.Fold("More", ref fold, "layers")) if (more.Open) { inside++; Ui.Text("inside"); }
+        none &= !Ui.Avatar("Ada Lovelace", 0, Presence.Online) && Ui.Avatars("team", new[] { "Ada", "Grace", "Alan" }, 30, 2) == -1 && !Ui.Steps("s", ref stage, "One", "Two", "Three") && Ui.Breadcrumbs("b", "Home", "Here") == -1 && !Ui.Pages("p", ref leafed, 20);
+        Ui.Person("Ada", "Host", Presence.Away); Ui.KeyCaps("Ctrl+K", "Find"); Ui.Skeleton(SkeletonKind.Person); Ui.Empty("inbox", "Nothing", "Later"); none &= !Ui.Opacity("Opacity", ref see) && !Ui.BackgroundPicker("Background", ref behind);
+    } Native.mg_frame_end(); }
+    for (int i = 0; i < 30; i++) Draw();
+    Native.mg_input_mouse(atX, atY); Draw(); Native.mg_input_button(0, 1); Draw(); Native.mg_input_button(0, 0); for (int i = 0; i < 30; i++) Draw();
+    Check(fold && inside > 0, "fold opens"); Check(none && noticed && stage == 1 && leafed == 3 && see == .5f && behind == "galaxy", "parts change nothing by themselves");
+    Check(Ui.Backgrounds.Count == 84 && Ui.Backgrounds.Contains("plasma") && Ui.BackgroundGroup("ocean") == "Nature" && Ui.BackgroundGroup("nope") == "", "backgrounds");
+}
+{ // working together
+    Form a = Form.Parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), b = Form.Parse("b", "megui form 1\nform title=Mine\n");
+    Check(a.Opacity(.6f) && a.Property("", "opacity") == "60" && a.SetProperty("a", "opacity", "40") && a.Property("a", "opacity") == "40", "opacity");
+    Check(!b.Join("nonsense", "Grace") && a.Sharing == Sharing.Off && a.Members.Count == 0, "no invitation");
+    bool Until(Func<bool> ok) { for (int i = 0; i < 4000; i++) { Native.mg_frame_begin(800, 600, 1, 1 / 60f); Native.mg_frame_end(); if (ok()) return true; Thread.Sleep(1); } return false; }
+    Check(b.Join(a.Host("Ada", thisComputer: true), "Grace") && Until(() => b.Sharing == Sharing.Joined && a.Members.Count == 2 && b.Title == "T"), "joining: " + b.SharingMessage);
+    Check(a.Sharing == Sharing.Hosting && b.Members[0].Name == "Ada" && a.Members[1].Name == "Grace", "members");
+    Check(b.SetProperty("a", "text", "Changed") && Until(() => a.Property("a", "text") == "Changed"), "a change arrives");
+    a.Leave(); Check(Until(() => b.Sharing == Sharing.Off) && b.Title == "T", "leaving");
 }
 Native.mg_embed_shutdown();
 Console.WriteLine($"{checks} checks, {failed} failed on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");

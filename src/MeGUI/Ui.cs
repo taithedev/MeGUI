@@ -45,6 +45,12 @@ public enum Metric { WindowRadius, CardRadius, FieldRadius, FontSize, RowHeight,
 public enum SoundEvent { None = -1, Hover, Type, Slide, Click, Tab, On, Off, Open, Close, Info, Success, Warning, Error }
 public enum Wave { Sine, Triangle, Square, Saw, Noise }
 public enum Level { Info, Success, Warning, Error }
+/// <summary>Whether somebody is there, for <see cref="Ui.Avatar"/> and <see cref="Ui.Person"/>.</summary>
+public enum Presence { Nothing, Online, Away, Busy }
+/// <summary>What a placeholder stands for, see <see cref="Ui.Skeleton"/>.</summary>
+public enum SkeletonKind { Text, Block, Person }
+/// <summary>Whether a form is shared, see <see cref="Form.Host"/>.</summary>
+public enum Sharing { Off, Connecting, Hosting, Joined }
 /// <summary>Where a dock panel goes the first time. Below is under the panel before it, Outside is a separate window.</summary>
 public enum DockSide { Center, Left, Right, Top, Bottom, Below, Float, Outside }
 public enum Ease { Linear, In, Out, InOut, Back, Elastic, Bounce }
@@ -63,7 +69,7 @@ public enum Mods { None = 0, Shift = 1, Ctrl = 2, Alt = 4, Super = 8 }
 /// <summary>A part of the page. Dispose it, normally with <c>using</c>, to close that part.</summary>
 public readonly struct Scope : IDisposable
 {
-    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group, Chart, Cell, Submenu, Palette, Glass, Style }
+    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group, Chart, Cell, Submenu, Palette, Glass, Style, Fold }
     private readonly Kind _kind;
     private readonly int _count;
     internal Scope(int styles) { _kind = Kind.Style; _count = styles; Open = true; }
@@ -94,6 +100,7 @@ public readonly struct Scope : IDisposable
             case Kind.Glass: Native.mg_glass_end(); break;
             case Kind.Style: Native.mg_style_pop(_count); break;
             case Kind.Group: Native.mg_group_end(); break;
+            case Kind.Fold: if (Open) Native.mg_fold_end(); break;
             case Kind.Chart: Native.mg_chart_end(); break;
             case Kind.Cell when Open: Native.mg_table_cell_end(); break;
             case Kind.Submenu when Open: Native.mg_submenu_end(); break;
@@ -355,6 +362,35 @@ public static unsafe class Ui
     /// <summary>A text field that offers matching items while people type.</summary>
     public static bool InputSuggest(string label, ref string text, string hint, params string[] items) => Edit(ref text, 4096, (b, n) => Native.mg_input_suggest(label, (byte*)b, n, hint, items, items.Length));
 
+    // ---- parts of pages ---------------------------------------------------------------------------------
+
+    /// <summary>A message on the page.</summary>
+    public static void Alert(string title, string text = "", Level level = Level.Info) => Native.mg_alert(title, text, (int)level, null);
+    /// <summary>A message with a button that closes it. True when it was closed now.</summary>
+    public static bool Alert(string title, string text, Level level, ref bool open) { int v = open ? 1 : 0; bool r = Native.mg_alert(title, text, (int)level, &v) != 0; open = v != 0; return r; }
+    /// <summary>A round picture with the first letters. Size 0 is the usual one. True when clicked.</summary>
+    public static bool Avatar(string name, float size = 0, Presence presence = Presence.Nothing) => Native.mg_avatar(name, size, (int)presence) != 0;
+    /// <summary>Several that overlap, the rest as +3. <paramref name="most"/> 0 shows all. Returns the one that was clicked, or -1.</summary>
+    public static int Avatars(string id, string[] names, float size = 0, int most = 0) => Native.mg_avatars(id, names, names.Length, size, most);
+    /// <summary>A picture with two lines.</summary>
+    public static void Person(string name, string detail = "", Presence presence = Presence.Nothing) => Native.mg_person(name, detail, (int)presence);
+    /// <summary>Where somebody is in a process. <paramref name="current"/> = the number of items: all done.</summary>
+    public static bool Steps(string id, ref int current, params string[] items) { fixed (int* p = &current) return Native.mg_steps(id, items, items.Length, p) != 0; }
+    /// <summary>The way to this page. Returns the one that was clicked, or -1.</summary>
+    public static int Breadcrumbs(string id, params string[] items) => Native.mg_breadcrumbs(id, items, items.Length);
+    /// <summary>Page numbers from 1 to <paramref name="count"/>.</summary>
+    public static bool Pages(string id, ref int page, int count) { fixed (int* p = &page) return Native.mg_pages(id, p, count) != 0; }
+    /// <summary>"Ctrl+K" drawn as keys, with a label.</summary>
+    public static void KeyCaps(string keys, string label = "") => Native.mg_key_caps(keys, label);
+    /// <summary>Holds the place of something that is still loading. Width 0 fills, height 0 is the usual one.</summary>
+    public static void Skeleton(SkeletonKind kind = SkeletonKind.Text, float width = 0, float height = 0) => Native.mg_skeleton((int)kind, width, height);
+    /// <summary>For a page or list with nothing in it. Height 0 is automatic.</summary>
+    public static void Empty(string icon, string title, string text = "", float height = 0) => Native.mg_empty(icon, title, text, height);
+    /// <summary>A line that opens and closes what follows: <c>using (var more = Ui.Fold("More", ref open)) if (more.Open) { ... }</c></summary>
+    public static Scope Fold(string label, ref bool open, string icon = "") { int v = open ? 1 : 0; bool r = Native.mg_fold_begin(label, icon, &v) != 0; open = v != 0; return new(Scope.Kind.Fold, r); }
+    /// <summary>A slider from 0 to 1 that shows how much one can see through.</summary>
+    public static bool Opacity(string label, ref float value) { fixed (float* p = &value) return Native.mg_opacity(label, p) != 0; }
+
     // ---- charts, and tables with controls ---------------------------------------------------------------
 
     /// <summary>Axes, a legend and a tooltip around the series that follow. Drag to pan, wheel to zoom (with Ctrl on pages that scroll), double-click to fit.</summary>
@@ -587,6 +623,14 @@ public static unsafe class Ui
     /// <summary>none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name.</summary>
     public static void Background(string effect) => Native.mg_background(effect);
     public static void WindowEffect(string effect, float opacity = 1) => Native.mg_window_effect(effect, opacity);
+    /// <summary>How much one sees of the next window and everything in it, from 0 to 1.</summary>
+    public static void WindowOpacity(float opacity) => Native.mg_window_opacity(opacity);
+    /// <summary>The names of all backgrounds that are built in.</summary>
+    public static IReadOnlyList<string> Backgrounds { get { var all = new string[Native.mg_background_count()]; for (int i = 0; i < all.Length; i++) all[i] = Str(Native.mg_background_name(i)); return all; } }
+    /// <summary>Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in.</summary>
+    public static string BackgroundGroup(string name) => Str(Native.mg_background_group(name));
+    /// <summary>A field that opens a gallery with moving pictures of all of them.</summary>
+    public static bool BackgroundPicker(string label, ref string name) => Edit(ref name, 128, (b, n) => Native.mg_background_picker(label, (byte*)b, n));
     public static void Animations(bool enabled) => Native.mg_animations(enabled ? 1 : 0);
     public static Scope Disabled(bool disabled = true) { Native.mg_disabled_begin(disabled ? 1 : 0); return new(Scope.Kind.Disabled); }
     public static Scope Id(string id) { Native.mg_push_id(id); return new(Scope.Kind.Id); }

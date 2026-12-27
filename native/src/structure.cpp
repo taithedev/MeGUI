@@ -28,6 +28,7 @@ extern "C" {
 
 void mg_window_position(float x, float y) { if (g && std::isfinite(x) && std::isfinite(y)) { g->hasNextPos = true; g->nextX = x; g->nextY = y; } }
 
+void mg_window_opacity(float opacity) { if (g) g->nextAlpha = std::isfinite(opacity) ? clampf(opacity, 0, 1) : 1; }
 int mg_window_begin(const char* title, float width, float height, unsigned flags) {
     if (!g) return 0;
     if (g->win) { g->refused++; return 0; } // its mg_window_end must not close the window around it
@@ -104,7 +105,8 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
     }
     bool out = g->outside = w.outside = w.outside && !fill;
     if (w.open < 1) { w.open += (1.02f - w.open) * (1 - expf(-14 * motion_dt())); if (w.open > .99f) w.open = 1; g->animating = true; }
-    g->alpha = w.open;
+    w.opacity = g->nextAlpha; g->nextAlpha = 1;
+    g->alpha = w.open * w.opacity;
     w.body = w.r;
     w.pageNext.clear();
     w.navSeen = false;

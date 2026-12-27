@@ -23,7 +23,7 @@ Ui.Run("Hello MeGUI", 460, 380, () =>
 
 ## Add it to your project
 
-**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.9.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
+**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.10.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
 
 ```sh
 dotnet nuget add source C:/packages --name MeGUI
@@ -73,6 +73,19 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
+
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 84.
+
+**Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
+
+```csharp
+var form = Form.Load("window.megui");
+string invitation = form.Host("Ada");                // send this text to up to 3 others
+// on the other computers: form.Join(invitation, "Grace");
+foreach (var (name, doing) in form.Members) Ui.Person(name, doing, Presence.Online);
+```
+
+![Four people in one form](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-together.png)
 
 **Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The app and the extension are the same designer.
 
@@ -145,7 +158,7 @@ Ui.Theme("violet");        // ocean violet rose frost crimson eclipse lunar emer
                            // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                            // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 Ui.Accent(0x22C55EFF);     // 0xRRGGBBAA
-Ui.Background("aurora");   // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
+Ui.Background("aurora");   // every frame. 84 to choose from: galaxy ocean matrix plasma ... see Ui.Backgrounds
 ```
 
 **Let people change the look themselves**
@@ -191,6 +204,21 @@ Ui.Visualizer("spectrum");
 ```
 
 The glass bends whatever is behind it, so give the app a background. `ThemeEditor` shows every color and size as controls. The sound output has been tested on Windows. On macOS and Linux it is new.
+
+**Parts of pages**
+
+```csharp
+Ui.Alert("Update ready", "Restart to use it.");
+Ui.Person("Ada Lovelace", "Engineer", Presence.Online);
+Ui.Steps("order", ref step, "Cart", "Address", "Done");
+Ui.Pages("results", ref page, 20);                           // 1 2 3 ... 20
+Ui.KeyCaps("Ctrl+K", "Search");
+using (var more = Ui.Fold("More options", ref open)) if (more.Open) Ui.Toggle("Beta", ref beta);
+if (loading) Ui.Skeleton(SkeletonKind.Person);               // holds the place until it is there
+if (items.Count == 0) Ui.Empty("inbox", "Nothing here yet", "What you add shows up here.");
+```
+
+Also `Ui.Avatar`, `Ui.Avatars` and `Ui.Breadcrumbs`.
 
 **Phone-style controls, and 913 icons**
 
