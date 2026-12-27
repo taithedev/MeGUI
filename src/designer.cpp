@@ -135,7 +135,7 @@ struct Designer {
     std::vector<Past> undo, redo;
     std::vector<Ops> log;  // what others changed since the oldest step
     std::vector<Said> feed; std::map<int, std::string> people; int follow = -1; // the others
-    Presence me; std::vector<char> nick = std::vector<char>(48), invitation = std::vector<char>(256); int local = 0;
+    Presence me; std::vector<char> nick = std::vector<char>(48), invitation = std::vector<char>(256), relay = std::vector<char>(200); int reach = 0, byRelay = 0; // 0 this network, 1 everywhere, 2 this computer
     std::vector<char> text; int textOf = 0, textAt = 0; bool textFresh = false; // the box to type in after a double click
     int openColors = 1, openShape = 0, openMotion = 0;
     std::string last, seen, saved;
@@ -1363,19 +1363,26 @@ void dialogs(Designer& d, Form& f) {
         const char* const name = f.name.c_str();
         const int state = collab_state(f.name);
         if (state == MG_COLLAB_OFF) {
-            mg_text_muted("Up to 4 people edit this form at the same time and see what the others do.");
+            const char* const REACH[] = {"My network", "Everywhere", "This computer"};
+            mg_text_muted(("Up to " + std::string(d.creator || d.reach == 1 ? "3" : "4") + " people edit this form at the same time and see what the others do. Everything is encrypted.").c_str());
             mg_input_text("Your name", d.nick.data(), (int)d.nick.size(), "What the others see", 0);
             mg_separator();
-            mg_toggle("Only programs on this computer", &d.local);
-            if (mg_button_ex("Share this form", "share", MG_BUTTON_ACCENT)) { d.feed.clear(); if (!mg_collab_host(name, d.nick.data(), 0, d.local ? MG_COLLAB_THIS_COMPUTER : 0)) mg_notify(MG_ERROR, "Cannot share", mg_error(), 6); }
+            mg_text("Who can join");
+            mg_tabs("reach", REACH, 3, &d.reach);
+            if (d.reach == 1) {
+                mg_toggle("Meet at a relay", &d.byRelay);
+                if (d.byRelay) mg_input_text("Relay", d.relay.data(), (int)d.relay.size(), "relay.example.com", 0);
+                mg_text_muted(d.byRelay ? "For routers that let nobody in. Somebody runs the program megui_relay on a server. It passes everything on and cannot read it." : "Your router is asked to open one port to this computer while you share. Whoever connects still needs the invitation.");
+            }
+            if (mg_button_ex("Share this form", "share", MG_BUTTON_ACCENT)) { d.feed.clear(); const unsigned up = d.creator ? MG_COLLAB_UP_TO_3 : 0; if (!(d.reach == 1 && d.byRelay ? mg_collab_host_relay(name, d.nick.data(), d.relay.data(), up) : mg_collab_host(name, d.nick.data(), 0, up | (d.reach == 1 ? MG_COLLAB_INTERNET : d.reach == 2 ? MG_COLLAB_THIS_COMPUTER : 0)))) mg_notify(MG_ERROR, "Cannot share", mg_error(), 6); }
             mg_separator();
-            mg_input_text("Invitation", d.invitation.data(), (int)d.invitation.size(), "192.168.1.20:47110#ABCDEFGH", 0);
+            mg_input_text("Invitation", d.invitation.data(), (int)d.invitation.size(), "What the host sent you", 0);
             mg_row_begin(2);
             if (mg_button_ex("Paste##invitation", "clipboard", 0)) snprintf(d.invitation.data(), d.invitation.size(), "%s", std::string(clipboard_get()).substr(0, 200).c_str());
             if (mg_button_ex("Join", "log-in", 0)) { d.feed.clear(); mg_popup_close(); ask(d, f, "join"); }
             mg_row_end();
             if (*mg_collab_message(name)) mg_alert("", mg_collab_message(name), MG_WARNING, nullptr);
-            mg_text_muted("It works between computers in one network or VPN. What is sent is not encrypted, so use a network you trust. Joining replaces the form you have open.");
+            mg_text_muted("Joining replaces the form you have open.");
         } else if (state == MG_COLLAB_CONNECTING) {
             mg_text("Connecting ...");
             if (mg_button("Cancel##joining")) mg_collab_leave(name);
@@ -1385,10 +1392,11 @@ void dialogs(Designer& d, Form& f) {
                 mg_text_muted("Send this to the others. Whoever has it can change the form.");
                 const Rect r = alloc(0, 40);
                 panel(r, M(MG_METRIC_FIELD_RADIUS), T(MG_COL_FIELD), T(MG_COL_BORDER));
-                text_center(r, fsz() + 1, 1, T(MG_COL_TEXT), v.c_str());
-                if (mg_button_ex("Copy the invitation", "copy", MG_BUTTON_ACCENT)) { clipboard_set(v); mg_notify(MG_SUCCESS, "Copied", "Send it to the others.", 2); }
+                text_fit(r.x + 12, r.cy(), r.w - 24, fsz(), 1, T(v.empty() ? MG_COL_TEXT_DIM : MG_COL_TEXT), v.empty() ? d.byRelay ? "Calling the relay ..." : "Asking the router ..." : v.c_str());
+                if (*mg_collab_message(name)) mg_alert("", mg_collab_message(name), MG_WARNING, nullptr);
+                if (!v.empty() && mg_button_ex("Copy the invitation", "copy", MG_BUTTON_ACCENT)) { clipboard_set(v); mg_notify(MG_SUCCESS, "Copied", "Send it to the others.", 2); }
             }
-            mg_text_muted(("Members, " + std::to_string(collab_members(f.name).size()) + " of 4").c_str());
+            mg_text_muted(("Members, " + std::to_string(collab_members(f.name).size()) + " of " + std::to_string(collab_most(f.name))).c_str());
             people(d, f);
             top().y += 8;
             if (!d.feed.empty()) {
@@ -1524,7 +1532,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
             mg_tooltip("Who is here");
         }
         if (mg_button_ex(together ? "Shared" : "Share", together ? "users" : "user-plus", MG_BUTTON_GHOST)) mg_modal_open("designer share");
-        mg_tooltip("Work on this form with up to 3 others");
+        mg_tooltip("Work on this form with others, wherever they are");
         if (mg_icon_button("undo", "rotate-left", "Undo (Ctrl+Z)")) undo_step(d, f);
         if (mg_icon_button("redo", "rotate-right", "Redo (Ctrl+Y)")) redo_step(d, f);
         if (mg_icon_button("grid", d.snap ? "grid" : "grid-dots", d.snap ? "Grid: on" : "Grid: off")) d.snap = !d.snap;

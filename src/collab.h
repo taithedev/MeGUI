@@ -49,9 +49,11 @@ CollabNews collab_news(const std::string& form);                  // since the l
 void collab_presence(const std::string& form, const Presence& p); // what you do
 int collab_state(const std::string& form);
 int collab_me(const std::string& form);
+int collab_most(const std::string& form);                         // members at the same time
 std::vector<Member>& collab_members(const std::string& form);     // you too, sorted by id
 void collab_frame();                                              // once a frame, for all of them
 void collab_close();
 extern bool collab_local; // tests: never listen to the network
+extern std::string collab_router; // where routers are looked for. Tests have one of their own
 
 } // namespace mg

@@ -618,15 +618,17 @@ MG_API const char* mg_designer_wish(const char* form);         /* with MG_DESIGN
 /* Several people in one form, up to 4 with the host. The designer has a button for this; here it is for your own programs.
  * It works directly between computers that reach each other: in one network, over a VPN, or with the port forwarded. There is no server in between.
  * The code in the invitation keeps others out, but what is sent is NOT encrypted: use it in networks you trust. */
-enum mg_collab_flags { MG_COLLAB_THIS_COMPUTER = 1 /* only programs on this computer can join */ };
+enum mg_collab_flags { MG_COLLAB_THIS_COMPUTER = 1 /* only programs on this computer can join */, MG_COLLAB_INTERNET = 2 /* asks your router (UPnP) to let people from everywhere in, up to 3 together. The invitation is "" until it has answered. If it does not work mg_collab_message says why, and only your network can join */, MG_COLLAB_UP_TO_3 = 4 /* instead of 4 */ };
 enum mg_collab_status { MG_COLLAB_OFF = 0, MG_COLLAB_CONNECTING = 1, MG_COLLAB_HOSTING = 2, MG_COLLAB_JOINED = 3 };
 MG_API int  mg_collab_host(const char* form, const char* your_name, int port, unsigned flags); /* port 0 = automatic. 0 = failed, see mg_error */
-MG_API const char* mg_collab_invitation(const char* form);     /* of a host: what the others need, such as 192.168.1.20:47110#ABCDEFGH */
+MG_API const char* mg_collab_invitation(const char* form);     /* of a host: what the others need, such as 192.168.1.20:47110#ABCDEFGH... Everything is encrypted with the code in it */
+MG_API int  mg_collab_host_relay(const char* form, const char* your_name, const char* relay, unsigned flags); /* the same for routers that let nobody in: both sides meet at a megui_relay on a server, such as relay.example.com or 203.0.113.5:47100. It cannot read anything */
 MG_API int  mg_collab_join(const char* form, const char* invitation, const char* your_name); /* replaces the form by the one of the host as soon as it is connected. 0 = that is no invitation */
 MG_API void mg_collab_leave(const char* form);                 /* when the host leaves it ends for everybody. All keep the form */
 MG_API int  mg_collab_state(const char* form);                 /* mg_collab_status */
 MG_API const char* mg_collab_message(const char* form);        /* why it ended or did not work */
 MG_API int  mg_collab_count(const char* form);                 /* members, you too */
+MG_API int  mg_collab_most(const char* form);                  /* how many can be there at the same time: 3 or 4 */
 MG_API const char* mg_collab_member(const char* form, int index); /* a name */
 MG_API const char* mg_collab_doing(const char* form, int index);  /* what this member edits, for example "Moving save" */
 

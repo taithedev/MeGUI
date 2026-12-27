@@ -17,6 +17,10 @@
 #define closesocket close
 #endif
 #include "../src/shader.h"
+#include "../src/secure.h"
+#ifndef __EMSCRIPTEN__
+#include "../src/relay.h"
+#endif
 #include <array>
 #include <filesystem>
 #include <functional>
@@ -1525,6 +1529,76 @@ int main(int argc, char** argv) {
         mg_collab_leave("h"); CHECK(until([] { return mg_collab_state("c1") == MG_COLLAB_OFF && mg_collab_state("c3") == MG_COLLAB_OFF && mg_collab_state("c4") == MG_COLLAB_OFF; })); CHECK(text("c1") == before && *mg_collab_message("c1"));
         CHECK(mg_collab_join("c1", inv.c_str(), "Nobody there") && until([] { return mg_collab_state("c1") == MG_COLLAB_OFF; }, 15) && *mg_collab_message("c1"));
         for (auto n : who) { mg_collab_leave(n); mg_form_free(n); }
+    });
+#endif
+    test("encryption", [] { // the examples of RFC 6234, 4231 and 8439
+        auto hex = [](const std::string& s) { std::string o; char b[3]; for (unsigned char c : s) { snprintf(b, sizeof b, "%02x", c); o += b; } return o; };
+        auto raw = [](const char* h) { std::string o; for (; *h; h += 2) o += (char)std::stoi(std::string(h, 2), nullptr, 16); return o; };
+        CHECK(hex(sha256("abc")) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"); CHECK(hex(proof("Jefe", "what do ya want for nothing?")) == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+        std::string key, t; for (int k = 0; k < 32; k++) key += (char)(128 + k); const std::string nonce = raw("070000004041424344454647"), around = raw("50515253c0c1c2c3c4c5c6c7"), text = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
+        std::string s = seal(key, nonce, around, text); CHECK(hex(s) == "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b61161ae10b594f09e26a7e902ecbd0600691"); CHECK(unseal(key, nonce, around, s, t) && t == text); CHECK(!unseal(key, nonce, "x", s, t) && t.empty() && !unseal(key, nonce, around, "short", t));
+        for (size_t k = 0; k < s.size(); k++) { s[k] ^= 1; CHECK(!unseal(key, nonce, around, s, t)); s[k] ^= 1; }
+        for (size_t n : {0, 1, 63, 64, 65, 5000}) { const std::string m(n, 'x'); CHECK(unseal(key, nonce, "", seal(key, nonce, "", m), t) && t == m); }
+    });
+#ifndef __EMSCRIPTEN__
+    test("together over the internet", [] {
+        net_start();
+        auto until = [&](const std::function<bool()>& ok, double seconds = 10) { const double end = now() + seconds; while (now() < end) { frame([] {}); if (ok()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(1)); } return ok(); };
+        auto form = [](const char* n) { mg_form_parse(n, "megui form 1\nform title=\"Secret plan\" size=300,200\nbutton a at=10,10 size=100,30 text=Launch\n"); };
+        auto port_of = [](Sock s) { sockaddr_in a{}; socklen_t n = sizeof a; getsockname(s, (sockaddr*)&a, &n); return (int)ntohs(a.sin_port); };
+        auto loop = [](int port) { sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); return a; };
+        auto elsewhere = [](const std::string& inv, int port) { return "127.0.0.1:" + std::to_string(port) + inv.substr(inv.find('#')); };
+        // a router of our own. The real one is never asked
+        struct Fake { std::string outside = "203.0.113.9"; bool forever = false; int taken = 0; std::atomic<int> opened{0}, closed{0}, port{0}; std::atomic<bool> end{false}; std::string last; } r;
+        const Sock udp = socket(AF_INET, SOCK_DGRAM, 0), web = sock_listen(0, true); sockaddr_in at = loop(0); bind(udp, (const sockaddr*)&at, sizeof at); sock_free(udp); const int webPort = port_of(web);
+        std::thread fake([&] {
+            while (!r.end) {
+                char b[8192]; sockaddr_in from{}; socklen_t size = sizeof from; int n = (int)recvfrom(udp, b, sizeof b, 0, (sockaddr*)&from, &size);
+                if (n > 0) for (const char* where : {"http://10.9.8.7:1/other.xml", "http://127.0.0.1:"}) { const std::string l = where[7] == '1' && where[8] == '2' ? where + std::to_string(webPort) + "/root.xml" : where, m = "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=120\r\nLocation: " + l + "\r\nST: x\r\n\r\n"; sendto(udp, m.data(), (int)m.size(), 0, (const sockaddr*)&from, size); }
+                const Sock q = accept(web, nullptr, nullptr); if (q == NO_SOCK) { std::this_thread::sleep_for(std::chrono::milliseconds(2)); continue; }
+                sock_free(q); std::string in; const double stop = now() + 2;
+                while (now() < stop) { n = (int)recv(q, b, sizeof b, 0); if (n > 0) in.append(b, (size_t)n); const size_t h = in.find("\r\n\r\n"), l = in.find("Content-Length: "); if (h != in.npos && (l == in.npos || in.size() >= h + 4 + (size_t)atoi(in.c_str() + l + 16))) break; std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
+                std::string out; int status = 200; auto tag = [&](const char* k) { const size_t i = in.find(std::string("<") + k + ">"); return i == in.npos ? -1 : atoi(in.c_str() + i + strlen(k) + 2); };
+                if (in.compare(0, 14, "GET /root.xml ") == 0) out = "<root><service><serviceType>urn:schemas-upnp-org:service:Layer3Forwarding:1</serviceType><controlURL>/no</controlURL></service><service><serviceType>urn:schemas-upnp-org:service:WANIPConnection:1</serviceType><controlURL> /up </controlURL></service></root>";
+                else if (in.compare(0, 9, "POST /up ")) status = 404;
+                else if (in.find("#GetExternalIPAddress\"") != in.npos) out = "<NewExternalIPAddress>" + r.outside + "</NewExternalIPAddress>";
+                else if (in.find("#AddPortMapping\"") != in.npos) { if (r.forever && tag("NewLeaseDuration") != 0) { status = 500; out = "<errorCode>725</errorCode>"; } else if (r.taken > 0) { r.taken--; status = 500; out = "<errorCode>718</errorCode>"; } else { r.last = in; r.port = tag("NewExternalPort"); r.opened++; } }
+                else if (in.find("#DeletePortMapping\"") != in.npos) { if (tag("NewExternalPort") == r.port) r.closed++; }
+                std::string body = out, head = "HTTP/1.1 " + std::to_string(status) + " X\r\n";
+                if (r.forever) { char c[16]; body.clear(); for (size_t k = 0; k < out.size(); k += 50) { const std::string part = out.substr(k, 50); snprintf(c, sizeof c, "%x\r\n", (unsigned)part.size()); body += c + part + "\r\n"; } body += "0\r\n\r\n"; head += "Transfer-Encoding: chunked\r\n\r\n"; } else head += "Content-Length: " + std::to_string(out.size()) + "\r\n\r\n";
+                const std::string all = head + body; send(q, all.data(), (int)all.size(), SEND_FLAGS); sock_close(q);
+            }
+        });
+        const std::string real = collab_router; collab_router = "127.0.0.1:" + std::to_string(port_of(udp));
+        form("h"); CHECK(mg_collab_host("h", "Ada", 0, MG_COLLAB_INTERNET)); CHECK(!*mg_collab_invitation("h") && mg_collab_most("h") == 3); CHECK(until([] { return *mg_collab_invitation("h") != 0; })); std::string inv = mg_collab_invitation("h");
+        CHECK(inv.compare(0, 12, "203.0.113.9:") == 0 && inv.size() == inv.find('#') + 27 && r.opened == 1 && !*mg_collab_message("h")); CHECK(r.last.find("<NewInternalClient>127.0.0.1<") != std::string::npos && r.last.find("<NewProtocol>TCP<") != std::string::npos);
+        // through somebody who writes everything down
+        const Sock spy = sock_listen(0, true); std::string heard; std::atomic<bool> away{false}, change{false}; const int hostPort = atoi(inv.c_str() + 12);
+        std::thread man([&] { std::vector<std::pair<Sock, Sock>> pairs; while (!away) { const Sock q = accept(spy, nullptr, nullptr); if (q != NO_SOCK) { sock_free(q); const sockaddr_in to = loop(hostPort); bool no = false; pairs.push_back({q, sock_dial((const sockaddr*)&to, sizeof to, no)}); }
+            for (auto& p : pairs) for (int k = 0; k < 2; k++) { const Sock a = k ? p.first : p.second, b = k ? p.second : p.first; char c[4096]; const int n = (int)recv(a, c, sizeof c, 0); if (n > 0) { heard.append(c, (size_t)n); if (change && n > 9) { c[n - 1] ^= 4; change = false; } int sent = 0; while (sent < n && !away) { const int m = (int)send(b, c + sent, n - sent, SEND_FLAGS); if (m > 0) sent += m; else if (!sock_waits()) break; } } else if (n == 0) { shutdown(b, 1); } } std::this_thread::sleep_for(std::chrono::milliseconds(1)); } for (auto& p : pairs) { sock_close(p.first); sock_close(p.second); } });
+        const std::string bugged = elsewhere(inv, port_of(spy)), direct = elsewhere(inv, hostPort);
+        CHECK(mg_collab_join("c1", bugged.c_str(), "Grace") && until([] { return mg_collab_state("c1") == MG_COLLAB_JOINED && mg_collab_count("c1") == 2 && mg_collab_count("h") == 2; })); CHECK(mg_collab_most("c1") == 3 && !strcmp(mg_collab_member("h", 1), "Grace") && form_get("c1")->title == "Secret plan");
+        form_get("c1")->find("a")->text = "Hidden"; CHECK(until([] { return form_get("h")->find("a") && form_get("h")->find("a")->text == "Hidden"; }));
+        CHECK(mg_collab_join("c2", direct.c_str(), "Linus") && until([] { return mg_collab_count("c1") == 3; })); CHECK(mg_collab_join("c3", direct.c_str(), "Four") && until([] { return mg_collab_state("c3") == MG_COLLAB_OFF; })); CHECK(!strcmp(mg_collab_message("c3"), "The form already has 3 members") && mg_collab_count("h") == 3);
+        change = true; form_get("c1")->find("a")->text = "Changed on the way"; CHECK(until([] { return mg_collab_state("c1") == MG_COLLAB_OFF && mg_collab_count("h") == 2; })); CHECK(form_get("h")->find("a")->text != "changed on the way");
+        away = true; man.join(); sock_close(spy); CHECK(heard.size() > 500 && heard.find("MeGUI together 2") != heard.npos); for (const char* word : {"Grace", "Ada", "Secret", "Launch", "Hidden", "button", "title", inv.c_str() + inv.find('#') + 1}) CHECK(heard.find(word) == heard.npos);
+        mg_collab_leave("h"); CHECK(until([&] { return r.closed == 1; }));
+        // routers with other habits
+        r.forever = true; r.taken = 2; CHECK(mg_collab_host("h", "Ada", 0, MG_COLLAB_INTERNET) && until([] { return *mg_collab_invitation("h") != 0; })); CHECK(r.opened == 2 && atoi(mg_collab_invitation("h") + 12) == r.port && r.port >= 20000); mg_collab_leave("h"); CHECK(until([&] { return r.closed == 2; }));
+        for (const char* shared : {"100.72.1.2", "192.168.0.7", "nonsense"}) { r.outside = shared; CHECK(mg_collab_host("h", "Ada", 0, MG_COLLAB_INTERNET) && until([] { return *mg_collab_invitation("h") != 0; })); CHECK(strstr(mg_collab_message("h"), "address of your own") && !strncmp(mg_collab_invitation("h"), "127.0.0.1:", 10)); mg_collab_leave("h"); } CHECK(r.opened == 2);
+        r.end = true; fake.join(); sock_close(web); sock_close(udp); CHECK(mg_collab_host("h", "Ada", 0, MG_COLLAB_INTERNET) && until([] { return *mg_collab_invitation("h") != 0; })); CHECK(strstr(mg_collab_message("h"), "No router answered") && mg_collab_state("h") == MG_COLLAB_HOSTING); mg_collab_leave("h"); collab_router = real;
+        // both sides call a relay
+        CHECK(!mg_collab_host_relay("h", "Ada", "", 0) && !mg_collab_host_relay("h", "Ada", "a b/c", 0) && !mg_collab_host_relay("h", "Ada", "x:99999", 0));
+        Relay relay; CHECK(relay.open(0, true)); const std::string where = "127.0.0.1:" + std::to_string(port_of(relay.ear)); auto via = [&](const std::function<bool()>& ok, double s = 10) { return until([&] { relay.step(0); return ok(); }, s); };
+        CHECK(mg_collab_host_relay("h", "Ada", where.c_str(), 0) && !*mg_collab_invitation("h")); CHECK(via([] { return *mg_collab_invitation("h") != 0; })); inv = mg_collab_invitation("h"); CHECK(inv.compare(0, 6 + where.size(), "relay@" + where) == 0 && relay.rooms.size() == 1);
+        for (const char* n : {"c1", "c2"}) CHECK(mg_collab_join(n, inv.c_str(), n) && via([&] { return mg_collab_state(n) == MG_COLLAB_JOINED; })); CHECK(mg_collab_join("c3", inv.c_str(), "Four") && via([] { return mg_collab_state("c3") == MG_COLLAB_OFF; }) && strstr(mg_collab_message("c3"), "3 members"));
+        std::string big; for (int k = 0; k < 40000; k++) big += (char)('a' + k * 7 % 26); form_get("c2")->find("a")->text = big; CHECK(via([&] { return form_get("c1")->find("a")->text == big && form_get("h")->find("a")->text == big; }));
+        std::string bad = inv; bad.back() = bad.back() == 'A' ? 'B' : 'A'; CHECK(mg_collab_join("c3", bad.c_str(), "Eve") && via([] { return mg_collab_state("c3") == MG_COLLAB_OFF; }) && strstr(mg_collab_message("c3"), "not at that relay"));
+        // people who say odd things to the relay
+        std::mt19937 rng(5); std::vector<Sock> odd; for (int k = 0; k < 50; k++) { const sockaddr_in to = loop(port_of(relay.ear)); bool no = false; const Sock q = sock_dial((const sockaddr*)&to, sizeof to, no); for (int n = 0; n < 5; n++) relay.step(1); std::string m; const std::string room = relay.rooms.empty() ? "" : relay.rooms.begin()->first; if (k % 5 == 0) for (int n = 0; n < 400; n++) m += (char)rng(); if (k % 5 == 1) m = std::string(RELAY_HELLO) + "host " + room + " " + std::string(32, 'a') + "\n"; if (k % 5 == 2) m = std::string(RELAY_HELLO) + "take " + room + " " + std::string(32, 'a') + " 1\n"; if (k % 5 == 3) m = std::string(RELAY_HELLO) + "member " + room + "\nnonsense"; if (k % 5 == 4) m = "GET / HTTP/1.1\r\n\r\n"; send(q, m.data(), (int)m.size(), SEND_FLAGS); for (int n = 0; n < 5; n++) { relay.step(0); frame([] {}); } odd.push_back(q); }
+        for (Sock q : odd) sock_close(q); CHECK(via([&] { return relay.lines.size() == 5; }, 15)); CHECK(mg_collab_count("h") == 3 && mg_collab_state("c1") == MG_COLLAB_JOINED); form_get("h")->title = "Still here"; CHECK(via([] { return form_get("c2")->title == "Still here"; }));
+        mg_collab_leave("c1"); CHECK(via([] { return mg_collab_count("h") == 2; })); mg_collab_leave("h"); CHECK(via([&] { return mg_collab_state("c2") == MG_COLLAB_OFF && relay.lines.empty() && relay.rooms.empty(); })); CHECK(strstr(mg_collab_message("c2"), "host ended"));
+        for (auto n : {"h", "c1", "c2", "c3"}) { mg_collab_leave(n); mg_form_free(n); }
     });
 #endif
     test("designer look and locks", [] {
