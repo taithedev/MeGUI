@@ -517,6 +517,32 @@ MG_API void mg_visualizer(const char* id, int bands, float height); /* bars that
 MG_API void mg_sound_external(int enabled);
 MG_API void mg_sound_mix(float* stereo, int frames, int rate); /* left, right, left, right ... */
 
+/* ---- forms: user interfaces from a file ------------------------------------------------
+ * Draw them in the designer (the megui_designer program, or mg_designer in your own) and give them life here. Controls are asked for by name.
+ * Loading a form works before mg_app_open. */
+MG_API int  mg_form_load(const char* form, const char* path);  /* form = the name you give it. 0 when the file is wrong, see mg_error; what was there before stays */
+MG_API int  mg_form_parse(const char* form, const char* text); /* the text of such a file */
+MG_API int  mg_form_live(const char* form);                    /* every frame: takes over changes of the file while the program runs. 1 = it did */
+MG_API int  mg_form_save(const char* form, const char* path);
+MG_API const char* mg_form_source(const char* form);           /* texts these functions return are valid until the next call */
+MG_API void mg_form_free(const char* form);
+MG_API int  mg_form_open(const char* form);                    /* mg_app_open with the size and title of the form */
+MG_API int  mg_form_window(const char* form, unsigned flags);  /* the form in a window of its own. How many controls reported something */
+MG_API int  mg_form_show(const char* form);                    /* the form inside the current window */
+MG_API int  mg_form_size(const char* form, float* width, float* height); /* of its window */
+MG_API const char* mg_form_title(const char* form);
+MG_API int  mg_form_event(const char* form, const char* control); /* 1 = clicked, or changed by the user, in this frame */
+MG_API const char* mg_form_event_name(const char* form, int index); /* the names of all of them, "" after the last */
+MG_API float mg_form_number(const char* form, const char* control, int part); /* switches 0 or 1, choices from 0, several choices as bits. part: 0, or 0-1 for a range, 0-2 for a date, 0-3 for a color */
+MG_API int  mg_form_set_number(const char* form, const char* control, int part, float value);
+MG_API const char* mg_form_text(const char* form, const char* control); /* what is typed or chosen, or the label */
+MG_API int  mg_form_set_text(const char* form, const char* control, const char* text);
+MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, format, tooltip, page, anchor, enabled, visible, x, y, width, height */
+MG_API int  mg_form_set(const char* form, const char* control, const char* property, const char* value);
+enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU };
+MG_API const char* mg_form_code(const char* form, int language, int embed); /* a program for the form. embed: with the form inside instead of a file */
+MG_API int  mg_designer(const char* form, unsigned flags);     /* the designer, a window like mg_window_begin makes. 1 = the user saved */
+
 /* ---- utilities ----------------------------------------------------------------- */
 
 MG_API void mg_push_id(const char* id);

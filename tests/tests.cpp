@@ -1,5 +1,5 @@
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
-#include "../src/internal.h"
+#include "../src/form.h"
 #include <array>
 #include <filesystem>
 #include <functional>
@@ -1022,6 +1022,98 @@ int main(int argc, char** argv) {
         CHECK(t == 1 && seen == MG_SOUND_ON && mg_sound_playing(0)); (void)hovered;
         mg_sound_stop(0, 0); mg_sound_mix(out.data(), 9600, 48000); mg_ui_sound(MG_SOUND_OFF, ""); press(ui, r2.r() - 10, r2.cy()); CHECK(t == 0 && !mg_sound_playing(0));
         mg_notify(3, "Hi", "", 1); frame(ui); CHECK(mg_ui_event() == MG_SOUND_ERROR); mg_ui_sounds(0); mg_ui_sound(MG_SOUND_OFF, nullptr);
+    });
+    test("form files", [] {
+        // every kind, with every property, survives writing and reading
+        Form f; std::string err;
+        std::mt19937 rng(3);
+        for (int round = 0; round < 40; round++) {
+            f = Form(); f.title = "A \"title\" \\ with ü\nand lines"; f.theme = "ocean"; f.background = "silk"; f.w = 500.5f; f.titlebar = round & 1; f.resize = round & 2;
+            for (int k = 0; k < F_KIND_COUNT; k++) {
+                int parent = 0, page = 0;
+                for (auto& i : f.items) if (FORM_KINDS[i.kind].box && rng() % 3 == 0) { parent = i.id; page = i.kind == F_TABS ? (int)(rng() % 3) : 0; }
+                FormItem& i = form_add(f, (int)(rng() % F_KIND_COUNT), parent, (float)(rng() % 400) - 50, (float)(rng() % 300) + .25f);
+                i.page = page;
+                if (rng() % 2) i.text = "Größe = \"1\" # no comment"; if (rng() % 2) i.tooltip = "a\\b"; if (rng() % 2) i.anchor = (int)(rng() % 16);
+                i.enabled = rng() % 2; i.visible = rng() % 2; i.lo = -.125f; i.step = .5f;
+                if (rng() % 2) i.format = "%.2f km/h"; const char* v[] = {"1", "true", "2,4", "#11223344", "1999-12-31", "none", "hello \"you\""}; form_prop_set(f, i, "value", v[rng() % 7]);
+            }
+            const std::string t = form_text(f); Form b;
+            CHECK(form_parse(b, t.c_str(), err)); CHECK(form_text(b) == t && b.items.size() == f.items.size() && b.title == f.title);
+            for (auto& i : f.items) { FormItem* o = b.find(i.name.c_str()); CHECK(o); if (o) for (const char* k : {"kind", "text", "icon", "hint", "items", "tooltip", "format", "value", "min", "max", "step", "style", "page", "enabled", "visible", "anchor", "at", "size"}) CHECK(form_prop(*o, k) == form_prop(i, k)); }
+        }
+        // damage: never a crash, a bad file leaves the form as it was
+        const std::string good = form_text(f);
+        for (int k = 0; k < 6000; k++) {
+            std::string s = good.substr(0, k % 3 ? good.size() : rng() % good.size()); for (int q = 0; q < 6 && !s.empty(); q++) s[rng() % s.size()] = (char)rng();
+            Form b; b.title = "kept"; const bool ok = form_parse(b, s.c_str(), err); if (!ok && (b.title != "kept" || err.empty())) CHECK(false);
+            if (k % 20 == 0 && ok) { mg_form_parse("odd", s.c_str()); frame([] { mg_form_window("odd", 0); }); for (int l = 0; l < 10; l++) mg_form_code("odd", l, l & 1); }
+        }
+        CHECK(!mg_form_parse("x", "hello") && strstr(mg_error(), "Line 1")); CHECK(!mg_form_parse("x", "megui form 1\nnothing at=0,0") && strstr(mg_error(), "nothing"));
+        CHECK(!mg_form_parse("x", "megui form 9\n") && strstr(mg_error(), "newer")); CHECK(!mg_form_parse("x", "") && !mg_form_load("x", "missing.megui") && !mg_form_get("x", "a", "text")[0]);
+        CHECK(mg_form_parse("x", "megui form 1\r\n# a comment\r\nbutton a at=0,0 size=10,10 glitter=yes\r\nbutton a at=1,1 size=9,9\r\n")); CHECK(form_get("x")->items.size() == 2 && form_get("x")->items[1].name == "a2");
+        CHECK(!form_prop_set(*form_get("x"), form_get("x")->items[0], "format", "%s") && !form_prop_set(*form_get("x"), form_get("x")->items[0], "format", "%n%f"));
+    });
+    test("form in use", [] {
+        const char* src = "megui form 1\nform title=T size=400,300\nbutton ok at=300,268 size=100,32 text=OK anchor=right,bottom\ninput name at=0,0 size=400,0 text=Name anchor=left,top,right\n"
+            "tabs t at=0,50 size=400,200 items=\"A\\nB\" anchor=left,top,right,bottom\n  toggle one at=0,0 size=200,0 text=One\n  slider two at=0,0 size=200,0 page=1 text=Two value=50\nlabel mid at=150,200 size=100,0 text=M anchor=none\ncombo c at=0,210 size=200,0 items=\"x\\ny\\nz\" value=1\n";
+        CHECK(mg_form_parse("f", src));
+        float w = 0, h = 0; CHECK(mg_form_size("f", &w, &h) && w >= 400 && h > 300); CHECK(!strcmp(mg_form_title("f"), "T"));
+        std::string ev; int count = 0; float grow = 0;
+        Ui ui = [&] { mg_window_begin(grow > 0 ? "Larger" : "W", 440 + grow, 380 + grow, 0); mg_content_begin(); count += mg_form_show("f"); mg_content_end(); mg_window_end(); for (int k = 0; *mg_form_event_name("f", k); k++) ev += std::string(mg_form_event_name("f", k)) + ";"; };
+        settle(ui); Form& f = *form_get("f"); CHECK(count == 0 && ev.empty());
+        const Rect ok = f.find("ok")->shown, in = f.find("name")->shown, tabs = f.find("t")->shown;
+        press(ui, ok.cx(), ok.cy()); CHECK(ev == "ok;" && count == 1 && mg_form_event("f", "ok"));  frame(ui); CHECK(!mg_form_event("f", "ok"));
+        ev.clear(); const Rect one = f.find("one")->shown; press(ui, one.r() - 12, one.cy()); CHECK(ev == "one;" && mg_form_number("f", "one", 0) == 1 && f.find("two")->shown.w == 0);
+        press(ui, tabs.x + tabs.w * .75f, tabs.y + 14); settle(ui, 5); CHECK(mg_form_number("f", "t", 0) == 1 && f.find("two")->shown.w > 0 && f.find("one")->shown.w == 0);
+        press(ui, in.r() - 60, in.cy()); type(ui, "Bob"); CHECK(!strcmp(mg_form_text("f", "name"), "Bob") && mg_form_event("f", "name"));
+        CHECK(!strcmp(mg_form_text("f", "c"), "y")); CHECK(mg_form_set_number("f", "c", 0, 2) && !strcmp(mg_form_text("f", "c"), "z")); CHECK(!mg_form_set_number("f", "no", 0, 1) && !mg_form_set("f", "ok", "glitter", "1"));
+        CHECK(mg_form_set("f", "ok", "text", "Go") && !strcmp(mg_form_get("f", "ok", "text"), "Go")); CHECK(mg_form_set("f", "ok", "enabled", "false")); settle(ui, 3); ev.clear(); press(ui, ok.cx(), ok.cy()); CHECK(ev.empty());
+        const Rect mid = f.find("mid")->shown; const float ox = tabs.x, oy = in.y; grow = 60; settle(ui, 60);
+        const Rect ok2 = f.find("ok")->shown, in2 = f.find("name")->shown, tabs2 = f.find("t")->shown, mid2 = f.find("mid")->shown; const float mx = tabs2.x - ox, my = in2.y - oy;
+        auto is = [](float a, float b) { return fabsf(a - b) < 1.6f; };
+        CHECK(is(ok2.x - mx, ok.x + 60) && is(ok2.y - my, ok.y + 60) && is(ok2.w, ok.w)); CHECK(is(in2.w, in.w + 60) && is(in2.y - my, in.y)); CHECK(is(tabs2.w, tabs.w + 60) && is(tabs2.h, tabs.h + 60)); CHECK(is(mid2.x - mx, mid.x + 30) && is(mid2.y - my, mid.y + 30));
+        // the file changes while it runs: what people entered stays
+        CHECK(mg_form_save("f", "live.megui")); CHECK(mg_form_load("f", "live.megui")); mg_form_set_number("f", "one", 0, 0); mg_form_set_text("f", "name", "Eve");
+        std::string s; CHECK(form_read("live.megui", s)); s.replace(s.find("text=Go"), 7, "text=New"); s += "button extra at=0,0 size=50,20\n"; CHECK(form_write("live.megui", s));
+        f.looked = {}; CHECK(mg_form_live("f") == 1 && !strcmp(mg_form_get("f", "ok", "text"), "New") && !strcmp(mg_form_text("f", "name"), "Eve") && mg_form_number("f", "one", 0) == 0 && f.find("extra"));
+        f.looked = {}; CHECK(mg_form_live("f") == 0); CHECK(form_write("live.megui", "half")); f.looked = {}; CHECK(mg_form_live("f") == 0 && f.find("extra")); remove("live.megui");
+        for (int l = 0; l < 10; l++) for (int e = 0; e < 2; e++) { const std::string c = mg_form_code("f", l, e); CHECK(c.find("\"ok\"") != c.npos && c.find("\"two\"") != c.npos && (l == MG_CODE_LUAU || e == 0 || c.find("megui form 1") != c.npos)); }
+        CHECK(!*mg_form_code("f", 99, 0) && !*mg_form_code("none", 0, 0)); mg_form_free("f"); CHECK(!mg_form_show("f") && !mg_form_window("f", 0) && !mg_form_event("f", "ok") && !*mg_form_event_name("f", 0));
+    });
+    test("designer", [] {
+        CHECK(mg_form_parse("d", "megui form 1\nform title=T size=400,300\nbutton a at=16,16 size=100,32\nbutton b at=16,80 size=140,32\ncard box at=200,16 size=180,200 text=Box\ntabs t at=16,150 size=160,120 items=\"A\\nB\"\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("d", MG_WINDOW_FILL); mg_frame_end(); };
+        auto run = [&](int n) { for (int k = 0; k < n; k++) ui(); };
+        auto at = [&](float x, float y) { mg_input_mouse(x, y); ui(); };
+        auto down = [&](int on) { mg_input_button(0, on); ui(); };
+        auto drag = [&](float x, float y, float x2, float y2) { at(x, y); down(1); for (int k = 1; k <= 6; k++) at(x + (x2 - x) * (float)k / 6, y + (y2 - y) * (float)k / 6); down(0); run(2); };
+        auto tap = [&](int k, int m = 0) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); run(30); };
+        run(30); Form& f = *form_get("d"); auto it = [&](const char* n) -> FormItem& { FormItem* i = f.find(n); static FormItem none; return i ? *i : none; };
+        Rect a = it("a").shown; CHECK(a.w > 90 && a.h > 20);
+        at(a.cx(), a.cy()); down(1); down(0); run(30); CHECK(it("a").x == 16 && !it("a").event); // a click selects, nothing else
+        drag(a.cx(), a.cy(), a.cx() + 42, a.cy() + 27); run(30); CHECK(it("a").x != 16 && it("a").y != 16 && fabsf(it("a").x - 58) <= 8 && fabsf(it("a").y - 43) <= 8);
+        tap('Z', 2); CHECK(it("a").x == 16 && it("a").y == 16); tap('Y', 2); CHECK(it("a").x != 16); tap('Z', 2);
+        // near the edge of another control it sticks to it
+        a = it("b").shown; drag(a.cx(), a.cy(), a.cx() + 3, a.cy() + 20); CHECK(it("b").x == 16); tap('Z', 2);
+        a = it("a").shown; drag(a.cx(), a.cy(), a.cx(), a.cy()); run(30); drag(a.r(), a.b(), a.r() + 40, a.b() + 16); CHECK(it("a").x == 16 && it("a").w > 130 && it("a").h > 44); run(30); // its corner
+        tap(262); CHECK(it("a").x == 17); tap(264, 1); CHECK(it("a").y == 24); tap('D', 2); CHECK(f.items.size() == 5 && f.find("a2")); tap(261); CHECK(f.items.size() == 4 && !f.find("a2")); tap('Z', 2); CHECK(f.items.size() == 5); tap('Y', 2); CHECK(f.items.size() == 4);
+        // into the card, and out again
+        a = it("b").shown; Rect box = it("box").shown; drag(a.cx(), a.cy(), box.cx(), box.cy()); CHECK(it("b").parent == it("box").id); run(5); CHECK(fabsf(it("b").shown.cx() - box.cx()) < 9);
+        a = it("b").shown; drag(a.cx(), a.cy(), a.cx() - 150, box.b() + 30); CHECK(it("b").parent == 0 || it("b").parent == it("t").id);
+        a = it("b").shown; Rect tb = it("t").shown; drag(tb.x + tb.w * .75f, tb.y + 10, tb.x + tb.w * .75f, tb.y + 10); CHECK(it("t").num[0] == 1);
+        // from the toolbox: a click, and a drag onto the form
+        size_t n = f.items.size(); drag(60, 200, 60, 200); CHECK(f.items.size() == n + 1); box = it("box").shown; drag(60, 200, box.cx(), box.cy()); CHECK(f.items.size() == n + 2 && f.items.back().parent == it("box").id); drag(60, 200, 60, 1000); CHECK(f.items.size() == n + 2);
+        tap('A', 2); tap('X', 2); CHECK(f.items.empty()); tap('V', 2); CHECK(f.items.size() == n + 2); for (int k = 0; k < 40; k++) tap('Z', 2); CHECK(f.items.size() == 4 && it("a").x == 16 && it("b").y == 80);
+        // hands of a two-year-old
+        std::mt19937 rng(11); const int keys[] = {'Z', 'Y', 'C', 'V', 'X', 'D', 'A', 261, 256, 262, 263, 264, 265, 257, 258};
+        for (int k = 0; k < 9000; k++) {
+            mg_input_mouse((float)(rng() % 1300) - 10, (float)(rng() % 840) - 10); if (rng() % 3 == 0) mg_input_button(rng() % 8 == 0, 1); if (rng() % 3 == 0) { mg_input_button(0, 0); mg_input_button(1, 0); }
+            if (rng() % 6 == 0) { int q = keys[rng() % 15]; mg_input_key(q, 1, q < 256 ? 2 : (int)(rng() % 3)); mg_input_key(q, 0, 0); } if (rng() % 9 == 0) mg_input_scroll(0, (float)(rng() % 7) - 3); if (rng() % 9 == 0) mg_input_char('a' + rng() % 26);
+            ui(); if (f.items.size() > 300) mg_form_parse("d", "megui form 1\ncard x at=0,0 size=100,100\n");
+            if (k % 100 == 0) { Form b; std::string err; const std::string t = form_text(f); CHECK(form_parse(b, t.c_str(), err)); CHECK(form_text(b) == t); }
+        }
+        mg_input_button(0, 0); mg_input_button(1, 0); run(3);
     });
     printf("\n%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;
