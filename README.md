@@ -1,6 +1,6 @@
 # MeGUI
 
-A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, liquid glass, 913 icons, sound, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in.
+A modern GUI library for tools, games and dashboards. It looks finished from the first line: themes, liquid glass, 913 icons, sound, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in. Write the interface in code, or draw it in a visual designer.
 
 ![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
 
@@ -17,12 +17,24 @@ A modern GUI library for tools, games and dashboards. It looks finished from the
 | JavaScript and TypeScript, Node.js 18+ | [`javascript`](https://github.com/taithedev/MeGUI/tree/javascript) | `npm install` from GitHub |
 | Java 22+ | [`java`](https://github.com/taithedev/MeGUI/tree/java) | Maven |
 | Lua 5.1 to 5.4, LuaJIT | [`lua`](https://github.com/taithedev/MeGUI/tree/lua) | `bin/megui.exe your.lua` |
+| **Unity** 2022.3+ | [`unity`](https://github.com/taithedev/MeGUI/tree/unity) | Package Manager: tarball or git URL |
+| **Roblox** (Luau) | [`luau`](https://github.com/taithedev/MeGUI/tree/luau) | Insert `MeGUI.rbxm` in Studio, or Rojo |
 
-Each branch has a guide, examples and tests. All of them share one core, so they look the same and have the same controls and effects. A Roblox (Luau) version is in progress and not published yet.
+Each branch has a guide, examples and tests. All but Roblox share one core, so they look the same and have the same controls and effects. Roblox runs no outside code, so that version is written in Luau: it has the same themes, icons and form files, but fewer controls and no bending glass.
 
 **Visual Studio:** the [releases](https://github.com/taithedev/MeGUI/releases) have a NuGet package for C++ (`MeGUI.Cpp`) and one for C# (`MeGUI.Net`). The guides of both branches say how to add them.
 
 Using another language? Any language that can call C can use the functions in [`megui.h`](https://github.com/taithedev/MeGUI/blob/cpp/include/megui.h).
+
+## Draw it in the designer
+
+`megui_designer.exe`, in the [releases](https://github.com/taithedev/MeGUI/releases), works like the designer of WinForms: drag controls onto a form, set their properties, anchor them to the edges, group them in cards and tabs, and try the result on the Preview tab.
+
+![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+
+The Code tab writes the finished program in C++, C, C#, Rust, Lua, Python, JavaScript, Java, Unity or Roblox Luau. The form itself is a small text file that every version of MeGUI opens. In Unity the designer is a window inside the editor.
+
+![The Code tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-code.png)
 
 ## The same slider in every language
 
@@ -35,6 +47,8 @@ Using another language? Any language that can call C can use the functions in [`
 | JavaScript | `volume = ui.slider("Volume", volume, 0, 1);` |
 | Java | `volume = slider("Volume", volume, 0, 1);` |
 | Lua | `volume = ui.slider("Volume", volume, 0, 1)` |
+| Unity | `Ui.Slider("Volume", ref volume, 0, 1);` |
+| Roblox | `card:slider("Volume", { max = 1, value = 0.6 })` |
 
 ## Previews
 
@@ -53,12 +67,14 @@ The examples rendered every picture.
 | ![Crimson](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/crimson.png) `crimson` with a code editor | ![Eclipse](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/eclipse.png) `eclipse` |
 | ![Burst](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/burst.png) Button effects and confetti | ![Emerald](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/emerald.png) `emerald` dashboard |
 | ![Python](https://raw.githubusercontent.com/taithedev/MeGUI/python/docs/previews/training.png) Made with Python | ![JavaScript](https://raw.githubusercontent.com/taithedev/MeGUI/javascript/docs/previews/monitor.png) Made with JavaScript |
+| ![Unity](https://raw.githubusercontent.com/taithedev/MeGUI/unity/docs~/glass.png) Glass over a Unity game | ![Unity form](https://raw.githubusercontent.com/taithedev/MeGUI/unity/docs~/form.png) A designer form in Unity |
 | ![Java](https://raw.githubusercontent.com/taithedev/MeGUI/java/docs/previews/warehouse.png) Made with Java | ![Light](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/light.png) `light` |
 
 ## MeGUI or Dear ImGui?
 
 | Built in | MeGUI | [Dear ImGui](https://github.com/ocornut/imgui) |
 |---|---|---|
+| Visual designer that writes the code | Yes | Separate projects |
 | Themes, icons, shadows and glass | Yes | You style it yourself |
 | Liquid glass that bends what is behind it | Yes | No |
 | Sound, also for the controls | Yes | No |
