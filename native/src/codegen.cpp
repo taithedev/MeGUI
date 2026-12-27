@@ -61,8 +61,7 @@ std::string handlers(const Form& f, int lang) {
     std::string o;
     for (auto& i : f.items) {
         const char v = FORM_KINDS[i.kind].value;
-        if ((!v && i.kind != F_BUTTON) || i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT) continue; // nothing people can change
-        if (i.kind == F_INPUT && i.style == 2) continue;
+        if (!*form_gives(i)) continue; // nothing people can change
         put(o, s.indent, named(s.when, i.name));
         const std::string label = one_line(i.text.empty() ? i.name : i.text);
         put(o, s.indent + step, std::string(s.comment) + " " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (i.kind == F_BUTTON ? " was clicked" : " was changed"));
@@ -71,6 +70,26 @@ std::string handlers(const Form& f, int lang) {
         if (*s.end) put(o, s.indent, s.end);
     }
     if (o.empty() && lang == MG_CODE_PYTHON) put(o, s.indent, "pass");
+    return o;
+}
+std::string unity_functions(const Form& f) { // a function for each control. MeGUIView finds them by the attribute
+    std::string o;
+    std::vector<std::string> used;
+    for (auto& i : f.items) {
+        const std::string gives = form_gives(i);
+        if (gives.empty()) continue;
+        std::string id;
+        for (char c : i.name) id += isalnum((u8)c) ? c : '_';
+        id = pascal(id);
+        if (isdigit((u8)id[0])) id = "_" + id;
+        id += gives == "click" ? "Clicked" : "Changed";
+        std::string own = id;
+        for (int n = 2; std::find(used.begin(), used.end(), own) != used.end(); n++) own = id + std::to_string(n);
+        used.push_back(own);
+        const char* with = gives == "switch" ? "bool on" : gives == "number" ? "float value" : gives == "range" ? "float low, float high" : gives == "choice" ? "int index, string choice" : gives == "choices" ? "int bits" : gives == "date" ? "int year, int month, int day" : gives == "color" ? "Color color" : gives == "text" ? "string text" : "";
+        const std::string label = one_line(i.text.empty() ? i.name : i.text);
+        o += "\n    [UIEvent(\"" + escaped(i.name) + "\")]\n    void " + own + "(" + with + ")\n    {\n        // " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (i.kind == F_BUTTON ? " was clicked" : " was changed") + "\n    }\n";
+    }
     return o;
 }
 std::string raw_cpp(const std::string& s) { // several pieces: compilers limit the length of one
@@ -90,6 +109,15 @@ std::string raw_equals(const std::string& s, const char* open, const char* close
 }
 
 } // namespace
+
+const char* form_gives(const FormItem& i) {
+    if (i.kind == F_BUTTON) return "click";
+    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || (i.kind == F_INPUT && i.style == 2)) return "";
+    switch (FORM_KINDS[i.kind].value) {
+    case 'b': return "switch"; case 'n': case 'k': return "number"; case 'r': return "range"; case 'i': return "choice"; case 'm': return "choices";
+    case 's': return "text"; case 'c': return "color"; case 'd': return "date"; default: return "";
+    }
+}
 
 std::string form_code(Form& f, int lang, bool embed) {
     if (lang < 0 || lang >= (int)(sizeof SPEECH / sizeof *SPEECH)) return "";
@@ -142,9 +170,10 @@ std::string form_code(Form& f, int lang, bool embed) {
     case MG_CODE_UNITY: {
         std::string q = src;
         for (size_t p = 0; (p = q.find('"', p)) != q.npos; p += 2) q.insert(p, "\"");
-        o = "using MeGUI;\nusing UnityEngine;\n\n// Put this on an object in the scene." + std::string(embed ? "" : " Drag " + file + " onto \"File\".") + "\npublic class " + pascal(name) + " : MeGUIBehaviour\n{\n";
-        o += embed ? "    const string Source = @\"" + q + "\";\n" : "    public MeGUIForm file;\n";
-        o += "    Form form;\n\n    void Start() { form = " + (embed ? "Form.Parse(\"" + name + "\", Source)" : "file.Open()") + "; }\n\n    protected override void OnUI()\n    {\n        form.Window();\n" + body + "    }\n}\n";
+        o = "using MeGUI;\nusing UnityEngine;\n\n// Put this on an object in the scene." + std::string(embed ? "" : " Drag " + file + " onto \"File\".") + " Other scripts can have functions for the same form: derive them from MeGUIFunctions.\npublic class " + pascal(name) + " : MeGUIView\n{\n";
+        if (embed) o += "    protected override Form Load() => Form.Parse(\"" + name + "\", @\"" + q + "\");\n";
+        const std::string all = unity_functions(f);
+        o += (embed || all.empty() ? all : all.substr(1)) + "}\n";
         break;
     }
     case MG_CODE_LUAU:

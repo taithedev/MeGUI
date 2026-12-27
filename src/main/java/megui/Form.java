@@ -63,6 +63,14 @@ public final class Form {
         }
     }
     public String title() { return UI.text(mg_form_title(id)); }
+    /** The names of all its controls. */
+    public List<String> controls() {
+        List<String> all = new ArrayList<>();
+        for (String s; !(s = UI.text(mg_form_control(id, all.size()))).isEmpty();) all.add(s);
+        return all;
+    }
+    /** What an event of the control is about: click, switch, number, range, choice, choices, text, date, color, or "" when it has none. */
+    public String gives(String control) { return UI.text(mg_form_gives(id, UI.c(control))); }
     /** Whether the control was clicked, or changed by the user, in this frame. */
     public boolean event(String control) { return mg_form_event(id, UI.c(control)) != 0; }
     /** The names of all controls with an event in this frame. */

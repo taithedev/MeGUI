@@ -43,7 +43,7 @@ To use it in your own Maven project, run `mvn install` here, then add:
 <dependency>
   <groupId>io.github.taithedev</groupId>
   <artifactId>megui</artifactId>
-  <version>1.10.0</version>
+  <version>1.11.0</version>
 </dependency>
 ```
 
@@ -63,7 +63,7 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 84.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
 
 **Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
 
@@ -154,7 +154,8 @@ list("records", 300, records.size(), 30, i -> selectable(records.get(i).name(), 
 bloom(0.7);                                // accent colors glow, text stays sharp
 pageMotion(Motion.UP);                     // cards enter one by one
 if (button("Buy")) burst("confetti");      // confetti sparks ring
-effect("shine");                           // on the previous item: glow edge shine pulse ripple
+effect("shine");                           // on the previous item: glow edge shine pulse ripple breathe neon rainbow chase rings
+                                           // sparkle orbit dash corners scan embers bubbles electric spotlight burst
 textEffect("New season", "shimmer", 22);   // shimmer wave rainbow type gradient
 
 double width = animate("width", isOpen ? 240 : 60, 0.3, Ease.IN_OUT);
@@ -168,7 +169,7 @@ theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald
                         // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                         // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 accent(0x22C55EFF);     // 0xRRGGBBAA
-background("aurora");   // every frame. 84 to choose from: galaxy ocean matrix plasma ... see backgrounds()
+background("aurora");   // every frame. 120 to choose from: galaxy ocean matrix plasma ... see backgrounds()
 ```
 
 **Let people change the look themselves**

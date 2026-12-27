@@ -58,7 +58,7 @@ public final class UI {
     public enum Sidebar { FULL, STACKED, ICONS }
     public enum Side { CENTER, LEFT, RIGHT, TOP, BOTTOM, BELOW, FLOAT, OUTSIDE }
     public enum Ease { LINEAR, IN, OUT, IN_OUT, BACK, ELASTIC, BOUNCE }
-    public enum Motion { FADE, UP, DOWN, LEFT, RIGHT, ZOOM, POP }
+    public enum Motion { FADE, UP, DOWN, LEFT, RIGHT, ZOOM, POP, DROP, BOUNCE, ELASTIC, SHRINK, RISE, GLIDE }
     public record Range(double low, double high) {}
     /** Each from 0 to 1. */
     public record Rgba(double red, double green, double blue, double alpha) {}
@@ -755,7 +755,7 @@ public final class UI {
     /** How much the next draw calls glow, from 0 to 1. A negative amount is automatic. */
     public static void emission(double amount) { mg_emission(f(amount)); }
     public static void effect(String name) { effect(name, 1); }
-    /** On the previous item or card: glow, edge, shine, pulse or ripple. */
+    /** On the previous item or card: glow, edge, shine, pulse, ripple, breathe, neon, rainbow, chase, rings, sparkle, orbit, dash, corners, scan, embers, bubbles, electric, spotlight (follows the mouse) or burst (when clicked). */
     public static void effect(String name, double strength) { mg_item_effect(c(name), f(strength)); }
     /** Plays once at the mouse: confetti, sparks or ring. */
     public static void burst(String kind) { Point at = mouse(); burst(kind, at.x, at.y); }
@@ -781,7 +781,7 @@ public final class UI {
     public static void windowOpacity(double opacity) { mg_window_opacity(f(opacity)); }
     /** The names of all backgrounds that are built in. */
     public static List<String> backgrounds() { return java.util.stream.IntStream.range(0, mg_background_count()).mapToObj(i -> text(mg_background_name(i))).toList(); }
-    /** Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in. */
+    /** Classic, Space, Nature, Pattern, Tech, Soft, World, Energy or Abstract. Empty when it is not built in. */
     public static String backgroundGroup(String name) { return text(mg_background_group(c(name))); }
     /** A field that opens a gallery with moving pictures of all of them. */
     public static String backgroundPicker(String label, String name) { return edit(name, 128, n -> mg_background_picker(c(label), editor, n)); }

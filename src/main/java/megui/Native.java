@@ -26,6 +26,7 @@ public final class Native {
     public static final int MG_WINDOW_NO_SHADOW = 8;
     public static final int MG_WINDOW_GLASS = 16;
     public static final int MG_DESIGNER_INSIDE = 32;
+    public static final int MG_DESIGNER_SCRIPTS = 64;
     public static final int MG_SIDEBAR_FULL = 0;
     public static final int MG_SIDEBAR_STACKED = 1;
     public static final int MG_SIDEBAR_ICONS = 2;
@@ -78,6 +79,12 @@ public final class Native {
     public static final int MG_MOTION_RIGHT = 4;
     public static final int MG_MOTION_ZOOM = 5;
     public static final int MG_MOTION_POP = 6;
+    public static final int MG_MOTION_DROP = 7;
+    public static final int MG_MOTION_BOUNCE = 8;
+    public static final int MG_MOTION_ELASTIC = 9;
+    public static final int MG_MOTION_SHRINK = 10;
+    public static final int MG_MOTION_RISE = 11;
+    public static final int MG_MOTION_GLIDE = 12;
     public static final int MG_ITEM_HOVERED = 1;
     public static final int MG_ITEM_HELD = 2;
     public static final int MG_ITEM_CLICKED = 4;
@@ -1653,6 +1660,16 @@ public final class Native {
         try { return (MemorySegment) mg_form_title_.invokeExact(form); } catch (Throwable error) { throw failed(error); }
     }
 
+    private static final MethodHandle mg_form_control_ = find("mg_form_control", FunctionDescriptor.of(ADDRESS, ADDRESS, JAVA_INT));
+    public static MemorySegment mg_form_control(MemorySegment form, int index) {
+        try { return (MemorySegment) mg_form_control_.invokeExact(form, index); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_form_gives_ = find("mg_form_gives", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS));
+    public static MemorySegment mg_form_gives(MemorySegment form, MemorySegment control) {
+        try { return (MemorySegment) mg_form_gives_.invokeExact(form, control); } catch (Throwable error) { throw failed(error); }
+    }
+
     private static final MethodHandle mg_form_event_ = find("mg_form_event", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
     public static int mg_form_event(MemorySegment form, MemorySegment control) {
         try { return (int) mg_form_event_.invokeExact(form, control); } catch (Throwable error) { throw failed(error); }
@@ -1706,6 +1723,11 @@ public final class Native {
     private static final MethodHandle mg_designer_ = find("mg_designer", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT));
     public static int mg_designer(MemorySegment form, int flags) {
         try { return (int) mg_designer_.invokeExact(form, flags); } catch (Throwable error) { throw failed(error); }
+    }
+
+    private static final MethodHandle mg_designer_wish_ = find("mg_designer_wish", FunctionDescriptor.of(ADDRESS, ADDRESS));
+    public static MemorySegment mg_designer_wish(MemorySegment form) {
+        try { return (MemorySegment) mg_designer_wish_.invokeExact(form); } catch (Throwable error) { throw failed(error); }
     }
 
     private static final MethodHandle mg_collab_host_ = find("mg_collab_host", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT, JAVA_INT));

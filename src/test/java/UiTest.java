@@ -269,6 +269,7 @@ public class UiTest {
     static void forms() {
         megui.Form form = megui.Form.parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n");
         List<String> events = new ArrayList<>();
+        check(form.controls().get(0).equals("on") && form.gives("on").equals("switch") && form.gives("nobody").isEmpty(), "controls of a form");
         Runnable build = () -> { form.show(); events.addAll(form.events()); };
         draw(30, build);
         megui.Form.Rect r = form.rect("on").orElseThrow();
@@ -297,7 +298,7 @@ public class UiTest {
         draw(30, build);
         check(unfolded && inside > 0, "fold opens");
         check(noticed && stage == 1 && leafed == 3 && see == .5 && back.equals("galaxy"), "parts change nothing by themselves");
-        check(backgrounds().size() == 84 && backgrounds().contains("plasma") && backgroundGroup("ocean").equals("Nature") && backgroundGroup("nope").isEmpty(), "backgrounds");
+        check(backgrounds().size() == 120 && backgrounds().contains("plasma") && backgroundGroup("ocean").equals("Nature") && backgroundGroup("nope").isEmpty(), "backgrounds");
     }
     static boolean until(java.util.function.BooleanSupplier ok) {
         for (int k = 0; k < 4000; k++) { draw(1, () -> {}); if (ok.getAsBoolean()) return true; try { Thread.sleep(1); } catch (InterruptedException e) { return false; } }
@@ -317,7 +318,7 @@ public class UiTest {
         check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.10.0", "version");
+        same(version(), "1.11.0", "version");
     }
 
     public static void main(String[] args) {
