@@ -650,7 +650,7 @@ bool form_from_code(Form& f, const std::string& text, std::string& err, std::str
     else if (!some) { int cards = 0; for (auto& c : r.root.in) cards += c->kind == F_CARD; old.w = cards > 1 ? 560.f : 360.f; }
     float y = 0;
     if (some) for (auto& i : old.items) if (!i.parent) y = std::max(y, i.y + (i.h > 0 ? i.h : Maker::height(i)) + GAP);
-    Maker m{old};
+    Maker m{old, {}};
     const float h = m.stack(r.root, 0, 0, 0, y, old.w);
     old.h = clampf(std::max(some ? std::max(old.h, y + h) : h, r.window ? (float)r.high - 82 : 0.f), 60, 10000);
     if (old.items.size() > 5000) { err = "That is too many controls"; return false; }

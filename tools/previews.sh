@@ -16,6 +16,10 @@ wait
 "$s" --shot "$o/updates.png" --theme ocean --loader 0.6 --back silk --size 760x480 &
 "$b/megui_editor" --shot "$o/editor.png" &
 wait
+"$s" --shot "$o/look.png" --theme ocean --page 4 --look "theme nord;color accent #E08E45FF" --size 1100x860 &
+"$s" --shot "$o/nord.png" --theme nord --page 1 --back silk &
+"$s" --shot "$o/cyber.png" --theme cyber --layout 1 --back grid &
+wait
 "$b/megui_editor" --shot "$o/docking.png" --drag &
 "$s" --shot "$o/motion.png" --theme violet --page 5 --back waves --frames 100 &
 "$s" --shot "$o/grid.png" --theme ocean --page 2 --back grid &

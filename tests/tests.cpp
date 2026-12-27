@@ -53,7 +53,7 @@ int main(int argc, char** argv) {
         mg_input_mouse(ra.cx(), ra.cy()); frame(ui); mg_input_button(0, 1); frame(ui); // press, slide off, release
         mg_input_mouse(ra.cx(), ra.b() + 200); frame(ui); mg_input_button(0, 0); frame(ui);
         CHECK(a == 1);
-        mg_input_mouse(ra.cx(), ra.cy()); mg_input_button(0, 1); mg_input_button(0, 0); frame(ui); // a click within one frame still counts
+        mg_input_mouse(ra.cx(), ra.cy()); mg_input_button(0, 1); mg_input_button(0, 0); settle(ui, 2); // a click within one frame still counts
         CHECK(a == 0);
     });
     test("same label twice", [] {
@@ -863,6 +863,81 @@ int main(int argc, char** argv) {
         float was = v; for (int i = 0; i < 60; i++) { mg_input_gamepad(MG_PAD_RIGHT, 0, 0); frame(ui); } mg_input_gamepad(0, 0, 0); frame(ui); CHECK(v > was + .05f); // repeats while held
         pad(MG_PAD_UP); pad(MG_PAD_ACCEPT); CHECK(b == 0);
     });
+    test("themes can be read", [] {
+        for (int i = 0; i < mg_theme_count(); i++) {
+            const Theme t = theme_at(i);
+            auto lum = [](Col c) { auto f = [](float v) { return v <= .04045f ? v / 12.92f : powf((v + .055f) / 1.055f, 2.4f); }; return .2126f * f(c.r) + .7152f * f(c.g) + .0722f * f(c.b) + .05f; };
+            auto over = [](Col a, Col b) { Col c = mix(b, a, a.a); c.a = 1; return c; };
+            auto ratio = [&](Col a, Col b) { float x = lum(a), y = lum(b); return x > y ? x / y : y / x; };
+            const Col w = over(t.c[MG_COL_WINDOW], t.c[MG_COL_BACKGROUND]);
+            for (int k : {MG_COL_WINDOW, MG_COL_CARD, MG_COL_FIELD}) {
+                const Col b = k == MG_COL_WINDOW ? w : over(t.c[k], w);
+                const float x = ratio(over(t.c[MG_COL_TEXT], b), b), d = ratio(over(t.c[MG_COL_TEXT_DIM], b), b);
+                if (x < 7 || d < 4) printf("  %s: %s text %.1f, dim %.1f\n", mg_theme_name(i), COLOR_NAMES[k], (double)x, (double)d);
+                CHECK(x >= 7 && d >= 4);
+            }
+            const float a = ratio(t.c[MG_COL_ON_ACCENT], t.c[MG_COL_ACCENT]), s = ratio(t.c[MG_COL_ACCENT], w);
+            if (a < 2.8f || s < 2) printf("  %s: on accent %.1f, accent %.1f\n", mg_theme_name(i), (double)a, (double)s);
+            CHECK(a >= 2.8f && s >= 2);
+        }
+    });
+    test("people change the look", [] {
+        const char* file = "megui_look.test"; remove(file);
+        std::unordered_map<std::string, Rect> at; int parts = 0, changed = 0;
+        Ui ui = [&] {
+            mg_window_begin("Look", 620, 1500, 0); mg_content_begin();
+            changed += mg_look((unsigned)parts);
+            mg_content_end(); mg_window_end();
+        };
+        mg_theme("ocean"); mg_theme_color(MG_COL_ACCENT, 0x112233FF);
+        CHECK(!mg_look_file(file) && !*mg_look_text());
+        settle(ui, 5); CHECK(!changed && !g->look.any());
+        const std::string head = "megui-look 1\n";
+        CHECK(!mg_look_apply(nullptr) && !mg_look_apply("") && !mg_look_apply("megui-look 12\ntheme nord") && !mg_look_apply("hello"));
+        CHECK(mg_look_apply((head + "theme nord\nvalue corners 3000\n").c_str()));
+        CHECK(mg_theme_metric_get(MG_METRIC_CARD_RADIUS) == 3 && mg_theme_color_get(MG_COL_ACCENT) == 0x5E81ACFF);
+        mg_theme("violet"); CHECK(mg_theme_color_get(MG_COL_ACCENT) == 0x5E81ACFF); // the choice of the person stays
+        mg_theme_metric(MG_METRIC_GAP, 5);
+        settle(ui, 3); CHECK(!g->look.dirty);
+        { FILE* f = fopen(file, "rb"); CHECK(f != nullptr); if (f) fclose(f); }
+        const std::string kept = mg_look_text();
+        mg_look_reset(); CHECK(!*mg_look_text() && mg_theme_color_get(MG_COL_ACCENT) == 0x6D63D8FF && mg_theme_metric_get(MG_METRIC_GAP) == 5);
+        CHECK(mg_look_apply((" \r\n" + kept).c_str()) && kept == mg_look_text());
+        // Colors that belong together follow, and text stays readable on any window.
+        for (unsigned w : {0xFFFFFFFFu, 0x000000FFu, 0x808080FFu, 0x20FF20FFu, 0x0000FFFFu, 0xFFD000FFu, 0xFFFFFF40u}) {
+            char b[64]; snprintf(b, sizeof b, "color window #%08X\n", w); CHECK(mg_look_apply((head + b).c_str()));
+            settle(ui, 40);
+            auto lum = [](Col c) { auto f = [](float v) { return v <= .04045f ? v / 12.92f : powf((v + .055f) / 1.055f, 2.4f); }; return .2126f * f(c.r) + .7152f * f(c.g) + .0722f * f(c.b) + .05f; };
+            Col s = mix(g->thTo.c[MG_COL_BACKGROUND], g->thTo.c[MG_COL_WINDOW], g->thTo.c[MG_COL_WINDOW].a); float x = lum(g->thTo.c[MG_COL_TEXT]), y = lum(s);
+            CHECK((x > y ? x / y : y / x) >= 3.9f);
+        }
+        // Size and sounds are changed on top of what the program set.
+        mg_zoom(1.5f); mg_ui_sounds(.25f); CHECK(mg_look_apply((head + "value size 2000\nvalue sound 1000\nvalue nonsense 5\nvalue text 999999\n").c_str()));
+        CHECK(g->zoom == 3 && sound_ui() == 1 && mg_theme_metric_get(MG_METRIC_FONT_SIZE) == 20);
+        mg_zoom(1); mg_ui_sounds(.5f); CHECK(g->zoom == 2 && sound_ui() == 1);
+        mg_look_reset(); CHECK(g->zoom == 1 && sound_ui() == .5f); mg_ui_sounds(0);
+        // Every theme with every choice stays sane.
+        for (int i = 0; i < mg_theme_count(); i++) for (int l = 0; l < 2; l++) {
+            CHECK(mg_look_apply((head + "theme " + mg_theme_name(i) + "\nvalue glass " + (l ? "1000" : "0") + "\nvalue space 1400\nvalue calm 1000\ncolor accent #FFFFFFFF").c_str()));
+            CHECK(mg_theme_color_get(MG_COL_ON_ACCENT) == 0x14161AFF && (mg_theme_metric_get(MG_METRIC_LIQUID) > .5f) == (l == 1));
+            for (float m : g->thTo.m) CHECK(std::isfinite(m));
+            for (Col c : g->thTo.c) CHECK(std::isfinite(c.r + c.g + c.b + c.a));
+        }
+        const char* only[] = {"nord", "light"}; mg_look_themes(only, 2); CHECK(mg_theme_metric_get(MG_METRIC_CARD_RADIUS) != 0);
+        mg_look_apply((head + "theme nord").c_str()); CHECK(mg_theme_color_get(MG_COL_ACCENT) == 0x5E81ACFF);
+        mg_look_apply((head + "theme dracula").c_str()); CHECK(mg_theme_color_get(MG_COL_ACCENT) == 0x6D63D8FF); mg_look_themes(nullptr, 0); CHECK(mg_theme_color_get(MG_COL_ACCENT) == 0xBD93F9FF);
+        // Click through everything.
+        for (int p : {0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 511}) { parts = p; settle(ui, 4); }
+        parts = 0; mg_look_reset(); settle(ui, 60); changed = 0;
+        for (int round = 0; round < 40; round++) { const auto f = g->focusOrder; if (f.empty()) break; const Rect r = f[(size_t)(round * 7) % f.size()].r; press(ui, r.cx(), r.cy()); mg_input_key(256, 1, 0); mg_input_key(256, 0, 0); settle(ui, 6); }
+        CHECK(changed > 5 && g->ids.empty());
+        settle(ui, 3); const std::string last = mg_look_text(); mg_look_reset(); g->look.dirty = false; CHECK(mg_look_file(file) == (last.empty() ? 0 : 1) && last == mg_look_text());
+        // From a button.
+        Rect b; Ui one = page([&] { mg_look_button(MG_LOOK_ACCENT); b = g->last.r; }); settle(one, 5); press(one, b.cx(), b.cy()); settle(one, 30); CHECK(g->popups.size() == 1);
+        mg_look_reset(); g->look.path.clear(); g->look.dirty = false; mg_theme("graphite"); remove(file);
+        const std::string u = mg_user_file("MeGUI: test/..", "a|b.txt"); CHECK(u.size() > 8 && u.compare(u.size() - 7, 7, "a_b.txt") == 0);
+        FILE* f = open_file(u.c_str(), "wb"); CHECK(f != nullptr); if (f) fclose(f); CHECK(remove(u.c_str()) == 0); std::error_code gone; std::filesystem::remove(std::filesystem::u8path(u).parent_path(), gone); CHECK(!gone);
+    });
     test("inspector and theme editor", [] {
         int open = 1, t = 0; Rect r; Ui body = page([&] { mg_toggle("Me", &t); r = g->last.r; mg_theme_editor(); });
         Ui ui = [&] { body(); mg_inspector(&open); };
@@ -905,10 +980,171 @@ int main(int argc, char** argv) {
         CHECK(n >= 2 && n <= 12 && a <= b && a >= 0 && b <= 9.01f && now >= 0 && now <= 9 && M_ >= 1 && M_ <= 12 && D >= 1 && D <= 31 && z >= .25f && z <= 4 && kn >= 0 && kn <= 1);
         for (int i = 1; i < n; i++) CHECK(p[i * 2] >= p[i * 2 - 2]);
     });
+    test("random input on every control", [] {
+        const char* env = getenv("MEGUI_SEED"); unsigned seed = env ? (unsigned)atoi(env) : 3;
+        std::mt19937 rng(seed); auto rnd = [&](int n) { return (int)(rng() % (unsigned)n); };
+        const char* items[] = {"Apple", "Ba\xC3\xB1" "ana", "\xE4\xB8\x89", "A much longer entry that does not fit anywhere", "", "F"};
+        int on[8] = {}, page_ = 0, tab = 0, nav = 0, pick = 0, whole = 5, key_ = 0, stars = 2, tree = 0, open_ = 1, radio = 0; unsigned mask = 3; float f = 3, lo = 2, hi = 7, num = 1, col[4] = {.2f, .4f, .6f, 1}, ratio = .5f, w = 900, h = 700, scale = 1;
+        char s[24] = "h\xC3\xA9llo", area[200] = "one\ntwo \xF0\x9F\x98\x80 three\n\nfour", find[16] = "", sug[12] = "a", icon[32] = "home";
+        Ui ui = [&] {
+            mg_window_begin("Every", 720, 560, page_ == 4 ? MG_WINDOW_GLASS : 0);
+            mg_sidebar_begin(rnd(400) ? 0 : 1, 0); mg_brand("B", "s", "cube"); mg_nav_group("G"); for (int i = 0; i < 5; i++) mg_nav_item(items[i], "home", &nav, i); mg_sidebar_bottom(); mg_profile("N", "d"); mg_sidebar_end();
+            mg_header_begin(); mg_title("T", "s"); mg_tabs("t", items, 3, &tab); mg_header_right(); mg_search("q", find, sizeof find, "Find"); mg_look_button(0); if (mg_settings_begin()) { mg_toggle("In settings", &on[0]); mg_settings_end(); } mg_header_end();
+            mg_content_begin(); mg_filter(find);
+            if (page_ == 0) {
+                mg_columns_begin(2);
+                if (mg_card_toggle_begin("Card", "sliders", &on[1])) { mg_slider_float("F", &f, 0, 10, "%.2f"); mg_slider_int("I", &whole, -3, 9, "%d"); mg_range("R", &lo, &hi, 0, 10, "%.1f"); mg_number("N", &num, .5f, -2, 4, "%.1f"); }
+                mg_card_end();
+                mg_combo("Pick", &pick, items, 6); mg_multi_combo("Many", &mask, items, 6); mg_column_next();
+                mg_panel_begin("P", "", 180); mg_input_text("Text", s, sizeof s, "hint", 0); mg_input_text("Secret", s, sizeof s, "", MG_TEXT_PASSWORD); mg_color("C", col); mg_keybind("K", &key_); mg_panel_end(); mg_columns_end();
+                mg_text_area("a", area, sizeof area, 120, 0);
+            }
+            if (page_ == 1) {
+                mg_split_begin("s", rnd(500) == 0, &ratio, 240); mg_scroll_begin("in", 200);
+                if (mg_tree_begin("Tree", "folder", &tree, 1)) { mg_tree_leaf("Leaf", "", &tree, 2); if (mg_tree_begin("Sub", "", &tree, 3)) { mg_tree_leaf("Deep", "", &tree, 4); mg_tree_end(); } mg_tree_end(); }
+                for (int i = 0; i < 9; i++) mg_selectable(items[i % 6], "", i == 3);
+                mg_scroll_end(); mg_split_next(); mg_row_begin(3); for (int i = 0; i < 3; i++) mg_radio(items[i], &radio, i); mg_row_end();
+                mg_chips("Chips", items, 5, &mask); mg_tile("Tile", "d", "wifi", &on[2]); mg_rating("Stars", &stars, 5); mg_split_end(); mg_tab_bar("bar", items, nullptr, 3, &tab);
+                int a, b; mg_list_begin("l", 100, 5000, 20, &a, &b); for (int i = a; i < b; i++) mg_item(items[i % 6], 0, 20, nullptr); mg_list_end();
+            }
+            if (page_ == 2) {
+                mg_dock_begin("d", 340); for (int i = 0; i < 4; i++) { char n[16]; snprintf(n, sizeof n, "Panel %d", i); if (mg_dock_panel_begin(n, "", i ? nullptr : &open_, i, .3f)) { mg_toggle("T", &on[i]); mg_checkbox("C", &on[i + 4]); mg_dock_panel_end(); } } mg_dock_end();
+                if (mg_menu_begin("File")) { mg_menu_item("New", "", "Ctrl+N"); mg_menu_check("Check", &on[3], ""); if (mg_submenu_begin("More", "")) { mg_menu_item("Deep", "", ""); mg_submenu_end(); } mg_menu_end(); }
+                mg_button("Drag"); mg_drag_source("t", 1, "label"); mg_button("Drop"); int got; mg_drop_target("t", &got);
+            }
+            if (page_ == 3) {
+                mg_look(0); if (mg_button("Modal")) mg_modal_open("m"); if (mg_modal_begin("m", "Title", 320)) { mg_input_suggest("S", sug, sizeof sug, "", items, 6); if (mg_button("Close")) mg_popup_close(); mg_modal_end(); }
+                mg_icon_picker("Icon", icon, sizeof icon);
+            }
+            if (page_ == 4) {
+                mg_background("flow"); mg_bloom(.6f, 1); mg_glass_begin("g", 40); mg_button_ex("Glass", "star", MG_BUTTON_GLASS); mg_glass_end(); mg_disabled_begin(on[0]); mg_button_ex("Go", "", MG_BUTTON_ACCENT); mg_item_effect("shine", 1); mg_disabled_end();
+                mg_stat("S", "1", "+2", 0, &col[0], 4); mg_plot_line("p", col, 4, 0, 0, 80); mg_gauge("G", "x", ratio); mg_donut("d", items, col, 4, 90); mg_heatmap("h", col, 2, 2, 0, 0, 60); mg_log_begin("log", 90); for (int i = 0; i < 40; i++) mg_log_line(i % 4, "12:00", items[i % 6]); mg_log_end(); mg_text_effect("Wave", "wave", 20); if (mg_button("Notify")) { mg_notify(1, "T", "x", 2); mg_burst("confetti", 0, 0); }
+                mg_loading("L", "s", ratio);
+            }
+            mg_content_end(); mg_footer("a", "b"); mg_window_end(); };
+        const int keys[] = {256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 32, 'A', 'C', 'V', 'X', 'Z', 'Y', 'K'};
+        const char* looks[] = {"theme nord;value corners 0", "value size 1400;value space 500", "color accent #FF0000FF;value glass 1000", "value corners 4000;value size 700;theme contrast light", "value text 1500;value frost 0;value glow 2000;value calm 1000"};
+        for (int i = 0; i < 9000; i++) {
+            int q = rnd(13);
+            if (q < 4) mg_input_mouse((float)rnd((int)w + 40) - 20, (float)rnd((int)h + 40) - 20);
+            if (q == 4 || q == 5) mg_input_button(rnd(9) ? 0 : 1 + rnd(2), rnd(2));
+            if (q == 6) { mg_input_button(0, 1); mg_input_button(0, 0); }
+            if (q == 7) mg_input_scroll((float)rnd(3) - 1, (float)rnd(7) - 3);
+            if (q == 8 || q == 9) mg_input_key(keys[rnd(22)], 1, rnd(5) ? rnd(4) : rnd(16));
+            if (q == 10) { const unsigned odd[] = {0xE9, 0x20AC, 0x1F600, 0x301, 0x202E, 0xFFFD, 0x4E09}; mg_input_char(rnd(3) ? (unsigned)(32 + rnd(94)) : odd[rnd(7)]); }
+            if (q == 11 && !rnd(4)) mg_input_gamepad((unsigned)rnd(256) & (unsigned)rnd(256), 0, 0);
+            if (rnd(150) == 0) page_ = rnd(5);
+            if (rnd(300) == 0) { w = (float)(rnd(5) ? 300 + rnd(1300) : rnd(120)); h = (float)(rnd(5) ? 200 + rnd(900) : rnd(90)); scale = .5f + (float)rnd(6) * .5f; }
+            if (rnd(300) == 0) { if (rnd(3)) { std::string t = std::string("megui-look 1;") + looks[rnd(5)]; mg_look_apply(t.c_str()); } else mg_look_reset(); }
+            if (rnd(400) == 0) mg_theme(mg_theme_name(rnd(mg_theme_count())));
+            if (rnd(400) == 0) mg_zoom(.4f + (float)rnd(20) * .1f);
+            if (rnd(500) == 0) mg_animations(rnd(2));
+            if (rnd(500) == 0) find[0] = 0;
+            mg_frame_begin(w, h, scale, rnd(30) ? 1.f / 60 : rnd(2) ? 0.f : .4f); ui(); mg_frame_end();
+            for (auto& o : g->out.v) if (!std::isfinite(o.rect[0] + o.rect[1] + o.rect[2] + o.rect[3])) { printf("  frame %d page %d\n", i, page_); CHECK(!"non-finite geometry"); return; }
+            if (g->cz != 1 || g->scale0 != g->scale || g->plain || g->block || g->clips.size() != 1 || !g->layers.empty()) { printf("  frame %d page %d\n", i, page_); CHECK(!"state left open"); return; }
+            bool ok = f >= 0 && f <= 10 && whole >= -3 && whole <= 9 && lo >= 0 && lo <= hi && hi <= 10 && num >= -2 && num <= 4 && pick >= 0 && pick < 6 && ratio > 0 && ratio < 1 && stars >= 0 && stars <= 5 && tab >= 0 && tab < 3 && mask < 64;
+            for (float c : col) ok = ok && c >= 0 && c <= 1;
+            for (const char* t : {(const char*)s, (const char*)area, (const char*)find, (const char*)sug}) for (const char* p = t; *p;) { unsigned char c = (unsigned char)*p; int n = c < 0x80 ? 1 : c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : c >= 0xC2 ? 2 : 0; ok = ok && n; for (int j = 1; j < n; j++) ok = ok && (p[j] & 0xC0) == 0x80; if (!ok) break; p += n; }
+            if (!ok) { printf("  frame %d page %d: %g %d %g %g %g %d %g %d %d %u\n", i, page_, f, whole, lo, hi, num, pick, ratio, stars, tab, mask); CHECK(!"a value left its limits"); return; }
+        }
+        CHECK(true);
+    });
+    test("a quick tap does what a slow click does", [] { // on phones and trackpads both ends of a click arrive between two frames
+        const char* items[] = {"A", "B", "C"};
+        struct State { int on[3] = {}, pick = 0, tab = 0, radio = 0, nav = 0, stars = 1, bar = 0, n = 2; unsigned mask = 0; float f = 0, num = 1, vert = 0, col[4] = {1, 0, 0, 1}, p[24] = {0, 0, 1, 1}, now = 0; char s[16] = "abc"; int pressed = 0; };
+        for (int target = 0; target < 17; target++) {
+            State r[2]; std::string text[2];
+            for (int quick = 0; quick < 2; quick++) {
+                mg_embed_shutdown(); mg_embed_init(nullptr);
+                State& v = r[quick]; float at[17][4] = {};
+                Ui ui = [&] { mg_window_begin("Tall", 600, 690, 0); mg_content_begin();
+                    int i = 0; auto mark = [&] { mg_item(("m" + std::to_string(i)).c_str(), 0, 1, at[i]); i++; };
+                    mg_columns_begin(2);
+                    mark(); mg_toggle("T", &v.on[0]); mark(); mg_checkbox("C", &v.on[1]); mark(); v.pressed += mg_button("B"); mark(); mg_slider_float("S", &v.f, 0, 1, "%.2f"); mark(); mg_radio("R", &v.radio, 1);
+                    mark(); mg_tabs("t", items, 3, &v.tab); mark(); mg_chips("Ch", items, 3, &v.mask); mark(); mg_tile("Tile", "", "wifi", &v.on[2]); mark(); mg_rating("St", &v.stars, 5);
+                    mg_column_next();
+                    mark(); mg_number("N", &v.num, 1, 0, 9, "%.0f"); mark(); mg_combo("P", &v.pick, items, 3); mark(); mg_input_text("I", v.s, sizeof v.s, "", 0); mark(); mg_color("Co", v.col); mark(); v.pressed += 10 * mg_selectable("Sel", "", 0); mark(); mg_tab_bar("bar", items, nullptr, 3, &v.bar);
+                    mark(); if (mg_timeline_begin("tl", &v.now, 9, 90)) {} mg_timeline_end(); mark(); mg_slider_vertical("V", &v.vert, 0, 1, 60, "%.2f");
+                    mg_columns_end(); mg_content_end(); mg_window_end(); };
+                settle(ui, 40);
+                const float dy[] = {20, 20, 24, 36, 20, 24, 40, 30, 22, 24, 44, 44, 20, 20, 40, 14, 40};
+                float x = target == 9 ? at[target][0] + at[target][2] - 16 : target == 6 ? at[target][0] + 20 : target == 8 ? at[target][0] + at[target][2] - 40 : at[target][0] + at[target][2] * (target == 16 ? .5f : .8f), y = at[target][1] + dy[target];
+                mg_input_mouse(x, y); settle(ui, 2);
+                mg_input_button(0, 1); if (!quick) frame(ui); mg_input_button(0, 0); settle(ui, 20);
+                if (target == 11) type(ui, "z");
+                char b[200]; snprintf(b, sizeof b, "%d%d%d p%d t%d r%d s%d b%d m%u f%.2f n%.0f v%.2f now%.2f %s pressed %d layers %d", v.on[0], v.on[1], v.on[2], v.pick, v.tab, v.radio, v.stars, v.bar, v.mask, v.f, v.num, v.vert, v.now, v.s, v.pressed, (int)g->popups.size());
+                text[quick] = b;
+            }
+            if (text[0] != text[1]) printf("  control %d: slow %s\n             quick %s\n", target, text[0].c_str(), text[1].c_str());
+            CHECK(text[0] == text[1]);
+            State none; char b[200]; snprintf(b, sizeof b, "000 p0 t0 r0 s1 b0 m0 f0.00 n1 v0.00 now0.00 abc pressed 0 layers 0");
+            if (text[0] == b) { printf("  control %d did nothing\n", target); CHECK(!"the test missed the control"); }
+        }
+    });
+    test("random calls in any order", [] {
+        const char* env = getenv("MEGUI_SEED"); unsigned seed = env ? (unsigned)atoi(env) : 4;
+        std::mt19937 rng(seed); auto rnd = [&](int n) { return (int)(rng() % (unsigned)n); };
+        const float nan = std::nanf(""), inf = INFINITY, odd[] = {0, 1, -1, .5f, 100, -300, 1e9f, -1e9f, nan, inf, -inf, 1e-9f};
+        const char* names[] = {nullptr, "", "a", "b", "A##b", "##", "\xFF\xC3", "\xF0\x9F\x98\x80", "home", "glass", "%s%n%d", "a very long label that will certainly not fit into anything that is this small"};
+        const char* list[] = {"x", nullptr, "", "z"};
+        auto F = [&] { return rnd(3) ? (float)rnd(200) : odd[rnd(12)]; }; auto S = [&] { return names[rnd(12)]; }; auto I = [&] { return rnd(4) ? rnd(6) : rnd(2) ? -rnd(5) : rnd(2) ? 0x7FFFFFFF : (int)0x80000000; }; auto U = [&] { return (unsigned)rng(); };
+        int n[4] = {}; float f[24] = {}; unsigned mask = 0; char s[16] = ""; unsigned char many[8] = {};
+        std::vector<std::function<void()>> calls = {
+            [&] { mg_window_begin(S(), F(), F(), U() & 31); }, [&] { mg_window_end(); }, [&] { mg_content_begin(); }, [&] { mg_content_end(); }, [&] { mg_sidebar_begin(I(), F()); }, [&] { mg_sidebar_end(); }, [&] { mg_sidebar_bottom(); }, [&] { mg_header_begin(); }, [&] { mg_header_right(); }, [&] { mg_header_end(); },
+            [&] { mg_columns_begin(I()); }, [&] { mg_column_next(); }, [&] { mg_columns_end(); }, [&] { mg_row_begin(I()); }, [&] { mg_row_end(); }, [&] { mg_card_begin(S(), S()); }, [&] { mg_card_toggle_begin(S(), S(), n); }, [&] { mg_card_end(); }, [&] { mg_panel_begin(S(), S(), F()); }, [&] { mg_panel_end(); },
+            [&] { mg_scroll_begin(S(), F()); }, [&] { mg_scroll_end(); }, [&] { mg_split_begin(S(), rnd(2), f, F()); }, [&] { mg_split_next(); }, [&] { mg_split_end(); }, [&] { mg_dock_begin(S(), F()); }, [&] { mg_dock_panel_begin(S(), S(), n, I(), F()); }, [&] { mg_dock_panel_end(); }, [&] { mg_dock_end(); }, [&] { mg_dock_show(S(), S()); }, [&] { mg_dock_reset(S()); },
+            [&] { mg_button_ex(S(), S(), I()); }, [&] { mg_toggle(S(), &n[1]); }, [&] { mg_checkbox(S(), &n[1]); }, [&] { mg_tile(S(), S(), S(), n); }, [&] { mg_chips(S(), list, rnd(5), &mask); }, [&] { mg_rating(S(), &n[2], I()); }, [&] { mg_radio(S(), n, I()); }, [&] { mg_slider_float(S(), f, F(), F(), "%.2f"); }, [&] { mg_slider_int(S(), &n[2], I(), I(), "%d"); }, [&] { mg_range(S(), f, f + 1, F(), F(), nullptr); }, [&] { mg_number(S(), f, F(), F(), F(), "%.1f"); },
+            [&] { mg_vector(S(), f, I() & 7, F(), nullptr); }, [&] { mg_knob(S(), f, F(), F(), nullptr); }, [&] { mg_slider_vertical(S(), f, F(), F(), F(), nullptr); }, [&] { mg_date(S(), n, n + 1, n + 2); }, [&] { mg_combo(S(), n, list, rnd(5)); }, [&] { mg_multi_combo(S(), &mask, list, rnd(5)); }, [&] { mg_input_text(S(), s, rnd(17), S(), U() & 7); }, [&] { mg_input_suggest(S(), s, 16, S(), list, rnd(5)); }, [&] { mg_text_area(S(), s, 16, F(), U() & 7); }, [&] { mg_keybind(S(), n); }, [&] { mg_color(S(), f); }, [&] { mg_selectable(S(), S(), 1); },
+            [&] { mg_text(S()); }, [&] { mg_heading(S()); }, [&] { mg_markdown(S()); }, [&] { mg_badge(S(), S(), I()); }, [&] { mg_space(F()); }, [&] { mg_describe(S()); }, [&] { mg_tooltip(S()); }, [&] { mg_progress(S(), F()); }, [&] { mg_spinner(F()); }, [&] { mg_notify(I(), S(), S(), F()); }, [&] { mg_loading(S(), S(), F()); }, [&] { mg_tree_begin(S(), S(), n, I()); }, [&] { mg_tree_end(); }, [&] { mg_tree_leaf(S(), S(), n, 1); },
+            [&] { mg_table_begin(S(), list, rnd(5), F()); }, [&] { mg_table_sort(n, n + 1); }, [&] { mg_table_row(1); }, [&] { mg_table_cell(S()); }, [&] { mg_table_cell_badge(S(), I()); }, [&] { mg_table_cell_begin(); }, [&] { mg_table_cell_end(); }, [&] { mg_table_row_height(F()); }, [&] { mg_table_end(); }, [&] { mg_multi_select(S(), 1, I(), many, 8); }, [&] { mg_log_begin(S(), F()); }, [&] { mg_log_line(I(), S(), S()); }, [&] { mg_log_end(); },
+            [&] { mg_stat(S(), S(), S(), I(), f, rnd(24)); }, [&] { mg_plot_line(S(), f, rnd(24), F(), F(), F()); }, [&] { mg_plot_bars(S(), f, rnd(24), F(), F(), F()); }, [&] { mg_gauge(S(), S(), F()); }, [&] { mg_chart_begin(S(), F(), U() & 15); }, [&] { mg_chart_axis(I(), S(), F(), F(), nullptr); }, [&] { mg_chart_series(I(), S(), rnd(2) ? f : nullptr, f + 12, rnd(12)); }, [&] { mg_chart_end(); }, [&] { mg_donut(S(), list, f, rnd(5), F()); }, [&] { mg_rings(S(), list, f, rnd(5), F()); }, [&] { mg_heatmap(S(), f, rnd(5), rnd(5), F(), F(), F()); },
+            [&] { mg_canvas_begin(S(), F(), f + 20, f + 21, f + 22); }, [&] { mg_canvas_item(F(), F(), F()); }, [&] { mg_canvas_end(); }, [&] { mg_nodes_begin(S(), F()); }, [&] { mg_node_begin(I(), S(), S(), f + 18, f + 19, F()); }, [&] { mg_node_input(I(), S(), U()); }, [&] { mg_node_output(I(), S(), U()); }, [&] { mg_node_end(); }, [&] { mg_node_link(I(), I(), I()); }, [&] { mg_nodes_end(n, n + 1); }, [&] { mg_nodes_fit(); }, [&] { mg_curve(S(), f, n + 3, 12, F()); },
+            [&] { mg_timeline_begin(S(), f, F(), F()); }, [&] { mg_timeline_track(S(), S()); }, [&] { mg_timeline_clip(S(), f, f + 1, 0); }, [&] { mg_timeline_key(S(), f); }, [&] { mg_timeline_end(); }, [&] { mg_settings_begin(); }, [&] { mg_settings_end(); }, [&] { mg_popup_open(S()); }, [&] { mg_popup_begin(S(), F()); }, [&] { mg_popup_end(); }, [&] { mg_popup_close(); }, [&] { mg_modal_open(S()); }, [&] { mg_modal_begin(S(), S(), F()); }, [&] { mg_modal_end(); },
+            [&] { mg_menu_begin(S()); }, [&] { mg_menu_item(S(), S(), S()); }, [&] { mg_menu_end(); }, [&] { mg_menu_check(S(), n, S()); }, [&] { mg_submenu_begin(S(), S()); }, [&] { mg_submenu_end(); }, [&] { mg_palette_open(); }, [&] { mg_palette_begin(S()); }, [&] { mg_palette_item(S(), S(), S()); }, [&] { mg_palette_end(); }, [&] { mg_drag_source(S(), 1, S()); }, [&] { mg_drop_target(S(), n); }, [&] { mg_list_begin(S(), F(), I(), F(), n, n + 1); }, [&] { mg_list_end(); },
+            [&] { mg_theme(S()); }, [&] { mg_accent(U(), U()); }, [&] { mg_theme_color(I(), U()); }, [&] { mg_theme_metric(I(), F()); }, [&] { mg_look(U()); }, [&] { mg_look_button(U()); }, [&] { mg_look_themes(list, rnd(5)); }, [&] { mg_look_apply(S()); }, [&] { mg_look_reset(); }, [&] { mg_style_color(I(), U()); }, [&] { mg_style_metric(I(), F()); }, [&] { mg_style_pop(I()); }, [&] { mg_corners(F(), F(), F(), F()); }, [&] { mg_zoom(F()); }, [&] { mg_background(S()); }, [&] { mg_window_effect(S(), F()); },
+            [&] { mg_draw_glass(F(), F(), F(), F(), F(), U()); }, [&] { mg_draw_glass_pair(f, f + 4, F(), F(), U()); }, [&] { mg_glass_begin(S(), F()); }, [&] { mg_glass_end(); }, [&] { f[23] = mg_animate(S(), F(), F(), I()); }, [&] { mg_spring(S(), F(), F(), F()); }, [&] { mg_keyframes(f, rnd(12), F(), I()); }, [&] { mg_motion_begin(S(), I(), F(), F()); }, [&] { mg_motion_end(); }, [&] { mg_page_motion(I(), F(), F()); }, [&] { mg_group_begin(F(), F(), F(), F()); }, [&] { mg_group_end(); }, [&] { mg_bloom(F(), F()); }, [&] { mg_emission(F()); }, [&] { mg_item_effect(S(), F()); }, [&] { mg_burst(S(), F(), F()); }, [&] { mg_text_effect(S(), S(), F()); },
+            [&] { mg_push_id(S()); }, [&] { mg_pop_id(); }, [&] { mg_disabled_begin(1); }, [&] { mg_disabled_end(); }, [&] { mg_filter(S()); }, [&] { mg_undo(); }, [&] { mg_redo(); }, [&] { mg_inspector(n); }, [&] { mg_theme_editor(); }, [&] { mg_icon_picker(S(), s, 16); }, [&] { mg_image(U(), F(), F()); }, [&] { mg_item(S(), F(), F(), f); }, [&] { mg_draw_rect(F(), F(), F(), F(), F(), U()); }, [&] { mg_draw_line(F(), F(), F(), F(), F(), U()); }, [&] { mg_draw_text(F(), F(), F(), 0, U(), S()); }, [&] { mg_draw_icon(F(), F(), F(), U(), S()); }, [&] { mg_text_width(S(), F(), 0); }, [&] { mg_rings(nullptr, nullptr, nullptr, 3, 9); },
+            [&] { mg_visualizer(S(), I(), F()); }, [&] { mg_tabs(S(), list, rnd(5), n); }, [&] { mg_tab_bar(S(), list, nullptr, rnd(5), n); }, [&] { mg_search(S(), s, 16, S()); }, [&] { mg_icon_button(S(), S(), S()); }, [&] { mg_footer(S(), S()); }, [&] { mg_title(S(), S()); }, [&] { mg_nav_item(S(), S(), n, 1); }, [&] { mg_profile(S(), S()); }, [&] { mg_brand(S(), S(), S()); }, [&] { mg_window_controls(); }, [&] { mg_window_position(F(), F()); }, [&] { mg_designer(S(), U() & 7); }, [&] { mg_form_parse(S(), "megui form 1\ntoggle a at=0,0"); }, [&] { mg_form_show(S()); }, [&] { mg_form_window(S(), 0); } };
+        mg_sound_external(1);
+        std::vector<int> last(200);
+        for (int i = 0; i < 700; i++) {
+            if (!rnd(3)) mg_input_mouse((float)rnd(900), (float)rnd(700));
+            if (!rnd(3)) mg_input_button(0, rnd(2));
+            if (!rnd(6)) mg_input_key(256 + rnd(14), 1, 0);
+            if (!rnd(6)) mg_input_char('a');
+            last.clear();
+            mg_frame_begin(900, 700, 1, 1.f / 60);
+            if (rnd(4)) { mg_window_begin("W", 600, 500, 0); mg_content_begin(); }
+            for (int k = rnd(70); k > 0; k--) { last.push_back(rnd((int)calls.size())); if (getenv("MEGUI_TRACE")) { printf("%d ", last.back()); } calls[(size_t)last.back()](); }
+            mg_frame_end();
+            if (getenv("MEGUI_TRACE")) puts("| frame");
+            if (g->clips.size() != 1 || !g->layers.empty()) { printf("  frame %d\n", i); CHECK(!"state left open"); return; }
+        }
+        CHECK(true);
+    });
+    test("forgotten and extra ends", [] {
+        int on = 0, below = 0; Rect r;
+        Ui good = [&] { mg_window_begin("Out", 500, 400, 0); mg_content_begin(); mg_card_begin("A", ""); mg_text("x"); mg_card_end(); mg_card_begin("B", ""); mg_toggle("T", &on); r = g->last.r; mg_card_end(); below = g->out.v.empty(); mg_content_end(); mg_window_end(); };
+        settle(good); const Rect want = r;
+        Ui extra = [&] { mg_window_begin("Out", 500, 400, 0); mg_row_end(); mg_content_begin(); mg_card_end(); mg_table_end(); mg_card_begin("A", ""); mg_popup_end(); mg_columns_end(); mg_text("x"); mg_node_end(); mg_card_end(); mg_scroll_end(); mg_pop_id(); mg_card_begin("B", ""); mg_toggle("T", &on); r = g->last.r; mg_card_end(); mg_group_end(); mg_content_end(); mg_window_end(); mg_window_end(); };
+        settle(extra); CHECK(r.x == want.x && r.y == want.y && r.w == want.w);
+        Ui forgot = [&] { mg_window_begin("Out", 500, 400, 0); mg_content_begin(); mg_card_begin("A", ""); mg_text("x"); mg_push_id("i"); mg_row_begin(2); mg_card_end(); mg_card_begin("B", ""); mg_toggle("T", &on); r = g->last.r; };
+        settle(forgot); CHECK(r.x == want.x && r.w == want.w);
+        press(forgot, r.r() - 20, r.cy()); CHECK(on == 1);
+        int inside = 0; Rect after;
+        Ui nested = [&] { mg_window_begin("Out", 500, 400, 0); mg_content_begin(); if (mg_window_begin("In", 200, 100, 0)) inside++; mg_window_end(); mg_toggle("T", &on); after = g->last.r; mg_content_end(); mg_window_end(); };
+        settle(nested); CHECK(inside == 0 && after.w > 300 && g->windows.size() == 1); // a window inside of a window does not close it
+        const char* heads[] = {"A", "B"}; float x[2] = {};
+        Ui tables = [&] { mg_window_begin("Out", 500, 400, 0); mg_content_begin(); mg_table_begin("one", heads, 2, 0); mg_table_row(0); if (mg_table_cell_begin()) { mg_table_begin("two", heads, 1, 0); mg_table_end(); mg_table_cell_end(); } x[0] = g->table.cols; mg_table_end(); mg_content_end(); mg_window_end(); };
+        settle(tables); CHECK(x[0] == 2); // the outer table goes on
+    });
     test("vulkan shaders are up to date", [] {
         unsigned h = 2166136261u;
         for (int s : {MG_SHADER_VULKAN_VERTEX, MG_SHADER_VULKAN_FRAGMENT, MG_SHADER_VULKAN_POST_VERTEX, MG_SHADER_VULKAN_POST_FRAGMENT}) for (const char* p = mg_shader_source(s); *p; p++) if (*p != '\r') h = (h ^ (unsigned char)*p) * 16777619u;
+#if !defined(__EMSCRIPTEN__)
         CHECK(h == vulkan_shader_hash()); // if not, run tools/spirv.cpp again
+#endif
     });
 #if defined(_WIN32)
     test("direct3d shaders are up to date", [] { CHECK(direct3d_shaders_ready()); }); // if not, run tools/dxbc.cpp again

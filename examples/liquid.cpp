@@ -176,13 +176,14 @@ int main(int argc, char** argv) {
     if (argc > 3) page = std::atoi(argv[3]);
     ui::theme(argc > 4 ? argv[4] : "liquid");
     light = argc > 4 && std::strstr(argv[4], "light");
-    const char* const back = argc > 5 ? argv[5] : "flow";
+    static const char* const back = argc > 5 ? argv[5] : "flow";
     ui::page_motion(ui::Motion::Up);
     // A sound of your own, from numbers: two notes that beat against each other.
     std::vector<float> hum(48000 * 2);
     for (size_t i = 0; i < hum.size(); i++) { const float t = i / 48000.f; for (int k = 1; k < 9; k++) hum[i] += .16f / k * std::sin(6.2831853f * t * 110 * k) * (.6f + .4f * std::cos(6.2831853f * t * k / 2)); }
     mg_sound_create("hum", hum.data(), (int)hum.size(), 1, 48000);
     if (shot) { mg_sound_external(1); ui::play_loop("hum"); }
+    if (!shot) { mg_app_run([](void*) { ui::background(back); frame(); }, nullptr); return 0; } // also runs in a browser
     for (int n = 0; mg_app_begin(); n++) {
         if (shot) { float mix[1600]; mg_sound_mix(mix, 800, 48000); }
         if (shot && n == 90) mg_screenshot(shot);

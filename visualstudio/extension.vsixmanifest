@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
-    <Identity Id="MeGUI.Designer.taithedev" Version="1.8.1" Language="en-US" Publisher="taithedev" />
+    <Identity Id="MeGUI.Designer.taithedev" Version="1.9.0" Language="en-US" Publisher="taithedev" />
     <DisplayName>MeGUI Designer</DisplayName>
     <Description xml:space="preserve">Draw or write the windows of MeGUI inside Visual Studio. Opens .megui files in a visual designer, like the one of WinForms.</Description>
     <MoreInfo>https://github.com/taithedev/MeGUI</MoreInfo>

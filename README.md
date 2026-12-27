@@ -30,7 +30,7 @@ C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended
 
 ## Add it to your project
 
-**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.8.1.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
+**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.9.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
 
 **CMake:**
 
@@ -43,7 +43,21 @@ target_link_libraries(your_app PRIVATE megui)
 
 With CMake you need version 3.16, a C++17 compiler and OpenGL 3.3, Vulkan 1.0, Direct3D 11 or Direct3D 12. GLFW is downloaded by the build. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
 
-To try the examples:
+**In a web page.** The same program runs in a browser, drawn with WebGL 2. Install [Emscripten](https://emscripten.org), then:
+
+```sh
+emcmake cmake -S . -B web -DCMAKE_BUILD_TYPE=Release
+cmake --build web
+python -m http.server -d web
+```
+
+Open `http://localhost:8000/megui_showcase.html`. For your own program, link `megui` as above and copy [`web/page.html`](web/page.html), which loads your `.js` file into a canvas. Three things to know:
+
+- Start with `ui::run` (in C, `mg_app_run`). A browser stops a program that keeps looping on its own, as `while (mg_app_begin())` does.
+- `ui::look_file`, `mg_state_save` and saved themes stay in the browser. Other files do not outlive the page.
+- Touch, the keyboard of a phone, copy and paste, sound and the liquid glass work. Separate windows, the designer and the Direct3D and Vulkan renderers do not exist there.
+
+To try the examples on your computer:
 
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -68,6 +82,7 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | ![Separate windows](docs/previews/windows.png) Panels dragged out of the app share a desktop window of their own | ![Docking](docs/previews/docking.png) Docking: drag a tab to move, split or float a panel |
 | ![Motion](docs/previews/motion.png) `violet`, animation, bloom and the `waves` background | ![Grid](docs/previews/grid.png) `ocean` with the `grid` background |
 | ![Burst](docs/previews/burst.png) Button effects and a confetti burst | ![Color picker](docs/previews/color.png) Color picker |
+| ![Nord](docs/previews/nord.png) `nord` | ![Cyber](docs/previews/cyber.png) `cyber` |
 | ![Loader](docs/previews/loader.png) Loading screen, theme `lunar` | ![Ocean](docs/previews/ocean.png) `ocean` |
 
 - **Structure:** windows, docking, panels as separate desktop windows, three sidebar styles, header, menus and submenus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
@@ -80,7 +95,7 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 - **Effects:** bloom, 14 backgrounds, your own shader backgrounds, button and text effects, confetti
 - **Liquid glass:** refraction, blur, color fringes, light on the rim, drops that merge. For the whole app or a single button
 - **Sound:** 20 built-in sounds, WAV files, your own samples and tones, pitch, pan, loops, a spectrum, optional sounds for every control
-- **Look:** 12 themes that cross-fade, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
+- **Look:** 32 themes that cross-fade, controls with which your users change the look, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
 
 ## How it differs from Dear ImGui
 
@@ -160,11 +175,28 @@ int main() {
 
 ```cpp
 ui::theme("violet");          // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
+                              // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
+                              // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui::accent(0x22C55EFF);       // 0xRRGGBBAA
 ui::background("aurora");     // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ui::window_effect("snow");    // inside the current window
 mg_zoom(1.25f);
 ```
+
+**Let people change the look themselves**
+
+One call gives the people who use your program controls for its theme, colors, text size, corners, glass, motion and sounds. What they pick lies on top of your own theme and is saved for the next start. Text and fields follow the chosen colors, so everything stays readable.
+
+![The look controls](docs/previews/look.png)
+
+```cpp
+ui::look_file(ui::user_file("My app", "look.txt")); // once at the start: restores and saves the choice
+ui::look();                                         // the controls, for example on a settings page
+ui::look_button(MG_LOOK_THEME | MG_LOOK_ACCENT);    // or a small button for the header that shows them
+ui::look_themes({"ocean", "nord", "paper"});        // offer only these themes
+```
+
+Name only some parts to offer less. The parts are theme, accent, colors, size, shape, glass, motion, sound and share. "Share" copies and pastes the look as text.
 
 **Corners and styles of your own**
 
@@ -453,6 +485,7 @@ Both Direct3D examples do this in about 90 lines of Win32.
 - Gamepad: the D-pad or left stick moves, A activates, B goes back. `MG_APP_NO_GAMEPAD` turns it off. In your own program, call `mg_input_gamepad`.
 - Double-click a slider's number to type a value.
 - Call MeGUI from one thread.
+- Web pages were tested in one Chromium browser on Windows, with mouse and simulated touch. Real phones, Firefox and Safari are not tested yet.
 - The built-in font covers Latin, Greek and Cyrillic. For other scripts call `mg_font_fallback("path/to/font.ttf")`. Right-to-left and complex text shaping are not supported.
 - The full API is in [`include/megui.h`](include/megui.h) and [`include/megui.hpp`](include/megui.hpp).
 

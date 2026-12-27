@@ -56,7 +56,13 @@ static bool any_focus() {
 static void on_input(GLFWwindow* w) {
     glfwSetMouseButtonCallback(w, [](GLFWwindow*, int b, int a, int) { mg_input_button(b, a == GLFW_PRESS); });
     glfwSetScrollCallback(w, [](GLFWwindow*, double x, double y) { mg_input_scroll((float)x, (float)y); });
-    glfwSetKeyCallback(w, [](GLFWwindow*, int k, int, int a, int m) { mg_input_key(k, a != GLFW_RELEASE, m); });
+    glfwSetKeyCallback(w, [](GLFWwindow*, int k, int, int a, int m) {
+#ifdef __APPLE__ // Command does what Ctrl does elsewhere
+        if (m & GLFW_MOD_SUPER) m = (m & ~GLFW_MOD_SUPER) | GLFW_MOD_CONTROL;
+        if (k == GLFW_KEY_LEFT_SUPER || k == GLFW_KEY_RIGHT_SUPER) k -= 2;
+#endif
+        mg_input_key(k, a != GLFW_RELEASE, m);
+    });
     glfwSetCharCallback(w, [](GLFWwindow*, unsigned c) { mg_input_char(c); });
     glfwSetWindowRefreshCallback(w, [](GLFWwindow*) { if (g) g->idleFrames = 0; });
     glfwSetFramebufferSizeCallback(w, [](GLFWwindow*, int, int) { if (g) g->idleFrames = 0; });
@@ -340,6 +346,10 @@ void mg_app_end(void) {
     g->wantOsMove = g->wantMinimize = g->wantClose = false;
     g->wantOsEdge = 0;
     glfwSwapBuffers(win);
+}
+void mg_app_run(mg_frame_fn frame, void* user) {
+    while (frame && mg_app_begin()) { frame(user); mg_app_end(); }
+    mg_app_close();
 }
 void mg_app_quit(void) { if (win) glfwSetWindowShouldClose(win, 1); }
 void mg_app_close(void) { if (!win) return; destroy(); close_all(); }

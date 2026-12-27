@@ -122,6 +122,7 @@ int main(int argc, char** argv) {
     if (!mg_app_open("Forge editor", 1200, 760, shot ? MG_APP_HIDDEN : 0)) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
     ui::theme("graphite");
     ui::bloom(.5f);
+    if (!shot) { mg_app_run([](void*) { frame(); }, nullptr); return 0; } // also runs in a browser
     for (int n = 0; mg_app_begin(); n++) {
         if (shot && n == 60) mg_screenshot(shot);
         if (drag && n == 20) mg_input_mouse(960, 82);

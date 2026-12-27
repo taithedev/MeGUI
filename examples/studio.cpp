@@ -215,6 +215,7 @@ int main(int argc, char** argv) {
     ui::theme(argc > 4 ? argv[4] : "graphite");
     ui::bloom(.45f);
     if (argc > 3) page = std::atoi(argv[3]);
+    if (!shot) { mg_app_run([](void*) { frame(); }, nullptr); return 0; } // also runs in a browser
     for (int n = 0; mg_app_begin(); n++) {
         if (shot && n == 70) mg_screenshot(shot);
         if (argc > 7 && n == 30) mg_input_mouse((float)std::atof(argv[5]), (float)std::atof(argv[6]));

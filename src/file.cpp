@@ -9,6 +9,9 @@
 #endif
 #include <windows.h>
 #include <commdlg.h>
+#else
+#include <cstdlib>
+#include <sys/stat.h>
 #endif
 
 namespace mg {
@@ -25,7 +28,59 @@ FILE* open_file(const char* path, const char* mode) {
     for (int i = 0; i < 3 && mode[i]; i++) m[i] = (wchar_t)mode[i];
     return _wfopen_s(&f, wide.data(), m) ? nullptr : f;
 #else
+#if defined(__EMSCRIPTEN__)
+    if (*mode == 'r') { if (FILE* f = fopen(path, mode)) return f; if (!web_restore(path)) return nullptr; }
+#endif
     return fopen(path, mode);
+#endif
+}
+
+void keep_file(const char* path) {
+#if defined(__EMSCRIPTEN__)
+    web_keep(path);
+#else
+    (void)path;
+#endif
+}
+
+// A name for a file or folder: nothing that leads elsewhere or that a system does not allow.
+static std::string plain_name(const char* s) {
+    std::string o;
+    for (; s && *s && o.size() < 100; s++) o += (unsigned char)*s < 32 || strchr("\\/:*?\"<>|", *s) ? '_' : *s;
+    while (!o.empty() && (o.back() == '.' || o.back() == ' ')) o.pop_back();
+    return o.empty() ? "megui" : o;
+}
+static std::string user_file(const char* app, const char* name) {
+    const std::string a = plain_name(app), n = plain_name(name);
+#if defined(_WIN32)
+    wchar_t dir[32768];
+    const DWORD len = GetEnvironmentVariableW(L"APPDATA", dir, 32768);
+    if (!len || len >= 32768) return n;
+    std::wstring wide(dir, len), sub((size_t)MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, nullptr, 0), 0);
+    MultiByteToWideChar(CP_UTF8, 0, a.c_str(), -1, &sub[0], (int)sub.size());
+    sub.resize(sub.size() - 1); // without the end mark
+    wide += L"\\" + sub;
+    CreateDirectoryW(wide.c_str(), nullptr);
+    std::string out((size_t)WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, nullptr, 0, nullptr, nullptr), 0);
+    WideCharToMultiByte(CP_UTF8, 0, wide.c_str(), -1, &out[0], (int)out.size(), nullptr, nullptr);
+    out.resize(out.size() - 1);
+    return out + "\\" + n;
+#elif defined(__EMSCRIPTEN__)
+    return a + "-" + n; // the page is the folder
+#else
+    const char* home = getenv("HOME");
+#if defined(__APPLE__)
+    if (!home || !*home) return n;
+    std::string dir = std::string(home) + "/Library/Application Support";
+#else
+    const char* config = getenv("XDG_CONFIG_HOME");
+    if ((!config || *config != '/') && (!home || !*home)) return n;
+    std::string dir = config && *config == '/' ? std::string(config) : std::string(home) + "/.config";
+    mkdir(dir.c_str(), 0700);
+#endif
+    dir += "/" + a;
+    mkdir(dir.c_str(), 0755);
+    return dir + "/" + n;
 #endif
 }
 
@@ -65,3 +120,9 @@ std::string file_dialog(bool save, const char* name, const char* ext) {
 }
 
 } // namespace mg
+
+extern "C" const char* mg_user_file(const char* app, const char* name) {
+    static std::string out;
+    out = mg::user_file(app, name);
+    return out.c_str();
+}

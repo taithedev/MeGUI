@@ -36,7 +36,7 @@ static std::string find, script =
     "    task.wait(2.5)\n"
     "end\n";
 static std::vector<std::string> output = {"MeGUI showcase ready"};
-static int page = 0, tab = 0, layout = 0, theme_index = 0, back = 0;
+static int page = 0, tab = 0, layout = 0, back = 0;
 static float load_time = -1;
 static const std::vector<const char*> backs = {"aurora", "silk", "eclipse", "waves", "grid", "nebula", "flow", "stars", "particles", "fireflies", "snow", "rain", "confetti", "lights", "ember", "none"};
 static const char* fx = "none";
@@ -206,21 +206,11 @@ static void page_motion() {
 }
 static void page_theme() {
     ui::columns(2, [] {
-        ui::card("Theme", "palette", [] {
-            for (int i = 0; i < mg_theme_count(); i++)
-                if (ui::selectable(mg_theme_name(i), i == theme_index, i == theme_index ? "check" : "diamond")) { theme_index = i; ui::theme(mg_theme_name(i)); }
-        });
+        ui::card("Appearance", "palette", [] { ui::look(); }); // one line, and people can make it theirs
         ui::next_column();
         ui::card("Layout", "grid", [] {
             ui::combo("Sidebar", layout, {"Full", "Stacked", "Icons"});
             ui::combo("Background", back, backs);
-            static float accent[4] = {.23f, .51f, .96f, 1};
-            if (ui::color("Accent", accent)) {
-                auto q = [](float v) { return (mg_color_t)(v * 255 + .5f); };
-                ui::accent(q(accent[0]) << 24 | q(accent[1]) << 16 | q(accent[2]) << 8 | 255);
-            }
-            static float zoom = 1;
-            if (ui::slider("Zoom", zoom, .75f, 1.75f, "%.2fx")) mg_zoom(zoom);
         });
         ui::card("Saved state", "save", [] {
             ui::muted("Stores the value of every control you have seen.");
@@ -295,11 +285,13 @@ int main(int argc, char** argv) {
     int w = 1100, h = 760, frames = 60;
     bool toast = false;
     float mx = -1, my = -1;
+    std::string look;
     for (int i = 1; i + 1 < argc; i += 2) {
         std::string k = argv[i];
         const char* v = argv[i + 1];
         if (k == "--shot") shot = v;
         else if (k == "--theme") theme = v;
+        else if (k == "--look") { look = v; for (char& c : look) if (c == ';') c = '\n'; } // "theme nord;value corners 4000"
         else if (k == "--page") page = std::atoi(v);
         else if (k == "--layout") layout = std::atoi(v);
         else if (k == "--effect") fx = v;
@@ -316,8 +308,12 @@ int main(int argc, char** argv) {
     ui::theme(theme);
     ui::page_motion(ui::Motion::Up);
     if (!ui::register_effect("ember", ember)) std::fprintf(stderr, "%s\n", mg_error());
-    for (int i = 0; i < mg_theme_count(); i++) if (!std::strcmp(mg_theme_name(i), theme)) theme_index = i;
+    ui::look_apply("megui-look 1\n" + look);
     float hold = load_time;
+#if defined(__EMSCRIPTEN__)
+    ui::look_file(ui::user_file("MeGUI showcase", "look.txt"));
+    mg_app_run([](void*) { frame(); }, nullptr); // a browser calls the frames itself
+#endif
     for (int n = 0; mg_app_begin(); n++) {
         if (shot) {
             if (mx >= 0 && n >= 20) mg_input_mouse(mx, my);

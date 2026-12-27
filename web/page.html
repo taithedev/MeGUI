@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>MeGUI</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a1520; overflow: hidden; overscroll-behavior: none; }
+  canvas { width: 100%; height: 100%; display: block; }
+  #wait { position: fixed; inset: 0; display: grid; place-items: center; color: #98a2b0; font: 15px system-ui, sans-serif; text-align: center; padding: 20px; }
+</style>
+<div id="wait">Loading …</div>
+<canvas id="canvas" tabindex="0"></canvas>
+<script>
+  // The name of the program is the last part of the script below: build with "-o showcase.js".
+  const wait = document.getElementById("wait"), fail = (text) => { wait.hidden = false; wait.style.display = "grid"; wait.textContent = text; };
+  var Module = {
+    canvas: document.getElementById("canvas"),
+    postRun: () => { wait.style.display = "none"; },
+    printErr: (text) => { console.error(text); if (text.startsWith("MeGUI: ")) fail(text.slice(7)); },
+    onAbort: () => fail("The program stopped."),
+  };
+</script>
+<script async src="PROGRAM.js" onerror="fail('PROGRAM.js was not found.')"></script>
+</html>

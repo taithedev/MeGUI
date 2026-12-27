@@ -22,3 +22,19 @@ jobs:
         run: |
           ctest --test-dir build -C Release --output-on-failure 2>&1 | tee log.txt || {
             grep -E "FAILED|\*\*\*|rror" log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+  web:
+    runs-on: ubuntu-latest
+    container: emscripten/emsdk:3.1.64
+    steps:
+      - uses: actions/checkout@v4
+      - run: emcmake cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel 4
+      - run: ctest --test-dir build --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: |
+            build/megui_*.html
+            build/megui_*.js
+            build/megui_*.wasm
+            !build/megui_tests.*
