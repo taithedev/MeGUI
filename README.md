@@ -116,9 +116,27 @@ ui.modal("delete", "Delete this file?", 380.0, || {
 
 ```rust
 ui.theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
+                           // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
+                           // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui.accent(0x22C55EFF);     // 0xRRGGBBAA
 ui.background("aurora");   // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Let people change the look themselves**
+
+One call gives the people who use your program controls for its theme, colors, text size, corners, glass, motion and sounds. What they pick lies on top of your own theme and is saved for the next start. Text and fields follow the chosen colors, so everything stays readable.
+
+![The look controls](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/look.png)
+
+```rust
+megui::look_file(megui::user_file("My app", "look.txt"));  // once before the start: restores and saves the choice
+megui::look_themes(&["ocean", "nord", "paper"]);           // offer only these themes
+
+ui.look(&[]);                                              // the controls, for example on a settings page
+ui.look_button(&[Look::Theme, Look::Accent]);              // or a small button for the header that shows them
+```
+
+Name only some parts to offer less. The parts are theme, accent, colors, size, shape, glass, motion, sound and share. "Share" copies and pastes the look as text.
 
 **Glass, sound and styles of your own**
 

@@ -152,12 +152,27 @@ enum mg_theme_metric_slot {
     MG_METRIC_COUNT
 };
 
+/* What people may change with mg_look. 0 = all of it */
+enum mg_look_part {
+    MG_LOOK_THEME   = 1,
+    MG_LOOK_ACCENT  = 2,
+    MG_LOOK_COLORS  = 4,   /* background, windows, cards, fields and text */
+    MG_LOOK_SIZE    = 8,   /* everything larger or smaller, and the text alone */
+    MG_LOOK_SHAPE   = 16,  /* corners and spacing */
+    MG_LOOK_GLASS   = 32,  /* liquid glass and glow */
+    MG_LOOK_MOTION  = 64,  /* less movement */
+    MG_LOOK_SOUND   = 128, /* sounds of controls */
+    MG_LOOK_SHARE   = 256  /* copy and paste the look as text */
+};
+
 /* ---- app: a window with a renderer, ready to use ------------------------ */
 
 MG_API int   mg_app_open(const char* title, int width, int height, unsigned flags); /* 0 on failure, see mg_error */
 MG_API int   mg_app_begin(void); /* start a frame; returns 0 when the app should quit */
 MG_API void  mg_app_end(void);   /* draw the frame */
 MG_API void  mg_app_quit(void);
+typedef void (*mg_frame_fn)(void* user);
+MG_API void  mg_app_run(mg_frame_fn frame, void* user); /* calls frame between begin and end until the app quits, then closes it. Use this for programs that also run in a browser, where it does not return */
 MG_API void  mg_app_close(void); /* destroy the window and free everything */
 MG_API void* mg_app_handle(void); /* GLFWwindow* */
 MG_API const char* mg_error(void);
@@ -440,6 +455,16 @@ MG_API void mg_theme_color(int slot, mg_color_t color);
 MG_API void mg_theme_metric(int slot, float value);
 MG_API mg_color_t mg_theme_color_get(int slot);
 MG_API float mg_theme_metric_get(int slot);
+/* Lets the people who use your program change its look. What they choose stays on top of your own theme, also when you change that later,
+ * and colors that follow from others are worked out, so everything can still be read. */
+MG_API int  mg_look(unsigned parts);        /* the controls, for a settings page. parts: mg_look_part bits, 0 = all. 1 = something changed */
+MG_API int  mg_look_button(unsigned parts); /* a small palette button that shows them in a popup */
+MG_API int  mg_look_file(const char* path); /* once, at the start: restores what they chose, and saves each change by itself. 1 = there was something */
+MG_API void mg_look_themes(const char* const* names, int count); /* offer only these; 0 = every theme */
+MG_API const char* mg_look_text(void);      /* what they chose as text, to store it yourself. "" = nothing */
+MG_API int  mg_look_apply(const char* text); /* 0 if it is not such a text */
+MG_API void mg_look_reset(void);            /* back to your own look */
+MG_API const char* mg_user_file(const char* app, const char* name); /* a path in the settings folder of the current user, which is made if needed */
 MG_API int  mg_theme_add(const char* name); /* keep the current look as a theme with that name */
 MG_API int  mg_theme_save(const char* path); /* a small text file that is easy to edit */
 MG_API int  mg_theme_load(const char* path); /* 0 if it cannot be read. Lines left out keep their value */

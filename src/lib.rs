@@ -39,6 +39,17 @@ pub enum ButtonStyle { #[default] Default, Accent, Ghost, Danger, /// Liquid gla
 /// A color of the theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeColor { Background, Background2, Window, Sidebar, Card, Field, Border, Text, TextDim, TextFaint, Accent, Accent2, OnAccent, Danger, Success, Warning, Shadow }
+/// Parts of the controls in [`Ui::look`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look { Theme, Accent, Colors, Size, Shape, Glass, Motion, Sound, Share }
+/// Call it once before the app starts: restores what the user chose in [`Ui::look`], and saves each change.
+/// `megui::look_file(megui::user_file("My app", "look.txt"))`
+pub fn look_file(file: impl AsRef<Path>) { unsafe { sys::mg_look_file(path(file.as_ref()).as_ptr()); } }
+/// Offers only these themes in [`Ui::look`].
+pub fn look_themes(names: &[&str]) { list(names, |p, n| unsafe { sys::mg_look_themes(p, n) }) }
+/// A path in the settings folder of the current user. The folder is made if needed.
+pub fn user_file(app: &str, name: &str) -> std::path::PathBuf { text(unsafe { sys::mg_user_file(c(app).as_ptr(), c(name).as_ptr()) }).into() }
+
 /// A size of the theme. See `MG_METRIC_*` in `native/include/megui.h` for what each one does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metric { WindowRadius, CardRadius, FieldRadius, FontSize, RowHeight, Padding, Gap, Glass, Glow, Solid, Smoothing, BorderWidth, Shadow, PopupRadius, ButtonRadius, SwitchRadius, CheckRadius, KnobRadius, KnobSize, TrackHeight, Scrollbar, HeaderHeight, IconStroke, MotionSpeed, Bounce, Liquid, GlassBlur, GlassRefraction, GlassDispersion, GlassHighlight, GlassDepth, GlassLight }
@@ -132,6 +143,7 @@ fn c(s: &str) -> CString {
 fn text(p: *const c_char) -> String {
     if p.is_null() { String::new() } else { unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned() }
 }
+fn look_bits(parts: &[Look]) -> u32 { parts.iter().fold(0, |a, &p| a | 1 << p as u32) }
 fn path(p: &Path) -> CString { c(&p.to_string_lossy()) }
 fn list<R>(items: &[&str], f: impl FnOnce(*const *const c_char, c_int) -> R) -> R {
     let owned: Vec<CString> = items.iter().map(|s| c(s)).collect();
@@ -888,6 +900,16 @@ impl Ui {
     /// Writes the look to a small text file.
     pub fn save_theme(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_theme_save(path(file.as_ref()).as_ptr()) != 0 } }
     pub fn load_theme(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_theme_load(path(file.as_ref()).as_ptr()) != 0 } }
+    /// Controls with which the people who use your program change its look: a theme, colors, size, corners and more.
+    /// What they choose stays on top of your own theme. An empty list shows everything. True when something changed.
+    pub fn look(&self, parts: &[Look]) -> bool { unsafe { sys::mg_look(look_bits(parts)) != 0 } }
+    /// A small palette button that shows these controls in a popup.
+    pub fn look_button(&self, parts: &[Look]) -> bool { unsafe { sys::mg_look_button(look_bits(parts)) != 0 } }
+    /// What they chose as text. Empty when they changed nothing.
+    pub fn look_text(&self) -> String { text(unsafe { sys::mg_look_text() }) }
+    pub fn look_apply(&self, look: &str) -> bool { unsafe { sys::mg_look_apply(c(look).as_ptr()) != 0 } }
+    /// Back to the look of the program.
+    pub fn look_reset(&self) { unsafe { sys::mg_look_reset() } }
     /// The radii of the next window, card, button or shape.
     pub fn corners(&self, top_left: f32, top_right: f32, bottom_right: f32, bottom_left: f32) { unsafe { sys::mg_corners(top_left, top_right, bottom_right, bottom_left) } }
 

@@ -32,7 +32,7 @@ const map = {
     mg_gl_loader: "delegate* unmanaged[Cdecl]<byte*, nint>", mg_clipboard_get_fn: "delegate* unmanaged[Cdecl]<byte*>", mg_clipboard_set_fn: "delegate* unmanaged[Cdecl]<byte*, void>" },
   rs: { void: "()", int: "c_int", "unsigned long long": "u64", unsigned: "c_uint", float: "f32", mg_color_t: "u32", "void*": "*mut c_void", "const char*": "*const c_char", "char*": "*mut c_char", "int*": "*mut c_int", "unsigned*": "*mut c_uint", "float*": "*mut f32",
     "const float*": "*const f32", "const char* const*": "*const *const c_char", "const unsigned char*": "*const u8", "unsigned char*": "*mut u8", "const void*": "*const c_void", "const mg_draw_command*": "*const mg_draw_command", "const mg_draw_list*": "*const mg_draw_list", "mg_outside*": "*mut mg_outside",
-    mg_gl_loader: "Option<unsafe extern \"C\" fn(*const c_char) -> *mut c_void>", mg_clipboard_get_fn: "Option<unsafe extern \"C\" fn() -> *const c_char>", mg_clipboard_set_fn: "Option<unsafe extern \"C\" fn(*const c_char)>" },
+    mg_frame_fn: "Option<unsafe extern \"C\" fn(*mut c_void)>", mg_gl_loader: "Option<unsafe extern \"C\" fn(*const c_char) -> *mut c_void>", mg_clipboard_get_fn: "Option<unsafe extern \"C\" fn() -> *const c_char>", mg_clipboard_set_fn: "Option<unsafe extern \"C\" fn(*const c_char)>" },
 }[lang];
 const ty = (t) => { const r = map[t]; if (!r) throw new Error("unknown type " + t); return r; };
 let o = "";

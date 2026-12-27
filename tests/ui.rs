@@ -177,7 +177,7 @@ fn separate_windows() {
 fn names() {
     let (_turn, mut e) = start();
     frame(&mut e, &mut |ui| {
-        assert_eq!(ui.themes().len(), 12);
+        assert_eq!(ui.themes().len(), 32);
         assert!(ui.icons().len() >= 200 && ui.icons().iter().any(|i| i == "home"));
         assert!(ui.theme("violet") && !ui.theme("nope"));
         assert_eq!(ui.key_name(70), "F");
@@ -214,7 +214,8 @@ fn tools() {
         ui.timeline("tl", &mut time, 10.0, 100.0, || { ui.track("T", ""); ui.clip("C", &mut start_, &mut end, 0); ui.track_key("k", &mut key); });
         ui.vector("V", &mut v, 0.1, "%.1f"); ui.slider_vertical("S", &mut knob, 0.0..=1.0, 100.0, "%.1f"); ui.date("D", &mut date); ui.input_suggest("City", &mut city, "", &["Rome", "Oslo"]);
         assert_eq!(ui.markdown("# Hi\n[a](b)"), None);
-        ui.theme_editor();
+        ui.theme_editor(); ui.look(&[]); ui.look_button(&[megui::Look::Theme, megui::Look::Colors]);
+        assert!(ui.look_apply("megui-look 1\ntheme nord") && ui.look_text().contains("theme nord")); ui.look_reset(); assert_eq!(ui.look_text(), "");
     };
     for _ in 0..5 { frame(&mut e, &mut build); }
     let (x, y) = toggle.get();
