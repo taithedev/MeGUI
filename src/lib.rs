@@ -92,7 +92,7 @@ pub enum Dock { #[default] Center, Left, Right, Top, Bottom, Below, Float, Outsi
 pub enum Ease { Linear, In, #[default] Out, InOut, Back, Elastic, Bounce }
 /// How something enters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Motion { #[default] Fade, Up, Down, Left, Right, Zoom, Pop }
+pub enum Motion { #[default] Fade, Up, Down, Left, Right, Zoom, Pop, Drop, Bounce, Elastic, Shrink, Rise, Glide }
 
 /// Options for text fields.
 #[derive(Debug, Clone, Copy, Default)]
@@ -909,7 +909,7 @@ impl Ui {
     pub fn bloom(&self, strength: f32, radius: f32) { unsafe { sys::mg_bloom(strength, radius) } }
     /// How much the next `draw_` calls glow, from 0 to 1. `None` is automatic.
     pub fn emission(&self, amount: Option<f32>) { unsafe { sys::mg_emission(amount.unwrap_or(-1.0)) } }
-    /// On the previous item or card: glow, edge, shine, pulse or ripple.
+    /// On the previous item or card: glow, edge, shine, pulse, ripple, breathe, neon, rainbow, chase, rings, sparkle, orbit, dash, corners, scan, embers, bubbles, electric, spotlight (follows the mouse) or burst (when clicked).
     pub fn effect(&self, effect: &str, strength: f32) { unsafe { sys::mg_item_effect(c(effect).as_ptr(), strength) } }
     /// Plays confetti, sparks or ring once.
     pub fn burst(&self, kind: &str, x: f32, y: f32) { unsafe { sys::mg_burst(c(kind).as_ptr(), x, y) } }
@@ -1027,7 +1027,7 @@ impl Ui {
     pub fn window_opacity(&self, opacity: f32) { unsafe { sys::mg_window_opacity(opacity) } }
     /// The names of all backgrounds that are built in.
     pub fn backgrounds(&self) -> Vec<String> { unsafe { (0..sys::mg_background_count()).map(|i| text(sys::mg_background_name(i))).collect() } }
-    /// Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in.
+    /// Classic, Space, Nature, Pattern, Tech, Soft, World, Energy or Abstract. Empty when it is not built in.
     pub fn background_group(&self, name: &str) -> String { text(unsafe { sys::mg_background_group(c(name).as_ptr()) }) }
     /// A field that opens a gallery with moving pictures of all of them.
     pub fn background_picker(&self, label: &str, name: &mut String) -> bool { edit(name, 128, |p, n| unsafe { sys::mg_background_picker(c(label).as_ptr(), p, n) }) }
@@ -1156,6 +1156,10 @@ impl Form {
         (w, h)
     }
     pub fn title(&self) -> String { text(unsafe { sys::mg_form_title(self.id().as_ptr()) }) }
+    /// The names of all its controls.
+    pub fn controls(&self) -> Vec<String> { (0..).map(|i| text(unsafe { sys::mg_form_control(self.id().as_ptr(), i) })).take_while(|s| !s.is_empty()).collect() }
+    /// What an event of the control is about: click, switch, number, range, choice, choices, text, date, color, or "" when it has none.
+    pub fn gives(&self, control: &str) -> String { text(unsafe { sys::mg_form_gives(self.id().as_ptr(), c(control).as_ptr()) }) }
     /// Whether the control was clicked, or changed by the user, in this frame.
     pub fn event(&self, control: &str) -> bool { unsafe { sys::mg_form_event(self.id().as_ptr(), c(control).as_ptr()) != 0 } }
     /// The names of all controls with an event in this frame.

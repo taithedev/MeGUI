@@ -309,6 +309,7 @@ fn forms() {
     assert!(megui::Form::load("missing.megui").is_err() && megui::Form::parse("bad", "nothing").unwrap_err().to_string().contains("Line 1"));
     let form = megui::Form::parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n").unwrap();
     let mut events = vec![];
+    assert!(form.controls()[0] == "on" && form.gives("on") == "switch" && form.gives("nobody").is_empty());
     let mut build = |ui: &Ui| { form.show(ui); events.extend(form.events()); };
     for _ in 0..30 { frame(&mut e, &mut build); }
     let r = form.rect("on").unwrap();
@@ -348,7 +349,7 @@ fn parts_of_pages() {
     assert!(fold && inside > 0 && open && step == 1 && page == 3 && opacity == 0.5 && back == "galaxy");
     frame(&mut e, &mut |ui| {
         let all = ui.backgrounds();
-        assert!(all.len() == 84 && all.iter().any(|b| b == "plasma") && ui.background_group("ocean") == "Nature" && ui.background_group("nope").is_empty());
+        assert!(all.len() == 120 && all.iter().any(|b| b == "plasma") && ui.background_group("ocean") == "Nature" && ui.background_group("nope").is_empty());
         ui.window_opacity(0.5);
         ui.background("matrix");
     });

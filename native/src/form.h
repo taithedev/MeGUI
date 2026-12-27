@@ -81,6 +81,7 @@ Form& form_make(const char* name);
 bool form_parse(Form& f, const char* text, std::string& err); // f keeps what it had when it fails
 std::string form_text(const Form& f);
 std::string form_prop(const FormItem& i, const std::string& key);
+const char* form_gives(const FormItem& i); // see mg_form_gives
 bool form_prop_set(Form& f, FormItem& i, const std::string& key, const std::string& value);
 std::string form_head(const Form& f, const std::string& key); // the same for the form itself
 bool form_head_set(Form& f, const std::string& key, const std::string& value);

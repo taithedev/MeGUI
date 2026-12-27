@@ -206,8 +206,8 @@ const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "va
     "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay"};
 const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font"};
 const char* const FORM_STYLE_KEYS[13] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay"};
-const char* const FORM_EFFECTS = "none|glow|edge|shine|pulse|ripple";
-const char* const FORM_MOTIONS = "none|fade|up|down|left|right|zoom|pop";
+const char* const FORM_EFFECTS = "none|glow|edge|shine|pulse|ripple|breathe|neon|rainbow|chase|rings|sparkle|orbit|dash|corners|scan|embers|bubbles|electric|spotlight|burst";
+const char* const FORM_MOTIONS = "none|fade|up|down|left|right|zoom|pop|drop|bounce|elastic|shrink|rise|glide";
 
 std::string style_get(const FormStyle& s, const std::string& k) {
     auto color = [](unsigned c) { char b[16]; snprintf(b, sizeof b, "#%08X", c); return c ? std::string(b) : std::string(); };
@@ -357,6 +357,7 @@ std::string form_head(const Form& f, const std::string& k) {
     if (k == "backdrop") return form_num(f.backdrop);
     if (k == "titlebar") return f.titlebar ? "true" : "false";
     if (k == "resize") return f.resize ? "true" : "false";
+    if (k == "path") return f.path;
     return style_get(f.look, k);
 }
 bool form_head_set(Form& f, const std::string& k, const std::string& v) {
@@ -885,6 +886,11 @@ int mg_form_window(const char* form, unsigned flags) {
 }
 
 int mg_form_event(const char* form, const char* control) { FormItem* i = item(form, control); return i && i->event; }
+const char* mg_form_control(const char* form, int index) {
+    Form* f = form_get(form);
+    return give(f && index >= 0 && index < (int)f->items.size() ? f->items[(size_t)index].name : "");
+}
+const char* mg_form_gives(const char* form, const char* control) { FormItem* i = item(form, control); return i ? form_gives(*i) : ""; }
 const char* mg_form_event_name(const char* form, int index) {
     if (Form* f = form_get(form)) for (auto& i : f->items) if (i.event && index-- == 0) return give(i.name);
     return "";
