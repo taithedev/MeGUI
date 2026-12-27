@@ -11,12 +11,13 @@ namespace MeGUI
 {
     internal sealed unsafe class MeGUIRenderer : IDisposable
     {
-        private const int Shapes = 0, Post = 1, Add = 2, Light = 3, Copy = 4, Screen = 5, Bloom = 6;
+        private const int Shapes = 0, Post = 1, Add = 2, Light = 3, Copy = 4, Screen = 5, Bloom = 6, FirstPack = 1000;
         private static readonly int Instances = Shader.PropertyToID("_MeGUIInstances"), First = Shader.PropertyToID("_MeGUIFirst"), View = Shader.PropertyToID("uView"), Time = Shader.PropertyToID("uTime"),
             Emit = Shader.PropertyToID("uEmit"), Atlas = Shader.PropertyToID("uAtlas"), Tex = Shader.PropertyToID("uTex"), Blur = Shader.PropertyToID("uBlur"), Sharp = Shader.PropertyToID("uSharp"),
             Src = Shader.PropertyToID("uSrc"), Lit = Shader.PropertyToID("uLit"), Size = Shader.PropertyToID("uSize"), How = Shader.PropertyToID("uHow"), Linear = Shader.PropertyToID("_MeGUILinear");
 
         private readonly Material _material;
+        private readonly Material?[] _packs = new Material?[8]; // most of the backgrounds, loaded when one of them is shown
         private readonly MaterialPropertyBlock _block = new();
         private readonly CommandBuffer _commands = new() { name = "MeGUI" };
         private Texture2D? _atlas;
@@ -38,7 +39,8 @@ namespace MeGUI
         }
         public void Dispose()
         {
-            Kill(_material); if (_atlas != null) Kill(_atlas);
+            Kill(_material); foreach (Material? pack in _packs) if (pack != null) Kill(pack);
+            if (_atlas != null) Kill(_atlas);
             _atlas = null;
             _instances?.Release(); _instances = null;
             _commands.Release();
@@ -106,6 +108,12 @@ namespace MeGUI
             _atlas.Apply(false);
         }
 
+        private Material? Pack(int index)
+        {
+            if (index >= _packs.Length) return null;
+            if (_packs[index] == null && Resources.Load<Shader>("MeGUIPack" + index) is { } shader && shader.isSupported) _packs[index] = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            return _packs[index];
+        }
         private void Draw(CommandBuffer c, DrawList* list, RenderTexture target, int w, int h, bool glow)
         {
             Texture behind = Texture2D.blackTexture, sharp = Texture2D.blackTexture;
@@ -115,7 +123,7 @@ namespace MeGUI
                 DrawCommand* d = &list->Commands[i];
                 if (d->Blur != 0 && !glow) { Soften(c, target, w, h); behind = _soft!; sharp = _sharp!; c.SetRenderTarget(target); }
                 Texture? texture = d->Texture > 0 && d->Texture <= Ui.Textures.Count ? Ui.Textures[(int)d->Texture - 1] : null;
-                Material? own = d->Effect > 0 && d->Effect <= Ui.Effects.Count ? Ui.Effects[d->Effect - 1].Material : null;
+                Material? own = d->Effect >= FirstPack ? Pack(d->Effect - FirstPack) : d->Effect > 0 && d->Effect <= Ui.Effects.Count ? Ui.Effects[d->Effect - 1].Material : null;
                 _block.Clear();
                 _block.SetBuffer(Instances, _instances);
                 _block.SetInteger(First, d->First);

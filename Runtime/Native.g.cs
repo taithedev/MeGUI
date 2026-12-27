@@ -195,6 +195,13 @@ public static unsafe class Native
     public const int OutsideWindow = 0;
     public const int OutsidePopup = 1;
     public const int OutsideLabel = 2;
+    public const int SkeletonText = 0;
+    public const int SkeletonBlock = 1;
+    public const int SkeletonPerson = 2;
+    public const int PersonNothing = 0;
+    public const int PersonOnline = 1;
+    public const int PersonAway = 2;
+    public const int PersonBusy = 3;
     public const int WaveSine = 0;
     public const int WaveTriangle = 1;
     public const int WaveSquare = 2;
@@ -210,6 +217,11 @@ public static unsafe class Native
     public const int CodeJava = 7;
     public const int CodeUnity = 8;
     public const int CodeLuau = 9;
+    public const int CollabThisComputer = 1;
+    public const int CollabOff = 0;
+    public const int CollabConnecting = 1;
+    public const int CollabHosting = 2;
+    public const int CollabJoined = 3;
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_app_open([MarshalAs(UnmanagedType.LPUTF8Str)] string? title, int width, int height, uint flags);
@@ -270,6 +282,8 @@ public static unsafe class Native
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern DrawList* mg_draw_data();
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_background_shader(int effect);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern nint mg_shader_source(int shader);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_outside_frame(float app_x, float app_y, float* monitors, int count);
@@ -287,6 +301,8 @@ public static unsafe class Native
     public static extern void mg_outside_close(uint id);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_window_position(float x, float y);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_window_opacity(float opacity);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_window_begin([MarshalAs(UnmanagedType.LPUTF8Str)] string? title, float width, float height, uint flags);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -453,6 +469,35 @@ public static unsafe class Native
     public static extern void mg_notify(int level, [MarshalAs(UnmanagedType.LPUTF8Str)] string? title, [MarshalAs(UnmanagedType.LPUTF8Str)] string? text, float seconds);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_loading([MarshalAs(UnmanagedType.LPUTF8Str)] string? title, [MarshalAs(UnmanagedType.LPUTF8Str)] string? status, float fraction);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_alert([MarshalAs(UnmanagedType.LPUTF8Str)] string? title, [MarshalAs(UnmanagedType.LPUTF8Str)] string? text, int level, int* open);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_avatar([MarshalAs(UnmanagedType.LPUTF8Str)] string? name, float size, int state);
+    [DllImport(Lib, EntryPoint = "mg_avatars", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int mg_avatars_([MarshalAs(UnmanagedType.LPUTF8Str)] string? id, byte** names, int count, float size, int most);
+    public static int mg_avatars(string? id, string[] names, int count, float size, int most) { using var u = new Texts(names); return mg_avatars_(id, u[0], count, size, most); }
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_person([MarshalAs(UnmanagedType.LPUTF8Str)] string? name, [MarshalAs(UnmanagedType.LPUTF8Str)] string? detail, int state);
+    [DllImport(Lib, EntryPoint = "mg_steps", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int mg_steps_([MarshalAs(UnmanagedType.LPUTF8Str)] string? id, byte** items, int count, int* current);
+    public static int mg_steps(string? id, string[] items, int count, int* current) { using var u = new Texts(items); return mg_steps_(id, u[0], count, current); }
+    [DllImport(Lib, EntryPoint = "mg_breadcrumbs", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int mg_breadcrumbs_([MarshalAs(UnmanagedType.LPUTF8Str)] string? id, byte** items, int count);
+    public static int mg_breadcrumbs(string? id, string[] items, int count) { using var u = new Texts(items); return mg_breadcrumbs_(id, u[0], count); }
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_pages([MarshalAs(UnmanagedType.LPUTF8Str)] string? id, int* page, int count);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_key_caps([MarshalAs(UnmanagedType.LPUTF8Str)] string? keys, [MarshalAs(UnmanagedType.LPUTF8Str)] string? label);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_skeleton(int kind, float width, float height);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_empty([MarshalAs(UnmanagedType.LPUTF8Str)] string? icon, [MarshalAs(UnmanagedType.LPUTF8Str)] string? title, [MarshalAs(UnmanagedType.LPUTF8Str)] string? text, float height);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_fold_begin([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, [MarshalAs(UnmanagedType.LPUTF8Str)] string? icon, int* open);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_fold_end();
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_opacity([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, float* value);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_tree_begin([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, [MarshalAs(UnmanagedType.LPUTF8Str)] string? icon, int* selected, int value);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -654,6 +699,14 @@ public static unsafe class Native
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_window_effect([MarshalAs(UnmanagedType.LPUTF8Str)] string? effect, float opacity);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_background_count();
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_background_name(int index);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_background_group([MarshalAs(UnmanagedType.LPUTF8Str)] string? name);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_background_picker([MarshalAs(UnmanagedType.LPUTF8Str)] string? label, byte* name, int capacity);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_draw_glass(float x, float y, float w, float h, float radius, uint tint);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_draw_glass_pair(float* a, float* b, float radius, float blend, uint tint);
@@ -785,6 +838,24 @@ public static unsafe class Native
     public static extern nint mg_form_code([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, int language, int embed);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_designer([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, uint flags);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_collab_host([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, [MarshalAs(UnmanagedType.LPUTF8Str)] string? your_name, int port, uint flags);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_collab_invitation([MarshalAs(UnmanagedType.LPUTF8Str)] string? form);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_collab_join([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, [MarshalAs(UnmanagedType.LPUTF8Str)] string? invitation, [MarshalAs(UnmanagedType.LPUTF8Str)] string? your_name);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_collab_leave([MarshalAs(UnmanagedType.LPUTF8Str)] string? form);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_collab_state([MarshalAs(UnmanagedType.LPUTF8Str)] string? form);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_collab_message([MarshalAs(UnmanagedType.LPUTF8Str)] string? form);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_collab_count([MarshalAs(UnmanagedType.LPUTF8Str)] string? form);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_collab_member([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, int index);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_collab_doing([MarshalAs(UnmanagedType.LPUTF8Str)] string? form, int index);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_push_id([MarshalAs(UnmanagedType.LPUTF8Str)] string? id);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

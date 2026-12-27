@@ -23,12 +23,15 @@ vec4 pre(vec4 c, float a) { a *= c.a; return vec4(c.rgb * a, a); }
 #define BACK2 vC1.rgb
 #define ACCENT vC2.rgb
 #define MOUSE vUV.yz
-#ifndef MEGUI_EFFECT
+#if defined(MEGUI_PACK)
+#include "MeGUIPacks.hlsl"
+#elif !defined(MEGUI_EFFECT)
 vec3 effect(vec2 uv, float aspect, float time) { return BACK; }
 #else
 vec3 effect(vec2 uv, float aspect, float time);
 #endif
 
+#ifndef MG_PACK
 vec3 aurora(vec2 u, float t) {
     float w = fbm(u * 1.6 + vec2(t * .03, -t * .02));
     vec2 q = u + (w - .5) * .55;
@@ -100,6 +103,7 @@ vec3 flow(vec2 u, float asp, float t) {
     }
     return c;
 }
+#endif
 
 // The corner is a circle, or with smoothing a curve that bends in slowly, like the ones of macOS.
 float mgBend(vec2 q, vec2 hs, float r) {
@@ -118,6 +122,18 @@ float mgCorner(vec2 q, float four) {
     if (four <= 0.) return vP.x;
     return vP.x * float((int(four + .5) >> (at * 6)) & 63) / 63.;
 }
+#ifdef MG_PACK
+// A pack of backgrounds.h draws only those: small enough to be made while the program runs.
+void shade() {
+    if (vPos.x < vClip.x || vPos.y < vClip.y || vPos.x > vClip.z || vPos.y > vClip.w) discard;
+    vec2 hs = vRect.zw * .5, q = vPos - vRect.xy - hs;
+    float m = clamp(.5 - mgBend(q, hs, mgCorner(q, 0.)), 0., 1.);
+    if (m <= 0.) discard;
+    vec3 e = effect((vPos - vRect.xy) / max(vRect.w, 1.), vRect.z / max(vRect.w, 1.), vUV.x);
+    e += (hash(vPos + fract(uTime)) - .5) / 128.;
+    oColor = pre(vec4(clamp(e, 0., 1.), vC0.a), m);
+}
+#else
 // Distance to the edge of one sheet of glass, or of two that flow together.
 float mgPane(vec2 p) {
     vec2 hs = vRect.zw * .5, q = p - vRect.xy - hs;
@@ -255,6 +271,7 @@ void shade() {
     }
     oColor = pre(c, m);
 }
+#endif
 // In the bloom pass every primitive is drawn again: glowing ones in color, the rest in black, so they still cover what is behind.
 void emission() {
     if (uEmit < .5) return;

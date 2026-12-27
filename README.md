@@ -33,7 +33,7 @@ Put the script on any object and press Play. There is no canvas, prefab or camer
 
 You need Unity 2022.3 or newer.
 
-**For Windows, Linux and macOS:** download `com.taithedev.megui-1.9.0.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
+**For Windows, Linux and macOS:** download `com.taithedev.megui-1.10.0.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
 
 **For 64-bit Windows only:** press **+**, choose **Install package from git URL** and enter
 
@@ -51,6 +51,10 @@ Then import the **Showcase** sample from the package's page and put `MeGUIShowca
 4. Save. Right-click the file and choose **Create a script for it**, or copy the code from the Code tab.
 
 ![The designer](docs~/designer.png)
+
+Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. The background comes from a gallery of 84, and `Ui.Background("galaxy")` draws one in your own code.
+
+Press Share, and up to 3 others can work on the form with you. You see each other's mouse and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust.
 
 In the Write tab you type or paste code instead, and the form appears beside it. It reads MeGUI code in any language and Dear ImGui calls.
 
@@ -102,7 +106,7 @@ Mouse, keyboard and text work with the old Input Manager and with the Input Syst
 
 - MeGUI copies the finished frame to draw glass, which costs a little GPU time at high resolutions.
 - One interface runs at a time, so the designer closes while the game plays.
-- `Runtime/*.g.cs` and two shader files are written by `node tools~/port.mjs <cpp checkout> <csharp checkout>`.
+- `Runtime/*.g.cs` and the shaders of the shapes and backgrounds are written by `node tools~/port.mjs <cpp checkout> <csharp checkout>`.
 
 ## License
 

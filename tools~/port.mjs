@@ -95,6 +95,37 @@ out("Form.g.cs", wrap(f));
 // ---- the shader ----
 const h = read(cpp + "/src/shader.h");
 const part = (name) => { const m = h.match(new RegExp(`char ${name}\\[\\] = (?:R"\\(([\\s\\S]*?)\\)"|"((?:[^"\\\\]|\\\\.)*)");`)); if (!m) throw new Error("no " + name); return m[1] ?? JSON.parse(`"${m[2]}"`); };
-out("Resources/MeGUIShapes.hlsl", "// Written by tools~/port.mjs from src/shader.h of the cpp branch.\n" + part("MG_HLSL_TYPES") + part("MG_SHADER_HELPERS") + "#ifndef MEGUI_EFFECT\n" + part("MG_SHADER_NO_EFFECT") + "#else\nvec3 effect(vec2 uv, float aspect, float time);\n#endif\n" + part("MG_SHADER_EFFECTS") + part("MG_SHADER_SHADE"));
+out("Resources/MeGUIShapes.hlsl", "// Written by tools~/port.mjs from src/shader.h of the cpp branch.\n" + part("MG_HLSL_TYPES") + part("MG_SHADER_HELPERS") + '#if defined(MEGUI_PACK)\n#include "MeGUIPacks.hlsl"\n#elif !defined(MEGUI_EFFECT)\n' + part("MG_SHADER_NO_EFFECT") + "#else\nvec3 effect(vec2 uv, float aspect, float time);\n#endif\n" + part("MG_SHADER_EFFECTS") + part("MG_SHADER_SHADE"));
 out("Resources/MeGUIPost.hlsl", "// Written by tools~/port.mjs from src/shader.h of the cpp branch.\n" + part("MG_HLSL_TYPES") + part("MG_SHADER_POST"));
+// The other 70 backgrounds, in packs: a shader each, loaded when one of its backgrounds is shown. The same text as mg_pack_source in backgrounds.h.
+const b = read(cpp + "/src/backgrounds.h"), raw = (from) => { const at = b.indexOf('R"(', from), end = b.indexOf(')"', at); if (at < 0 || end < 0) throw new Error("no raw text"); return { text: b.slice(at + 3, end), end: end + 2 }; };
+const names = [...b.matchAll(/\{"(\w+)", "\w+", (-?\d)\}/g)].map(([, name, pack]) => ({ name, pack: Number(pack) }));
+let packs = "// Written by tools~/port.mjs from src/backgrounds.h of the cpp branch.\n" + raw(b.indexOf("MG_PACK_HELPERS[]")).text, at = b.indexOf("MG_PACKS[MG_PACK_COUNT] = {");
+const count = Number(b.match(/MG_PACK_COUNT = (\d+)/)[1]);
+for (let k = 0; k < count; k++) {
+  const { text, end } = raw(at); at = end;
+  const own = names.filter((n) => n.pack === k);
+  for (const { name } of own) if (!text.includes(`vec3 fx_${name}(`)) throw new Error("no background " + name + " in pack " + k);
+  packs += `#${k ? "elif" : "if"} MEGUI_PACK == ${k}\n${text}vec3 effect(vec2 uv, float aspect, float time) {\n    int n = int(vUV.w + .5);\n${own.map(({ name }, i) => `    if (n == ${i}) return fx_${name}(uv, aspect, time);\n`).join("")}    return BACK;\n}\n`;
+  out(`Resources/MeGUIPack${k}.shader`, `// Written by tools~/port.mjs.
+Shader "Hidden/MeGUIPack${k}"
+{
+    SubShader
+    {
+        Cull Off ZWrite Off ZTest Always
+        Pass
+        {
+            Blend One OneMinusSrcAlpha
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #define MEGUI_PACK ${k}
+            #include "MeGUIDraw.hlsl"
+            ENDHLSL
+        }
+    }
+}
+`);
+}
+out("Resources/MeGUIPacks.hlsl", packs + "#endif\n");
 console.log("ported");

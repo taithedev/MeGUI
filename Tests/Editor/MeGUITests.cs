@@ -90,6 +90,22 @@ namespace MeGUI
             var colors = new HashSet<int>(); foreach (Color32 c in p) colors.Add(c.r << 16 | c.g << 8 | c.b);
             Assert.Greater(colors.Count, 500);
         }
+        [Test] public void Backgrounds()
+        {
+            Assert.AreEqual(84, Ui.Backgrounds.Count);
+            for (int i = 0; i < 5; i++) { var shader = Resources.Load<Shader>("MeGUIPack" + i); Assert.IsNotNull(shader); Assert.IsTrue(shader.isSupported); Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "pack " + i); }
+            var seen = new Dictionary<int, string>();
+            foreach (string name in Ui.Backgrounds)
+            {
+                for (int i = 0; i < 2; i++) Frame(() => Ui.Background(name), 320, 200);
+                Color32[] p = Picture();
+                var colors = new HashSet<int>(); int sum = 17; foreach (Color32 c in p) { int k = c.r << 16 | c.g << 8 | c.b; colors.Add(k); sum = unchecked(sum * 31 + k); }
+                Assert.Greater(colors.Count, 12, name + " is empty");
+                Assert.IsFalse(seen.ContainsKey(sum), name + " looks like " + (seen.TryGetValue(sum, out string other) ? other : "")); seen[sum] = name;
+                string? to = Environment.GetEnvironmentVariable("MEGUI_PICTURES");
+                if (!string.IsNullOrEmpty(to)) File.Copy(Path.Combine(to, "Backgrounds.png"), Path.Combine(to, "bg-" + name + ".png"), true);
+            }
+        }
         [Test] public void ClickAndType()
         {
             Form form = Form.Parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0\n");
