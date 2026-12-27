@@ -209,7 +209,7 @@ void write_items(const Form& f, int parent, int depth, std::string& o) {
 
 const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays", "goes", "sound",
     "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
-const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font", "sounds", "music"};
+const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font", "sounds", "music", "shader", "palette"};
 const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
 const char* const FORM_ALIGNS = "left|center|right";
 const char* const FORM_EFFECTS = "none|glow|edge|shine|pulse|ripple|breathe|neon|rainbow|chase|rings|sparkle|orbit|dash|corners|scan|embers|bubbles|electric|spotlight|burst";
@@ -382,6 +382,8 @@ std::string form_head(const Form& f, const std::string& k) {
     if (k == "animations") return clips_text(f);
     if (k == "sounds") return f.sounds;
     if (k == "music") return f.music;
+    if (k == "shader") return f.shader;
+    if (k == "palette") return f.palette;
     return style_get(f.look, k);
 }
 bool form_head_set(Form& f, const std::string& k, const std::string& v) {
@@ -397,6 +399,8 @@ bool form_head_set(Form& f, const std::string& k, const std::string& v) {
     else if (k == "animations") clips_read(f, v);
     else if (k == "sounds") f.sounds = v.substr(0, 60);
     else if (k == "music") f.music = v.substr(0, 60);
+    else if (k == "shader") f.shader = v.substr(0, 20000);
+    else if (k == "palette") f.palette = v.substr(0, 12000);
     else if (k == "play") return form_play(f, v); // so every language can do it
     else if (k == "stop") return form_stop(f, v);
     else return style_set(f.look, k, v);
@@ -1041,7 +1045,7 @@ int mg_form_show(const char* form) {
     Form* f = form_get(form);
     if (!g || !f || g->lay.empty()) return 0;
     Layout& l = top();
-    if (f->themed != g) { f->themed = g; if (!f->theme.empty() && !g->win) mg_theme(f->theme.c_str()); form_sounds(*f); }
+    if (f->themed != g) { f->themed = g; form_own(*f); if (!f->theme.empty() && !g->win) mg_theme(f->theme.c_str()); form_sounds(*f); }
     Rect area{l.x, l.y, l.w, std::max(0.f, l.bottom - l.y)};
     const float solid = g->alpha;
     if (f->came < 1) { // a page that comes in
@@ -1063,7 +1067,7 @@ int mg_form_show(const char* form) {
 int mg_form_window(const char* form, unsigned flags) {
     Form* f = form_get(form);
     if (!g || !f || g->win) return 0;
-    if (f->themed != g) { f->themed = g; if (!f->theme.empty()) mg_theme(f->theme.c_str()); form_sounds(*f); }
+    if (f->themed != g) { f->themed = g; form_own(*f); if (!f->theme.empty()) mg_theme(f->theme.c_str()); form_sounds(*f); }
     const Theme before = g->th;
     style_theme(f->look, true);
     const float seen = clampf(f->look.opacity, 0, 100) / 100;

@@ -492,6 +492,8 @@ MG_API const char* mg_user_file(const char* app, const char* name); /* a path in
 MG_API int  mg_theme_add(const char* name); /* keep the current look as a theme with that name */
 MG_API int  mg_theme_save(const char* path); /* a small text file that is easy to edit */
 MG_API int  mg_theme_load(const char* path); /* 0 if it cannot be read. Lines left out keep their value */
+MG_API const char* mg_theme_text(void); /* the text of such a file */
+MG_API int  mg_theme_parse(const char* name, const char* text); /* adds it to the themes */
 /* Change the look of only what follows, then take it back. What is left at the end of a frame is taken back by itself. */
 MG_API void mg_style_color(int slot, mg_color_t color);
 MG_API void mg_style_metric(int slot, float value);

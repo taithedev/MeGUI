@@ -269,8 +269,8 @@ void add_page(Designer& d, Form& f, const std::string& name, const std::string& 
     Form n;
     std::string err;
     if (!form_parse(n, text.c_str(), err)) return;
-    if (n.theme.empty()) n.theme = f.theme; // pages belong together
-    if (n.background.empty()) { n.background = f.background; n.backdrop = f.backdrop; }
+    if (n.theme.empty()) { n.theme = f.theme; n.palette = f.palette; } // pages belong together
+    if (n.background.empty()) { n.background = f.background; n.backdrop = f.backdrop; n.shader = f.shader; }
     const std::string first = page_name(d.p, name, -1);
     d.p.pages.insert(d.p.pages.begin() + d.page + 1, Page{first, form_text(n)});
     if (d.p.start > d.page) d.p.start++;
@@ -490,7 +490,7 @@ void lock(Designer& d, Form& f) { FormItem* a = d.sel.empty() ? nullptr : f.find
 
 struct Themed { // draws with the theme of the form, whatever the designer looks like
     Theme old;
-    explicit Themed(const Form& f) : old(g->th) { for (int k = 0; !f.theme.empty() && k < mg_theme_count(); k++) if (f.theme == mg_theme_name(k)) { g->th = k < theme_count() ? theme_make(k) : old; } style_theme(f.look, true); }
+    explicit Themed(const Form& f) : old(g->th) { form_own(f); for (int k = 0; !f.theme.empty() && k < mg_theme_count(); k++) if (f.theme == mg_theme_name(k)) g->th = theme_at(k); style_theme(f.look, true); }
     ~Themed() { g->th = old; }
 };
 float head_h(const Form& f) { return f.titlebar ? M(MG_METRIC_HEADER_HEIGHT) : 0; }
@@ -1269,11 +1269,17 @@ void properties(Designer& d, Form& f, const Rect& area) {
         std::vector<const char*> it;
         int at = 0;
         for (size_t k = 0; k < names.size(); k++) { it.push_back(names[k].c_str()); if (names[k] == f.theme) at = (int)k; }
-        if (mg_combo("Theme", &at, it.data(), (int)it.size())) f.theme = at ? names[(size_t)at] : "";
+        if (mg_combo("Theme", &at, it.data(), (int)it.size())) { f.theme = at ? names[(size_t)at] : ""; f.palette.clear(); }
         char back[64];
         snprintf(back, sizeof back, "%s", f.background.c_str());
-        if (mg_background_picker("Background", back, sizeof back)) f.background = back;
+        if (mg_background_picker("Background", back, sizeof back)) { f.background = back; f.shader.clear(); }
         if (!f.background.empty()) { mg_slider_float("Strength", &f.backdrop, 0, 100, "%.0f%%"); f.backdrop = roundf(f.backdrop); }
+        mg_row_begin(2);
+        if (mg_button_ex("My background", "sparkles", 0)) own_studio_open(0);
+        mg_tooltip("Make a background of your own, with sliders or code");
+        if (mg_button_ex("My theme", "palette", 0)) own_studio_open(1);
+        mg_tooltip("Make a theme of your own, from one color or in detail");
+        mg_row_end();
         int bar = f.titlebar, size = f.resize;
         if (mg_toggle("Title bar", &bar)) f.titlebar = bar != 0;
         if (mg_toggle("Can be resized", &size)) f.resize = size != 0;
@@ -1565,6 +1571,7 @@ void dialogs(Designer& d, Form& f) {
         if (mg_combo("Pages change with", &how, SAID, 4)) d.p.change = HOW[how];
         mg_popup_end();
     }
+    own_studio(f);
     if (mg_modal_begin("designer blocks", "Blocks", 860)) {
         if (const Preset* p = preset_gallery("blocks", false, 500)) {
             Form c;
@@ -1734,6 +1741,8 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (mg_palette_item("Blocks: sign in, cards, charts and more", "layers", "Ctrl+B")) mg_modal_open("designer blocks");
     if (mg_palette_item("Add a page", "file-plus", "")) mg_modal_open("designer page");
     if (d.many) for (int k = 0; k < (int)d.p.pages.size(); k++) if (mg_palette_item(("Page: " + d.p.pages[(size_t)k].name).c_str(), "file", "")) { open_page(d, f, k); break; }
+    if (mg_palette_item("Make a background", "sparkles", "")) own_studio_open(0);
+    if (mg_palette_item("Make a theme", "palette", "")) own_studio_open(1);
     if (mg_palette_item("MeGUI Pro", "gem", "")) mg_modal_open("designer pro");
     if (mg_palette_item("Work together", "users", "")) mg_modal_open("designer share");
     const char* const M4[] = {"Design", "Write", "Preview", "Code", "Animate"}; const char* const I4[] = {"edit", "code", "play", "file-text", "film"};

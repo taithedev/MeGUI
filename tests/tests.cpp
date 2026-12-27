@@ -1510,6 +1510,24 @@ int main(int argc, char** argv) {
         CHECK(mg_form_load("pg", path.c_str())); run(5); CHECK(is_project(text()) && form_get("pg")->path == path && !project_get("pg")); // the designer took it
         CHECK(mg_form_parse("pg", "megui form 1\nform title=\"Alone\" size=300,200\n")); ui(); CHECK(!is_project(text())); remove(path.c_str());
     });
+    test("own backgrounds and themes", [] {
+        for (int h = 0; h < 36; h++) for (int s = 0; s <= 4; s++) for (int v = 1; v <= 4; v++) for (int light = 0; light < 2; light++) for (float tint : {0.f, .7f, 1.f}) { // any color gives a theme that can be read
+            const Theme t = theme_from(from_hsv((float)h / 36, (float)s / 4, (float)v / 4), light != 0, tint);
+            auto bg = [&](int slot) { Col c = t.c[slot]; const Col w = t.c[MG_COL_WINDOW]; c = {c.r * c.a + w.r * (1 - c.a), c.g * c.a + w.g * (1 - c.a), c.b * c.a + w.b * (1 - c.a), 1}; return c; };
+            bool ok = true; for (int k : {MG_COL_WINDOW, MG_COL_CARD, MG_COL_FIELD, MG_COL_SIDEBAR}) ok = ok && readable(t.c[MG_COL_TEXT], bg(k)) >= 7 && readable(t.c[MG_COL_TEXT_DIM], bg(k)) >= 4.5f; ok = ok && readable(t.c[MG_COL_ON_ACCENT], t.c[MG_COL_ACCENT]) >= 3.4f;
+            if (!ok) printf("  h %d s %d v %d light %d tint %g: %g %g\n", h, s, v, light, (double)tint, (double)readable(t.c[MG_COL_TEXT_DIM], bg(MG_COL_FIELD)), (double)readable(t.c[MG_COL_ON_ACCENT], t.c[MG_COL_ACCENT])); CHECK(ok); }
+        const Theme t = theme_from({.2f, .6f, .9f, 1}, false, .8f); Theme u = theme_make(0); CHECK(theme_read(u, theme_text(t)) && theme_text(u) == theme_text(t) && !theme_read(u, "nothing") && theme_read(u, "megui-theme 1\ncolor accent red\nmetric gap nan\nmetric gap 1e30\ncolor\n"));
+        CHECK(mg_theme_parse("sea", theme_text(t).c_str()) && mg_theme("sea") && !mg_theme_parse("nord", theme_text(t).c_str()) && !mg_theme_parse("sea", "x") && std::string(mg_theme_text()).find("megui-theme 1") == 0); mg_theme("dark");
+        // they are in the form, and arrive with it
+        Form f; std::string err; CHECK(form_parse(f, "megui form 1\nform title=T size=200,100 theme=lagoon background=fizz\n", err)); f.palette = theme_text(t); f.shader = own_sample(2); const std::string s = form_text(f);
+        Form g2; CHECK(form_parse(g2, s.c_str(), err) && g2.palette == f.palette && g2.shader == f.shader && form_text(g2) == s); CHECK(mg_form_parse("own", s.c_str()));
+        Ui ui = [] { mg_form_window("own", MG_WINDOW_FILL); }; frame(ui); frame(ui); CHECK(mg_theme("lagoon") && std::find(g->customFx.begin(), g->customFx.end(), "fizz") != g->customFx.end()); const size_t n = g->customFx.size(); for (int k = 0; k < 5; k++) frame(ui); CHECK(g->customFx.size() == n);
+        CHECK(!own_background("aurora", f.shader, err) && !own_background("long", std::string(30000, ' '), err) && !err.empty()); mg_theme("dark");
+        int kinds = 0; while (!own_sample(kinds).empty()) kinds++; CHECK(kinds == 12);
+        // the studio, by hand
+        Form look; form_parse(look, "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,38\n", err); int used = 0; Ui st = page([&] { static bool once = false; if (!once) { once = true; own_studio_open(0); } used += own_studio(look); });
+        std::mt19937 rng(9); for (int k = 0; k < 1500; k++) { mg_input_mouse((float)(rng() % 1280), (float)(rng() % 800)); if (rng() % 3 == 0) mg_input_button(0, 1); frame(st); mg_input_button(0, 0); if (k % 200 == 199) own_studio_open((k / 200) % 2); } frame(st); CHECK(form_parse(g2, form_text(look).c_str(), err));
+    });
     test("designer write", [] {
         CHECK(mg_form_parse("w", "megui form 1\nform title=T size=400,300\n"));
         Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("w", MG_WINDOW_FILL); mg_frame_end(); };

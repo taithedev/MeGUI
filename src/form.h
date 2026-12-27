@@ -85,7 +85,7 @@ struct FormItem {
     Rect shown, inner; // in the units it was drawn in; inner: where the coordinates of its children start
 };
 struct Form {
-    std::string name, title = "Form", theme, background, path, sounds, music;
+    std::string name, title = "Form", theme, background, path, sounds, music, shader, palette; // shader and palette: the code of its own background and its own theme
     std::string went, window; // where the last click wants to go; window: one for all pages of a project
     float came = 1; int comes = 0; // how far a page is here, and from where: 0 it fades in, 1 from the right, -1 from the left, 2 from below
     float w = 480, h = 360;
@@ -179,6 +179,12 @@ void project_follow(Project& p); // goes where the last click wants to go
 void form_takeover(Form& now, Form& next, const std::string& was); // next becomes now, with what people entered
 bool designer_whole(const char* form, std::string& text); // the designer has a project in this form
 void designer_forget(const char* form);
+void form_own(const Form& f);
+bool own_background(const std::string& name, const std::string& code, std::string& err);
+Theme theme_from(Col accent, bool light, float tint);
+void own_studio_open(int tab); // 0 background, 1 theme
+bool own_studio(Form& f);
+std::string own_sample(int kind); // "" after the last
 bool is_project(const std::string& text);
 bool project_parse(Project& p, const std::string& text, std::string& err);
 std::string project_text(const Project& p);

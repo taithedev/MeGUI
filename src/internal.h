@@ -138,6 +138,14 @@ struct Theme {
 extern const char* const THEME_NAMES[];
 extern const char* const COLOR_NAMES[];
 extern const char* const METRIC_NAMES[];
+extern const char* const COLOR_TITLES[];
+struct MetricInfo { const char *label, *name; float lo, hi; const char* f; };
+extern const MetricInfo METRIC_INFO[];
+std::string theme_text(const Theme& t);
+bool theme_read(Theme& t, const std::string& s); // 0 = it is no theme. Lines left out keep their value
+float readable(const Col& a, const Col& b);      // how well one is seen on the other, from 1 to 21
+void to_hsv(const Col& c, float& h, float& s, float& v);
+Col from_hsv(float h, float s, float v);
 int theme_count();
 Theme theme_make(int index);
 Theme theme_at(int index); // also those the program added

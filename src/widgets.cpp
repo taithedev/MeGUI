@@ -179,6 +179,9 @@ static void rgb_hsv(float r, float gg, float b, float& h, float& s, float& v) {
     h = mx == r ? fmodf((gg - b) / d + 6, 6.f) : mx == gg ? (b - r) / d + 2 : (r - gg) / d + 4;
     h /= 6;
 }
+static void hsv_rgb(float h, float s, float v, float& r, float& gg, float& b);
+Col from_hsv(float h, float s, float v) { Col c{0, 0, 0, 1}; hsv_rgb(h, s, v, c.r, c.g, c.b); return c; }
+void to_hsv(const Col& c, float& h, float& s, float& v) { rgb_hsv(c.r, c.g, c.b, h, s, v); }
 static void hsv_rgb(float h, float s, float v, float& r, float& gg, float& b) {
     auto f = [&](float n) { float k = fmodf(n + h * 6, 6.f); return v - v * s * clampf(std::min(k, 4 - k), 0, 1); };
     r = f(5); gg = f(3); b = f(1);

@@ -2,6 +2,7 @@
 #define _CRT_SECURE_NO_WARNINGS // sscanf
 #endif
 #include "internal.h"
+#include "form.h"
 
 namespace mg {
 
@@ -94,6 +95,44 @@ Theme theme_make(int i) {
     return t;
 }
 
+static float metric_ok(int slot, float v) {
+    if (!std::isfinite(v)) v = 0;
+    if (slot == MG_METRIC_FONT_SIZE) return clampf(v, 6, 72);
+    if (slot == MG_METRIC_MOTION_SPEED) return clampf(v, .05f, 20);
+    if (slot == MG_METRIC_GLASS_LIGHT || (slot >= MG_METRIC_POPUP_RADIUS && slot <= MG_METRIC_KNOB_RADIUS)) return clampf(v, -1, 1000);
+    return clampf(v, 0, 1000);
+}
+std::string theme_text(const Theme& t) {
+    std::string o = "megui-theme 1\n";
+    char b[96];
+    for (int i = 0; i < MG_COL_COUNT; i++) { snprintf(b, sizeof b, "color %s #%08X\n", COLOR_NAMES[i], (unsigned)unhex(t.c[i])); o += b; }
+    for (int i = 0; i < MG_METRIC_COUNT; i++) { snprintf(b, sizeof b, "metric %s %g\n", METRIC_NAMES[i], (double)t.m[i]); o += b; }
+    return o;
+}
+bool theme_read(Theme& t, const std::string& s) {
+    if (s.compare(0, 13, "megui-theme 1") != 0) return false;
+    for (auto& line : form_lines(s)) {
+        char kind[16], name[64], value[64], *e;
+        if (line.size() > 250 || sscanf(line.c_str(), "%15s %63s %63s", kind, name, value) != 3) continue;
+        if (!strcmp(kind, "color")) {
+            const char* h = value + (*value == '#');
+            const size_t n = strlen(h);
+            const unsigned long c = strtoul(h, &e, 16);
+            if (*e || (n != 6 && n != 8)) continue;
+            for (int i = 0; i < MG_COL_COUNT; i++) if (!strcmp(name, COLOR_NAMES[i])) t.c[i] = hex(n == 6 ? (u32)(c << 8 | 255) : (u32)c);
+        } else if (!strcmp(kind, "metric")) {
+            const float v = strtof(value, &e);
+            if (e != value && std::isfinite(v)) for (int i = 0; i < MG_METRIC_COUNT; i++) if (!strcmp(name, METRIC_NAMES[i])) t.m[i] = metric_ok(i, v);
+        }
+    }
+    return true;
+}
+float readable(const Col& a, const Col& b) {
+    auto lin = [](float v) { return v <= .04045f ? v / 12.92f : powf((v + .055f) / 1.055f, 2.4f); };
+    auto lum = [&](const Col& c) { return .2126f * lin(c.r) + .7152f * lin(c.g) + .0722f * lin(c.b); };
+    const float x = lum(a) + .05f, y = lum(b) + .05f;
+    return x > y ? x / y : y / x;
+}
 Theme theme_at(int i) { return i < theme_count() ? theme_make(i) : g->themes[(size_t)(i - theme_count())].second; }
 void on_accent(Theme& t) {
     const Col c = t.c[MG_COL_ACCENT];
@@ -108,13 +147,6 @@ static Theme& own() { return g->look.any() ? g->look.base : g->thTo; }
 static void settle() {
     if (g->look.any()) g->thTo = look_over(g->look.base);
     if (g->frame == 0) g->th = g->thTo;
-}
-static float metric_ok(int slot, float v) {
-    if (!std::isfinite(v)) v = 0;
-    if (slot == MG_METRIC_FONT_SIZE) return clampf(v, 6, 72);
-    if (slot == MG_METRIC_MOTION_SPEED) return clampf(v, .05f, 20);
-    if (slot == MG_METRIC_GLASS_LIGHT || (slot >= MG_METRIC_POPUP_RADIUS && slot <= MG_METRIC_KNOB_RADIUS)) return clampf(v, -1, 1000);
-    return clampf(v, 0, 1000);
 }
 extern "C" {
 int mg_theme_count(void) { return theme_count() + (g ? (int)g->themes.size() : 0); }
@@ -161,41 +193,28 @@ void mg_theme_metric(int slot, float v) {
 float mg_theme_metric_get(int slot) { return g && slot >= 0 && slot < MG_METRIC_COUNT ? in_use(slot, true).m[slot] : 0; }
 
 int mg_theme_save(const char* path) {
-    if (!g) return 0;
-    FILE* f = open_file(path, "wb");
-    if (!f) return 0;
-    fputs("megui-theme 1\n", f);
-    for (int i = 0; i < MG_COL_COUNT; i++) fprintf(f, "color %s #%08X\n", COLOR_NAMES[i], (unsigned)unhex(g->thTo.c[i]));
-    for (int i = 0; i < MG_METRIC_COUNT; i++) fprintf(f, "metric %s %g\n", METRIC_NAMES[i], (double)g->thTo.m[i]);
-    bool ok = !ferror(f);
-    ok = fclose(f) == 0 && ok;
-    if (ok) keep_file(path);
-    return ok;
+    if (!g || !form_write(path, theme_text(g->thTo))) return 0;
+    keep_file(path);
+    return 1;
 }
 int mg_theme_load(const char* path) {
-    if (!g) return 0;
-    FILE* f = open_file(path, "rb");
-    if (!f) return 0;
-    char line[256], kind[16], name[64], value[64];
-    bool ok = fgets(line, sizeof line, f) && !strncmp(line, "megui-theme 1", 13);
-    while (ok && fgets(line, sizeof line, f)) {
-        if (sscanf(line, "%15s %63s %63s", kind, name, value) != 3) continue;
-        if (!strcmp(kind, "color")) {
-            const char* h = value + (*value == '#');
-            size_t n = strlen(h);
-            char* e;
-            unsigned long c = strtoul(h, &e, 16);
-            if (*e || (n != 6 && n != 8)) continue;
-            for (int i = 0; i < MG_COL_COUNT; i++) if (!strcmp(name, COLOR_NAMES[i])) own().c[i] = hex(n == 6 ? (u32)(c << 8 | 255) : (u32)c);
-        } else if (!strcmp(kind, "metric")) {
-            char* e;
-            float v = strtof(value, &e);
-            if (e != value) for (int i = 0; i < MG_METRIC_COUNT; i++) if (!strcmp(name, METRIC_NAMES[i])) own().m[i] = metric_ok(i, v);
-        }
-    }
-    fclose(f);
+    std::string s;
+    if (!g || !form_read(path, s)) return 0;
+    Theme t = g->thTo;
+    if (!theme_read(t, s)) return 0;
+    own() = t;
     settle();
-    return ok;
+    return 1;
+}
+const char* mg_theme_text(void) { static std::string s; s = g ? theme_text(g->thTo) : ""; return s.c_str(); }
+int mg_theme_parse(const char* name, const char* text) {
+    if (!g || !name || !*name || !text) return 0;
+    for (int i = 0; i < theme_count(); i++) if (!strcmp(name, THEME_NAMES[i])) return 0;
+    Theme t = theme_make(0);
+    if (!theme_read(t, text)) { g_error = "This is not a MeGUI theme"; return 0; }
+    for (auto& q : g->themes) if (q.first == name) { q.second = t; return 1; }
+    g->themes.push_back({name, t});
+    return 1;
 }
 
 void mg_style_color(int slot, mg_color_t c) {

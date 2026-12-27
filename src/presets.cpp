@@ -27,7 +27,8 @@ std::vector<int> form_insert(Form& f, const Form& from, int parent, int page, fl
 // The real form, only smaller: nothing in it reacts.
 void form_mini(Form& f, const Rect& r, bool frame) {
     const Theme before = g->th;
-    if (!f.theme.empty()) for (int k = 0; k < theme_count(); k++) if (f.theme == mg_theme_name(k)) g->th = theme_make(k);
+    form_own(f);
+    if (!f.theme.empty()) for (int k = 0; k < mg_theme_count(); k++) if (f.theme == mg_theme_name(k)) g->th = theme_at(k);
     { FormStyle s = f.look; style_theme(s, true); }
     const float p = frame ? 16.f : 6.f, head = frame && f.titlebar ? 34.f : 0.f, w = f.w + 2 * p, h = f.h + 2 * p + head, s = std::min({r.w / w, r.h / h, 1.f});
     const Rect outer = g->clips.back(), win{r.x, r.y, w, h};
