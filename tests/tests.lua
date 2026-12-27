@@ -15,8 +15,8 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.8.1", "version")
-check(#ui.themes() == 12 and #ui.icons() >= 200, "names")
+check(ui.version == "1.9.0", "version")
+check(#ui.themes() == 32 and #ui.icons() >= 200, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
 
@@ -120,7 +120,8 @@ local function tools()
   local y, m, day = ui.date("D", 2026, 12, 31); check(y == 2026 and m == 12 and day == 31, "date")
   d.city = ui.input_suggest("City", d.city, { "Rome", "Oslo" })
   check(ui.markdown("# Hi\n[a](b)") == nil, "no link clicked")
-  ui.theme_editor()
+  ui.theme_editor() ui.look() ui.look_button("theme", "colors")
+  check(ui.look_apply("megui-look 1\ntheme nord") and ui.look_text():find("theme nord", 1, true), "a look as text") ui.look_reset() check(ui.look_text() == "", "the look is back")
 end
 run(5, tools)
 click(under.x + under.w - 15, under.y - 24, tools)

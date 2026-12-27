@@ -139,6 +139,98 @@ bool take_key(int key, int mods, bool any) {
     return false;
 }
 
+// A tap can begin and end between two frames, and a mouse can be far away before the frame that shows the click. What does
+// not fit into one frame waits for the next, so that every control sees the press, the release and the way in between.
+static bool must_wait(const Ctx::MouseEvent& e) {
+    if (e.button >= 0) return e.down ? g->released[e.button] : g->pressed[e.button];
+    if (e.x / g->zoom == g->mx && e.y / g->zoom == g->my) return false;
+    for (int i = 0; i < 5; i++) if (g->pressed[i] || g->released[i]) return true;
+    return false;
+}
+static void take_event(const Ctx::MouseEvent& e) {
+    if (e.button < 0) { g->mx = e.x / g->zoom; g->my = e.y / g->zoom; return; }
+    if (e.down) g->pressed[e.button] = true; else if (g->down[e.button]) g->released[e.button] = true;
+    g->down[e.button] = e.down;
+}
+static void mouse_event(const Ctx::MouseEvent& e) {
+    g->idleFrames = 0;
+    if (g->late.empty() && !must_wait(e)) take_event(e);
+    else if (e.button < 0 && !g->late.empty() && g->late.back().button < 0) g->late.back() = e;
+    else if (g->late.size() < 64 || !e.down) g->late.push_back(e);
+}
+static void late_events() {
+    size_t n = 0;
+    while (n < g->late.size() && !must_wait(g->late[n])) take_event(g->late[n++]);
+    if (n) { g->late.erase(g->late.begin(), g->late.begin() + (long)n); g->idleFrames = 0; }
+}
+
+// What is open. Everything that begins is noted here, so that a forgotten end closes itself, and an end without a beginning is
+// ignored, wherever the program goes wrong. Windows and popups are borders: nothing inside closes something outside.
+Opening::Opening(Sc k, const bool* f) : kind(k), flag(f), depth(g ? g->lay.size() + g->ids.size() + g->groups.size() : 0), was(f && *f) {}
+Opening::~Opening() { if (g && (flag ? *flag && !was : g->lay.size() + g->ids.size() + g->groups.size() > depth)) g->scopes.push_back(kind); }
+static void shut_last() {
+    const size_t n = g->scopes.size();
+    int a, b;
+    switch (g->scopes.back()) {
+        case Sc::Window: g->refused = 0; mg_window_end(); break;
+        case Sc::Sidebar: mg_sidebar_end(); break;
+        case Sc::Header: mg_header_end(); break;
+        case Sc::Content: mg_content_end(); break;
+        case Sc::Columns: mg_columns_end(); break;
+        case Sc::Row: mg_row_end(); break;
+        case Sc::Card: mg_card_end(); break;
+        case Sc::Glass: mg_glass_end(); break;
+        case Sc::Scroll: mg_scroll_end(); break;
+        case Sc::List: mg_list_end(); break;
+        case Sc::Split: mg_split_end(); break;
+        case Sc::Popup: mg_popup_end(); break;
+        case Sc::Palette: mg_palette_end(); break;
+        case Sc::Dock: mg_dock_end(); break;
+        case Sc::DockPanel: mg_dock_panel_end(); break;
+        case Sc::Tree: mg_tree_end(); break;
+        case Sc::Table: mg_table_end(); break;
+        case Sc::Cell: mg_table_cell_end(); break;
+        case Sc::Chart: mg_chart_end(); break;
+        case Sc::Canvas: mg_canvas_end(); break;
+        case Sc::Nodes: mg_nodes_end(&a, &b); break;
+        case Sc::Node: mg_node_end(); break;
+        case Sc::Timeline: mg_timeline_end(); break;
+        case Sc::Group: mg_group_end(); break;
+        case Sc::Id: id_pop(); break;
+    }
+    if (g->scopes.size() >= n) g->scopes.resize(n - 1);
+}
+static bool border_scope(Sc k) { return k == Sc::Window || k == Sc::Popup || k == Sc::Palette; }
+// Closes everything inside the last scope of this kind, and marks that one as closed.
+bool close_scope(Sc k) {
+    if (!g) return false;
+    size_t i = g->scopes.size();
+    while (i > 0 && g->scopes[i - 1] != k) if (border_scope(g->scopes[--i]) && k != Sc::Window) return false;
+    if (!i) return false;
+    while (g->scopes.size() > i) shut_last();
+    g->scopes.pop_back();
+    return true;
+}
+// Closes what was forgotten inside the last scope of this kind. Names and groups can go around several parts of one scope.
+bool within(Sc k) {
+    if (!g) return false;
+    size_t i = g->scopes.size(), keep = 0;
+    while (i > 0 && g->scopes[i - 1] != k) {
+        const Sc s = g->scopes[--i];
+        if (border_scope(s)) return false;
+        if (!keep && s != Sc::Id && s != Sc::Group) keep = i + 1;
+    }
+    if (!i) return false;
+    if (keep) while (g->scopes.size() > i) shut_last();
+    return true;
+}
+
+void close_loose() {
+    size_t i = 0;
+    while (i < g->scopes.size() && (g->scopes[i] == Sc::Id || g->scopes[i] == Sc::Group)) i++;
+    while (g->scopes.size() > i) shut_last();
+}
+
 Hit hit(u64 id, const Rect& r, bool focusable, int button) {
     Hit h;
     if (disabled()) return h;
@@ -189,6 +281,8 @@ void lay_push(Flow f, const Rect& r, float gap) {
 void lay_pop() { if (g->lay.size() > 1) g->lay.pop_back(); }
 
 Rect alloc(float w, float h) {
+    w = std::isfinite(w) ? clampf(w, -1e5f, 1e5f) : 0;
+    h = std::isfinite(h) ? clampf(h, -1e5f, 1e5f) : 0;
     Layout& l = top();
     Rect r;
     switch (l.flow) {
@@ -290,12 +384,16 @@ void scroll_end() {
 
 // ---- popups ------------------------------------------------------------------------
 
+void popups_drop(size_t keep) {
+    while (g->popups.size() > keep) { g->closedPopups.push_back(std::move(g->popups.back())); g->popups.pop_back(); }
+}
 void popups_cut(size_t keep) {
     for (size_t i = keep; i < g->popups.size(); i++) {
         const Popup& p = *g->popups[i];
         if (p.ready && !p.outside && p.frame >= g->frame - 1 && p.t > .3f) fade_out(p.dl, p.r, p.px, p.py);
     }
-    if (g->popups.size() > keep) { if (g->popups[keep]->ready) cue(MG_SOUND_CLOSE); g->popups.resize(keep); }
+    if (g->popups.size() > keep) { if (g->popups[keep]->ready) cue(MG_SOUND_CLOSE); }
+    popups_drop(keep);
 }
 void popup_open(u64 id, bool modal) {
     popups_cut((size_t)g->popLevel);
@@ -358,6 +456,7 @@ bool popup_begin(u64 id, const Rect& anchor, float width, float maxH, bool side)
     g->dl = &p.dl;
     p.dl.clear();
     g->alpha = 1;
+    g->layers.back().disabled = g->disabled.size();
     g->disabled.push_back(0);
     g->clips.push_back(out ? everywhere() : app_rect());
     if (p.modal && !out) rect({0, 0, g->w, g->h}, 0, {0, 0, 0, .5f * p.t});
@@ -381,7 +480,7 @@ void popup_end() {
     Layer l = g->layers.back();
     g->layers.pop_back();
     g->clips.resize(l.clips);
-    g->disabled.pop_back();
+    g->disabled.resize(l.disabled);
     if (g->popups.size() > (size_t)l.popups) {
         Popup& p = *g->popups[(size_t)l.popups];
         if (p.s != 1 && !p.outside) transform(p.dl, p.modal ? 1 : 0, p.px, p.py, 0, 0, p.s, 1, app_rect()); // a modal's first shape is the dimmed background
@@ -471,6 +570,7 @@ bool persist(u64 id, char type, int n, float* f, std::string* s) {
     if (g->plain) return false;
     bool changed = false;
     Saved& v = g->saved[id];
+    if (v.v.type != type || (type != 's' && v.v.n != n)) v = Saved(); // another kind of control took over the name
     if (v.frame != g->frame && !g->pending.empty()) {
         std::string path = g->curPath + g->lastLabel;
         if (g->lastDup) path += "#" + std::to_string(g->lastDup);
@@ -657,6 +757,7 @@ void append_list(DrawList& out, const DrawList& d) {
 
 void frame_begin(float w, float h, float scale, float dt) {
     Ctx& c = *g;
+    look_frame();
     c.zoom = clampf(c.zoom, .4f, 4);
     c.fbw = (int)(w * scale + .5f); c.fbh = (int)(h * scale + .5f);
     c.scale = c.scale0 = scale * c.zoom;
@@ -754,7 +855,7 @@ void frame_begin(float w, float h, float scale, float dt) {
     c.lay.clear();
     lay_push(Flow::V, {16, 16, c.w - 32, c.h - 32}, M(MG_METRIC_GAP));
     c.ids.clear(); c.curPath.clear(); c.idHash = 14695981039346656037ull;
-    c.cards.clear(); c.columns.clear(); c.scrollStack.clear(); c.layers.clear(); c.disabled.clear(); c.splits.clear(); c.docks.clear(); c.lists.clear();
+    c.closedPopups.clear(); c.scopes.clear(); c.tablesAround.clear(); c.table.cols = 0; c.refused = 0; c.cards.clear(); c.columns.clear(); c.scrollStack.clear(); c.layers.clear(); c.disabled.clear(); c.splits.clear(); c.docks.clear(); c.lists.clear();
     c.win = nullptr;
     c.treeDepth = 0;
     c.last = Item();
@@ -763,6 +864,8 @@ void frame_begin(float w, float h, float scale, float dt) {
 void frame_end() {
     Ctx& c = *g;
     if (!c.inFrame) return;
+    while (!c.scopes.empty()) shut_last();
+    c.refused = 0;
     c.inFrame = false;
     mg_style_pop((int)c.styles.size());
     c.corners.on = false; c.shape = nullptr;
@@ -821,6 +924,7 @@ void frame_end() {
     c.keys.clear();
     c.chars.clear();
     c.pmx = c.mx; c.pmy = c.my;
+    late_events();
     if (c.frame % 900 == 0)
         for (auto it = c.tweens.begin(); it != c.tweens.end();) it = it->second.used < c.frame - 3600 ? c.tweens.erase(it) : std::next(it);
     if (c.frame % 900 == 0)
@@ -839,8 +943,16 @@ bool create(mg_gl_loader loader, bool headless) {
     }
     return true;
 }
+void zoom_to(float f) {
+    const float z = clampf(f, .4f, 4), k = g->zoom / z;
+    if (k == 1) return;
+    g->mx *= k; g->my *= k; g->mx0 *= k; g->my0 *= k;
+    outside_rects([&](Rect& r) { r.x *= k; r.y *= k; });
+    g->zoom = z;
+}
 void destroy() {
     if (!g) return;
+    look_close();
     if (g->rd) g->rd->shutdown();
     sound_close();
     fonts_shutdown();
@@ -857,7 +969,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.8.1"; }
+const char* mg_version(void) { return "1.9.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -948,12 +1060,10 @@ void mg_embed_shutdown(void) { destroy(); }
 void mg_frame_begin(float w, float h, float scale, float dt) { if (g) frame_begin(w, h, scale > 0 ? scale : 1, dt); }
 void mg_frame_end(void) { if (g) frame_end(); }
 
-void mg_input_mouse(float x, float y) { if (g) { g->mx = x / g->zoom; g->my = y / g->zoom; g->idleFrames = 0; } }
+void mg_input_mouse(float x, float y) { if (g) mouse_event({-1, false, x, y}); }
 void mg_input_button(int b, int down) {
     if (!g || b < 0 || b > 4) return;
-    if (down) g->pressed[b] = true; else if (g->down[b]) g->released[b] = true;
-    g->down[b] = down != 0;
-    g->idleFrames = 0;
+    mouse_event({b, down != 0, 0, 0});
 }
 void mg_input_scroll(float x, float y) { if (g) { g->wheelX += x; g->wheel += y; g->idleFrames = 0; } }
 void mg_input_key(int key, int down, int mods) {
@@ -979,11 +1089,11 @@ int mg_cursor(void) { return g ? g->cursor : 0; }
 int mg_wants_keyboard(void) { return g && (g->keyCapture || !g->popups.empty() || (g->edit.id && g->focus == g->edit.id)); }
 void mg_clipboard_hooks(mg_clipboard_get_fn get, mg_clipboard_set_fn set) { if (g) { g->clipGet = get; g->clipSet = set; } }
 
-void mg_push_id(const char* s) { if (g) id_push(s); }
-void mg_pop_id(void) { if (g) id_pop(); }
+void mg_push_id(const char* s) { Opening scope(Sc::Id); if (g) id_push(s); }
+void mg_pop_id(void) { if (g && !g->scopes.empty() && g->scopes.back() == Sc::Id) { g->scopes.pop_back(); id_pop(); } }
 void mg_disabled_begin(int d) { if (!g) return; bool was = disabled(); g->disabled.push_back(d || was); if (d && !was) g->alpha *= .42f; }
 void mg_disabled_end(void) {
-    if (!g || g->disabled.empty()) return;
+    if (!g || g->disabled.size() <= (g->layers.empty() ? 0 : g->layers.back().disabled + 1)) return;
     bool d = g->disabled.back();
     g->disabled.pop_back();
     if (d && !disabled()) g->alpha /= .42f;
@@ -996,7 +1106,11 @@ float mg_time(void) { return g ? g->time : 0; }
 float mg_fps(void) { return g ? g->fps : 0; }
 int mg_stat_draw_calls(void) { return g ? g->drawCalls : 0; }
 int mg_stat_primitives(void) { return g ? g->prims : 0; }
-void mg_zoom(float f) { if (g) { float z = clampf(f, .4f, 4), k = g->zoom / z; if (k == 1) return; g->mx *= k; g->my *= k; g->mx0 *= k; g->my0 *= k; outside_rects([&](Rect& r) { r.x *= k; r.y *= k; }); g->zoom = z; } }
+void mg_zoom(float f) {
+    if (!g || !std::isfinite(f)) return;
+    g->look.zoom0 = clampf(f, .4f, 4);
+    zoom_to(g->look.zoom0 * (std::isnan(g->look.v[Look::SIZE]) ? 1 : g->look.v[Look::SIZE]));
+}
 void mg_animations(int e) { if (g) g->animOn = e != 0; }
 void mg_mouse(float* x, float* y) { if (x) *x = g ? g->mx : 0; if (y) *y = g ? g->my : 0; }
 void mg_tooltip(const char* t) { if (g && t && g->last.hover && g->active == 0) { if (g->tipId != g->last.id) { g->tipId = g->last.id; g->tipTimer = 0; } g->tooltip = t; } }
@@ -1036,7 +1150,9 @@ int mg_state_save(const char* path) {
         fputc('\n', f);
     }
     bool ok = !ferror(f);
-    return (fclose(f) == 0 && ok) ? 1 : 0;
+    ok = fclose(f) == 0 && ok;
+    if (ok) keep_file(path);
+    return ok;
 }
 int mg_state_load(const char* path) {
     if (!g) return 0;

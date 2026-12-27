@@ -272,7 +272,7 @@ int mg_input_suggest(const char* label, char* buf, int cap, const char* hint, co
     if (found.size() > 8) found.resize(8);
     bool on = g->focus == id;
     if (on && ch && !q.empty() && !found.empty() && !open) { popup_open(pid, false); s.a[0] = 0; open = true; }
-    if (open && (!on || q.empty() || found.empty())) { g->popups.resize((size_t)g->popLevel); open = false; }
+    if (open && (!on || q.empty() || found.empty())) { popups_drop((size_t)g->popLevel); open = false; }
     if (!open) return ch;
     int at = std::max(0, std::min((int)found.size() - 1, (int)s.a[0] + move)), pick = -1;
     if (ch) at = 0;
@@ -297,7 +297,7 @@ int mg_input_suggest(const char* label, char* buf, int cap, const char* hint, co
         memcpy(buf, t, len);
         buf[len] = 0;
         g->edit.cur = g->edit.sel = (int)len;
-        g->popups.resize((size_t)g->popLevel);
+        popups_drop((size_t)g->popLevel);
         std::string v = buf;
         persist(id, 's', 0, nullptr, &v);
         ch = 1;
@@ -309,6 +309,7 @@ int mg_input_suggest(const char* label, char* buf, int cap, const char* hint, co
 // ---- menus ---------------------------------------------------------------------------------------------------
 
 int mg_submenu_begin(const char* label, const char* ic) {
+    Opening scope(Sc::Popup);
     if (!g || g->lay.empty() || !label) return 0;
     float fs = fsz(), fr = M(MG_METRIC_FIELD_RADIUS);
     u64 id = widget_id(label);
@@ -329,7 +330,7 @@ int mg_submenu_begin(const char* label, const char* ic) {
     set_last(id, r, h.hover);
     return popup_begin(id, r, 200, 420, true);
 }
-void mg_submenu_end(void) { if (g) popup_end(); }
+void mg_submenu_end(void) { if (!close_scope(Sc::Popup)) return; if (g) popup_end(); }
 int mg_menu_check(const char* label, int* v, const char* shortcut) {
     if (!g || !v) return 0;
     int ch = mg_menu_item(label, *v ? "check" : nullptr, shortcut);
@@ -346,7 +347,9 @@ void mg_palette_open(void) {
     g->idleFrames = 0;
 }
 int mg_palette_begin(const char* hint) {
+    Opening scope(Sc::Palette);
     if (!g) return 0;
+    if (pal.drawing) return 0; // begun twice
     u64 id = hash(78, "##palette");
     if (!pal.open && g->popups.empty() && (take_key('K', 2) || take_key('K', 8))) mg_palette_open();
     pal.items.clear();
@@ -376,6 +379,7 @@ int mg_palette_item(const char* label, const char* ic, const char* shortcut) {
     return 0;
 }
 void mg_palette_end(void) {
+    if (!close_scope(Sc::Palette)) return;
     if (!g || !pal.drawing) return;
     pal.drawing = false;
     auto& v = pal.items;
@@ -659,9 +663,9 @@ int mg_theme_editor(void) {
     int now = g->themeIndex;
     if (mg_combo("Start from", &now, list.data(), (int)list.size())) { mg_theme(mg_theme_name(now)); ch = 1; }
     for (int i = 0; i < MG_COL_COUNT; i++) {
-        Col& c = g->thTo.c[i];
+        const Col c = g->thTo.c[i];
         float v[4] = {c.r, c.g, c.b, c.a};
-        if (mg_color(slots[i], v)) { c = {v[0], v[1], v[2], v[3]}; g->th.c[i] = c; ch = 1; }
+        if (mg_color(slots[i], v)) { mg_theme_color(i, unhex({v[0], v[1], v[2], v[3]})); g->th.c[i] = g->thTo.c[i]; ch = 1; }
     }
     mg_separator();
     for (int i = 0; i < MG_METRIC_COUNT; i++) {
@@ -670,7 +674,7 @@ int mg_theme_editor(void) {
     }
     if (mg_button_ex("Copy as code", "copy", MG_BUTTON_ACCENT)) {
         std::string o = std::string("mg_theme(\"") + mg_theme_name(g->themeIndex) + "\");\n";
-        Theme base = g->themeIndex < theme_count() ? theme_make(g->themeIndex) : g->themes[(size_t)(g->themeIndex - theme_count())].second;
+        Theme base = theme_at(g->themeIndex);
         char b[128];
         for (int i = 0; i < MG_COL_COUNT; i++) if (unhex(g->thTo.c[i]) != unhex(base.c[i])) { snprintf(b, sizeof b, "mg_theme_color(%s, 0x%08X);\n", names[i], (unsigned)unhex(g->thTo.c[i])); o += b; }
         for (int i = 0; i < MG_METRIC_COUNT; i++) if (g->thTo.m[i] != base.m[i]) { snprintf(b, sizeof b, "mg_theme_metric(%s, %gf);\n", metrics[i].name, (double)g->thTo.m[i]); o += b; }

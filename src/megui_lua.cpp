@@ -2,6 +2,7 @@
 //
 // Lua errors use longjmp, so no function here may own a C++ object that needs a destructor.
 #include "megui.h"
+#include <vector>
 #include <cstring>
 extern "C" {
 #include <lauxlib.h>
@@ -713,6 +714,25 @@ int can_redo(lua_State* L) { return boolean(L, mg_can_redo()); }
 int undo_keys(lua_State*) { mg_undo_keys(); return 0; }
 int markdown(lua_State* L) { lua_pushstring(L, mg_markdown(str(L, 1))); return 1; } // nil without a link
 int inspector(lua_State* L) { int v = lua_isnoneornil(L, 1) || lua_toboolean(L, 1); mg_inspector(&v); return boolean(L, v); }
+unsigned look_parts(lua_State* L) {
+    static const char* const NAMES[] = {"theme", "accent", "colors", "size", "shape", "glass", "motion", "sound", "share", nullptr};
+    unsigned bits = 0;
+    for (int i = 1; i <= lua_gettop(L); i++) bits |= 1u << luaL_checkoption(L, i, nullptr, NAMES);
+    return bits;
+}
+int look(lua_State* L) { return boolean(L, mg_look(look_parts(L))); }
+int look_button(lua_State* L) { return boolean(L, mg_look_button(look_parts(L))); }
+int look_file(lua_State* L) { mg_look_file(str(L, 1)); return 0; }
+int look_themes(lua_State* L) {
+    std::vector<const char*> names;
+    for (int i = 1; i <= lua_gettop(L); i++) names.push_back(luaL_checkstring(L, i));
+    mg_look_themes(names.data(), (int)names.size());
+    return 0;
+}
+int look_text(lua_State* L) { lua_pushstring(L, mg_look_text()); return 1; }
+int look_apply(lua_State* L) { lua_pushboolean(L, mg_look_apply(str(L, 1))); return 1; }
+int look_reset(lua_State*) { mg_look_reset(); return 0; }
+int user_file(lua_State* L) { lua_pushstring(L, mg_user_file(str(L, 1), str(L, 2))); return 1; }
 int theme_editor(lua_State* L) { return boolean(L, mg_theme_editor()); }
 
 // ---- animation and effects ------------------------------------------------------------------------
@@ -1021,7 +1041,7 @@ const luaL_Reg FUNCS[] = {
     F(dock), F(dock_panel), F(dock_show), F(dock_reset), F(menu), F(menu_item), F(drag_source), F(drop_target), {"list", list_},
     F(vector), F(knob), F(slider_vertical), F(date), F(input_suggest), F(chart), F(axis_x), F(axis_y), F(series), F(donut), F(heatmap), F(cell_control), F(table_row_height), F(multi_select),
     F(canvas), F(canvas_item), F(canvas_point), F(canvas_mouse), F(nodes), F(node), F(node_input), F(node_output), F(node_link), F(node_selected), F(nodes_fit), F(curve), F(curve_at), F(timeline), F(track), F(clip), F(track_key),
-    F(submenu), F(menu_check), F(palette), F(command), F(open_palette), F(undo), F(redo), F(can_undo), F(can_redo), F(undo_keys), F(markdown), F(inspector), F(theme_editor),
+    F(submenu), F(menu_check), F(palette), F(command), F(open_palette), F(undo), F(redo), F(can_undo), F(can_redo), F(undo_keys), F(markdown), F(inspector), F(theme_editor), F(look), F(look_button), F(look_file), F(look_themes), F(look_text), F(look_apply), F(look_reset), F(user_file),
     F(animate), F(animate_color), F(spring), F(ease), F(loop), F(pulse), F(keyframes), F(motion), F(replay), F(page_motion), F(group), F(bloom), F(emission), F(effect), F(burst), F(text_effect), F(register_effect),
     F(theme_metric), F(theme_color), F(theme_add), F(theme_save), F(theme_load), F(styled), F(corners), F(glass), F(draw_glass), F(draw_glass_pair), F(draw_rim),
     F(ui_sounds), F(ui_sound), F(ui_event), F(play), F(play_loop), F(set_sound), F(stop_sound), F(is_playing), F(sound_volume), F(load_sound), F(create_sound), F(create_tone), F(sound_level), F(sound_spectrum), F(visualizer),

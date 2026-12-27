@@ -831,6 +831,35 @@ function ui.inspector(open) end
 ---Controls for every color and size of the theme, and a button that copies them as code.
 ---@return boolean changed
 function ui.theme_editor() end
+---@alias megui.LookPart "theme"|"accent"|"colors"|"size"|"shape"|"glass"|"motion"|"sound"|"share"
+---Controls with which the people who use your program change its look. What they choose stays on top of your own theme. No parts = all.
+---@param ... megui.LookPart
+---@return boolean changed
+function ui.look(...) end
+---A small palette button that shows the controls of `ui.look` in a popup.
+---@param ... megui.LookPart
+---@return boolean changed
+function ui.look_button(...) end
+---Call it once before the app starts: restores what the user chose, and saves each change.
+---`ui.look_file(ui.user_file("My app", "look.txt"))`
+---@param path string
+function ui.look_file(path) end
+---Offers only these themes in `ui.look`.
+---@param ... string
+function ui.look_themes(...) end
+---What the user chose as text, to store it yourself. Empty when nothing was changed.
+---@return string
+function ui.look_text() end
+---@param text string
+---@return boolean ok
+function ui.look_apply(text) end
+---Back to the look of the program.
+function ui.look_reset() end
+---A path in the settings folder of the current user. The folder is made if needed.
+---@param app string
+---@param name string
+---@return string
+function ui.user_file(app, name) end
 
 ---@alias megui.Metric "window_radius"|"card_radius"|"field_radius"|"font_size"|"row_height"|"padding"|"gap"|"glass"|"glow"|"solid"|"smoothing"|"border_width"|"shadow"|"popup_radius"|"button_radius"|"switch_radius"|"check_radius"|"knob_radius"|"knob_size"|"track_height"|"scrollbar"|"header_height"|"icon_stroke"|"motion_speed"|"bounce"|"liquid"|"glass_blur"|"glass_refraction"|"glass_dispersion"|"glass_highlight"|"glass_depth"|"glass_light"
 ---@alias megui.Color "background"|"background2"|"window"|"sidebar"|"card"|"field"|"border"|"text"|"text_dim"|"text_faint"|"accent"|"accent2"|"on_accent"|"danger"|"success"|"warning"|"shadow"
