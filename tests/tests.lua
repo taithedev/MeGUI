@@ -15,7 +15,7 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.8.0", "version")
+check(ui.version == "1.8.1", "version")
 check(#ui.themes() == 12 and #ui.icons() >= 200, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
