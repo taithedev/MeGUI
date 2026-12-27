@@ -75,8 +75,11 @@ struct Cmd {
     int start = 0;
     unsigned tex = 0;
     bool blur = false; // capture and blur what is already drawn before this command
-    int fx = 0;        // custom shader effect, 0 = none
+    int fx = 0;        // custom shader effect, 0 = none, FX_PACK and up = a pack of backgrounds.h
 };
+constexpr int FX_PACK = 1000;
+// A pack draws nothing but its backgrounds, so it never shares a command with other shapes.
+inline bool same_fx(int a, int b) { return a == b || ((!a || !b) && a < FX_PACK && b < FX_PACK); }
 
 struct DrawList {
     std::vector<Inst> v;
@@ -207,7 +210,7 @@ struct Window {
     float minW = 320, minH = 200;
     unsigned flags = 0;
     int frame = -1;
-    float open = 0;
+    float open = 0, opacity = 1;
     DrawList dl;
     float footerH = 0; int footerFrame = -10;
     Radii corners;
@@ -327,7 +330,7 @@ struct Group { DrawList* dl; size_t from; float x, y, s, a; int motion; float t;
 struct Burst { int kind; float x, y, start; int seed; };
 
 // What can be open, see core.cpp. A function that begins something declares an Opening first: it sees by itself whether that worked.
-enum class Sc : unsigned char { Window, Sidebar, Header, Content, Columns, Row, Card, Glass, Scroll, List, Split, Popup, Palette, Dock, DockPanel, Tree, Table, Cell, Chart, Canvas, Nodes, Node, Timeline, Group, Id };
+enum class Sc : unsigned char { Window, Sidebar, Header, Content, Columns, Row, Card, Glass, Scroll, List, Split, Popup, Palette, Dock, DockPanel, Tree, Table, Cell, Chart, Canvas, Nodes, Node, Timeline, Group, Id, Fold };
 struct Opening { Sc kind; const bool* flag; size_t depth; bool was; Opening(Sc k, const bool* flag = nullptr); ~Opening(); };
 bool close_scope(Sc k);
 bool within(Sc k);
@@ -379,7 +382,7 @@ struct Ctx {
     // structure
     std::vector<std::unique_ptr<Window>> windows; // back to front
     Window* win = nullptr;
-    bool hasNextPos = false; float nextX = 0, nextY = 0;
+    bool hasNextPos = false; float nextX = 0, nextY = 0, nextAlpha = 1;
     std::vector<Layout> lay;
     std::vector<Rect> clips;
     std::vector<ColumnSet> columns;
@@ -455,6 +458,7 @@ struct Ctx {
     std::vector<Group> groups;
     std::vector<Burst> bursts;
     std::vector<std::string> customFx;
+    signed char packs[8] = {}; // of backgrounds.h: 0 not made yet, 1 ready, -1 the graphics card refused it
     float bloom = 0, bloomRadius = .6f;
     float emit = -1;      // how much the next primitives glow; below 0 = accent colors glow by themselves
     bool emitted = false; // something glows this frame
@@ -617,6 +621,7 @@ inline float size_or(int slot, float automatic) { return M(slot) < 0 ? automatic
 inline float button_radius() { return size_or(MG_METRIC_BUTTON_RADIUS, M(MG_METRIC_FIELD_RADIUS)); }
 void switch_knob(u64 id, const Rect& track, bool on, bool held, Col c);
 inline bool liquid() { return M(MG_METRIC_LIQUID) > .5f; }
+void face(const std::string& name, float cx, float cy, float size, int state, const Col* own = nullptr); // the round picture of a person
 inline bool light_theme() { return T(MG_COL_TEXT).r + T(MG_COL_TEXT).g + T(MG_COL_TEXT).b < 1.5f; }
 inline float knob_width(float size) { return liquid() ? size * 1.55f : size; } // glass themes have wide knobs
 Rect switch_rect(float right, float cy); // the switch that ends at right

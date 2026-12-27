@@ -1,5 +1,22 @@
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
 #include "../src/form.h"
+#include "../src/collab.h"
+#include <thread>
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#define SOCK SOCKET
+#else
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#define SOCK int
+#define closesocket close
+#endif
+#include "../src/shader.h"
 #include <array>
 #include <filesystem>
 #include <functional>
@@ -42,6 +59,7 @@ int main(int argc, char** argv) {
     }
     if (argc > 1) only = argv[1];
     setvbuf(stdout, nullptr, _IONBF, 0);
+    collab_local = true; // tests never listen to the network
     test("toggle and checkbox", [] {
         int a = 0, b = 1, changes = 0; Rect ra, rb;
         Ui ui = page([&] { changes += mg_toggle("A", &a); ra = g->last.r; changes += mg_checkbox("B", &b); rb = g->last.r; });
@@ -1142,6 +1160,7 @@ int main(int argc, char** argv) {
     test("vulkan shaders are up to date", [] {
         unsigned h = 2166136261u;
         for (int s : {MG_SHADER_VULKAN_VERTEX, MG_SHADER_VULKAN_FRAGMENT, MG_SHADER_VULKAN_POST_VERTEX, MG_SHADER_VULKAN_POST_FRAGMENT}) for (const char* p = mg_shader_source(s); *p; p++) if (*p != '\r') h = (h ^ (unsigned char)*p) * 16777619u;
+        for (int k = 0; k < MG_PACK_COUNT; k++) for (char c : mg_join({MG_VK_PRELUDE, MG_SHADER_HELPERS, mg_pack_source(k).c_str(), MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_GLSL_MAIN})) if (c != '\r') h = (h ^ (unsigned char)c) * 16777619u;
 #if !defined(__EMSCRIPTEN__)
         CHECK(h == vulkan_shader_hash()); // if not, run tools/spirv.cpp again
 #endif
@@ -1411,6 +1430,165 @@ int main(int argc, char** argv) {
             if (k % 100 == 0) { Form b; std::string err; const std::string t = form_text(f); CHECK(form_parse(b, t.c_str(), err)); CHECK(form_text(b) == t); }
         }
         mg_input_button(0, 0); mg_input_button(1, 0); run(3);
+    });
+    test("forms as changes", [] {
+        std::mt19937 rng(21);
+        auto edit = [&](Form& f) { // what somebody can do to a form
+            const int what = (int)(rng() % 12);
+            FormItem* i = f.items.empty() ? nullptr : &f.items[rng() % f.items.size()];
+            if (!i || what < 2) { int parent = 0, page = 0; for (auto& b : f.items) if (FORM_KINDS[b.kind].box && rng() % 3 == 0) { parent = b.id; page = (int)(rng() % 2); } if (f.items.size() < 40) form_add(f, (int)(rng() % F_KIND_COUNT), parent, (float)(rng() % 300), (float)(rng() % 200)).page = page; }
+            else if (what < 5) { i->x = (float)(rng() % 400); i->y = (float)(rng() % 300); }
+            else if (what == 5) i->text = rng() % 4 ? "text " + std::to_string(rng() % 100) : "";
+            else if (what == 6) i->name = form_unique(f, "name" + std::to_string(rng() % 12), i->id);
+            else if (what == 7) { const int id = i->id; f.items.erase(std::remove_if(f.items.begin(), f.items.end(), [&](const FormItem& q) { return f.inside(q.id, id); }), f.items.end()); }
+            else if (what == 8) { const int id = i->id; for (auto& b : f.items) if (FORM_KINDS[b.kind].box && !f.inside(b.id, id) && rng() % 2) { f.find(id)->parent = b.id; break; } }
+            else if (what == 9) { i->look.opacity = (float)(rng() % 101); i->look.fill = rng() % 2 ? 0x112233FFu : 0; }
+            else if (what == 10) std::swap(*i, f.items[rng() % f.items.size()]);
+            else { f.title = "T" + std::to_string(rng() % 50); f.look.opacity = (float)(rng() % 101); f.background = rng() % 2 ? "galaxy" : ""; }
+        };
+        for (int k = 0; k < 400; k++) { // a, then b: the difference turns one into the other
+            Form f; for (int q = 0; q < 12; q++) edit(f);
+            const Doc a = doc_of(f); const std::string at = form_text(f); { Form n; form_adopt(n, a); CHECK(form_text(n) == at); }
+            for (int q = (int)(rng() % 9); q > 0; q--) edit(f);
+            const Doc b = doc_of(f); Doc c = a; doc_apply(c, doc_diff(a, b)); CHECK(c == b); CHECK(doc_text(c) == form_text(f));
+            std::map<std::string, int> ids; for (auto& i : f.items) ids[i.name] = i.id;
+            form_adopt(f, a); for (auto& i : f.items) if (ids.count(i.name) && b.nodes.at(i.name).kind == a.nodes.at(i.name).kind) CHECK(i.id == ids[i.name]);
+            CHECK(form_text(f) == at);
+        }
+        Doc d; Form f; form_add(f, F_BUTTON, 0, 1, 2); d = doc_of(f); // two people add one with the same name
+        Ops o = {{Op::Add, "button", "button", std::string(4, '\0')}, {Op::Set, "button", "text", "second"}}; Names moved; doc_merge(d, o, moved); CHECK(d.nodes.size() == 2 && moved["button"] == "button2" && d.nodes["button2"].props["text"] == "second" && d.nodes["button"].props["text"] == "Button");
+        doc_apply(d, {{Op::Set, "button", "in", "button2"}, {Op::Set, "button2", "in", "button"}, {Op::Set, "nobody", "text", "x"}, {Op::Set, "button", "path", "x"}, {Op::Add, "../x", "button", std::string(4, '\0')}, {Op::Add, "y", "rocket", ""}, {Op::Order, "nobody\nbutton2\nbutton\nbutton\n", "", ""}});
+        form_adopt(f, d); CHECK(f.items.size() == 2 && !f.items[0].parent && !f.items[1].parent && f.items[0].name == "button2" && !d.nodes["button"].props.count("path"));
+    });
+    test("working together", [] {
+        const char* who[] = {"h", "c1", "c2", "c3", "c4"};
+        auto until = [&](const std::function<bool()>& ok, double seconds = 8) { const auto end = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds); while (std::chrono::steady_clock::now() < end) { frame([] {}); if (ok()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(1)); } return ok(); };
+        auto text = [](const char* n) { Form* f = form_get(n); return f ? form_text(*f) : std::string(); };
+        CHECK(!mg_collab_host("h", "A", 0, MG_COLLAB_THIS_COMPUTER)); CHECK(mg_form_parse("h", "megui form 1\nform title=Shared size=400,300 opacity=80\nbutton a at=10,10 size=100,30 text=A\ncard box at=150,10 size=200,200\n  toggle t at=0,0 size=100,0\ntabs tb at=10,220 size=200,70 items=\"A\\nB\"\n"));
+        CHECK(mg_collab_host("h", "Ada\nLovelace", 0, MG_COLLAB_THIS_COMPUTER) && mg_collab_state("h") == MG_COLLAB_HOSTING && mg_collab_count("h") == 1); const std::string inv = mg_collab_invitation("h"); CHECK(inv.compare(0, 10, "127.0.0.1:") == 0 && inv.size() > 18);
+        CHECK(!mg_collab_join("c1", "nonsense", "B") && !mg_collab_join("c1", "1.2.3.4#SHORT", "B") && !mg_collab_join("c1", "1.2.3.4:99999#ABCDEFGH", "B"));
+        std::string bad = inv; bad.back() = bad.back() == 'A' ? 'B' : 'A'; CHECK(mg_form_parse("c1", "megui form 1\nform title=Mine\n")); CHECK(mg_collab_join("c1", bad.c_str(), "Eve")); CHECK(until([] { return mg_collab_state("c1") == MG_COLLAB_OFF; }) && strstr(mg_collab_message("c1"), "code") && form_get("c1")->title == "Mine" && mg_collab_count("h") == 1);
+        for (int k = 1; k < 4; k++) { CHECK(mg_collab_join(who[k], (" " + inv + "\n").c_str(), ("Member " + std::to_string(k)).c_str())); CHECK(until([&] { return mg_collab_state(who[k]) == MG_COLLAB_JOINED && mg_collab_count(who[k]) == k + 1; })); CHECK(text(who[k]) == text("h")); }
+        CHECK(mg_collab_join("c4", inv.c_str(), "Too many")); CHECK(until([] { return mg_collab_state("c4") == MG_COLLAB_OFF; }) && strstr(mg_collab_message("c4"), "4 members")); CHECK(mg_collab_count("h") == 4 && !strcmp(mg_collab_member("c2", 0), "AdaLovelace") && !strcmp(mg_collab_member("h", 3), "Member 3") && !*mg_collab_member("h", 4));
+        auto F = [](const char* n) -> Form& { return *form_get(n); };
+        auto same = [&] { for (int k = 1; k < 4; k++) { if (mg_collab_state(who[k]) != MG_COLLAB_JOINED) return false; if (!(doc_of(F(who[k])) == doc_of(F("h")))) return false; } return true; };
+        // different properties of one control at the same moment: both stay. The same one: everybody ends with the same
+        F("c1").find("a")->x = 77; F("c2").find("a")->text = "Save"; F("c3").find("a")->look.opacity = 40; F("h").find("a")->w = 123; const int id = F("c1").find("a")->id;
+        CHECK(until([&] { return same() && F("h").find("a")->x == 77; })); { FormItem& a = *F("c2").find("a"); CHECK(a.x == 77 && a.text == "Save" && a.look.opacity == 40 && a.w == 123 && F("c1").find("a")->id == id); }
+        F("c1").title = "one"; F("c2").title = "two"; F("h").title = "three"; CHECK(until([&] { return same(); })); until([] { return false; }, .3); CHECK(same());
+        // new controls with the same name, a rename while somebody changes it, something put into a card that is deleted
+        for (auto n : who) if (strcmp(n, "c4")) { FormItem& i = form_add(F(n), F_SLIDER, 0, 5, 5); i.text = n; } CHECK(until([&] { return same() && F("h").items.size() == 8; })); { std::set<std::string> t; for (auto& i : F("c3").items) if (i.kind == F_SLIDER) t.insert(i.text); CHECK(t.size() == 4); }
+        F("c1").find("a")->name = "renamed"; F("c2").find("a")->y = 99; CHECK(until([&] { return same() && F("h").find("renamed"); })); CHECK(!F("c2").find("a") && F("c3").find("renamed")->y == 99 && F("c1").find("renamed")->id == id);
+        F("c3").find("renamed")->parent = F("c3").find("box")->id; F("c1").find("tb")->num[0] = 1; CHECK(until([&] { return same() && F("h").find("renamed")->parent; })); CHECK(F("h").find("tb")->num[0] == 0 && F("c1").find("tb")->num[0] == 1);
+        { Form& h = F("h"); const int b = h.find("box")->id; h.items.erase(std::remove_if(h.items.begin(), h.items.end(), [&](const FormItem& q) { return h.inside(q.id, b); }), h.items.end()); F("c2").find("renamed")->x = 1; } CHECK(until([&] { return same() && !F("c3").find("box"); })); CHECK(!F("c1").find("renamed") && !F("h").find("t"));
+        // who does what
+        Presence p; p.pointer = true; p.x = 12.5f; p.y = -3; p.picked = {"tb"}; p.doing = "Moving tb"; p.mode = 1; collab_presence("c1", p); CHECK(until([&] { return !strcmp(mg_collab_doing("c3", 1), "Moving tb"); })); { const Member& m = collab_members("h")[1]; CHECK(m.at.pointer && m.at.x == 12.5f && m.at.y == -3 && m.at.picked.size() == 1 && m.at.mode == 1); }
+        // everybody at once, again and again
+        std::mt19937 rng(77);
+        for (int round = 0; round < 12; round++) {
+            for (int k = 0; k < 60; k++) {
+                Form& f = F(who[rng() % 4]); FormItem* i = f.items.empty() ? nullptr : &f.items[rng() % f.items.size()]; const int what = (int)(rng() % 10);
+                if (!i || what < 2) { if (f.items.size() < 40) { int in = 0; for (auto& b : f.items) if (FORM_KINDS[b.kind].box && rng() % 2) in = b.id; form_add(f, (int)(rng() % F_KIND_COUNT), in, (float)(rng() % 300), 5); } }
+                else if (what < 5) { i->x = (float)(rng() % 400); i->y = (float)(rng() % 200); }
+                else if (what == 5) i->name = form_unique(f, "n" + std::to_string(rng() % 8), i->id);
+                else if (what == 6) { const int q = i->id; f.items.erase(std::remove_if(f.items.begin(), f.items.end(), [&](const FormItem& z) { return f.inside(z.id, q); }), f.items.end()); }
+                else if (what == 7) { const int q = i->id; for (auto& b : f.items) if (FORM_KINDS[b.kind].box && !f.inside(b.id, q)) { f.find(q)->parent = b.id; break; } }
+                else if (what == 8) std::swap(*i, f.items[rng() % f.items.size()]);
+                else i->text = std::to_string(rng());
+                if (rng() % 3 == 0) { frame([] {}); std::this_thread::sleep_for(std::chrono::milliseconds(rng() % 4)); }
+            }
+            const bool ok = until([&] { return same(); }); CHECK(ok); if (!ok) { for (int k = 0; k < 4; k++) printf("--%s %d %s\n%s\n", who[k], mg_collab_state(who[k]), mg_collab_message(who[k]), text(who[k]).c_str()); break; }
+        }
+        // strangers that send nonsense do not disturb anybody
+        const int port = atoi(inv.c_str() + inv.find(':') + 1); const std::string before = text("h");
+        for (int k = 0; k < 40; k++) {
+            SOCK q = socket(AF_INET, SOCK_STREAM, 0); sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port); inet_pton(AF_INET, "127.0.0.1", &a.sin_addr); connect(q, (const sockaddr*)&a, sizeof a);
+            std::string junk; for (int n = (int)(rng() % 3000); n > 0; n--) junk += (char)rng(); if (k % 3 == 0) junk = std::string("\x05\0\0\0J", 5) + junk; if (k % 3 == 1) junk = std::string("\xff\xff\xff\x7fO", 5) + junk;
+            send(q, junk.data(), (int)junk.size(), 0); frame([] {}); std::this_thread::sleep_for(std::chrono::milliseconds(2)); frame([] {}); closesocket(q);
+        }
+        CHECK(until([&] { return same(); }) && text("h") == before && mg_collab_count("h") == 4);
+        // leaving: a member, then the host
+        mg_collab_leave("c2"); CHECK(until([] { return mg_collab_count("h") == 3 && mg_collab_count("c1") == 3; })); CHECK(mg_collab_state("c2") == MG_COLLAB_OFF && text("c2") == before);
+        CHECK(mg_collab_join("c4", inv.c_str(), "Later") && until([] { return mg_collab_state("c4") == MG_COLLAB_JOINED && mg_collab_count("c4") == 4; })); CHECK(!strcmp(mg_collab_member("h", 2), "Later"));
+        mg_collab_leave("h"); CHECK(until([] { return mg_collab_state("c1") == MG_COLLAB_OFF && mg_collab_state("c3") == MG_COLLAB_OFF && mg_collab_state("c4") == MG_COLLAB_OFF; })); CHECK(text("c1") == before && *mg_collab_message("c1"));
+        CHECK(mg_collab_join("c1", inv.c_str(), "Nobody there") && until([] { return mg_collab_state("c1") == MG_COLLAB_OFF; }, 15) && *mg_collab_message("c1"));
+        for (auto n : who) { mg_collab_leave(n); mg_form_free(n); }
+    });
+    test("designer look and locks", [] {
+        CHECK(mg_form_parse("look", "megui form 1\nform title=T size=400,300\nbutton a at=16,16 size=100,32\nbutton b at=16,80 size=140,32\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("look", MG_WINDOW_FILL); mg_frame_end(); };
+        auto run = [&](int n) { for (int k = 0; k < n; k++) ui(); };
+        auto drag = [&](float x, float y, float x2, float y2) { mg_input_mouse(x, y); ui(); mg_input_button(0, 1); ui(); for (int k = 1; k <= 6; k++) { mg_input_mouse(x + (x2 - x) * (float)k / 6, y + (y2 - y) * (float)k / 6); ui(); } mg_input_button(0, 0); run(30); };
+        auto tap = [&](int k, int m = 0) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); run(30); };
+        run(30); Form& f = *form_get("look"); auto it = [&](const char* n) -> FormItem& { FormItem* i = f.find(n); static FormItem none; return i ? *i : none; };
+        // the opacity of the form: the slider below its title. Then the one of a control, below its name
+        drag(1240, 198, 1120, 198); CHECK(f.look.opacity > 40 && f.look.opacity < 60); drag(1120, 198, 700, 198); CHECK(f.look.opacity == 10); tap('Z', 2); tap('Z', 2); CHECK(f.look.opacity == 100);
+        Rect a = it("a").shown; drag(a.cx(), a.cy(), a.cx(), a.cy()); drag(1240, 198, 990, 198); CHECK(it("a").look.opacity == 0 && it("b").look.opacity == 100 && f.look.opacity == 100); tap('Z', 2); CHECK(it("a").look.opacity == 100);
+        // locked: selected, but not moved
+        a = it("a").shown; drag(a.cx(), a.cy(), a.cx(), a.cy()); tap('L', 2); CHECK(it("a").locked); drag(a.cx(), a.cy(), a.cx() + 60, a.cy() + 60); tap(262); CHECK(it("a").x == 16 && it("a").y == 16); drag(a.r(), a.b(), a.r() + 40, a.b() + 40); CHECK(it("a").w == 100); drag(a.cx(), a.cy(), a.cx(), a.cy()); tap('L', 2); CHECK(!it("a").locked);
+        // into a card and out again: nothing moves on the screen
+        a = it("a").shown; const Rect b = it("b").shown; const std::string before = form_text(f); tap('A', 2); tap('G', 2); CHECK(f.items.size() == 3 && it("a").parent && it("a").parent == it("b").parent); CHECK(fabsf(it("a").shown.x - a.x) < 2 && fabsf(it("a").shown.y - a.y) < 3 && fabsf(it("b").shown.y - b.y) < 3);
+        tap('G', 3); CHECK(f.items.size() == 2 && !it("a").parent && fabsf(it("a").x - 16) < 2 && fabsf(it("b").y - 80) < 3); tap('Z', 2); CHECK(f.items.size() == 3); tap('Z', 2); CHECK(form_text(f) == before);
+        // a double click: type the text right there
+        a = it("a").shown; mg_input_mouse(a.cx(), a.cy()); ui(); for (int k = 0; k < 2; k++) { mg_input_button(0, 1); ui(); mg_input_button(0, 0); ui(); } run(20); tap('A', 2); for (const char* c = "Hey"; *c; c++) mg_input_char((unsigned)*c); run(10); tap(257); CHECK(it("a").text == "Hey" && g->popups.empty());
+        // Ctrl+K
+        tap(256); tap('K', 2); for (const char* c = "Add: Drop"; *c; c++) mg_input_char((unsigned)*c); run(10); tap(257); CHECK(f.items.size() == 3 && f.items.back().kind == F_COMBO);
+    });
+    test("designer together", [] {
+        CHECK(mg_form_parse("team", "megui form 1\nform title=T size=400,300\nbutton a at=16,16 size=100,32\nbutton b at=16,80 size=140,32\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("team", MG_WINDOW_FILL); mg_frame_end(); };
+        auto until = [&](const std::function<bool()>& ok) { for (int k = 0; k < 4000; k++) { ui(); if (ok()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(1)); } return ok(); };
+        auto run = [&](int n) { for (int k = 0; k < n; k++) ui(); };
+        auto tap = [&](int k, int m = 0) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); run(40); };
+        run(30); CHECK(mg_collab_host("team", "Ada", 0, 0) && mg_collab_join("other", mg_collab_invitation("team"), "Grace") && until([] { return mg_collab_state("other") == MG_COLLAB_JOINED && mg_collab_count("other") == 2; }));
+        Form &f = *form_get("team"), &o = *form_get("other"); auto same = [&] { return doc_of(f) == doc_of(o); };
+        // Ada moves a, Grace changes b and adds one. Undo takes back only what Ada did, also while Ada has it selected
+        const Rect a = f.find("a")->shown; mg_input_mouse(a.cx(), a.cy()); ui(); mg_input_button(0, 1); ui(); mg_input_button(0, 0); run(30); CHECK(until([] { return strstr(mg_collab_doing("other", 0), "a selected") != nullptr; }) && collab_members("other")[0].at.picked == std::vector<std::string>{"a"});
+        tap(262); tap(262); CHECK(f.find("a")->x == 18 && until([&] { return same(); }) && o.find("a")->x == 18);
+        o.find("b")->text = "Grace was here"; o.find("a")->look.opacity = 50; form_add(o, F_SLIDER, 0, 200, 100).name = "loud"; CHECK(until([&] { return f.find("loud") != nullptr; }));
+        tap('Z', 2); CHECK(f.find("a")->x == 17); tap('Z', 2); CHECK(f.find("a")->x == 16 && f.find("a")->look.opacity == 50 && f.find("b")->text == "Grace was here" && f.find("loud")); tap('Z', 2); CHECK(f.find("loud") && f.find("b")->text == "Grace was here");
+        tap('Y', 2); tap('Y', 2); CHECK(f.find("a")->x == 18 && f.find("a")->look.opacity == 50 && f.find("loud")); CHECK(until([&] { return same(); }));
+        // Grace deletes what Ada drags
+        const Rect r = f.find("a")->shown; mg_input_mouse(r.cx(), r.cy()); ui(); mg_input_button(0, 1); ui(); mg_input_mouse(r.cx() + 30, r.cy() + 20); run(4); CHECK(until([] { return !strcmp(mg_collab_doing("other", 0), "Moving a"); }));
+        o.items.erase(std::remove_if(o.items.begin(), o.items.end(), [](const FormItem& i) { return i.name == "a"; }), o.items.end()); CHECK(until([&] { return !f.find("a"); })); mg_input_mouse(r.cx() + 50, r.cy() + 20); run(4); mg_input_button(0, 0); run(10); CHECK(until([&] { return same(); }) && !o.find("a"));
+        // hands of a two-year-old in the designer, while Grace works
+        std::mt19937 rng(5); const int keys[] = {'Z', 'Y', 'C', 'V', 'X', 'D', 'A', 'G', 'L', 261, 256, 262, 263, 264, 265};
+        for (int k = 0; k < 5000; k++) {
+            mg_input_mouse(210 + (float)(rng() % 760), 60 + (float)(rng() % 760)); if (rng() % 3 == 0) mg_input_button(rng() % 8 == 0, 1); if (rng() % 3 == 0) { mg_input_button(0, 0); mg_input_button(1, 0); }
+            if (rng() % 6 == 0) { int q = keys[rng() % 15]; mg_input_key(q, 1, q < 256 ? 2 : (int)(rng() % 3)); mg_input_key(q, 0, 0); }
+            if (rng() % 8 == 0 && mg_collab_state("other") == MG_COLLAB_JOINED) { if (o.items.empty() || (rng() % 6 == 0 && o.items.size() < 40)) form_add(o, (int)(rng() % F_KIND_COUNT), 0, 9, 9); FormItem& i = o.items[rng() % o.items.size()]; if (rng() % 7 == 0) i.name = form_unique(o, "r" + std::to_string(rng() % 9), i.id); else i.x = (float)(rng() % 300); }
+            if (f.items.size() > 120) { mg_input_button(0, 0); run(1); f.items.resize(20); for (auto& i : f.items) if (!f.find(i.parent)) i.parent = 0; }
+            ui(); if (k % 20 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        mg_input_button(0, 0); mg_input_button(1, 0); run(3); CHECK(mg_collab_state("other") == MG_COLLAB_JOINED); CHECK(until([&] { return same(); })); for (int k = 0; k < 300; k++) mg_input_key('Z', 1, 2), ui(), mg_input_key('Z', 0, 0); CHECK(until([&] { return same(); }));
+        mg_collab_leave("team"); mg_collab_leave("other");
+    });
+    test("parts of pages", [] {
+        int open = 1, at = 0, pg = 1, clicks = 0, crumb = -1, fold = 0; float op = 1; char back[32] = ""; Rect ra, rs, rp, rc, rf, ro, rb;
+        const char* const s3[] = {"One", "Two", "Three"};
+        Ui ui = page([&] {
+            mg_alert("Careful", "Text that explains it", MG_WARNING, &open); ra = g->last.r; mg_steps("s", s3, 3, &at); rs = g->last.r; mg_pages("p", &pg, 20); rp = g->last.r; { const int c = mg_breadcrumbs("b", s3, 3); if (c >= 0) crumb = c; } rc = g->last.r;
+            clicks += mg_avatar("Ada Lovelace", 40, MG_PERSON_ONLINE); if (mg_fold_begin("More", "", &fold)) { mg_text("inside"); mg_fold_end(); } rf = g->last.r; mg_opacity("See", &op); ro = g->last.r; mg_background_picker("Back", back, sizeof back); rb = g->last.r;
+            mg_person("Ada", "Host", 1); mg_avatars("all", s3, 3, 30, 2); mg_key_caps("Ctrl+S", "Save"); mg_skeleton(MG_SKELETON_PERSON, 0, 50); mg_empty("inbox", "Nothing", "Come back later", 0);
+        });
+        settle(ui); press(ui, rs.x + rs.w * .5f, rs.y + 15); CHECK(at == 1); press(ui, rs.r() - 20, rs.y + 15); CHECK(at == 2); press(ui, rp.x + 34 + 15 + 34, rp.cy()); CHECK(pg == 2); press(ui, rp.x + 10, rp.cy()); CHECK(pg == 1); press(ui, rp.x + 10, rp.cy()); CHECK(pg == 1);
+        press(ui, rc.x + 12, rc.cy()); CHECK(crumb == 0); press(ui, ro.x + ro.w * .5f, ro.y + 29); CHECK(fabsf(op - .5f) < .03f); press(ui, ro.x, ro.y + 29); CHECK(op == 0);
+        press(ui, rf.x + 40, rf.cy()); CHECK(fold == 1); settle(ui); press(ui, ra.r() - 20, ra.y + 19); CHECK(!open); settle(ui);
+        press(ui, rb.cx(), rb.cy()); type(ui, "galaxy"); settle(ui); CHECK(!g->popups.empty()); { const Rect q = g->popups.back()->r; press(ui, q.x + 70, q.y + 110); } settle(ui); CHECK(!strcmp(back, "galaxy") && g->popups.empty());
+    });
+    test("backgrounds", [] {
+        CHECK(mg_background_count() == 84); std::set<std::string> names; for (int k = 0; k < mg_background_count(); k++) { names.insert(mg_background_name(k)); CHECK(*mg_background_group(mg_background_name(k))); } CHECK(names.size() == 84);
+        int k = 0; Ui ui = [&] { mg_background(mg_background_name(k)); mg_window_begin("W", 300, 200, 0); mg_window_effect(mg_background_name(k), .5f); mg_window_end(); };
+        for (; k < 84; k++) { frame(ui); size_t n = 0; for (auto& i : g->back.v) n += i.kind == K_CUSTOM || i.kind >= K_AURORA; CHECK(n || k < 14); } // some of the first ones are made of dots
+    });
+    test("form styles", [] {
+        CHECK(mg_form_parse("s", "megui form 1\nform title=T size=300,200 opacity=50 background=galaxy backdrop=80 fill=#112233FF radius=20\nbutton a at=0,0 size=100,30 opacity=40 color=#FF0000FF fill=#00FF00FF radius=9 line=2 shadow=30 glow=20 font=18 effect=shine motion=up delay=0.5 locked=true\ncard c at=0,50 size=200,100 fill=#010203FF\n  toggle t at=0,0 size=90,0\n"));
+        Form& f = *form_get("s"); FormItem& a = *f.find("a"); CHECK(f.look.opacity == 50 && f.backdrop == 80 && a.look.opacity == 40 && a.look.color == 0xFF0000FF && a.look.radius == 9 && a.look.effect > 0 && a.look.motion > 0 && a.look.delay == .5f && a.locked);
+        const std::string t = form_text(f); Form b; std::string err; CHECK(form_parse(b, t.c_str(), err) && form_text(b) == t);
+        CHECK(mg_form_set("s", "", "opacity", "25") && !strcmp(mg_form_get("s", "", "opacity"), "25") && !mg_form_set("s", "", "nonsense", "1") && mg_form_set("s", "a", "fill", "") && !a.look.fill); mg_form_set("s", "", "opacity", "900"); CHECK(f.look.opacity == 100); CHECK(!mg_form_set("s", "", "opacity", "nan"));
+        auto strongest = [&](const char* o) { mg_form_set("s", "", "opacity", o); Ui ui = [] { mg_form_window("s", 0); }; settle(ui, 60); float m = 0; for (auto& i : g->out.v) if (i.kind < K_AURORA) m = std::max(m, (float)(i.c0 >> 24) / 255); return m; };
+        const Theme th = g->th; const float all = strongest("100"), half = strongest("30"); CHECK(all > .9f && half < .45f && half > .1f); CHECK(!memcmp(&th.c, &g->th.c, sizeof th.c) && g->alpha == 1);
+        for (int k = 0; k < F_KIND_COUNT; k++) { Form& n = form_make("k"); n = Form(); n.name = "k"; FormItem& i = form_add(n, k, 0, 5, 5); i.look = a.look; i.look.fill = 0x336699FF; i.look.edge = 0xFFFFFFFF; settle([] { mg_form_window("k", 0); }, 20); CHECK(form_get("k")->items[0].shown.h > 0); }
     });
     printf("\n%d checks, %d failed\n", checks, failed);
     return failed ? 1 : 0;

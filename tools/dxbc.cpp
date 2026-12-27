@@ -19,8 +19,9 @@ int main(int argc, char** argv) {
     std::fprintf(f, "// Made from shader.h by tools/dxbc.cpp. Do not edit.\n");
     std::string table;
     int n = 0;
-    for (const char* model : {"4_0", "5_0"}) for (bool post : {false, true}) for (const char* entry : {"vs", "ps"}) {
-        const std::string src = post ? mg::post_source() : mg::main_source(MG_SHADER_NO_EFFECT), target = std::string(entry) + "_" + model;
+    for (const char* model : {"4_0", "5_0"}) for (int part = 0; part < 2 + MG_PACK_COUNT; part++) for (const char* entry : {"vs", "ps"}) {
+        if (part > 1 && *entry == 'v') continue; // the packs share the first part of the main shader
+        const std::string src = part == 1 ? mg::post_source() : mg::main_source(part ? mg_pack_source(part - 2).c_str() : MG_SHADER_NO_EFFECT), target = std::string(entry) + "_" + model;
         ID3DBlob* b = c.build(src, entry, target.c_str(), err);
         if (!b) { std::fprintf(stderr, "%s\n", err.c_str()); return 1; }
         const auto* w = (const uint32_t*)b->GetBufferPointer();

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 #if defined(_WIN32)
 #include <windows.h>
 static void* open_library(const char* p) { return (void*)LoadLibraryExA(p, nullptr, LOAD_WITH_ALTERED_SEARCH_PATH); }
@@ -25,14 +26,16 @@ int main(int argc, char** argv) {
     auto bytes = (const char* (*)(void*))find(lib, "shaderc_result_get_bytes");
     auto status = (int (*)(void*))find(lib, "shaderc_result_get_compilation_status");
     auto message = (const char* (*)(void*))find(lib, "shaderc_result_get_error_message");
-    const struct { const char* name; int stage; std::string code; } all[] = {
+    struct Part { std::string name; int stage; std::string code; };
+    std::vector<Part> all = {
         {"SPV_VERTEX", 0, MG_VK_VERTEX}, {"SPV_FRAGMENT", 1, mg_join({MG_VK_PRELUDE, MG_SHADER_HELPERS, MG_SHADER_NO_EFFECT, MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_GLSL_MAIN})},
         {"SPV_POST_VERTEX", 0, MG_VK_POST_VERTEX}, {"SPV_POST_FRAGMENT", 1, mg_join({MG_VK_POST_PRELUDE, MG_SHADER_POST, MG_GLSL_POST_MAIN})}};
+    for (int k = 0; k < MG_PACK_COUNT; k++) all.push_back({"SPV_PACK" + std::to_string(k), 1, mg_join({MG_VK_PRELUDE, MG_SHADER_HELPERS, mg_pack_source(k).c_str(), MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_GLSL_MAIN})});
     std::string out = "// Made from shader.h by tools/spirv.cpp. Do not edit.\n";
     uint32_t hash = 2166136261u;
     for (auto& s : all) {
         for (char c : s.code) if (c != '\r') hash = (hash ^ (unsigned char)c) * 16777619u;
-        void* r = compile(compiler, s.code.data(), s.code.size(), s.stage, s.name, "main", options);
+        void* r = compile(compiler, s.code.data(), s.code.size(), s.stage, s.name.c_str(), "main", options);
         if (status(r)) { std::fprintf(stderr, "%s\n", message(r)); return 1; }
         const uint32_t* w = (const uint32_t*)bytes(r);
         const size_t n = length(r) / 4;
@@ -40,8 +43,11 @@ int main(int argc, char** argv) {
         char b[16];
         for (size_t i = 0; i < n; i++) { std::snprintf(b, sizeof b, "%s%u,", i % 24 ? "" : "\n", w[i]); out += b; }
         out += "\n};\n";
-        std::printf("%s: %zu words\n", s.name, n);
+        std::printf("%s: %zu words\n", s.name.c_str(), n);
     }
+    out += "static const struct { const uint32_t* code; size_t bytes; } SPV_PACKS[] = {";
+    for (int k = 0; k < MG_PACK_COUNT; k++) { const std::string p = "SPV_PACK" + std::to_string(k); out += "{" + p + ", sizeof " + p + "}, "; }
+    out += "};\n";
     out += "static const uint32_t SPV_HASH = " + std::to_string(hash) + "u;\n";
     FILE* f = std::fopen(argv[2], "wb");
     if (!f) return 1;
