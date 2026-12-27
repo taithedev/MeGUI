@@ -1,0 +1,3 @@
+megui form 1
+form title="Six bands" size=380,160
+equalizer equalizer at=0,0 size=380,160 items="60\n150\n400\n1k\n2.4k\n15k" min=-12 max=12 anchor=left,top,right value=4,2,-1,1,3,5

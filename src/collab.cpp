@@ -585,7 +585,7 @@ void member_message(Session& s, Form& f, Peer& p, char type, const std::string& 
     if (type == 'X') { stop(s, refusal(body)); return; }
     if (type == 'H' && s.nonce.empty()) {
         const std::string proto = r.text(64), nonce = r.text(64);
-        if (!r.ok || proto != PROTOCOL || nonce.size() != 16) { stop(s, "The other side is no MeGUI designer, or another version"); return; }
+        if (!r.ok || proto != PROTOCOL || nonce.size() != 16) { stop(s, "The other side is no MeGUI, or another version"); return; }
         p.nonce = nonce; s.nonce = random_bytes(16);
         std::string o;
         put_text(o, PROTOCOL); put_text(o, s.nonce); put_text(o, proof(s.code, "member" + p.nonce + s.nonce));

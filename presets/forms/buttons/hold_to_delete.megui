@@ -1,0 +1,4 @@
+megui form 1
+form title="Hold to delete" size=300,66
+hold hold_to_delete at=0,0 size=300,0 text="Hold to delete" icon=trash style=danger anchor=left,top,right
+label label at=0,48 size=300,0 text="Keep it pressed until the bar is full." style=dim anchor=left,top,right

@@ -1,0 +1,4 @@
+megui form 1
+form title="Code to scan" size=240,228
+card scan_me at=0,0 size=240,228 text="Scan me" icon=smartphone anchor=left,top,right
+  qr qr at=0,0 size=212,170 anchor=left,top,right value="https://example.com"

@@ -1,0 +1,7 @@
+megui form 1
+form title="Share the Wi-Fi" size=340,369
+icon wifi at=0,0 size=340,44 icon=wifi style=accent anchor=left,top,right
+label label at=0,56 size=340,0 text="Guests welcome" style=title anchor=left,top,right
+qr qr at=0,93 size=340,200 anchor=left,top,right value="WIFI:T:WPA;S:Our home;P:make your own;;"
+label label2 at=0,305 size=340,0 text="Point the camera of your phone at it." style=dim anchor=left,top,right
+button print_it at=0,335 size=340,34 text="Print it" icon=printer anchor=left,top,right

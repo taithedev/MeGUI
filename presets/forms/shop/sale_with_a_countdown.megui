@@ -1,0 +1,7 @@
+megui form 1
+form title="Sale with a countdown" size=460,378
+ticker free_shipping_today_ev at=0,0 size=460,0 text="Free shipping today   *   Everything 30% off   *   Only until midnight" step=60 anchor=left,top,right
+effect effect at=0,42 size=460,120 anchor=left,top,right value=sunset
+label label at=0,174 size=460,0 text="Winter sale" style=shimmer font=32 align=center anchor=left,top,right
+countdown it_ends_in at=0,236 size=460,0 text="It ends in" anchor=left,top,right value=43200
+button show_me_everything at=0,334 size=460,44 text="Show me everything" icon=shopping-cart style=accent effect=shine anchor=left,top,right

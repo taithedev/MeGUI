@@ -1,6 +1,4 @@
 megui form 1
-form title="Questions and answers" size=440,150
+form title="Questions and answers" size=440,209
 label label at=0,0 size=440,0 text=Questions style=title anchor=left,top,right
-markdown markdown at=0,37 size=440,0 text="**Is it free?**\nYes, for as long as you like." anchor=left,top,right
-separator separator at=0,89 size=440,0 anchor=left,top,right
-markdown markdown2 at=0,110 size=440,0 text="**Can I use it at work?**\nYes, you can." anchor=left,top,right
+faq faq at=0,37 size=440,0 items="Is it free? | Yes, for as long as you like.\nCan I use it at work? | Yes, you can.\nWhere are my files? | On your computer." anchor=left,top,right value=0

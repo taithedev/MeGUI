@@ -1,11 +1,12 @@
 // The marketplace for forms: what it answers. server.mjs runs it anywhere with a file as its database, neon.mjs on Neon with Postgres.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { accounts, TABLES as MORE } from "./accounts.mjs";
 
 export const GROUPS = ["Apps", "Sign in", "Settings", "Shop", "Games", "Data", "Messages", "Tools", "Media", "Other"];
 export const TABLES = [
   "CREATE TABLE IF NOT EXISTS forms (id TEXT PRIMARY KEY, name TEXT NOT NULL, about TEXT NOT NULL, grp TEXT NOT NULL, author TEXT NOT NULL, body TEXT NOT NULL, keyhash TEXT NOT NULL, bodyhash TEXT NOT NULL UNIQUE, downloads INTEGER NOT NULL DEFAULT 0, likes INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0, at BIGINT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS marks (form TEXT NOT NULL, who TEXT NOT NULL, kind TEXT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (form, who, kind))",
-  "CREATE INDEX IF NOT EXISTS forms_at ON forms (at)", "CREATE INDEX IF NOT EXISTS marks_who ON marks (who, kind, at)",
+  "CREATE INDEX IF NOT EXISTS forms_at ON forms (at)", "CREATE INDEX IF NOT EXISTS marks_who ON marks (who, kind, at)", ...MORE,
 ];
 const PAGE = 12, MOST = 65536, UPLOADS = 10, REPORTS = 3, DAY = 86400000;
 const hash = (s) => createHash("sha256").update(s).digest("hex");
@@ -29,9 +30,12 @@ export function wrong(text) {
 export function market({ db, salt, admin = "", now = Date.now }) {
   const shown = (r) => ({ id: r.id, name: r.name, about: r.about, group: r.grp, author: r.author, downloads: Number(r.downloads), likes: Number(r.likes), at: Number(r.at), text: r.body });
   const mark = async (form, who, kind) => (await db.q("INSERT INTO marks (form, who, kind, at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING form", [form, who, kind, now()])).length > 0;
+  const people = accounts({ db, salt, now, json, no, read: limited, shown });
   return async (request, address) => {
     const url = new URL(request.url), path = url.pathname.replace(/\/+$/, ""), who = hash(salt + "|" + address).slice(0, 32), method = request.method;
     if (path === "" && method === "GET") return page(db);
+    const mine = await people.answer(request, path, who);
+    if (mine) return mine;
     if (path === "/api/groups" && method === "GET") return json({ groups: GROUPS });
     if (path === "/api/forms" && method === "GET") {
       const q = line(url.searchParams.get("q") ?? "", 60).toLowerCase(), group = url.searchParams.get("group") ?? "", nr = Math.min(1000, Math.max(0, parseInt(url.searchParams.get("page") ?? "0", 10) || 0));
@@ -48,28 +52,32 @@ export function market({ db, salt, admin = "", now = Date.now }) {
       if (raw === null) return no(413, "The form is too large, 64 KB is the most");
       let o;
       try { o = JSON.parse(raw); } catch { return no(400, "This is no JSON"); }
-      const name = line(o?.name, 40), about = line(o?.about, 100), author = line(o?.author, 30), group = GROUPS.includes(o?.group) ? o.group : "Other", bad = wrong(o?.text);
+      const name = line(o?.name, 40), about = line(o?.about, 100), me = await people.who(request), author = me?.name ?? line(o?.author, 30), group = GROUPS.includes(o?.group) ? o.group : "Other", bad = wrong(o?.text);
       if (name.length < 2) return no(400, "It needs a name");
       if (!author) return no(400, "It needs your name, or one you make up");
       if (bad) return no(400, bad);
+      if (!me && await people.taken(author)) return no(409, "That name belongs to an account. Sign in, or choose another name");
       const [{ n }] = await db.q("SELECT COUNT(*) AS n FROM marks WHERE who = ? AND kind = 'upload' AND at > ?", [who, now() - DAY]);
       if (Number(n) >= UPLOADS) return no(429, `You can share ${UPLOADS} forms a day. Try it again tomorrow`);
       const id = randomBytes(8).toString("hex"), key = randomBytes(24).toString("base64url");
       const put = await db.q("INSERT INTO forms (id, name, about, grp, author, body, keyhash, bodyhash, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING id", [id, name, about, group, author, o.text, hash(key), hash(o.text), now()]);
       if (!put.length) return no(409, "Exactly this form is in the marketplace already");
       await mark(id, who, "upload");
+      if (me) await db.q("INSERT INTO shared (form, account) VALUES (?, ?)", [id, me.id]);
       return json({ id, key }, 201);
     }
     const m = path.match(/^\/api\/forms\/([0-9a-f]{16})(?:\/(used|like|report))?$/);
     if (!m) return no(404, "There is nothing here");
     const [, id, what] = m, sent = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
-    const boss = admin.length >= 16 && same(hash(sent), hash(admin));
+    const me = await people.who(request), boss = Number(me?.owner) === 1 || (admin.length >= 16 && same(hash(sent), hash(admin)));
     const [row] = await db.q("SELECT * FROM forms WHERE id = ?", [id]);
     if (!row || (Number(row.hidden) && !boss && !(method === "DELETE"))) return no(404, "This form is not in the marketplace any more");
     if (!what && method === "GET") return json(shown(row));
     if (!what && method === "DELETE") {
-      if (!boss && !(sent && same(hash(sent), row.keyhash))) return no(403, "Only who shared it can take it out");
+      const own = me && (await db.q("SELECT form FROM shared WHERE form = ? AND account = ?", [id, me.id])).length > 0;
+      if (!boss && !own && !(sent && same(hash(sent), row.keyhash))) return no(403, "Only who shared it can take it out");
       await db.q("DELETE FROM forms WHERE id = ?", [id]);
+      await db.q("DELETE FROM shared WHERE form = ?", [id]);
       return json({ ok: true });
     }
     if (what && method === "POST") {
@@ -101,6 +109,6 @@ async function page(db) {
 :root{color-scheme:dark light;--back:#101216;--card:#191c22;--text:#eceef2;--dim:#9aa1ad;--line:#2a2e37;--accent:#7aa2ff}@media(prefers-color-scheme:light){:root{--back:#f5f6f8;--card:#fff;--text:#15171c;--dim:#5c6370;--line:#dfe2e8;--accent:#2f5fd8}}
 *{box-sizing:border-box}body{margin:0;background:var(--back);color:var(--text);font:16px/1.5 Inter,system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:56px 20px}h1{font-size:2.2rem;line-height:1.15;margin:0 0 8px}main>p{color:var(--dim);max-width:60ch;margin:0 0 32px}
 ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px}li{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;overflow-wrap:anywhere}small{color:var(--accent)}h2{font-size:1.1rem;margin:4px 0}li p{color:var(--dim);margin:0 0 16px}footer{margin-top:auto;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;color:var(--dim);font-size:.85rem}
-</style><main><h1>Forms people made with MeGUI</h1><p>Open the MeGUI designer and choose Market to see them as they look, use one, or share your own.</p>${cards ? `<ul>${cards}</ul>` : "<p>Nothing has been shared yet.</p>"}</main></html>`;
+</style><main><h1>Forms people made with MeGUI</h1><p>Open MeGUI Creator and choose Market to see them as they look, use one, or share your own.</p>${cards ? `<ul>${cards}</ul>` : "<p>Nothing has been shared yet.</p>"}</main></html>`;
   return new Response(text, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'", "x-content-type-options": "nosniff", "cache-control": "public, max-age=60" } });
 }

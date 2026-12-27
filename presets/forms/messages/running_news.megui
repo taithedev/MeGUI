@@ -1,0 +1,3 @@
+megui form 1
+form title="Running news" size=480,60
+ticker new_today_free_shippin at=0,0 size=480,0 text="New today   *   Free shipping   *   Open until ten" anchor=left,top,right

@@ -1,0 +1,4 @@
+megui form 1
+form title="Code from a phone" size=340,114
+pin the_code_we_sent_you at=0,0 size=340,0 text="The code we sent you" max=6 anchor=left,top,right
+button send_it_again at=0,80 size=340,34 text="Send it again" icon=refresh style=ghost anchor=left,top,right

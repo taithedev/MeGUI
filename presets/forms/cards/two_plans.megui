@@ -1,0 +1,4 @@
+megui form 1
+form title="Two plans" size=520,190
+price free at=0,0 size=254,0 text=Free hint="$0 | for ever" items="One project\nHelp by email" value=Start
+price pro at=266,0 size=254,0 text=Pro hint="$20 | a month" icon=Best items="Every project\nHelp in a day" anchor=left,top,right value="Take Pro"

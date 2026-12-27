@@ -85,7 +85,7 @@ int mg_pin(const char* label, char* buf, int cap, int digits, unsigned flags) {
     for (const char* p = buf; *p && (int)s.size() < digits; p++) if (isdigit((u8)*p)) s += *p; // never saved: it is a secret, and works once
     const std::string before = s;
     const bool pair = digits >= 6 && digits % 2 == 0; // 123 - 456
-    const float gap = 7, mid = pair ? 12.f : 0.f, w = std::min(44.f, (b.w - gap * (float)(digits - 1) - mid) / (float)digits);
+    const float gap = 7, mid = pair ? 12.f : 0.f, w = std::min(76.f, (b.w - gap * (float)(digits - 1) - mid) / (float)digits);
     const Rect all{b.x, b.y, w * (float)digits + gap * (float)(digits - 1) + mid, b.h};
     const Hit h = hit(o.id, all);
     if (h.hover) g->cursor = 1;
@@ -324,7 +324,7 @@ void mg_countdown(const char* label, float seconds) {
     const int all = (int)ceilf(clampf(num(seconds), 0, 8.6e6f)), v[4] = {all / 86400, all / 3600 % 24, all / 60 % 60, all % 60};
     static const char* const names[] = {"Days", "Hours", "Minutes", "Seconds"};
     const int from = v[0] ? 0 : 1, n = 4 - from;
-    const float gap = 8, w = std::min(82.f, (b.w - gap * (float)(n - 1)) / (float)n);
+    const float gap = 8, w = std::min(180.f, (b.w - gap * (float)(n - 1)) / (float)n);
     for (int i = 0; i < n; i++) {
         const Rect c{b.x + (w + gap) * (float)i, b.y, w, b.h};
         panel(c, std::min(12.f, M(MG_METRIC_CARD_RADIUS)), mix(T(MG_COL_CARD), T(MG_COL_FIELD), .6f), T(MG_COL_BORDER));
@@ -484,7 +484,7 @@ void mg_health(const char* label, const char* ic, float v, float most, int style
     }
     const Rect b{x, o.r.y + (has ? 21.f : 3.f), w, 14};
     const float rd = style == 3 ? 3.f : 7.f;
-    const int parts = style == 3 ? 10 : 1;
+    const int parts = style != 3 ? 1 : most <= 12 && most >= 2 && most == floorf(most) ? (int)most : 10; // 3 of 5 lives: five pieces
     const float gap = 3, pw = (b.w - gap * (float)(parts - 1)) / (float)parts;
     if (now > .01f) shadow({b.x, b.y, b.w * now, b.h}, rd, 9, fade(c, (.3f + .3f * beat) * M(MG_METRIC_GLOW)));
     for (int i = 0; i < parts; i++) {
@@ -547,8 +547,10 @@ void mg_radar(const char* label, const char* const* names, const float* v, int n
         line(cx, cy, cx + cosf(a) * rad, cy + sinf(a) * rad, 1, calm(0));
         px[(size_t)i] = cx + cosf(a) * rad * k; py[(size_t)i] = cy + sinf(a) * rad * k;
     }
-    const float step = 1 / std::max(.5f, g->scale), y0 = floorf((cy - rad) / step) * step; // filled line by line
-    for (float y = y0; y < cy + rad; y += step) {
+    const float step = 1 / std::max(.5f, g->scale), y0 = floorf(std::max(cy - rad, g->clips.back().y) / step) * step, y1 = std::min(cy + rad, g->clips.back().b()); // filled line by line, where one can see it
+    const int rows = y1 > y0 ? (int)std::min((y1 - y0) / step + 1, 20000.f) : 0;
+    for (int row = 0; row < rows; row++) {
+        const float y = y0 + (float)row * step;
         float lo = 1e9f, hi = -1e9f;
         for (int i = 0; i < n; i++) {
             const size_t a = (size_t)i, b = (size_t)((i + 1) % n);
@@ -600,7 +602,7 @@ int mg_faq(const char* label, const char* const* questions, const char* const* a
         const Hit h = hit(qid, top_);
         if (h.click) { *open = *open == i ? -1 : i; ch = 1; cue(*open == i ? MG_SOUND_OPEN : MG_SOUND_CLOSE); }
         const float hv = anim(qid, 1, h.hover ? 1.f : 0.f);
-        rect(r, rd, calm(.03f * std::max(hv, q.k)));
+        panel(r, rd, mix(T(MG_COL_CARD), T(MG_COL_ACCENT), .04f * std::max(hv, q.k)), T(MG_COL_BORDER));
         if (q.k > .01f) rect({r.x, r.y + 9, 3, (r.h - 18)}, 1.5f, fade(T(MG_COL_ACCENT), q.k));
         text_fit(r.x + 16, top_.cy(), r.w - 52, fsz(), 1, T(MG_COL_TEXT), questions[i] ? questions[i] : "");
         const float px = r.r() - 20, size = 5.5f;

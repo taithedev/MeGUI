@@ -1,0 +1,7 @@
+megui form 1
+form title="Help and questions" size=520,349
+label label at=0,0 size=520,0 text="How can we help?" style=title anchor=left,top,right
+input input at=0,37 size=520,0 hint="Type what you look for" style=search anchor=left,top,right
+faq faq at=0,83 size=520,0 items="How do I add a person? | Open Team and press Invite. They get an email.\nWhere is my invoice? | Under Settings, Payments. There is one for each month.\nCan I get my data? | Yes. Settings, Export makes one file with everything.\nHow do I leave? | Settings, Account, at the very bottom." anchor=left,top,right value=0
+button write_to_us at=0,315 size=254,34 text="Write to us" icon=mail
+button chat at=266,315 size=254,34 text=Chat icon=chat style=accent anchor=left,top,right

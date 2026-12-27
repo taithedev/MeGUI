@@ -1,0 +1,8 @@
+megui form 1
+form title="Group chat" size=460,300
+bubble did_anybody_see_the_ne at=0,0 size=460,0 text="Did anybody see the new build?" hint="Ada | 10:24" anchor=left,top,right
+bubble it_is_up_since_this_mo at=0,77 size=460,0 text="It is up since this morning." style=mine anchor=left,top,right
+bubble the_glass_looks_great at=0,124 size=460,0 text="The glass looks great. Can we make the corners a bit rounder?" hint="Linus | 10:31" anchor=left,top,right
+bubble on_it at=0,219 size=460,0 text="On it." style=mine anchor=left,top,right
+input input at=0,266 size=373,0 hint="Write something"
+button send at=385,266 size=75,34 icon=send style=accent anchor=left,top,right

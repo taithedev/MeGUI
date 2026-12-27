@@ -1,0 +1,5 @@
+megui form 1
+form title="What happened" size=440,286
+segmented segmented at=0,0 size=440,0 items="Everything\nAbout me" anchor=left,top,right value=0
+activity activity at=0,48 size=440,0 items="Ada liked your form | Night drive | 5 min\nLinus wrote to you | See you at eight? | 1 h\nGrace follows you | She has 12 forms | 3 h\nNew version | 1.13 is here | Yesterday" anchor=left,top,right value=0
+button i_have_seen_it_all at=0,252 size=440,34 text="I have seen it all" icon=check style=accent anchor=left,top,right

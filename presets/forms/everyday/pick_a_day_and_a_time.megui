@@ -1,0 +1,10 @@
+megui form 1
+form title="Pick a day and a time" size=620,318
+calendar calendar at=0,0 size=304,0 value=2027-01-15
+card on_that_day at=316,0 size=304,272 text="On that day" icon=clock anchor=left,top,right
+  time from at=0,0 size=276,0 text=From anchor=left,top,right value="14:30"
+  time to at=0,46 size=276,0 text=To anchor=left,top,right value="15:30"
+  combo where at=0,92 size=276,0 text=Where items="Room 1\nRoom 2\nOnline" anchor=left,top,right value=0
+  toggle remind_me at=0,138 size=276,0 text="Remind me" anchor=left,top,right value=true
+button cancel at=0,284 size=304,34 text=Cancel
+button take_it at=316,284 size=304,34 text="Take it" icon=check style=accent anchor=left,top,right

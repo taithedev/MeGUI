@@ -1,0 +1,8 @@
+megui form 1
+form title="Compare fighters" size=560,392
+card ada_the_wizard at=0,0 size=274,268 text="Ada, the wizard" icon=sparkles
+  radar radar at=0,0 size=246,210 items="Strength = 30\nMagic = 95\nSpeed = 55\nLuck = 70\nArmor = 25" max=100 anchor=left,top,right
+card linus_the_knight at=286,0 size=274,268 text="Linus, the knight" icon=shield anchor=left,top,right
+  radar radar2 at=0,0 size=246,210 items="Strength = 90\nMagic = 15\nSpeed = 40\nLuck = 45\nArmor = 95" max=100 anchor=left,top,right
+segmented who_fights at=0,280 size=560,0 text="Who fights?" items="Ada\nLinus" anchor=left,top,right value=0
+button fight at=0,348 size=560,44 text=Fight icon=sword style=accent anchor=left,top,right

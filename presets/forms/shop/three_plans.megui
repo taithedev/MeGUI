@@ -1,0 +1,8 @@
+megui form 1
+form title="Three plans" size=760,454
+label label at=0,0 size=760,0 text="Choose your plan" style=gradient font=28 align=center anchor=left,top,right
+segmented segmented at=0,56 size=760,0 items="Each month\nEach year" anchor=left,top,right value=0
+price free at=0,104 size=245,0 text=Free hint="$0 | for ever" items="3 projects\n1 person\nHelp by email" value=Start
+price pro at=257,104 size=245,0 text=Pro hint="$20 | a month" icon="Most chosen" items="Every project\n5 people\nHelp in a day" value="Take Pro"
+price team at=514,104 size=246,0 text=Team hint="$60 | a month" items="Every project\n25 people\nHelp in an hour" anchor=left,top,right value="Take Team"
+faq faq at=0,330 size=760,0 items="Can I stop at any time? | Yes, and you keep it until the end of the month.\nDo I need a card for Free? | No." anchor=left,top,right value=-1

@@ -1,0 +1,5 @@
+megui form 1
+form title="Health and energy" size=300,138
+health health at=0,0 size=300,0 text=Health icon=heart max=100 anchor=left,top,right value=72
+health energy at=0,50 size=300,0 text=Energy icon=zap max=100 style=energy anchor=left,top,right value=45
+health lives at=0,100 size=300,0 text=Lives icon=star max=5 style=parts anchor=left,top,right value=3

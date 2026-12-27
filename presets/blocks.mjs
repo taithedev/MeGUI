@@ -1,5 +1,5 @@
 // Parts to put into a form of your own. The same words as in forms.mjs.
-export default ({ block, title, dim, label, fancy, rich, icon, badge, line, alert, person, steps, crumbs, pages, keys, skeleton, empty, picture, button, big, toggle, check, tile, radio, combo, chips, stars, input, search, area, number, slider, range, knob, date, color, progress, gauge, spinner, stat, list, table, chart, donut, card, tabs, row, split }) => {
+export default ({ block, title, dim, label, fancy, rich, icon, badge, line, alert, person, steps, crumbs, pages, keys, skeleton, empty, picture, button, big, toggle, check, tile, radio, combo, chips, stars, input, search, area, number, slider, range, knob, date, color, progress, gauge, spinner, stat, list, table, chart, donut, card, tabs, row, split, bubble, ticker, activity, faq, price, countdown, qr, segmented, hold, pin, newpass, time, calendar, joystick, slots, equalizer, health, radar, bars }) => {
     // ---- buttons and bars
     block("Buttons", "Save and cancel", "check", "Two buttons at the end of a form", 320, {}, row(button("Cancel"), button("Save", "check", "accent")));
     block("Buttons", "Yes, no, cancel", "help", "Three answers to a question", 380, {}, row(button("Cancel", "", "ghost"), button("No"), button("Yes", "check", "accent")));
@@ -13,7 +13,7 @@ export default ({ block, title, dim, label, fancy, rich, icon, badge, line, aler
     // ---- inputs
     block("Inputs", "Name and email", "user", "The two things every form asks for", 400, {}, row(input("Name", "Your name"), input("Email", "you@example.com")));
     block("Inputs", "Address", "map-pin", "Street, code and city", 400, {}, input("Street", "Street and number"), split([1, 2], input("Code", "10115"), input("City", "Berlin")), combo("Country", ["Germany", "France", "Japan", "USA"], 0));
-    block("Inputs", "Password with strength", "lock", "Shows how good it is", 320, {}, input("Password", "At least 12 characters").with({ style: "password" }), progress("Good", 70));
+    block("Inputs", "Password with strength", "lock", "Shows how good it is", 320, {}, newpass("Password", "At least 12 characters"));
     block("Inputs", "Date range", "calendar", "From one day to another", 420, {}, row(date("From", "2027-01-10"), date("To", "2027-01-17")));
     block("Inputs", "Price filter", "filter", "A range and a few choices", 320, {}, range("Price", "20,80", 0, 200, "$%.0f"), chips(["New", "Used", "On sale"], "0"), stars("At least", 3));
     block("Inputs", "Rating with words", "star", "Stars and room for a reason", 340, {}, stars("How was it?", 4), area(80), button("Send", "send", "accent"));
@@ -35,7 +35,7 @@ export default ({ block, title, dim, label, fancy, rich, icon, badge, line, aler
     // ---- cards
     block("Cards", "Profile card", "user-circle", "A person with two buttons", 320, {}, card("Profile", "user", person("Ada Lovelace", "Mathematician", "online"), rich("Wrote the **first program**."), row(button("Message", "send"), button("Follow", "heart", "accent"))));
     block("Cards", "Product card", "bag", "A picture, a price, a button", 260, {}, card("Desk lamp", "lamp-desk", picture("lights", 110), stars("124", 4), badge("Price", "$49", "success"), button("Into the cart", "shopping-cart", "accent")));
-    block("Cards", "Price card", "gem", "One plan with what is in it", 260, {}, card("Pro", "star", stat("A month", "$20", "Most chosen"), check("Everything in Free", true), check("5 people at once", true), check("Extra icons and sounds", true), button("Take Pro", "arrow-right", "accent")));
+    block("Cards", "Price card", "gem", "One plan with what is in it", 260, {}, price("Pro", "$20 | a month", ["Everything in Free", "5 people at once", "Extra icons and sounds"], "Take Pro", "Most chosen"));
     block("Cards", "Article card", "newspaper", "A picture, a headline, a few lines", 340, {}, card("News", "newspaper", picture("mesh", 110), title("Glass that flows"), dim("How two drops become one, in twelve lines."), button("Read", "book-open", "ghost")));
     block("Cards", "Song card", "music", "What plays right now", 340, {}, card("Now playing", "music", split([1, 2], picture("orbs", 70), person("Northern Lights", "The Demo Band")), slider("Position", 35, 0, 100, "%.0f%%")));
     block("Cards", "Weather card", "cloud-sun", "Degrees and the sky", 260, {}, card("Berlin", "cloud-sun", fancy("21°", "gradient", 38), badge("Rain", "20%", "info"), badge("Wind", "12 km/h", "info")));
@@ -62,7 +62,7 @@ export default ({ block, title, dim, label, fancy, rich, icon, badge, line, aler
     block("Messages", "Loading", "hourglass", "Keeps the place of what comes", 340, {}, skeleton("round", 44), skeleton("text", 60), skeleton("block", 100));
     block("Messages", "Please wait", "refresh", "A bar and what happens right now", 340, {}, title("Getting things ready"), progress("Reading files", 45), dim("This takes about a minute."));
     block("Messages", "It worked", "check-circle", "After something is done", 320, {}, icon("check-circle", 64), fancy("All done", "gradient", 26), button("Continue", "arrow-right", "accent"));
-    block("Messages", "Countdown", "clock", "Large digits until something starts", 380, {}, row(stat("Days", "12", "", "info"), stat("Hours", "08", "", "info"), stat("Minutes", "41", "", "info")));
+    block("Messages", "Countdown", "hourglass", "Runs down to a moment, in days, hours, minutes and seconds", 380, {}, countdown(1066500, "It starts in"));
 
     // ---- ways around
     block("Navigation", "Path and title", "chevron-right", "Where somebody is", 420, {}, crumbs("Home", "Projects", "MeGUI"), title("MeGUI"), dim("Changed 5 minutes ago"));
@@ -79,5 +79,23 @@ export default ({ block, title, dim, label, fancy, rich, icon, badge, line, aler
     block("Pictures", "Picture row", "gallery", "Three moving pictures", 480, {}, row(picture("ocean", 110), picture("sunset", 110), picture("mountains", 110)));
     block("Pictures", "Logo and name", "sparkles", "For the top of a window", 300, {}, icon("sparkles", 56), fancy("Your app", "gradient", 26));
     block("Pictures", "Team", "users", "Four people with what they do", 460, {}, row(person("Ada", "Idea", "online"), person("Linus", "Code", "online")), row(person("Grace", "Design", "away"), person("Alan", "Tests", "busy")));
-    block("Pictures", "Questions and answers", "help", "What people often ask", 440, {}, title("Questions"), rich("**Is it free?**\nYes, for as long as you like."), line(), rich("**Can I use it at work?**\nYes, you can."));
+    block("Pictures", "Questions and answers", "help", "Click a question to see its answer", 440, {}, title("Questions"), faq(["Is it free? | Yes, for as long as you like.", "Can I use it at work? | Yes, you can.", "Where are my files? | On your computer."]));
+
+    // ---- with the controls of 1.13
+    block("Buttons", "Segments", "sliders", "One of three, side by side", 320, {}, segmented(["Day", "Week", "Month"], 1));
+    block("Buttons", "Hold to delete", "trash", "Nobody presses it by accident", 300, {}, hold("Hold to delete", "trash"), dim("Keep it pressed until the bar is full."));
+    block("Inputs", "Code from a phone", "shield", "Six boxes for six digits", 340, {}, pin("The code we sent you", 6), button("Send it again", "refresh", "ghost"));
+    block("Inputs", "Opening hours", "clock", "From when to when", 380, {}, row(time("Opens", "09:00"), time("Closes", "18:00")), chips(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"], "0,1,2,3,4"));
+    block("Inputs", "Month", "calendar", "A whole month to click in", 290, {}, calendar("2027-01-15"));
+    block("Inputs", "Six bands", "sliders", "An equalizer", 380, {}, equalizer(["60", "150", "400", "1k", "2.4k", "15k"], "4,2,-1,1,3,5"));
+    block("Cards", "Code to scan", "smartphone", "Opens a page on a phone", 240, {}, card("Scan me", "smartphone", qr("https://example.com", 170)));
+    block("Cards", "Two plans", "tag", "Prices next to each other", 520, {}, row(price("Free", "$0 | for ever", ["One project", "Help by email"], "Start"), price("Pro", "$20 | a month", ["Every project", "Help in a day"], "Take Pro", "Best")));
+    block("Data", "Health and energy", "heart", "Bars for a game", 300, {}, health("Health", 72, 100, "heart"), health("Energy", 45, 100, "zap", "energy"), health("Lives", 3, 5, "star", "parts"));
+    block("Data", "What it is good at", "target", "Five numbers in one shape", 320, {}, radar(["Speed = 70", "Power = 88", "Range = 64", "Price = 40", "Looks = 90"]));
+    block("Data", "Moving sound bars", "activity", "They follow what plays", 320, {}, bars("mirror", 90));
+    block("Data", "Hotbar", "backpack", "Eight places for a game", 480, {}, slots(["sword", "shield", "heart = 5", "key", "", "", "", ""], 8));
+    block("Messages", "Two chat bubbles", "chat", "A question and an answer", 360, {}, bubble("Are you coming?", "Ada | 10:24"), bubble("In five minutes.", "", "mine"));
+    block("Messages", "Running news", "newspaper", "Words that move through a line", 480, {}, ticker("New today   *   Free shipping   *   Open until ten"));
+    block("Messages", "Latest events", "history", "A list with times", 380, {}, activity(["Saved | 3 files | now", "Ada joined | From London | 5 min", "Started | Version 1.13 | 1 h"]).as("happened"));
+    block("Navigation", "Stick for touch", "gamepad", "Moves something with a finger", 170, {}, joystick("Move", 170));
 };

@@ -1,0 +1,8 @@
+megui form 1
+form title="Bag with slots" size=520,310
+health health at=0,0 size=254,0 text=Health icon=heart max=100 value=72
+health energy at=266,0 size=254,0 text=Energy icon=zap max=100 style=energy anchor=left,top,right value=45
+slots bag at=0,50 size=520,0 text=Bag items="sword\nshield\nheart = 5\nkey = 2\nstar = 12\ngem\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" max=8 anchor=left,top,right value=0
+button use_it at=0,274 size=165,34 text="Use it" icon=hand style=accent
+button sort at=177,274 size=165,34 text=Sort icon=sliders
+hold throw_it_away at=354,274 size=166,0 text="Throw it away" icon=trash style=danger anchor=left,top,right

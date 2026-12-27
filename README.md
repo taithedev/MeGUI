@@ -1,6 +1,6 @@
 # MeGUI Creator
 
-This branch is MeGUI for C++ with **MeGUI Creator**: the designer with animations, effects, drawings and TypeScript, for up to 3 people anywhere in the world. [Skip to the Creator](#megui-creator-1).
+This branch is MeGUI for C++ with **MeGUI Creator**: draw a window, animate it, and work on it with others anywhere in the world. [Skip to the Creator](#megui-creator-1).
 
 A modern immediate-mode GUI. You write plain code each frame, and it looks finished without styling work.
 
@@ -57,7 +57,7 @@ Open `http://localhost:8000/megui_showcase.html`. For your own program, link `me
 
 - Start with `ui::run` (in C, `mg_app_run`). A browser stops a program that keeps looping on its own, as `while (mg_app_begin())` does.
 - `ui::look_file`, `mg_state_save` and saved themes stay in the browser. Other files do not outlive the page.
-- Touch, the keyboard of a phone, copy and paste, sound and the liquid glass work. Separate windows, the designer and the Direct3D and Vulkan renderers do not exist there.
+- Touch, the keyboard of a phone, copy and paste, sound and the liquid glass work. Separate windows, the Creator and the Direct3D and Vulkan renderers do not exist there.
 
 To try the examples on your computer:
 
@@ -66,7 +66,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_creator` and `megui_designer` (draw forms, see below), `megui_relay` (a meeting point for people who work together), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
+This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_creator` (draw forms, see below), `megui_designer` (the same for Visual Studio), `megui_relay` (a meeting point for people who work together), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
 
 ## What you get
 
@@ -89,15 +89,16 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 
 - **Structure:** windows, docking, panels as separate desktop windows, three sidebar styles, header, menus and submenus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
 - **Controls:** toggle, checkbox, radio, slider, range, number, vectors, knob, vertical slider, combo, multi-select, date, text input, suggestions, password, code editor, key binding, color picker, buttons, drag and drop
-- **Phone-style controls:** floating tab bar, tiles, chips, stars, activity rings, icon picker with search
-- **Parts of pages:** messages, people, steps, breadcrumbs, page numbers, key caps, placeholders while loading, empty pages, folds
+- **Phone-style controls:** floating tab bar, tiles, chips, stars, activity rings, icon picker with search, segments, code boxes, time picker, calendar, a password field that says how good it is, a button that has to be held
+- **For games:** joystick, inventory slots, health and energy bars, radar charts, countdowns
+- **Parts of pages:** chat bubbles, prices, questions and answers, what happened when, running text, QR codes, messages, people, steps, breadcrumbs, page numbers, key caps, placeholders while loading, empty pages, folds
 - **Tools:** node editor, zoomable canvas, curve editor, timeline, command palette, undo and redo for every control, Markdown, inspector, theme editor
 - **Data:** line, area, bar and scatter charts with zoom and a legend, donut, heatmap, gauges, stat tiles, tables with resizable, movable and hideable columns and controls in cells, selecting many rows, trees, logs, lists with a million rows
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
 - **Motion:** 7 easing curves, springs, keyframes, entrance transitions, staggered page changes
 - **Effects:** bloom, 150 backgrounds with a gallery to choose from, backgrounds of your own from sliders or code, button and text effects, confetti
 - **Liquid glass:** refraction, blur, color fringes, light on the rim, drops that merge. For the whole app or a single button
-- **Sound:** 61 built-in sounds, 9 sets of sounds for the controls, 25 soundtracks made in code, WAV files, your own samples and tones, pitch, pan, loops, a spectrum
+- **Sound:** 61 built-in sounds, 9 sets of sounds for the controls, 25 soundtracks made in code, WAV files, your own samples and tones, pitch, pan, loops, a spectrum, an equalizer, moving bars
 - **Look:** 54 themes that cross-fade, controls with which your users change the look, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
 
 ## How it differs from Dear ImGui
@@ -131,65 +132,9 @@ Choose Dear ImGui if you need a ready-made Metal renderer or its long track reco
 
 ## MeGUI Creator
 
-Bring an idea to life, not only to its place. Start `megui_creator` from the build folder.
+Draw a window, bring it to life, and use it in every language of MeGUI. Start `megui_creator` from the build folder, or `megui_creator.exe` for Windows from the [releases](https://github.com/taithedev/MeGUI/releases). Drag controls onto a form, set their text, icon, values and anchors, and save.
 
-![The Animate tab](docs/previews/creator.png)
-
-1. Press **New** and pick a moving start, such as Opening, Game menu, Loading or Celebration, or draw your own form.
-2. Open **Animate**, select a control and click a move on the left. There are 32: Pop, Drop and bounce, Shake, Float, Fly up and more.
-3. Go to another time and drag, turn or resize the control. That sets keys. **Record a movement** follows your mouse instead.
-4. Press Space to play. Drag keys to another time, and choose the curve between them, or bend your own.
-
-| What | How |
-|---|---|
-| Animate | Place, size, turn, stretch, opacity, colors, corners, shadow, glow, text size, value, and text that writes itself |
-| Start | With the form, after another animation, or when a control is clicked, changed or under the mouse |
-| Shapes | Boxes, circles, triangles, stars, polygons, hearts, crosses and rings, with two colors, outline and glow |
-| Draw | Press P and draw on the form with the mouse. A drawing can draw itself |
-| Particles | Fire, smoke, snow, rain, confetti, sparks, magic, bubbles, hearts, fountain and stars, all adjustable |
-| Keys | Space plays, Home and End jump, `,` and `.` go one step, K sets a key, Ctrl+C and Ctrl+V copy keys |
-
-![A game menu in the preview](docs/previews/creator-preview.png)
-
-**Start an animation from your program:**
-
-```cpp
-if (form.event("ok")) form.play("bye");       // form.play_back("bye") plays it backwards
-if (!form.playing("bye")) { /* it is over */ }
-```
-
-### Work on it together, from anywhere
-
-Press **Share**, choose who can join, and send the invitation to up to 2 others. You see each other's mouse, selection and what everybody is doing. Undo only takes back your own changes.
-
-- **My network**: people in the same network or VPN.
-- **Everywhere**: your router is asked to open a port while you share, and to close it afterwards (UPnP). If your router or internet provider does not allow that, the Creator says so.
-- **Everywhere, at a relay**: works behind every router. Somebody runs `megui_relay` on a server that everybody can reach, and the host types its address. It needs port 47100.
-
-Everything is encrypted with the code in the invitation (ChaCha20-Poly1305). A relay cannot read it. Whoever has the invitation can change the form, so send it only to people you trust.
-
-### TypeScript
-
-The Code tab writes TypeScript that knows the names in your form, so a wrong one is an error while you type:
-
-```ts
-import * as ui from "megui";
-
-type Control = "logo" | "go";
-type Animation = "intro" | "start";
-// ... the types of the form, written for you
-form.run(() => {
-  if (form.event("go")) play("start");
-});
-```
-
-It uses the [JavaScript package](https://github.com/taithedev/MeGUI/tree/javascript). Shapes, drawings, particles and animations need a package with MeGUI 1.12.0, which is not there yet. Other forms work with the one of today. The Write tab reads TypeScript as well.
-
-## Draw the window in a designer
-
-MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer` in the build folder, and `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
-
-![The designer](docs/previews/designer.png)
+![MeGUI Creator](docs/previews/creator-draw.png)
 
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
@@ -197,11 +142,7 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 
 **Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 150. A label can be on the left, in the middle or on the right.
 
-**Work on it together.** Press Share, and up to 3 others in your network can join with the invitation you send them, or up to 2 from anywhere. With [MeGUI Pro](#megui-pro) it is 4 others, everywhere. [How it works](#work-on-it-together-from-anywhere).
-
-![Four people in one form](docs/previews/designer-together.png)
-
-**Start from something finished.** Press New, then Gallery: 96 forms, from sign-in to dashboards, shops and games. **Blocks**, at the bottom, has 65 parts that you drop into a form you already have.
+**Start from something finished.** Press New, then Gallery: 119 forms, from sign-in to dashboards, shops and games. **Blocks**, at the bottom, has 81 parts that you drop into a form you already have.
 
 ![The gallery](docs/previews/designer-gallery.png)
 
@@ -228,11 +169,60 @@ vec3 effect(vec2 uv, float aspect, float time) {
 
 **Enter presses a button.** Click a text box and choose the button under "Enter presses".
 
-**The Marketplace.** Press **Market** to look through forms other people shared, open a copy, and share your own. Code and web links of others never come with a form. You can also [look at it in the browser](https://br-bitter-poetry-bn6mi2c8-market.compute.c-10.us-east-2.aws.neon.tech/). To run one of your own, for a team or a class, see [marketplace](marketplace/README.md) and type its address into the tab Address.
+### Animate it
+
+1. Press **New** and pick a moving start, such as Opening, Game menu, Loading or Celebration, or draw your own form.
+2. Open **Animate**, select a control and click a move on the left. There are 32: Pop, Drop and bounce, Shake, Float, Fly up and more.
+3. Go to another time and drag, turn or resize the control. That sets keys. **Record a movement** follows your mouse instead.
+4. Press Space to play. Drag keys to another time, and choose the curve between them, or bend your own.
+
+| What | How |
+|---|---|
+| Animate | Place, size, turn, stretch, opacity, colors, corners, shadow, glow, text size, value, and text that writes itself |
+| Start | With the form, after another animation, or when a control is clicked, changed or under the mouse |
+| Shapes | Boxes, circles, triangles, stars, polygons, hearts, crosses and rings, with two colors, outline and glow |
+| Draw | Press P and draw on the form with the mouse. A drawing can draw itself |
+| Particles | Fire, smoke, snow, rain, confetti, sparks, magic, bubbles, hearts, fountain and stars, all adjustable |
+| Keys | Space plays, Home and End jump, `,` and `.` go one step, K sets a key, Ctrl+C and Ctrl+V copy keys |
+
+![A game menu in the preview](docs/previews/creator-preview.png)
+
+**Start an animation from your program:**
+
+```cpp
+if (form.event("ok")) form.play("bye");       // form.play_back("bye") plays it backwards
+if (!form.playing("bye")) { /* it is over */ }
+```
+
+### Your account
+
+Press the round button at the top right. With an account
+
+- your **forms are online**, and you open them on any computer. Only you can see them. There is room for 30, and with Pro for 500,
+- what you share in the Marketplace **carries your name**, and nobody else can use it there,
+- **MeGUI Pro** turns itself on wherever you sign in.
+
+It needs a name and a password, no email address. You get a recovery code once: keep it, it is the only way back when you forget the password. Everything works without an account too, and you can delete it with all that belongs to it at any time.
+
+### The Marketplace
+
+Press **Market** to look through forms other people shared, open a copy, and share your own. Code and web links of others never come with a form. You can also [look at it in the browser](https://br-bitter-poetry-bn6mi2c8-market.compute.c-10.us-east-2.aws.neon.tech/). To run one of your own, for a team or a class, see [marketplace](marketplace/README.md) and type its address into the tab Address.
 
 ![The marketplace](docs/previews/marketplace.png)
 
-**Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The app and the extension are the same designer.
+### Work on it together, from anywhere
+
+Press **Share**, choose who can join, and send the invitation to up to 2 others, or with [MeGUI Pro](#megui-pro) to 4. You see each other's mouse, selection and what everybody is doing. Undo only takes back your own changes.
+
+![Four people in one form](docs/previews/designer-together.png)
+
+- **My network**: people in the same network or VPN.
+- **Everywhere**: your router is asked to open a port while you share, and to close it afterwards (UPnP). If your router or internet provider does not allow that, the Creator says so.
+- **Everywhere, at a relay**: works behind every router. Somebody runs `megui_relay` on a server that everybody can reach, and the host types its address. It needs port 47100.
+
+Everything is encrypted with the code in the invitation (ChaCha20-Poly1305). A relay cannot read it. Whoever has the invitation can change the form, so send it only to people you trust.
+
+### Your program around it
 
 The Code tab writes the C++ program around your form:
 
@@ -259,15 +249,40 @@ int main() {
 }
 ```
 
-- The form is a small text file, `sign_in.megui`. While your program runs, it shows changes as soon as you save them in the designer. The Code tab can also put the form inside the program, so there is no file to ship.
+- The form is a small text file, `sign_in.megui`. While your program runs, it shows changes as soon as you save them. The Code tab can also put the form inside the program, so there is no file to ship.
 - Anchors keep edges in place when the window is resized. Cards and tabs hold other controls.
 - Change a form while it runs with `form.set(name, value)`, `form.enable(name, on)`, `form.set(name, "text", "…")` for a property.
 - `form.show()` draws the form inside a window you wrote yourself, next to other controls.
 - The same file opens in every language of MeGUI, in Unity and in Roblox.
 
+### TypeScript
+
+The Code tab writes TypeScript that knows the names in your form, so a wrong one is an error while you type:
+
+```ts
+import * as ui from "megui";
+
+type Control = "logo" | "go";
+type Animation = "intro" | "start";
+// ... the types of the form, written for you
+form.run(() => {
+  if (form.event("go")) play("start");
+});
+```
+
+It uses the [JavaScript package](https://github.com/taithedev/MeGUI/tree/javascript). Shapes, drawings, particles and animations need a package with MeGUI 1.12.0, which is not there yet. Other forms work with the one of today. The Write tab reads TypeScript as well.
+
+### In Visual Studio
+
+**The designer** is the part of the Creator that works inside Visual Studio 2022 and 2026, like the one of WinForms. Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`.
+
+![The designer](docs/previews/designer.png)
+
+It has everything but the timeline and drawing with the mouse. Forms are the same in both, so you can animate one in the Creator and go on in Visual Studio. `megui_designer` is the same as a program of its own. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) has a project with all of it inside.
+
 ## Let an AI work on your forms
 
-`megui_mcp` is a small program that gives Claude, ChatGPT (in Codex), Gemini and GitHub Copilot tools for your forms: read and change them step by step, make pages, find icons and presets, and look at a picture of the result. While the designer has the form open, you see each change at once.
+`megui_mcp` is a small program that gives Claude, ChatGPT (in Codex), Gemini and GitHub Copilot tools for your forms: read and change them step by step, make pages, find icons and presets, and look at a picture of the result. While the Creator or Visual Studio has the form open, you see each change at once.
 
 ```sh
 megui_mcp --setup     # prints what to paste for each of them
@@ -283,7 +298,7 @@ The library is linked into your program. With one line in CMake your forms are i
 megui_embed_forms(my_program sign_in.megui app.megui)
 ```
 
-`form.load("sign_in.megui")` finds them there. A debug build still follows the file, so what you save in the designer appears at once. With the NuGet package it is enough to add the form to the project. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) does the same, and has ten finished programs to start from.
+`form.load("sign_in.megui")` finds them there. A debug build still follows the file, so what you save in the Creator appears at once. With the NuGet package it is enough to add the form to the project. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) does the same, and has ten finished programs to start from.
 
 ## MeGUI Pro
 
@@ -291,9 +306,10 @@ MeGUI is free and stays under the MIT license, with everything on this page. **M
 
 - up to **5 people** in one form at the same time, everywhere,
 - **62 more icons** for games, tools, food and weather,
-- **32 more sounds**.
+- **32 more sounds**,
+- room for **500 forms online** instead of 30.
 
-You get a license as a text for the time you paid for, and paste it into the designer under **Pro**. It is checked on your computer, without the internet. Programs you make never need a license, and the people who use them do not either.
+You get a code for the time you paid for, and type it into the Creator under **Account > Pro**. From then on Pro is on wherever you sign in, also up to 40 days without the internet. Programs you make never need a license, and the people who use them do not either.
 
 Pro is not on sale yet. This page will say where to get it.
 
@@ -382,6 +398,23 @@ ui::tab_bar("bar", page, {"Home", "Music"}, {"home", "music"});   // floats over
 ```
 
 The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
+
+**Codes, prices, chats and games**
+
+```cpp
+ui::segmented("View", view, {"Day", "Week", "Month"});             // 0, 1 or 2
+if (ui::pin("Code", code, 6)) { /* a digit was typed */ }
+ui::password("New password", password);                            // with an eye, and how good it is
+ui::clock("Wake me at", hour, minute);
+if (ui::hold("Hold to delete", "trash")) erase();
+if (ui::price("Pro", "$20", "a month", {"5 people", "More icons"}, "Take it")) buy();
+ui::bubble("Are you coming?", false, "Ada", "10:24");              // true: a bubble of yours
+ui::qr("Scan me", "https://example.com");
+ui::joystick("Move", x, y);                                        // -1 to 1
+ui::health("Health", 72);
+```
+
+![New controls](docs/previews/more.png)
 
 **Sound**
 

@@ -1,0 +1,7 @@
+megui form 1
+form title="Touch controls" size=520,184
+joystick move at=0,0 size=198,170 text=Move
+card card at=321,0 size=199,184 anchor=left,top,right
+  button jump at=0,0 size=171,34 text=Jump icon=arrow-up style=accent anchor=left,top,right
+  button hit at=0,46 size=171,34 text=Hit icon=sword anchor=left,top,right
+  button use at=0,92 size=171,34 text=Use icon=hand anchor=left,top,right

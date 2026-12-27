@@ -1,6 +1,8 @@
-# The marketplace for forms
+# The marketplace and the accounts
 
-A small server where people share forms. The one of MeGUI is [here](https://br-bitter-poetry-bn6mi2c8-market.compute.c-10.us-east-2.aws.neon.tech/), and this is how to run your own. The designer shows them under **Market**. It keeps forms, names people typed, likes and reports. There are no accounts and no passwords: whoever shares a form gets a key for it, and the designer keeps that key so the person can take the form back.
+A small server where people share forms and keep their own. The one of MeGUI is [here](https://br-bitter-poetry-bn6mi2c8-market.compute.c-10.us-east-2.aws.neon.tech/), and this is how to run your own. MeGUI Creator shows them under **Market**, and the account with the round button at the top right.
+
+Anybody can share without an account: they get a key for the form, and the Creator keeps it so they can take the form back. With an account, a form belongs to the account.
 
 ## On a computer of yours
 
@@ -30,14 +32,38 @@ neon functions deploy market --src neon.mjs --env MARKET_ADMIN=a-long-secret-of-
 
 It prints the address. The tables are made at the first visit, and Neon gives the server its database itself.
 
-## Tell the designer
+## Accounts, Pro and the owner
 
-Type the address into **Market > Address**, or put it into `src/pro.h` as `MG_MARKET` before you build, so everybody who gets your designer has it.
+Everything about accounts is in the same database:
+
+| Table | What is in it |
+|---|---|
+| `accounts` | Names, passwords as scrypt hashes, and until when somebody has Pro. No email addresses |
+| `sessions`, `codes` | Hashes of the texts that keep people signed in, and of codes for Pro. The texts themselves are not kept |
+| `mine`, `forms`, `shared` | Forms people keep for themselves, forms in the marketplace, and which account shared them |
+| `secrets` | The key that signs licenses. The server makes it at the first start |
+
+**Make yourself the owner.** Make an account in the Creator like everybody else, then run this once in the SQL editor of your database, with your name in small letters:
+
+```sql
+UPDATE accounts SET owner = 1 WHERE low = 'your-name';
+```
+
+After that your account has a tab **Owner**: make codes for Pro to sell or give away, give Pro to a name, and hide or delete forms that were reported.
+
+**The key.** Programs check licenses with its public half, which `/api/key` shows and `MG_PRO_PUBLIC_KEY` in `src/pro.h` holds. The private half never leaves the database, so **keep a backup of the table `secrets`**: without it, copies of MeGUI that people already have accept no new licenses.
+
+## Tell the Creator
+
+Type the address into **Market > Address**, or put it into `src/pro.h` as `MG_MARKET` before you build, so everybody who gets your copy has it.
 
 ## What it does for safety
 
-- A form is text of at most 64 KB. Shader code people wrote themselves and links to web pages are refused, and the designer checks this again before it shows a form.
+- A form is text of at most 64 KB. Shader code people wrote themselves and links to web pages are refused, and the Creator checks this again before it shows a form.
 - 10 forms a day from one address. The address itself is not kept, only a hash of it.
 - A form that 3 people report is hidden until you look at it.
+- After 8 wrong passwords for a name from one address, it has to wait a quarter of an hour. 5 new accounts a day from one address.
+- Deleting an account deletes its forms, also those in the marketplace.
+- MeGUI sends the token of an account only to the server that gave it.
 
 `node test.mjs` runs its tests.

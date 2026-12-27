@@ -1,0 +1,6 @@
+megui form 1
+form title="Daily reward" size=440,268
+label label at=0,0 size=440,0 text="Day 4 of 7" style=gradient font=28 align=center anchor=left,top,right
+slots slots at=0,56 size=440,0 items="check\ncheck\ncheck\ngift\ngem\nstar\ntrophy" max=7 anchor=left,top,right value=3
+countdown the_next_one_in at=0,126 size=440,0 text="The next one in" anchor=left,top,right value=40200
+button take_it at=0,224 size=440,44 text="Take it" icon=gift style=accent effect=shine anchor=left,top,right

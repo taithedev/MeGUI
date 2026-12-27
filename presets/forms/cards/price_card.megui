@@ -1,8 +1,3 @@
 megui form 1
-form title="Price card" size=260,316
-card pro at=0,0 size=260,316 text=Pro icon=star anchor=left,top,right
-  stat a_month at=0,0 size=232,0 text="A month" hint="Most chosen" style=success anchor=left,top,right value="$20"
-  checkbox everything_in_free at=0,104 size=232,0 text="Everything in Free" anchor=left,top,right value=true
-  checkbox n5_people_at_once at=0,144 size=232,0 text="5 people at once" anchor=left,top,right value=true
-  checkbox extra_icons_and_sounds at=0,184 size=232,0 text="Extra icons and sounds" anchor=left,top,right value=true
-  button take_pro at=0,224 size=232,34 text="Take Pro" icon=arrow-right style=accent anchor=left,top,right
+form title="Price card" size=260,214
+price pro at=0,0 size=260,0 text=Pro hint="$20 | a month" icon="Most chosen" items="Everything in Free\n5 people at once\nExtra icons and sounds" anchor=left,top,right value="Take Pro"

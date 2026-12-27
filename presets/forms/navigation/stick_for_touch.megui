@@ -1,0 +1,3 @@
+megui form 1
+form title="Stick for touch" size=170,170
+joystick move at=0,0 size=170,170 text=Move anchor=left,top,right

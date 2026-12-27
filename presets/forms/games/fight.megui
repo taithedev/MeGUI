@@ -1,0 +1,14 @@
+megui form 1
+form title=Fight size=560,242 background=embers
+card you at=0,0 size=274,196 text=You icon=user
+  health health at=0,0 size=246,0 text=Health icon=heart max=100 anchor=left,top,right value=84
+  health shield at=0,50 size=246,0 text=Shield icon=shield max=100 style=shield anchor=left,top,right value=40
+  health energy at=0,100 size=246,0 text=Energy icon=zap max=100 style=energy anchor=left,top,right value=60
+card cave_troll at=286,0 size=274,196 text="Cave troll" icon=skull anchor=left,top,right
+  health health2 at=0,0 size=246,0 text=Health icon=heart max=100 anchor=left,top,right value=31
+  health rage at=0,50 size=246,0 text=Rage icon=fire max=5 style=parts anchor=left,top,right value=4
+  badge weak_against at=0,100 size=246,0 text="Weak against" hint=Fire style=error anchor=left,top,right
+button hit at=0,208 size=131,34 text=Hit icon=sword style=accent
+button fire at=143,208 size=131,34 text=Fire icon=fire
+button block at=286,208 size=131,34 text=Block icon=shield
+button run at=429,208 size=131,34 text=Run icon=wind style=ghost anchor=left,top,right

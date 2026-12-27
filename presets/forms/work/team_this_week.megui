@@ -1,0 +1,9 @@
+megui form 1
+form title="Team this week" size=640,342
+stat done at=0,0 size=205,0 text=Done hint=+8 style=success value=34
+stat open at=217,0 size=205,0 text=Open hint=-3 style=success value=12
+stat late at=434,0 size=206,0 text=Late hint=+1 style=warning anchor=left,top,right value=2
+card lately at=0,104 size=376,238 text=Lately icon=clock
+  activity activity at=0,0 size=348,0 items="Ada finished Sign in | 4 files changed | 12 min\nLinus wrote a note | About the colors | 1 h\nGrace started Export | Until Friday | 3 h" anchor=left,top,right value=0
+card good_at at=388,104 size=252,238 text="Good at" icon=target anchor=left,top,right
+  radar radar at=0,0 size=224,180 items="Speed = 70\nQuality = 88\nTests = 64\nDesign = 90\nDocs = 52" max=100 anchor=left,top,right

@@ -1,0 +1,5 @@
+megui form 1
+form title="New Year" size=480,208 background=fireworks
+label label at=0,0 size=480,0 text="Happy New Year" style=rainbow font=34 align=center anchor=left,top,right
+countdown midnight_in at=0,66 size=480,0 text="Midnight in" anchor=left,top,right value=3725
+button celebrate at=0,164 size=480,44 text=Celebrate icon=sparkles style=accent effect=confetti anchor=left,top,right

@@ -1,0 +1,9 @@
+megui form 1
+form title="Business card" size=420,208
+card card at=0,0 size=244,162
+  avatar ada_lovelace at=0,0 size=216,0 text="Ada Lovelace" hint=Mathematician style=online anchor=left,top,right
+  label label at=0,56 size=216,0 text="ada@example.com" style=dim anchor=left,top,right
+  label label2 at=0,86 size=216,0 text=London style=dim anchor=left,top,right
+qr qr at=256,0 size=164,140 anchor=left,top,right value="https://example.com/ada"
+button send_it at=0,174 size=204,34 text="Send it" icon=send style=accent
+button copy_the_link at=216,174 size=204,34 text="Copy the link" icon=copy anchor=left,top,right

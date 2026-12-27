@@ -1,0 +1,3 @@
+megui form 1
+form title=Hotbar size=480,60
+slots slots at=0,0 size=480,0 items="sword\nshield\nheart = 5\nkey\n\n\n\n\n" max=8 anchor=left,top,right value=0

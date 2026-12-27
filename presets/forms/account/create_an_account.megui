@@ -1,11 +1,10 @@
 megui form 1
-form title="Create an account" size=380,395
+form title="Create an account" size=380,369
 label label at=0,0 size=380,0 text="Create your account" style=title anchor=left,top,right
 label label2 at=0,37 size=380,0 text="It takes a minute." style=dim anchor=left,top,right
 input first_name at=0,67 size=184,0 text="First name" hint=Ada
 input last_name at=196,67 size=184,0 text="Last name" hint=Lovelace anchor=left,top,right
 input email at=0,133 size=380,0 text=Email hint="you@example.com" anchor=left,top,right
-input password at=0,199 size=380,0 text=Password style=password anchor=left,top,right
-progress how_strong_it_is at=0,265 size=380,0 text="How strong it is" anchor=left,top,right value=60
-checkbox i_accept_the_terms at=0,311 size=380,0 text="I accept the terms" anchor=left,top,right
-button create_account at=0,351 size=380,44 text="Create account" icon=user-plus style=accent anchor=left,top,right
+password password at=0,199 size=380,0 text=Password hint="10 characters or more" anchor=left,top,right
+checkbox i_accept_the_terms at=0,285 size=380,0 text="I accept the terms" anchor=left,top,right
+button create_account at=0,325 size=380,44 text="Create account" icon=user-plus style=accent anchor=left,top,right

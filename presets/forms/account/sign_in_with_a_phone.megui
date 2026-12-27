@@ -1,0 +1,10 @@
+megui form 1
+form title="Sign in with a phone" size=560,276
+card scan_it at=0,0 size=219,276 text="Scan it" icon=smartphone
+  qr qr at=0,0 size=191,170 anchor=left,top,right value="https://example.com/sign-in"
+  label label at=0,182 size=191,0 text="With the camera of your phone." style=dim anchor=left,top,right
+card or_type_it at=231,0 size=329,276 text="Or type it" icon=keyboard anchor=left,top,right
+  input email at=0,0 size=301,0 text=Email hint="you@example.com" anchor=left,top,right
+  input password at=0,66 size=301,0 text=Password style=password anchor=left,top,right
+  checkbox keep_me_signed_in at=0,132 size=301,0 text="Keep me signed in" anchor=left,top,right value=true
+  button sign_in at=0,172 size=301,34 text="Sign in" icon=log-in style=accent anchor=left,top,right

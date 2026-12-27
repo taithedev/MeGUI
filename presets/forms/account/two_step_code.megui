@@ -1,9 +1,9 @@
 megui form 1
-form title="Two-step code" size=340,323
+form title="Two-step code" size=340,317
 icon smartphone at=0,0 size=340,48 icon=smartphone style=accent anchor=left,top,right
 label label at=0,60 size=340,0 text="Check your phone" style=title anchor=left,top,right
 label label2 at=0,97 size=340,0 text="Enter the 6 digits from your app." style=dim anchor=left,top,right
-input code at=0,127 size=340,0 text=Code hint="123 456" anchor=left,top,right
-checkbox trust_this_computer_fo at=0,193 size=340,0 text="Trust this computer for 30 days" anchor=left,top,right
-button continue at=0,233 size=340,44 text=Continue icon=arrow-right style=accent anchor=left,top,right
-button use_a_backup_code at=0,289 size=340,34 text="Use a backup code" style=ghost anchor=left,top,right
+pin pin at=0,127 size=340,0 max=6 anchor=left,top,right
+checkbox trust_this_computer_fo at=0,187 size=340,0 text="Trust this computer for 30 days" anchor=left,top,right
+button continue at=0,227 size=340,44 text=Continue icon=arrow-right style=accent anchor=left,top,right
+button use_a_backup_code at=0,283 size=340,34 text="Use a backup code" style=ghost anchor=left,top,right

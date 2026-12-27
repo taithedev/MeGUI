@@ -1,0 +1,4 @@
+megui form 1
+form title="Two chat bubbles" size=360,112
+bubble are_you_coming at=0,0 size=360,0 text="Are you coming?" hint="Ada | 10:24" anchor=left,top,right
+bubble in_five_minutes at=0,77 size=360,0 text="In five minutes." style=mine anchor=left,top,right

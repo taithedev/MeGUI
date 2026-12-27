@@ -1,5 +1,6 @@
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
 #include "../src/form.h"
+#include "../src/account.h"
 #include "../src/qr.h"
 #include "../src/json.h"
 #include "../src/music.h"
@@ -62,6 +63,7 @@ static void test(const char* name, const std::function<void()>& f) {
 }
 
 int main(int argc, char** argv) {
+    account_forget(); // never the account of whoever runs the tests
     if (argc > 1 && !strcmp(argv[1], "--exit")) { // leaves while the sound output is open, without closing anything
         if (!mg_embed_init(nullptr)) return 1;
         mg_sound_volume(0);
@@ -974,6 +976,15 @@ int main(int argc, char** argv) {
         Ui closed = [&] { body(); int no = 0; mg_inspector(&no); }; settle(closed, 3); CHECK(!g->inspect);
         CHECK(!mg_can_undo());
     });
+    test("large forms and far away charts stay fast", [] { // the dots of the canvas and the lines of a radar are drawn only where one sees them
+        CHECK(mg_form_parse("wide", "megui form 1\nform title=T size=10000,10000\nbutton a at=16,16 size=100,32\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("wide", MG_WINDOW_FILL); mg_frame_end(); }; for (int k = 0; k < 20; k++) ui();
+        mg_input_mouse(600, 400); for (int k = 0; k < 11; k++) { mg_input_scroll(0, 1); for (int q = 0; q < 6; q++) ui(); } for (int k = 0; k < 30; k++) ui();
+        const int many = mg_draw_data()->instance_count; CHECK(many > 1500 && many < 12000); mg_input_mouse(-10, -10); // some dots, not 390000
+        const char* const n[] = {"A", "B", "C"}; const float v[] = {1, 2, 3}; const auto t = std::chrono::steady_clock::now();
+        for (float y : {0.f, -4e7f, 4e7f, 3e9f, -3e9f}) { mg_frame_begin(600, 400, 1, 1.f / 60); mg_window_begin("w", 0, 0, MG_WINDOW_FILL); mg_scroll_begin("s", 300); top().y += y; mg_radar("r", n, v, 3, 0, 9000); mg_scroll_end(); mg_window_end(); mg_frame_end(); }
+        CHECK(std::chrono::duration<double>(std::chrono::steady_clock::now() - t).count() < 5);
+    });
     test("random input on the new controls", [] {
         std::mt19937 rng(11); auto rnd = [&](int n) { return (int)(rng() % (unsigned)n); };
         float x = 0, y = 0, z = 1, p[24] = {0, 0, 1, 1}, now = 1, a = 1, b = 3, k = 5, v[4] = {}, kn = .5f, nx[4] = {0, 220, 440, 100}, ny[4] = {0, 40, 0, 200}, ch[50]; int n = 2, Y = 2024, M_ = 2, D = 29, on[6] = {}, pg = 0, insp = 0; char s[32] = "";
@@ -1519,9 +1530,10 @@ int main(int argc, char** argv) {
                 for (auto& q : form_problems(f)) { printf("  %s: %s\n", n.c_str(), q.text.c_str()); CHECK(false); }
                 for (auto& i : f.items) if (i.shown.w > 0 && i.h > 0 && i.shown.h > i.h + 1) { printf("  %s: %s is %g high and needs %g\n", n.c_str(), i.name.c_str(), i.h, i.shown.h); CHECK(false); }
             }
-            for (auto& i : f.items) { if (!i.icon.empty() && !icons.count(i.icon)) { printf("  %s: there is no icon %s\n", n.c_str(), i.icon.c_str()); CHECK(false); } if (i.kind == F_EFFECT) { bool is = false; for (int b = 0; b < mg_background_count(); b++) is = is || i.str == mg_background_name(b); if (!is) { printf("  %s: there is no background %s\n", n.c_str(), i.str.c_str()); CHECK(false); } } }
+            for (auto& i : f.items) { if (!i.icon.empty() && i.kind != F_PRICE && !icons.count(i.icon)) { printf("  %s: there is no icon %s\n", n.c_str(), i.icon.c_str()); CHECK(false); } if (i.kind == F_EFFECT) { bool is = false; for (int b = 0; b < mg_background_count(); b++) is = is || i.str == mg_background_name(b); if (!is) { printf("  %s: there is no background %s\n", n.c_str(), i.str.c_str()); CHECK(false); } } }
             Form again; std::string err; CHECK(form_parse(again, form_text(f).c_str(), err));
         }
+        { std::set<std::string> seen; std::string last; for (int k = 0; k < mg_preset_count(); k++) { const std::string n = mg_preset_name(k), at = std::to_string(mg_preset_whole(n.c_str())) + mg_preset_group(n.c_str()); if (at != last) CHECK(seen.insert(at).second); last = at; } } // each group once
         CHECK(whole >= 90 && mg_preset_count() - whole >= 60 && !*mg_preset_text("nothing"));
         // a block in a form, and in a card
         CHECK(mg_form_parse("q", "megui form 1\nform size=600,600\nbutton cancel at=0,0 size=100,32\ncard box at=0,100 size=400,300\n"));
@@ -1659,6 +1671,25 @@ int main(int argc, char** argv) {
         market_forget(); market_open(false); for (int k = 0; k < 30; k++) { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("mk", MG_WINDOW_FILL); mg_frame_end(); } CHECK(!g->out.v.empty()); mg_popup_close(); market_forget();
         Json j; CHECK(json_read("{\"a\":[1,2.5,\"\\u00e9\\ud83d\\ude00\"],\"b\":true}", j) && j["a"].a.size() == 3 && j["a"].a[2].s == "\xC3\xA9\xF0\x9F\x98\x80" && j["b"].b && !json_read("{\"a\":1} x", j) && !json_read("[1,]", j) && !json_read(std::string(100000, '['), j));
         CHECK(json_str("a\"\\\n\x01\xFF\xC3\xA9") == "\"a\\\"\\\\\\n\\u0001?\xC3\xA9\"");
+    });
+    test("the account", [] {
+        CHECK(mg_form_parse("mk", "megui form 1\nform title=T size=300,200\nbutton a\n"));
+        auto look = [](int n) { for (int k = 0; k < n; k++) { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("mk", MG_WINDOW_FILL | MG_DESIGNER_CREATOR); mg_frame_end(); } CHECK(g->popups.size() == 1 && !g->out.v.empty()); };
+        auto say = [](const char* what, int status, const std::string& body) { Reply r; r.status = status; r.body = body; return account_answer(what, r); };
+        account_forget(); market_forget(); CHECK(!account_on() && account_token("").empty());
+        for (int k = 0; k < 4; k++) { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("mk", MG_WINDOW_FILL); mg_frame_end(); }
+        account_open(ACCOUNT_FORMS); look(20);
+        CHECK(!say("in", 403, "{\"error\":\"The name or the password is wrong\"}") && !account_on() && !say("in", 200, "{}") && !say("in", 200, "<html>") && !account_on()); look(3);
+        const std::string token(43, 'a'), room = "\"room\":{\"forms\":30}";
+        CHECK(say("new", 201, "{\"token\":\"" + token + "\",\"recovery\":\"AAAAA-BBBBB-CCCCC-DDDDD-EEEEE\",\"name\":\"Ada\",\"owner\":true,\"pro\":0,\"license\":\"\"," + room + "}")); CHECK(account_on() && account_name() == "Ada"); look(3);
+        CHECK(account_token("https://somebody.example").empty()); // only the server that gave it gets it
+        CHECK(say("in", 200, "{\"token\":\"" + token + "\",\"name\":\"Ada\",\"owner\":true,\"pro\":99991231,\"license\":\"nonsense\"," + room + "}") && !mg_pro());
+        CHECK(say("list", 200, "{\"forms\":[{\"id\":\"0123456789abcdef\",\"name\":\"One\",\"size\":2000,\"at\":1700000000000},{\"id\":\"../../evil\",\"name\":\"Two\"}],\"shared\":[{\"id\":\"fedcba9876543210\",\"name\":\"S\",\"likes\":3,\"hidden\":true}]}"));
+        CHECK(say("sums", 200, "{\"accounts\":2,\"pro\":1,\"codes\":0,\"forms\":4,\"reported\":[{\"id\":\"0123456789abcdef\",\"name\":\"R\",\"reports\":2}]}") && say("codes", 201, "{\"codes\":[\"MEPRO-1\",\"MEPRO-2\"]}"));
+        for (int t = ACCOUNT_FORMS; t <= ACCOUNT_OWNER; t++) { mg_popup_close(); account_open(t); look(12); }
+        CHECK(!say("keep", 409, "{\"error\":\"Your account is full\"}") && account_on()); look(3);
+        CHECK(!say("list", 401, "{\"error\":\"Sign in first\"}") && !account_on()); look(3); // taken back by the server
+        mg_popup_close(); account_forget(); market_forget();
     });
     test("files that others change", [] {
         const std::string path = "megui_test_watch.megui", one = "megui form 1\nform title=\"T\" size=300,200\nbutton a at=0,0 size=100,38 text=One\nbutton b at=0,60 size=100,38 text=Two\n";

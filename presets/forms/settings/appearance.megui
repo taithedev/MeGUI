@@ -1,11 +1,10 @@
 megui form 1
-form title=Appearance size=460,377
+form title=Appearance size=460,351
 label label at=0,0 size=460,0 text=Appearance style=title anchor=left,top,right
-tile dark at=0,37 size=224,0 text=Dark hint="Easy on the eyes" icon=moon value=true
-tile light at=236,37 size=224,0 text=Light hint="For bright rooms" icon=sun anchor=left,top,right
-color accent at=0,111 size=460,0 text=Accent anchor=left,top,right value=#7C6CF0
-slider size at=0,153 size=460,0 text=Size min=75 max=200 format="%.0f%%" anchor=left,top,right value=100
-slider corners at=0,203 size=460,0 text=Corners min=0 max=24 format="%.0f px" anchor=left,top,right value=10
-slider glass at=0,253 size=460,0 text=Glass min=0 max=100 format="%.0f%%" anchor=left,top,right value=40
-toggle less_movement at=0,303 size=460,0 text="Less movement" anchor=left,top,right
-button back_to_normal at=0,343 size=460,34 text="Back to normal" icon=rotate-left anchor=left,top,right
+segmented segmented at=0,37 size=460,0 items="Dark\nLight\nAs the system" anchor=left,top,right value=0
+color accent at=0,85 size=460,0 text=Accent anchor=left,top,right value=#7C6CF0
+slider size at=0,127 size=460,0 text=Size min=75 max=200 format="%.0f%%" anchor=left,top,right value=100
+slider corners at=0,177 size=460,0 text=Corners min=0 max=24 format="%.0f px" anchor=left,top,right value=10
+slider glass at=0,227 size=460,0 text=Glass min=0 max=100 format="%.0f%%" anchor=left,top,right value=40
+toggle less_movement at=0,277 size=460,0 text="Less movement" anchor=left,top,right
+button back_to_normal at=0,317 size=460,34 text="Back to normal" icon=rotate-left anchor=left,top,right

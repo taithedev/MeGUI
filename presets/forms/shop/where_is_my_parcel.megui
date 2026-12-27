@@ -1,0 +1,6 @@
+megui form 1
+form title="Where is my parcel" size=440,341
+label label at=0,0 size=440,0 text="On its way to you" style=title anchor=left,top,right
+steps steps at=0,37 size=440,0 items="Packed\nSent\nAt the door" anchor=left,top,right value=1
+activity activity at=0,103 size=440,0 items="In the car | It comes between 14:00 and 16:00 | 08:12\nIn your city | Sorted for the last way | 04:40\nSent | It left the warehouse | Yesterday\nPacked | 2 things in one box | Yesterday" anchor=left,top,right value=0
+button ask_about_it at=0,307 size=440,34 text="Ask about it" icon=chat anchor=left,top,right

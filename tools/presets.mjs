@@ -10,7 +10,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const GAP = 12, PAD = 14, HEAD = 44; // of the usual theme; HEAD: from the top of a card to what is inside
 
 // How high the controls are that choose their own height, measured with the usual theme and rounded up.
-const HIGH = { separator: 9, badge: 26, avatar: 44, steps: 54, crumbs: 28, pages: 30, keys: 28, toggle: 28, checkbox: 28, tile: 62, combo: 34, multi: 34, rating: 30, number: 32, slider: 38, range: 38, knob: 104, date: 34, color: 30, key: 30, iconpicker: 34, progress: 34, gauge: 124, spinner: 34, stat: 92 };
+const HIGH = { separator: 9, badge: 26, avatar: 44, steps: 54, crumbs: 28, pages: 30, keys: 28, toggle: 28, checkbox: 28, tile: 62, combo: 34, multi: 34, rating: 30, number: 32, slider: 38, range: 38, knob: 104, date: 34, color: 30, key: 30, iconpicker: 34, progress: 34, gauge: 124, spinner: 34, stat: 92, ticker: 30, hold: 36, time: 34, calendar: 272, health: 38, password: 74 };
 const wraps = (text, w, size = 13.5) => Math.max(1, text.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.replace(/\*/g, "").length * size * 0.475 / w)), 0));
 
 class Node {
@@ -22,7 +22,15 @@ class Node {
         if (this.high != null) return typeof this.high === "function" ? this.high(w) : this.high;
         if (this.kind === "input") return p.style === "search" ? 34 : p.text ? 54 : 34;
         if (this.kind === "radio") return 30 * p.items.split("\n").length - 4;
-        if (this.kind === "chips") { let x = 0, lines = 1; for (const s of p.items.split("\n")) { const n = s.length * 7.6 + 32; if (x + n > w && x) { lines++; x = 0; } x += n; } return lines * 34 - 6; }
+        if (this.kind === "chips") { let x = 0, lines = 1; for (const s of p.items.split("\n")) { const n = Math.max(56, s.length * 7.6 + 32); if (x + n > w && x) { lines++; x = 0; } x += n; } return lines * 34 - 6; }
+        if (this.kind === "segmented") return p.text ? 56 : 36;
+        if (this.kind === "pin") return p.text ? 68 : 48;
+        if (this.kind === "countdown") return p.text ? 86 : 66;
+        if (this.kind === "activity") return 48 * p.items.split("\n").length;
+        if (this.kind === "price") return 142 + 24 * p.items.split("\n").length;
+        if (this.kind === "faq") return 48 * p.items.split("\n").length + 9 + 18.5 * Math.max(...p.items.split("\n").map((l) => wraps(l.split("|")[1] ?? "", w - 60)));
+        if (this.kind === "bubble") return 16 + (p.hint ? 30 : 0) + 18.5 * wraps(p.text, w * 0.79 - 64);
+        if (this.kind === "slots") { const n = p.items.replace(/\n$/, "").split("\n").length, c = p.max ?? 6, size = Math.min(64, (w - 6 * (c - 1)) / c); return (size + 6) * Math.ceil(n / c) - 6 + (p.text ? 20 : 0); }
         return HIGH[this.kind] ?? 30;
     }
 }
@@ -81,6 +89,25 @@ export const dsl = {
     table: (items, high = 160) => make("table", { items: lines(items) }, high),
     chart: (values, style = "area", high = 150, text = "Value") => make("chart", { text, items: lines(values), style }, high),
     donut: (items, high = 160) => make("donut", { items: lines(items) }, high),
+    bubble: (text, from, style) => make("bubble", { text, hint: from, style }),
+    ticker: (text, step) => make("ticker", { text, step }),
+    activity: (items, value = 0) => make("activity", { items: lines(items), value }),
+    faq: (items, value = 0) => make("faq", { items: lines(items), value }),
+    price: (text, cost, items, value, icon) => make("price", { text, hint: cost, icon, items: lines(items), value }),
+    countdown: (value, text) => make("countdown", { text, value }),
+    qr: (value, high = 150) => make("qr", { value }, high),
+    segmented: (items, value = 0, text) => make("segmented", { text, items: lines(items), value }),
+    hold: (text, icon, style = "danger") => make("hold", { text, icon, style }),
+    pin: (text, max = 6, style) => make("pin", { text, max, style }),
+    newpass: (text, hint) => make("password", { text, hint }),
+    time: (text, value) => make("time", { text, value }),
+    calendar: (value) => make("calendar", { value }),
+    joystick: (text, high = 150) => make("joystick", { text }, high),
+    slots: (items, max, text, value = 0) => make("slots", { text, items: lines(items).replace(/\n$/, "\n\n"), max, value }), // the end of a line belongs to it: an empty last one needs one more
+    equalizer: (items, value, high = 160) => make("equalizer", { items: lines(items), min: -12, max: 12, value }, high),
+    health: (text, value, max = 100, icon, style) => make("health", { text, icon, max, style, value }),
+    radar: (items, max = 100, high = 210) => make("radar", { items: lines(items), max }, high),
+    bars: (style = "bars", high = 80) => make("visualizer", { style }, high),
     shape: (style, high, props = {}) => make("shape", { style, ...props }, high),
     card: (text, icon, ...children) => new Box("card", clean({ text, icon }), children),
     tabs: (pages, value) => new Tabs(pages, value),
@@ -119,9 +146,9 @@ function build(preset) {
         }
         return Math.max(0, y - GAP);
     }
-    const TALL = new Set(["button", "card", "tabs", "textarea", "list", "table", "chart", "donut", "effect", "shape", "icon", "empty", "skeleton"]);
+    const TALL = new Set(["button", "card", "tabs", "textarea", "list", "table", "chart", "donut", "effect", "shape", "icon", "empty", "skeleton", "qr", "joystick", "equalizer", "radar", "visualizer"]);
     const emitter = (depth, page) => (n, x, y, w, high, anchor) => {
-        const own = n instanceof Box || n instanceof Tabs || ["textarea", "list", "table", "chart", "donut"].includes(n.kind) ? high : Math.ceil(natural(n, w));
+        const own = n instanceof Box || n instanceof Tabs || ["textarea", "list", "table", "chart", "donut", "equalizer", "radar", "visualizer"].includes(n.kind) ? high : Math.ceil(natural(n, w));
         const props = { at: `${x},${y}`, size: `${w},${TALL.has(n.kind) ? own : 0}`, ...(page ? { page } : {}), ...n.props, anchor };
         if (anchor === "left,top") delete props.anchor;
         const value = props.value; delete props.value;
@@ -140,6 +167,8 @@ const presets = [];
 const add = (whole) => (group, name, icon, about, w, head, ...parts) => presets.push({ whole, group, name, icon, about, w, head, parts });
 for (const file of readdirSync(join(root, "presets")).filter((f) => f.endsWith(".mjs")).sort()) (await import(pathToFileURL(join(root, "presets", file)))).default({ ...dsl, form: add(true), block: add(false) });
 
+const order = [...new Set(presets.map((p) => p.whole + p.group))];
+presets.sort((a, b) => order.indexOf(a.whole + a.group) - order.indexOf(b.whole + b.group)); // the gallery shows a group once
 const names = new Set();
 for (const p of presets) { if (names.has(p.name)) throw new Error(`Two presets are called "${p.name}"`); names.add(p.name); p.text = build(p); p.file = `presets/forms/${slug(p.group)}/${slug(p.name)}.megui`; }
 

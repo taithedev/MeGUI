@@ -1,0 +1,3 @@
+megui form 1
+form title=Month size=290,272
+calendar calendar at=0,0 size=290,0 anchor=left,top,right value=2027-01-15

@@ -1,0 +1,8 @@
+megui form 1
+form title="Alarm clock" size=380,300
+time wake_me_at at=0,0 size=380,0 text="Wake me at" anchor=left,top,right value="07:00"
+chips chips at=0,46 size=380,0 items="Mo\nTu\nWe\nTh\nFr\nSa\nSu" anchor=left,top,right value=0,1,2,3,4
+combo sound at=0,120 size=380,0 text=Sound items="Chime\nBirds\nRadio" anchor=left,top,right value=1
+slider volume at=0,166 size=380,0 text=Volume min=0 max=100 format="%.0f%%" anchor=left,top,right value=60
+toggle a_little_later_five_mi at=0,216 size=380,0 text="A little later, five minutes" anchor=left,top,right value=true
+button good_night at=0,256 size=380,44 text="Good night" icon=moon style=accent anchor=left,top,right

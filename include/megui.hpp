@@ -400,7 +400,7 @@ inline bool theme_editor() { return mg_theme_editor() != 0; }
 
 // ---- forms -------------------------------------------------------------------------------
 
-// A user interface from a file. Draw it in the designer (the megui_designer program), then ask for its controls by name:
+// A user interface from a file. Draw it in MeGUI Creator, then ask for its controls by name:
 //   ui::Form form("login.megui");
 //   return form.run([&] { if (form.event("ok")) sign_in(form.text("user")); });
 class Form {

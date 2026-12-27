@@ -1,4 +1,5 @@
 // The visual designer for forms: toolbox, canvas, properties, outline, preview and code, all made with MeGUI itself.
+#include "account.h"
 #include "collab.h"
 #include "pro.h"
 #include <array>
@@ -186,6 +187,7 @@ struct Designer {
     std::vector<Guide> guides;
     bool scripts = false; std::string out; // for the program around it, see mg_designer_wish
     std::string wish;    // what to do after unsaved changes are dealt with
+    std::string incoming; bool mineNow = false, inside = false; // a form from the marketplace or the account, on its way in
     std::vector<char> code; std::string wrote, trouble, left; bool own = true, moved2 = false; int shown = 0; // the Write tab: its text, the form it stands for, and what went wrong
     std::string preview, event; float pw = 0, ph = 0; float grabW = 0, grabH = 0; bool sizing = false;
     std::vector<char> path = std::vector<char>(1024);
@@ -364,6 +366,7 @@ void act(Designer& d, Form& f, const std::string& wish) {
     if (wish == "join") { join(d, f); mg_modal_open("designer share"); return; }
     if (wish != "close" && collab_state(f.name) != MG_COLLAB_OFF) { mg_notify(MG_INFO, "You are working together", "Leave first, or the others would lose this form.", 5); return; }
     if (wish == "new") mg_modal_open("designer new");
+    else if (wish == "take") { begin(d, f, d.incoming, ""); if (!d.mineNow) d.saved = ""; d.incoming.clear(); }
     else if (wish == "close") g->wantClose = true;
     else if (wish == "open") {
         if (!has_file_dialog()) { ask_path(d, f, false); return; }
@@ -770,7 +773,11 @@ void canvas(Designer& d, Form& f, const Rect& area) {
         const float solid = g->alpha;
         g->alpha *= std::max(.12f, clampf(f.look.opacity, 0, 100) / 100); // never so faint that it cannot be found again
         frame_of(f, win);
-        if (d.snap && g->cz > .7f) for (float x = 0; x <= f.w; x += 16) for (float y = 0; y <= f.h; y += 16) rect({ox + x - .5f, oy + y - .5f, 1, 1}, 0, fade(T(MG_COL_TEXT), .13f));
+        if (d.snap && g->cz > .7f) { // only the dots one can see: a form can be 10000 wide
+            const Rect see = intersect(g->clips.back(), {ox, oy, f.w, f.h});
+            const Col dot = fade(T(MG_COL_TEXT), .13f);
+            if (see.w > 0 && see.h > 0) for (int x = (int)((see.x - ox) / 16); x * 16 <= see.r() - ox; x++) for (int y = (int)((see.y - oy) / 16); y * 16 <= see.b() - oy; y++) rect({ox + (float)x * 16 - .5f, oy + (float)y * 16 - .5f, 1, 1}, 0, dot);
+        }
         const bool block = g->block, plain = g->plain;
         const size_t foc = g->focusOrder.size();
         const float wheel = g->wheel;
@@ -1653,7 +1660,7 @@ void dialogs(Designer& d, Form& f) {
         b.push_back(0); b.push_back(0);
         mg_text_area("ai text", b.data(), (int)b.size(), 92, MG_TEXT_READ_ONLY | MG_TEXT_CODE);
         if (f.path.empty()) mg_alert("Save your form first", "Then the folder is right.", MG_INFO, nullptr);
-        if (exe.find('/') == exe.npos && exe.find('\\') == exe.npos) mg_alert("megui_mcp was not found", "It belongs beside the designer. Write the whole path to it.", MG_WARNING, nullptr);
+        if (exe.find('/') == exe.npos && exe.find('\\') == exe.npos) mg_alert("megui_mcp was not found", "It belongs into the folder of this program. Write the whole path to it.", MG_WARNING, nullptr);
         if (mg_button_ex("Copy##ai", "copy", MG_BUTTON_ACCENT)) { clipboard_set(text); mg_notify(MG_SUCCESS, "Copied", "", 2); }
         mg_modal_end();
     }
@@ -1666,7 +1673,8 @@ void dialogs(Designer& d, Form& f) {
         }
         mg_modal_end();
     }
-    { std::string t; if (market_dialog(whole(d, f), t)) { begin(d, f, t, ""); d.saved = ""; } }
+    { std::string t; if (market_dialog(whole(d, f), t)) { d.incoming = t; d.mineNow = false; if (d.inside) act(d, f, "take"); else ask(d, f, "take"); } }
+    { std::string t; if (account_dialog(whole(d, f), f.title, t)) { d.incoming = t; d.mineNow = true; if (d.inside) act(d, f, "take"); else ask(d, f, "take"); } }
     if (mg_modal_begin("designer pro", "MeGUI Pro", 460)) {
         static std::vector<char> typed(1024);
         const bool on = mg_pro() != 0;
@@ -1682,14 +1690,16 @@ void dialogs(Designer& d, Form& f) {
             text(r.x + 38, r.y + 12, fsz(), 1, T(MG_COL_TEXT), s.substr(a + 1, b - a - 1).c_str());
             text_fit(r.x + 38, r.y + 29, r.w - 40, fsz() - 1.5f, 0, T(MG_COL_TEXT_DIM), s.substr(b + 1).c_str());
         }
-        if (on && !mg_pro_pack()) mg_text_muted("This copy was built without the icons and sounds of Pro. They are in the download that came with the license.");
-        if (on) { if (mg_button_ex("Take the license off this computer", "log-out", MG_BUTTON_GHOST)) mg_pro_forget(); }
-        else {
+        if (on && !mg_pro_pack()) mg_text_muted("This copy was built without the icons and sounds of Pro. They are in the download for Pro.");
+        if (account_on()) { if (mg_button_ex(on ? "Your account" : "Use a code for Pro", "user", on ? 0 : MG_BUTTON_ACCENT)) { mg_popup_close(); account_open(ACCOUNT_PRO); } }
+        else if (!on && mg_button_ex("Sign in or make an account", "user", MG_BUTTON_ACCENT)) { mg_popup_close(); account_open(ACCOUNT_PRO); }
+        if (on && !account_on()) { if (mg_button_ex("Take the license off this computer", "log-out", MG_BUTTON_GHOST)) mg_pro_forget(); }
+        else if (!on && !account_on()) {
             if (*MG_PRO_SHOP) { if (mg_button_ex("Get MeGUI Pro", "star", MG_BUTTON_ACCENT)) mg_open_link(MG_PRO_SHOP); }
-            mg_input_text("License", typed.data(), (int)typed.size(), "MEGUI-...", 0);
+            mg_input_text("Or a license, for a computer without the internet", typed.data(), (int)typed.size(), "MEGUI-...", 0);
             mg_row_begin(2);
             if (mg_button_ex("Paste##license", "clipboard", 0)) snprintf(typed.data(), typed.size(), "%s", std::string(clipboard_get()).substr(0, 1000).c_str());
-            if (mg_button_ex("Unlock", "lock", *MG_PRO_SHOP ? 0 : MG_BUTTON_ACCENT)) {
+            if (mg_button_ex("Unlock", "lock", 0)) {
                 if (!mg_pro_unlock(typed.data())) mg_notify(MG_WARNING, "That did not work", mg_error(), 6);
                 else { if (!mg_pro_keep()) mg_notify(MG_WARNING, "Pro is on", "The license could not be saved, so you need it again next time.", 6); else mg_notify(MG_SUCCESS, "Pro is on", "Thank you!", 4); mg_burst("confetti", g->mx, g->my); std::fill(typed.begin(), typed.end(), (char)0); }
             }
@@ -1830,6 +1840,7 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (mg_palette_item("Make a background", "sparkles", "")) own_studio_open(0);
     if (mg_palette_item("Make a theme", "palette", "")) own_studio_open(1);
     if (mg_palette_item("MeGUI Pro", "gem", "")) mg_modal_open("designer pro");
+    if (mg_palette_item(account_on() ? "Your account and your forms online" : "Sign in or make an account", "user", "")) account_open(ACCOUNT_FORMS);
     if (mg_palette_item("Connect an AI: Claude, ChatGPT, Gemini, Copilot", "robot", "")) mg_modal_open("designer ai");
     if (mg_palette_item("Marketplace: forms of others", "store", "")) market_open(false);
     if (mg_palette_item("Share this form in the marketplace", "upload", "")) market_open(true);
@@ -1878,6 +1889,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     Form& f = *form_get(form);
     if (d.form.empty()) { d.form = form; d.last = d.seen = d.saved = form_text(f); d.disk = f.file; }
     const bool inside = (flags & MG_DESIGNER_INSIDE) != 0; // the program around it has the file
+    d.inside = inside;
     d.scripts = (flags & MG_DESIGNER_SCRIPTS) != 0;
     d.creator = (flags & MG_DESIGNER_CREATOR) != 0;
     if (!d.creator && d.mode == ANIMATE) d.mode = 0;
@@ -1903,6 +1915,17 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
         if (d.creator) { int at = 0; for (int k = 0; k < 5; k++) if (AT[k] == d.mode) at = k; if (mg_tabs("mode", M5, 5, &at)) d.mode = AT[at]; } else mg_tabs("mode", M4, 4, &d.mode);
         if (d.shown != d.mode) { d.placed = false; d.shown = d.mode; d.a.playing = false; d.a.t = 1e6f; d.a.rec = 0; d.pen = 0; }
         mg_header_right();
+        { // the account: a face, or a way in
+            const Rect r = alloc(34, 30);
+            const u64 id = hash_id("account");
+            const Hit h = hit(id, r);
+            if (account_on()) face(account_name(), r.cx(), r.cy(), h.hover ? 29.f : 27.f, mg_pro() ? 1 : 0);
+            else { if (h.hover) circle(r.cx(), r.cy(), 15, fade(T(MG_COL_TEXT), .1f)); icon("user-circle", r.cx(), r.cy(), 21, h.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_DIM)); }
+            focus_ring(h, r, 15);
+            set_last(id, r, h.hover);
+            mg_tooltip(account_on() ? (account_name() + ": your forms online").c_str() : "Sign in: your forms on every computer");
+            if (h.click) account_open(ACCOUNT_FORMS);
+        }
         const int together = collab_state(f.name);
         if (together == MG_COLLAB_HOSTING || together == MG_COLLAB_JOINED) {
             auto& all = collab_members(f.name);

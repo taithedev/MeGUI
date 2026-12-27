@@ -621,7 +621,7 @@ MG_API void mg_sound_external(int enabled);
 MG_API void mg_sound_mix(float* stereo, int frames, int rate); /* left, right, left, right ... */
 
 /* ---- forms: user interfaces from a file ------------------------------------------------
- * Draw them in the designer (the megui_designer program, or mg_designer in your own) and give them life here. Controls are asked for by name.
+ * Draw them in MeGUI Creator (or in the designer for Visual Studio, or with mg_designer in your own program) and give them life here. Controls are asked for by name.
  * Loading a form works before mg_app_open. */
 MG_API int  mg_form_load(const char* form, const char* path);  /* form = the name you give it. 0 when the file is wrong, see mg_error; what was there before stays */
 /* A form inside of the program, so there is no file beside it: from then on mg_form_load finds it by the name of its file. source = the file to follow with mg_form_live, or NULL.
@@ -657,7 +657,7 @@ MG_API int  mg_form_seek(const char* form, const char* animation, float seconds)
 MG_API int  mg_form_playing(const char* form, const char* animation); /* "" = any */
 MG_API const char* mg_form_animation(const char* form, int index); /* the names of all, "" after the last */
 MG_API const char* mg_form_goes(const char* form); /* where the last click wants to go, when a control has the property "goes" and the form is not part of a project. "" = nowhere */
-/* Projects: several pages in one file, made in the designer (Pages). A control goes to another page with its property "goes": the name of a page, "back", "close" or a web address.
+/* Projects: several pages in one file, made in MeGUI Creator (Pages). A control goes to another page with its property "goes": the name of a page, "back", "close" or a web address.
  * All mg_form_* functions work with a project as if it were a form: mg_form_load loads one, mg_form_window shows the page that is open now, and a control of a page is "page/control":
  *   mg_form_load("app", "app.megui"); mg_form_open("app");
  *   while (mg_app_begin()) { mg_form_window("app", MG_WINDOW_FILL); if (mg_form_event("app", "home/save")) save(mg_form_text("app", "home/name")); mg_app_end(); }
@@ -674,7 +674,7 @@ MG_API int  mg_project_page_count(const char* project);
 MG_API const char* mg_project_page(const char* project, int index);
 MG_API const char* mg_project_form(const char* project, const char* page); /* the name of its form. page "" = the one that is shown */
 MG_API int  mg_project_add(const char* project, const char* page, const char* form); /* form = its text. Makes the project if there is none */
-/* Forms that are ready to use, and blocks to put into your own. In the designer: New, and Blocks. mg_form_parse(form, mg_preset_text("Sign in with a picture")) makes one yours. */
+/* Forms that are ready to use, and blocks to put into your own. In MeGUI Creator: New, and Blocks. mg_form_parse(form, mg_preset_text("Sign in with a picture")) makes one yours. */
 MG_API int  mg_preset_count(void);
 MG_API const char* mg_preset_name(int index);
 MG_API const char* mg_preset_group(const char* preset);
@@ -682,7 +682,7 @@ MG_API const char* mg_preset_about(const char* preset);
 MG_API int  mg_preset_whole(const char* preset);               /* 1 = a whole form, 0 = a block */
 MG_API const char* mg_preset_text(const char* preset);         /* "" when there is none with this name */
 MG_API int  mg_form_insert(const char* form, const char* text, const char* into, float x, float y); /* puts the controls of another form into this one, inside of the card or tabs "into" ("" = the form itself). How many, 0 = failed */
-/* MeGUI Pro. The designer uses this; programs that you make with MeGUI never need a license. A license is a signed text that is checked on this computer, without the internet. */
+/* MeGUI Pro. MeGUI Creator uses this; programs that you make with MeGUI never need a license. A license is a signed text that is checked on this computer, without the internet. */
 MG_API int  mg_open_link(const char* address);                 /* in the browser. Only https:// and http:// */
 MG_API int  mg_pro(void);                                      /* 1 = a license is in use */
 MG_API int  mg_pro_unlock(const char* license);                /* 0 = it is not right or it ended, see mg_error */

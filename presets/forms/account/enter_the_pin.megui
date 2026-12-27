@@ -1,0 +1,6 @@
+megui form 1
+form title="Enter the PIN" size=320,224
+icon lock at=0,0 size=320,48 icon=lock style=accent anchor=left,top,right
+label label at=0,60 size=320,0 text="Hello, Ada" style=gradient font=24 align=center anchor=left,top,right
+pin your_pin at=0,110 size=320,0 text="Your PIN" max=4 style=hidden anchor=left,top,right
+button forgot_it at=0,190 size=320,34 text="Forgot it?" style=ghost anchor=left,top,right

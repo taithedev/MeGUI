@@ -1,5 +1,5 @@
 // MeGUI Pro: five people in a form instead of four, and more icons and sounds. A license is a signed text, so it is checked without asking anybody.
-#include "form.h"
+#include "account.h"
 #include "ed25519.h"
 #include "pro.h"
 #include <ctime>
@@ -75,6 +75,7 @@ int mg_pro_unlock(const char* license) {
 }
 int mg_pro_keep(void) { return now.ok && form_write(license_file().c_str(), now.key + "\n"); }
 int mg_pro_find(void) {
+    account_start(); // the designer renews it, if somebody is signed in
     if (!looked) { looked = true; std::string s; if (form_read(license_file().c_str(), s)) mg_pro_unlock(s.c_str()); looked = true; }
     return mg_pro();
 }

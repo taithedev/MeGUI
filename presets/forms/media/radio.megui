@@ -1,0 +1,10 @@
+megui form 1
+form title=Radio size=400,441
+ticker now_northern_lights_by at=0,0 size=400,0 text="Now: Northern Lights by The Demo Band   *   Next: Harbor at Night" step=45 anchor=left,top,right
+visualizer visualizer at=0,42 size=400,110 style=bars anchor=left,top,right
+label label at=0,164 size=400,0 text="Night radio" style=title anchor=left,top,right
+slider volume at=0,201 size=400,0 text=Volume min=0 max=100 format="%.0f%%" anchor=left,top,right value=70
+button skip_back at=0,251 size=125,34 icon=skip-back style=glass
+button play at=137,251 size=125,34 icon=play style=accent
+button skip_forward at=274,251 size=126,34 icon=skip-forward style=glass anchor=left,top,right
+activity activity at=0,297 size=400,0 items="Northern Lights | The Demo Band | now\nSlow Train | Ada and the Engines | 4 min\nPaper Boats | Grace | 9 min" anchor=left,top,right value=0

@@ -1,0 +1,9 @@
+megui form 1
+form title=Ticket size=360,453
+effect effect at=0,0 size=360,100 anchor=left,top,right value=lights
+label label at=0,112 size=360,0 text="Night of the synths" style=title anchor=left,top,right
+label label2 at=0,149 size=360,0 text="Friday, 21:00, hall 2" style=dim anchor=left,top,right
+qr qr at=0,179 size=360,190 anchor=left,top,right value=TICKET-2027-0815
+badge row at=0,381 size=174,0 text=Row hint=7 style=info
+badge seat at=186,381 size=174,0 text=Seat hint=12 style=info anchor=left,top,right
+button send_it_to_a_friend at=0,419 size=360,34 text="Send it to a friend" icon=send anchor=left,top,right

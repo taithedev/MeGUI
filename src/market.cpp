@@ -1,6 +1,6 @@
 // The marketplace in the designer: forms of others, and yours for them. What the server is like is in marketplace/.
 #include "json.h"
-#include "form.h"
+#include "account.h"
 #include "pro.h"
 #include <future>
 
@@ -85,7 +85,7 @@ void ask_list() {
     });
 }
 template <class T> bool there(std::future<T>& f) { return f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }
-void tell(const std::string& id, const char* what) { Market& m = M_(); const std::string url = m.address + "/api/forms/" + id + "/" + what; m.small.push_back(std::async(std::launch::async, [url] { return http("POST", url, "{}"); })); }
+void tell(const std::string& id, const char* what) { Market& m = M_(); const std::string url = m.address + "/api/forms/" + id + "/" + what, me = strcmp(what, "report") ? "" : account_owner(m.address) ? account_token(m.address) : ""; m.small.push_back(std::async(std::launch::async, [url, me] { return http("POST", url, "{}", me); })); }
 void again() { M_().page = 0; M_().asked = false; }
 
 void browse(std::string& chosen, bool& use) {
@@ -138,7 +138,7 @@ void browse(std::string& chosen, bool& use) {
             icon("flag", flag.cx(), flag.cy(), 13, o.flagged ? T(MG_COL_WARNING) : hf.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_FAINT));
             focus_ring(hl, like, 4); focus_ring(hf, flag, 4);
             if (hl.click && !o.liked) { o.liked = true; o.likes++; tell(o.id, "like"); }
-            if (hf.click && !o.flagged) { o.flagged = true; tell(o.id, "report"); mg_notify(MG_INFO, "Reported", "Thank you. Forms that several people report are taken out.", 4); }
+            if (hf.click && !o.flagged) { o.flagged = true; tell(o.id, "report"); if (account_owner(m.address)) mg_notify(MG_SUCCESS, "Hidden", "You can show it again under Account, Owner.", 4); else mg_notify(MG_INFO, "Reported", "Thank you. Forms that several people report are taken out.", 4); }
             if (hf.hover) mg_tooltip("Report it, for example when it is rude or not theirs");
             if (h.click) { chosen = o.text; use = true; tell(o.id, "used"); }
             id_pop();
@@ -165,7 +165,12 @@ void share(const std::string& mine) {
     mg_text_muted("Everybody can see, use and change what you share. Take out what is private first, such as names, prices and addresses.");
     mg_input_text("Name", m.name, sizeof m.name, "What it is", 0);
     mg_input_text("In one line", m.about, sizeof m.about, "What it is good for", 0);
-    mg_input_text("Your name", m.author, sizeof m.author, "Everybody sees it. It can be made up", 0);
+    const std::string me = account_token(m.address);
+    if (!me.empty()) { snprintf(m.author, sizeof m.author, "%s", account_name().c_str()); mg_person(m.author, "It is shared with the name of your account", MG_PERSON_ONLINE); }
+    else {
+        mg_input_text("Your name", m.author, sizeof m.author, "Everybody sees it. It can be made up", 0);
+        if (mg_button_ex("Or sign in, so it is yours on every computer", "user", MG_BUTTON_GHOST)) { mg_popup_close(); account_open(ACCOUNT_SHARED); }
+    }
     mg_combo("Group", &m.sum, GROUPS + 1, (int)(sizeof GROUPS / sizeof *GROUPS) - 1);
     if (less) mg_alert("Some things stay here", "Your own background code and links to web pages are not shared.", MG_INFO, nullptr);
     if (clean.size() > 65536) mg_alert("Too large", "64 KB is the most.", MG_WARNING, nullptr);
@@ -175,7 +180,7 @@ void share(const std::string& mine) {
     if (mg_button_ex(m.send.valid() ? "Sharing...##market" : "Share it##market", "upload", MG_BUTTON_ACCENT)) {
         const std::string body = "{\"name\":" + json_str(m.name) + ",\"about\":" + json_str(m.about) + ",\"author\":" + json_str(m.author) + ",\"group\":" + json_str(GROUPS[m.sum + 1]) + ",\"text\":" + json_str(clean) + "}", url = m.address + "/api/forms";
         m.sending = m.name; m.drop = -1; sure = 0;
-        m.send = std::async(std::launch::async, [url, body] { return http("POST", url, body); });
+        m.send = std::async(std::launch::async, [url, body, me] { return http("POST", url, body, me); });
     }
     mg_disabled_end();
 }
@@ -196,6 +201,7 @@ void yours() {
         id_pop();
         lay_pop();
     }
+    if (account_on() && mg_button_ex("What your account shared", "user", 0)) { mg_popup_close(); account_open(ACCOUNT_SHARED); }
     if (!shown) mg_empty("upload", "You have not shared anything", "What you share from this computer is listed here, and you can take it out again.", 0);
 }
 
@@ -220,6 +226,8 @@ std::string market_clean(const std::string& text, std::string& err, bool* less) 
     for (auto& q : p.pages) { if (!one(q.text, o)) return ""; q.text = o; }
     return project_text(p);
 }
+std::string market_address() { load(); return M_().address; }
+std::string market_says(const Reply& r) { return why(r); }
 void market_open(bool share_) { load(); M_().tab = share_ ? 1 : 0; again(); mg_modal_open("designer market"); }
 void market_forget() { Market& m = M_(); if (m.list.valid()) m.list.wait(); if (m.send.valid()) m.send.wait(); for (auto& f : m.small) f.wait(); m = Market(); m.read = true; } // and reads no file, so there is no address
 

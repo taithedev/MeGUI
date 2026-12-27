@@ -1,0 +1,5 @@
+megui form 1
+form title="Opening hours" size=380,108
+time opens at=0,0 size=184,0 text=Opens value="09:00"
+time closes at=196,0 size=184,0 text=Closes anchor=left,top,right value="18:00"
+chips chips at=0,46 size=380,0 items="Mo\nTu\nWe\nTh\nFr\nSa\nSu" anchor=left,top,right value=0,1,2,3,4

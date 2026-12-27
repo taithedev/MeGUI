@@ -1,4 +1,4 @@
-// Made by tools/presets.mjs from presets/*.mjs: 96 forms and 65 blocks
+// Made by tools/presets.mjs from presets/*.mjs: 119 forms and 81 blocks
 {"Save and cancel", "Buttons", "check", "Two buttons at the end of a form", false, R"megui(megui form 1
 form title="Save and cancel" size=320,60
 button cancel at=0,0 size=154,34 text=Cancel
@@ -47,6 +47,15 @@ input input at=0,0 size=283,0 hint="What are you looking for?" style=search
 combo combo at=295,0 size=141,0 items="Everything\nFiles\nPeople" value=0
 button go at=448,0 size=72,34 text=Go style=accent anchor=left,top,right
 )megui"},
+{"Segments", "Buttons", "sliders", "One of three, side by side", false, R"megui(megui form 1
+form title=Segments size=320,60
+segmented segmented at=0,0 size=320,0 items="Day\nWeek\nMonth" anchor=left,top,right value=1
+)megui"},
+{"Hold to delete", "Buttons", "trash", "Nobody presses it by accident", false, R"megui(megui form 1
+form title="Hold to delete" size=300,66
+hold hold_to_delete at=0,0 size=300,0 text="Hold to delete" icon=trash style=danger anchor=left,top,right
+label label at=0,48 size=300,0 text="Keep it pressed until the bar is full." style=dim anchor=left,top,right
+)megui"},
 {"Name and email", "Inputs", "user", "The two things every form asks for", false, R"megui(megui form 1
 form title="Name and email" size=400,60
 input name at=0,0 size=194,0 text=Name hint="Your name"
@@ -60,9 +69,8 @@ input city at=141,66 size=259,0 text=City hint=Berlin anchor=left,top,right
 combo country at=0,132 size=400,0 text=Country items="Germany\nFrance\nJapan\nUSA" anchor=left,top,right value=0
 )megui"},
 {"Password with strength", "Inputs", "lock", "Shows how good it is", false, R"megui(megui form 1
-form title="Password with strength" size=320,100
-input password at=0,0 size=320,0 text=Password hint="At least 12 characters" style=password anchor=left,top,right
-progress good at=0,66 size=320,0 text=Good anchor=left,top,right value=70
+form title="Password with strength" size=320,74
+password password at=0,0 size=320,0 text=Password hint="At least 12 characters" anchor=left,top,right
 )megui"},
 {"Date range", "Inputs", "calendar", "From one day to another", false, R"megui(megui form 1
 form title="Date range" size=420,60
@@ -113,6 +121,25 @@ button join at=288,67 size=92,34 text=Join style=accent anchor=left,top,right
 form title="Yes or no question" size=340,87
 label label at=0,0 size=340,0 text="Do you want to hear from us?" anchor=left,top,right
 radio radio at=0,31 size=340,0 items="Yes, gladly\nNo, thank you" anchor=left,top,right value=0
+)megui"},
+{"Code from a phone", "Inputs", "shield", "Six boxes for six digits", false, R"megui(megui form 1
+form title="Code from a phone" size=340,114
+pin the_code_we_sent_you at=0,0 size=340,0 text="The code we sent you" max=6 anchor=left,top,right
+button send_it_again at=0,80 size=340,34 text="Send it again" icon=refresh style=ghost anchor=left,top,right
+)megui"},
+{"Opening hours", "Inputs", "clock", "From when to when", false, R"megui(megui form 1
+form title="Opening hours" size=380,108
+time opens at=0,0 size=184,0 text=Opens value="09:00"
+time closes at=196,0 size=184,0 text=Closes anchor=left,top,right value="18:00"
+chips chips at=0,46 size=380,0 items="Mo\nTu\nWe\nTh\nFr\nSa\nSu" anchor=left,top,right value=0,1,2,3,4
+)megui"},
+{"Month", "Inputs", "calendar", "A whole month to click in", false, R"megui(megui form 1
+form title=Month size=290,272
+calendar calendar at=0,0 size=290,0 anchor=left,top,right value=2027-01-15
+)megui"},
+{"Six bands", "Inputs", "sliders", "An equalizer", false, R"megui(megui form 1
+form title="Six bands" size=380,160
+equalizer equalizer at=0,0 size=380,160 items="60\n150\n400\n1k\n2.4k\n15k" min=-12 max=12 anchor=left,top,right value=4,2,-1,1,3,5
 )megui"},
 {"Quick settings", "Switches", "sliders", "Four tiles, as on a phone", false, R"megui(megui form 1
 form title="Quick settings" size=420,136
@@ -173,13 +200,8 @@ card desk_lamp at=0,0 size=260,294 text="Desk lamp" icon=lamp-desk anchor=left,t
   button into_the_cart at=0,202 size=232,34 text="Into the cart" icon=shopping-cart style=accent anchor=left,top,right
 )megui"},
 {"Price card", "Cards", "gem", "One plan with what is in it", false, R"megui(megui form 1
-form title="Price card" size=260,316
-card pro at=0,0 size=260,316 text=Pro icon=star anchor=left,top,right
-  stat a_month at=0,0 size=232,0 text="A month" hint="Most chosen" style=success anchor=left,top,right value="$20"
-  checkbox everything_in_free at=0,104 size=232,0 text="Everything in Free" anchor=left,top,right value=true
-  checkbox n5_people_at_once at=0,144 size=232,0 text="5 people at once" anchor=left,top,right value=true
-  checkbox extra_icons_and_sounds at=0,184 size=232,0 text="Extra icons and sounds" anchor=left,top,right value=true
-  button take_pro at=0,224 size=232,34 text="Take Pro" icon=arrow-right style=accent anchor=left,top,right
+form title="Price card" size=260,214
+price pro at=0,0 size=260,0 text=Pro hint="$20 | a month" icon="Most chosen" items="Everything in Free\n5 people at once\nExtra icons and sounds" anchor=left,top,right value="Take Pro"
 )megui"},
 {"Article card", "Cards", "newspaper", "A picture, a headline, a few lines", false, R"megui(megui form 1
 form title="Article card" size=340,281
@@ -233,6 +255,16 @@ card card at=0,0 size=380,134 icon=quote-open anchor=left,top,right
   markdown markdown at=0,0 size=352,0 text="*It looks finished without any work.*" anchor=left,top,right
   avatar grace_hopper at=0,32 size=352,0 text="Grace Hopper" hint=Captain anchor=left,top,right
 )megui"},
+{"Code to scan", "Cards", "smartphone", "Opens a page on a phone", false, R"megui(megui form 1
+form title="Code to scan" size=240,228
+card scan_me at=0,0 size=240,228 text="Scan me" icon=smartphone anchor=left,top,right
+  qr qr at=0,0 size=212,170 anchor=left,top,right value="https://example.com"
+)megui"},
+{"Two plans", "Cards", "tag", "Prices next to each other", false, R"megui(megui form 1
+form title="Two plans" size=520,190
+price free at=0,0 size=254,0 text=Free hint="$0 | for ever" items="One project\nHelp by email" value=Start
+price pro at=266,0 size=254,0 text=Pro hint="$20 | a month" icon=Best items="Every project\nHelp in a day" anchor=left,top,right value="Take Pro"
+)megui"},
 {"Three numbers", "Data", "trending-up", "Three big numbers in a row", false, R"megui(megui form 1
 form title="Three numbers" size=560,92
 stat visitors at=0,0 size=178,0 text=Visitors hint="+12%" style=success value=24,310
@@ -282,6 +314,24 @@ badge website at=0,0 size=300,0 text=Website hint=Works style=success anchor=lef
 badge mail at=0,38 size=300,0 text=Mail hint=Slow style=warning anchor=left,top,right
 badge backup at=0,76 size=300,0 text=Backup hint=Failed style=error anchor=left,top,right
 )megui"},
+{"Health and energy", "Data", "heart", "Bars for a game", false, R"megui(megui form 1
+form title="Health and energy" size=300,138
+health health at=0,0 size=300,0 text=Health icon=heart max=100 anchor=left,top,right value=72
+health energy at=0,50 size=300,0 text=Energy icon=zap max=100 style=energy anchor=left,top,right value=45
+health lives at=0,100 size=300,0 text=Lives icon=star max=5 style=parts anchor=left,top,right value=3
+)megui"},
+{"What it is good at", "Data", "target", "Five numbers in one shape", false, R"megui(megui form 1
+form title="What it is good at" size=320,210
+radar radar at=0,0 size=320,210 items="Speed = 70\nPower = 88\nRange = 64\nPrice = 40\nLooks = 90" max=100 anchor=left,top,right
+)megui"},
+{"Moving sound bars", "Data", "activity", "They follow what plays", false, R"megui(megui form 1
+form title="Moving sound bars" size=320,90
+visualizer visualizer at=0,0 size=320,90 style=mirror anchor=left,top,right
+)megui"},
+{"Hotbar", "Data", "backpack", "Eight places for a game", false, R"megui(megui form 1
+form title=Hotbar size=480,60
+slots slots at=0,0 size=480,0 items="sword\nshield\nheart = 5\nkey\n\n\n\n\n" max=8 anchor=left,top,right value=0
+)megui"},
 {"Four messages", "Messages", "info", "Info, success, warning and error", false, R"megui(megui form 1
 form title="Four messages" size=400,276
 alert good_to_know at=0,0 size=400,0 text="Good to know" hint="A new version is ready." style=info anchor=left,top,right
@@ -324,11 +374,22 @@ icon check_circle at=0,0 size=320,64 icon=check-circle style=accent anchor=left,
 label label at=0,76 size=320,0 text="All done" style=gradient font=26 align=center anchor=left,top,right
 button continue at=0,129 size=320,34 text=Continue icon=arrow-right style=accent anchor=left,top,right
 )megui"},
-{"Countdown", "Messages", "clock", "Large digits until something starts", false, R"megui(megui form 1
-form title=Countdown size=380,92
-stat days at=0,0 size=118,0 text=Days style=info value=12
-stat hours at=130,0 size=118,0 text=Hours style=info value=08
-stat minutes at=260,0 size=120,0 text=Minutes style=info anchor=left,top,right value=41
+{"Countdown", "Messages", "hourglass", "Runs down to a moment, in days, hours, minutes and seconds", false, R"megui(megui form 1
+form title=Countdown size=380,86
+countdown it_starts_in at=0,0 size=380,0 text="It starts in" anchor=left,top,right value=1066500
+)megui"},
+{"Two chat bubbles", "Messages", "chat", "A question and an answer", false, R"megui(megui form 1
+form title="Two chat bubbles" size=360,112
+bubble are_you_coming at=0,0 size=360,0 text="Are you coming?" hint="Ada | 10:24" anchor=left,top,right
+bubble in_five_minutes at=0,77 size=360,0 text="In five minutes." style=mine anchor=left,top,right
+)megui"},
+{"Running news", "Messages", "newspaper", "Words that move through a line", false, R"megui(megui form 1
+form title="Running news" size=480,60
+ticker new_today_free_shippin at=0,0 size=480,0 text="New today   *   Free shipping   *   Open until ten" anchor=left,top,right
+)megui"},
+{"Latest events", "Messages", "history", "A list with times", false, R"megui(megui form 1
+form title="Latest events" size=380,144
+activity happened at=0,0 size=380,0 items="Saved | 3 files | now\nAda joined | From London | 5 min\nStarted | Version 1.13 | 1 h" anchor=left,top,right value=0
 )megui"},
 {"Path and title", "Navigation", "chevron-right", "Where somebody is", false, R"megui(megui form 1
 form title="Path and title" size=420,95
@@ -371,6 +432,10 @@ card keys at=0,0 size=300,166 text=Keys icon=keyboard anchor=left,top,right
 form title="Page numbers" size=340,60
 pages pages at=0,0 size=340,0 max=24 anchor=left,top,right value=3
 )megui"},
+{"Stick for touch", "Navigation", "gamepad", "Moves something with a finger", false, R"megui(megui form 1
+form title="Stick for touch" size=170,170
+joystick move at=0,0 size=170,170 text=Move anchor=left,top,right
+)megui"},
 {"Hero", "Pictures", "image", "A moving picture, large words and a button", false, R"megui(megui form 1
 form title=Hero size=560,318
 effect effect at=0,0 size=560,180 anchor=left,top,right value=aurora
@@ -402,12 +467,10 @@ avatar linus at=236,0 size=224,0 text=Linus hint=Code style=online anchor=left,t
 avatar grace at=0,56 size=224,0 text=Grace hint=Design style=away
 avatar alan at=236,56 size=224,0 text=Alan hint=Tests style=busy anchor=left,top,right
 )megui"},
-{"Questions and answers", "Pictures", "help", "What people often ask", false, R"megui(megui form 1
-form title="Questions and answers" size=440,150
+{"Questions and answers", "Pictures", "help", "Click a question to see its answer", false, R"megui(megui form 1
+form title="Questions and answers" size=440,209
 label label at=0,0 size=440,0 text=Questions style=title anchor=left,top,right
-markdown markdown at=0,37 size=440,0 text="**Is it free?**\nYes, for as long as you like." anchor=left,top,right
-separator separator at=0,89 size=440,0 anchor=left,top,right
-markdown markdown2 at=0,110 size=440,0 text="**Can I use it at work?**\nYes, you can." anchor=left,top,right
+faq faq at=0,37 size=440,0 items="Is it free? | Yes, for as long as you like.\nCan I use it at work? | Yes, you can.\nWhere are my files? | On your computer." anchor=left,top,right value=0
 )megui"},
 {"Sign in with a picture", "Account", "log-in", "A picture on top, then name and password", true, R"megui(megui form 1
 form title="Sign in with a picture" size=360,411
@@ -421,16 +484,15 @@ button forgot_it at=220,321 size=140,34 text="Forgot it?" style=ghost anchor=lef
 button sign_in at=0,367 size=360,44 text="Sign in" icon=arrow-right style=accent anchor=left,top,right
 )megui"},
 {"Create an account", "Account", "user-plus", "Name, email, password and the terms", true, R"megui(megui form 1
-form title="Create an account" size=380,395
+form title="Create an account" size=380,369
 label label at=0,0 size=380,0 text="Create your account" style=title anchor=left,top,right
 label label2 at=0,37 size=380,0 text="It takes a minute." style=dim anchor=left,top,right
 input first_name at=0,67 size=184,0 text="First name" hint=Ada
 input last_name at=196,67 size=184,0 text="Last name" hint=Lovelace anchor=left,top,right
 input email at=0,133 size=380,0 text=Email hint="you@example.com" anchor=left,top,right
-input password at=0,199 size=380,0 text=Password style=password anchor=left,top,right
-progress how_strong_it_is at=0,265 size=380,0 text="How strong it is" anchor=left,top,right value=60
-checkbox i_accept_the_terms at=0,311 size=380,0 text="I accept the terms" anchor=left,top,right
-button create_account at=0,351 size=380,44 text="Create account" icon=user-plus style=accent anchor=left,top,right
+password password at=0,199 size=380,0 text=Password hint="10 characters or more" anchor=left,top,right
+checkbox i_accept_the_terms at=0,285 size=380,0 text="I accept the terms" anchor=left,top,right
+button create_account at=0,325 size=380,44 text="Create account" icon=user-plus style=accent anchor=left,top,right
 )megui"},
 {"Forgot password", "Account", "key", "Sends a link to an email address", true, R"megui(megui form 1
 form title="Forgot password" size=340,301
@@ -442,25 +504,25 @@ button send_the_link at=0,211 size=340,44 text="Send the link" icon=send style=a
 button back_to_sign_in at=0,267 size=340,34 text="Back to sign in" icon=arrow-left style=ghost anchor=left,top,right
 )megui"},
 {"New password", "Account", "lock", "Two password fields with the rules", true, R"megui(megui form 1
-form title="New password" size=360,391
+form title="New password" size=360,411
 label label at=0,0 size=360,0 text="Choose a new password" style=title anchor=left,top,right
-input new_password at=0,37 size=360,0 text="New password" style=password anchor=left,top,right
-input once_more at=0,103 size=360,0 text="Once more" style=password anchor=left,top,right
-card it_needs at=0,169 size=360,166 text="It needs" icon=shield anchor=left,top,right
+password new_password at=0,37 size=360,0 text="New password" hint="10 characters or more" anchor=left,top,right
+input once_more at=0,123 size=360,0 text="Once more" style=password anchor=left,top,right
+card it_needs at=0,189 size=360,166 text="It needs" icon=shield anchor=left,top,right
   checkbox at_least_12_characters at=0,0 size=332,0 text="At least 12 characters" anchor=left,top,right value=true
   checkbox a_number at=0,40 size=332,0 text="A number" anchor=left,top,right value=true
   checkbox a_capital_letter at=0,80 size=332,0 text="A capital letter" anchor=left,top,right
-button save_password at=0,347 size=360,44 text="Save password" icon=check style=accent anchor=left,top,right
+button save_password at=0,367 size=360,44 text="Save password" icon=check style=accent anchor=left,top,right
 )megui"},
 {"Two-step code", "Account", "shield", "Six digits from a phone", true, R"megui(megui form 1
-form title="Two-step code" size=340,323
+form title="Two-step code" size=340,317
 icon smartphone at=0,0 size=340,48 icon=smartphone style=accent anchor=left,top,right
 label label at=0,60 size=340,0 text="Check your phone" style=title anchor=left,top,right
 label label2 at=0,97 size=340,0 text="Enter the 6 digits from your app." style=dim anchor=left,top,right
-input code at=0,127 size=340,0 text=Code hint="123 456" anchor=left,top,right
-checkbox trust_this_computer_fo at=0,193 size=340,0 text="Trust this computer for 30 days" anchor=left,top,right
-button continue at=0,233 size=340,44 text=Continue icon=arrow-right style=accent anchor=left,top,right
-button use_a_backup_code at=0,289 size=340,34 text="Use a backup code" style=ghost anchor=left,top,right
+pin pin at=0,127 size=340,0 max=6 anchor=left,top,right
+checkbox trust_this_computer_fo at=0,187 size=340,0 text="Trust this computer for 30 days" anchor=left,top,right
+button continue at=0,227 size=340,44 text=Continue icon=arrow-right style=accent anchor=left,top,right
+button use_a_backup_code at=0,283 size=340,34 text="Use a backup code" style=ghost anchor=left,top,right
 )megui"},
 {"Choose a profile", "Account", "users", "Who uses the program right now", true, R"megui(megui form 1
 form title="Choose a profile" size=380,260
@@ -508,12 +570,30 @@ label label2 at=0,216 size=440,0 text="Waiting for an answer" style=dim anchor=l
 table table at=0,246 size=440,120 items="Email | Role\nlinus@example.com | Edit\ngrace@example.com | Look" anchor=left,top,right
 )megui"},
 {"Delete account", "Account", "trash", "Asks twice before something is gone", true, R"megui(megui form 1
-form title="Delete account" size=400,238
+form title="Delete account" size=400,286
 alert this_cannot_be_undone at=0,0 size=400,0 text="This cannot be undone" hint="Your projects, files and messages will be deleted." style=error anchor=left,top,right
 input type_delete_to_go_on at=0,72 size=400,0 text="Type DELETE to go on" hint=DELETE anchor=left,top,right
 input password at=0,138 size=400,0 text=Password style=password anchor=left,top,right
-button keep_my_account at=0,204 size=194,34 text="Keep my account"
-button delete_it at=206,204 size=194,34 text="Delete it" icon=trash style=danger anchor=left,top,right
+hold hold_to_delete_it at=0,204 size=400,0 text="Hold to delete it" icon=trash style=danger anchor=left,top,right
+button keep_my_account at=0,252 size=400,34 text="Keep my account" anchor=left,top,right
+)megui"},
+{"Enter the PIN", "Account", "lock", "Four hidden digits, as on a phone", true, R"megui(megui form 1
+form title="Enter the PIN" size=320,224
+icon lock at=0,0 size=320,48 icon=lock style=accent anchor=left,top,right
+label label at=0,60 size=320,0 text="Hello, Ada" style=gradient font=24 align=center anchor=left,top,right
+pin your_pin at=0,110 size=320,0 text="Your PIN" max=4 style=hidden anchor=left,top,right
+button forgot_it at=0,190 size=320,34 text="Forgot it?" style=ghost anchor=left,top,right
+)megui"},
+{"Sign in with a phone", "Account", "smartphone", "A code to scan, or a name and a password", true, R"megui(megui form 1
+form title="Sign in with a phone" size=560,276
+card scan_it at=0,0 size=219,276 text="Scan it" icon=smartphone
+  qr qr at=0,0 size=191,170 anchor=left,top,right value="https://example.com/sign-in"
+  label label at=0,182 size=191,0 text="With the camera of your phone." style=dim anchor=left,top,right
+card or_type_it at=231,0 size=329,276 text="Or type it" icon=keyboard anchor=left,top,right
+  input email at=0,0 size=301,0 text=Email hint="you@example.com" anchor=left,top,right
+  input password at=0,66 size=301,0 text=Password style=password anchor=left,top,right
+  checkbox keep_me_signed_in at=0,132 size=301,0 text="Keep me signed in" anchor=left,top,right value=true
+  button sign_in at=0,172 size=301,34 text="Sign in" icon=log-in style=accent anchor=left,top,right
 )megui"},
 {"Preferences", "Settings", "settings", "Four tabs with the usual settings", true, R"megui(megui form 1
 form title=Preferences size=560,256
@@ -536,16 +616,15 @@ button reset at=0,222 size=274,34 text=Reset
 button save at=286,222 size=274,34 text=Save icon=check style=accent anchor=left,top,right
 )megui"},
 {"Appearance", "Settings", "palette", "Theme, colors and size", true, R"megui(megui form 1
-form title=Appearance size=460,377
+form title=Appearance size=460,351
 label label at=0,0 size=460,0 text=Appearance style=title anchor=left,top,right
-tile dark at=0,37 size=224,0 text=Dark hint="Easy on the eyes" icon=moon value=true
-tile light at=236,37 size=224,0 text=Light hint="For bright rooms" icon=sun anchor=left,top,right
-color accent at=0,111 size=460,0 text=Accent anchor=left,top,right value=#7C6CF0
-slider size at=0,153 size=460,0 text=Size min=75 max=200 format="%.0f%%" anchor=left,top,right value=100
-slider corners at=0,203 size=460,0 text=Corners min=0 max=24 format="%.0f px" anchor=left,top,right value=10
-slider glass at=0,253 size=460,0 text=Glass min=0 max=100 format="%.0f%%" anchor=left,top,right value=40
-toggle less_movement at=0,303 size=460,0 text="Less movement" anchor=left,top,right
-button back_to_normal at=0,343 size=460,34 text="Back to normal" icon=rotate-left anchor=left,top,right
+segmented segmented at=0,37 size=460,0 items="Dark\nLight\nAs the system" anchor=left,top,right value=0
+color accent at=0,85 size=460,0 text=Accent anchor=left,top,right value=#7C6CF0
+slider size at=0,127 size=460,0 text=Size min=75 max=200 format="%.0f%%" anchor=left,top,right value=100
+slider corners at=0,177 size=460,0 text=Corners min=0 max=24 format="%.0f px" anchor=left,top,right value=10
+slider glass at=0,227 size=460,0 text=Glass min=0 max=100 format="%.0f%%" anchor=left,top,right value=40
+toggle less_movement at=0,277 size=460,0 text="Less movement" anchor=left,top,right
+button back_to_normal at=0,317 size=460,34 text="Back to normal" icon=rotate-left anchor=left,top,right
 )megui"},
 {"Sound settings", "Settings", "volume", "Devices, volumes and an equalizer", true, R"megui(megui form 1
 form title="Sound settings" size=520,462
@@ -644,6 +723,13 @@ combo first_day at=0,92 size=420,0 text="First day" items="Monday\nSunday" ancho
 radio radio at=0,138 size=420,0 items="24 hours\n12 hours" anchor=left,top,right value=0
 combo numbers at=0,206 size=420,0 text=Numbers items="1,234.56\n1.234,56" anchor=left,top,right value=0
 button save at=0,252 size=420,34 text=Save icon=check style=accent anchor=left,top,right
+)megui"},
+{"Remove everything", "Settings", "trash", "A button that has to be held", true, R"megui(megui form 1
+form title="Remove everything" size=400,212
+alert back_to_the_first_day at=0,0 size=400,0 text="Back to the first day" hint="All settings, forms and pictures on this computer are deleted." style=warning anchor=left,top,right
+checkbox keep_my_account at=0,90 size=400,0 text="Keep my account" anchor=left,top,right value=true
+hold hold_for_two_seconds at=0,130 size=400,0 text="Hold for two seconds" icon=trash style=danger anchor=left,top,right
+button cancel at=0,178 size=400,34 text=Cancel anchor=left,top,right
 )megui"},
 {"Sales overview", "Dashboard", "trending-up", "Four numbers, a chart and the best products", true, R"megui(megui form 1
 form title="Sales overview" size=760,552
@@ -884,6 +970,24 @@ textarea textarea at=0,305 size=500,90 anchor=left,top,right
 button add_a_file at=0,407 size=244,34 text="Add a file" icon=paperclip
 button send at=256,407 size=244,34 text=Send icon=send style=accent anchor=left,top,right
 )megui"},
+{"Team this week", "Work", "users", "What people did, and how far you are", true, R"megui(megui form 1
+form title="Team this week" size=640,342
+stat done at=0,0 size=205,0 text=Done hint=+8 style=success value=34
+stat open at=217,0 size=205,0 text=Open hint=-3 style=success value=12
+stat late at=434,0 size=206,0 text=Late hint=+1 style=warning anchor=left,top,right value=2
+card lately at=0,104 size=376,238 text=Lately icon=clock
+  activity activity at=0,0 size=348,0 items="Ada finished Sign in | 4 files changed | 12 min\nLinus wrote a note | About the colors | 1 h\nGrace started Export | Until Friday | 3 h" anchor=left,top,right value=0
+card good_at at=388,104 size=252,238 text="Good at" icon=target anchor=left,top,right
+  radar radar at=0,0 size=224,180 items="Speed = 70\nQuality = 88\nTests = 64\nDesign = 90\nDocs = 52" max=100 anchor=left,top,right
+)megui"},
+{"Help and questions", "Work", "help", "Search, questions and somebody to ask", true, R"megui(megui form 1
+form title="Help and questions" size=520,349
+label label at=0,0 size=520,0 text="How can we help?" style=title anchor=left,top,right
+input input at=0,37 size=520,0 hint="Type what you look for" style=search anchor=left,top,right
+faq faq at=0,83 size=520,0 items="How do I add a person? | Open Team and press Invite. They get an email.\nWhere is my invoice? | Under Settings, Payments. There is one for each month.\nCan I get my data? | Yes. Settings, Export makes one file with everything.\nHow do I leave? | Settings, Account, at the very bottom." anchor=left,top,right value=0
+button write_to_us at=0,315 size=254,34 text="Write to us" icon=mail
+button chat at=266,315 size=254,34 text=Chat icon=chat style=accent anchor=left,top,right
+)megui"},
 {"Product page", "Shop", "shopping-cart", "Picture, price and into the cart", true, R"megui(megui form 1
 form title="Product page" size=620,360
 effect effect at=0,0 size=304,250 value=lights
@@ -995,6 +1099,40 @@ input wishes at=0,188 size=560,0 text=Wishes hint="No onions" anchor=left,top,ri
 badge table at=0,254 size=560,0 text=Table hint=12 style=info anchor=left,top,right
 button order_for_21 at=0,292 size=560,44 text="Order for $21" icon=chef-hat style=accent anchor=left,top,right
 )megui"},
+{"Three plans", "Shop", "gem", "What each one costs, side by side", true, R"megui(megui form 1
+form title="Three plans" size=760,454
+label label at=0,0 size=760,0 text="Choose your plan" style=gradient font=28 align=center anchor=left,top,right
+segmented segmented at=0,56 size=760,0 items="Each month\nEach year" anchor=left,top,right value=0
+price free at=0,104 size=245,0 text=Free hint="$0 | for ever" items="3 projects\n1 person\nHelp by email" value=Start
+price pro at=257,104 size=245,0 text=Pro hint="$20 | a month" icon="Most chosen" items="Every project\n5 people\nHelp in a day" value="Take Pro"
+price team at=514,104 size=246,0 text=Team hint="$60 | a month" items="Every project\n25 people\nHelp in an hour" anchor=left,top,right value="Take Team"
+faq faq at=0,330 size=760,0 items="Can I stop at any time? | Yes, and you keep it until the end of the month.\nDo I need a card for Free? | No." anchor=left,top,right value=-1
+)megui"},
+{"Sale with a countdown", "Shop", "percent", "Runs out while people look", true, R"megui(megui form 1
+form title="Sale with a countdown" size=460,378
+ticker free_shipping_today_ev at=0,0 size=460,0 text="Free shipping today   *   Everything 30% off   *   Only until midnight" step=60 anchor=left,top,right
+effect effect at=0,42 size=460,120 anchor=left,top,right value=sunset
+label label at=0,174 size=460,0 text="Winter sale" style=shimmer font=32 align=center anchor=left,top,right
+countdown it_ends_in at=0,236 size=460,0 text="It ends in" anchor=left,top,right value=43200
+button show_me_everything at=0,334 size=460,44 text="Show me everything" icon=shopping-cart style=accent effect=shine anchor=left,top,right
+)megui"},
+{"Ticket", "Shop", "ticket", "A code to scan at the door", true, R"megui(megui form 1
+form title=Ticket size=360,453
+effect effect at=0,0 size=360,100 anchor=left,top,right value=lights
+label label at=0,112 size=360,0 text="Night of the synths" style=title anchor=left,top,right
+label label2 at=0,149 size=360,0 text="Friday, 21:00, hall 2" style=dim anchor=left,top,right
+qr qr at=0,179 size=360,190 anchor=left,top,right value=TICKET-2027-0815
+badge row at=0,381 size=174,0 text=Row hint=7 style=info
+badge seat at=186,381 size=174,0 text=Seat hint=12 style=info anchor=left,top,right
+button send_it_to_a_friend at=0,419 size=360,34 text="Send it to a friend" icon=send anchor=left,top,right
+)megui"},
+{"Where is my parcel", "Shop", "truck", "What happened to it, step by step", true, R"megui(megui form 1
+form title="Where is my parcel" size=440,341
+label label at=0,0 size=440,0 text="On its way to you" style=title anchor=left,top,right
+steps steps at=0,37 size=440,0 items="Packed\nSent\nAt the door" anchor=left,top,right value=1
+activity activity at=0,103 size=440,0 items="In the car | It comes between 14:00 and 16:00 | 08:12\nIn your city | Sorted for the last way | 04:40\nSent | It left the warehouse | Yesterday\nPacked | 2 things in one box | Yesterday" anchor=left,top,right value=0
+button ask_about_it at=0,307 size=440,34 text="Ask about it" icon=chat anchor=left,top,right
+)megui"},
 {"Chat", "Social", "chat", "People on the left, words on the right", true, R"megui(megui form 1
 form title=Chat size=680,374
 card chats at=0,0 size=222,374 text=Chats icon=users
@@ -1089,6 +1227,31 @@ button i_cannot at=0,222 size=145,34 text="I cannot"
 button maybe2 at=157,222 size=145,34 text=Maybe
 button i_come at=314,222 size=146,34 text="I come" icon=check style=accent anchor=left,top,right
 )megui"},
+{"Group chat", "Social", "chat", "Bubbles, names and times", true, R"megui(megui form 1
+form title="Group chat" size=460,300
+bubble did_anybody_see_the_ne at=0,0 size=460,0 text="Did anybody see the new build?" hint="Ada | 10:24" anchor=left,top,right
+bubble it_is_up_since_this_mo at=0,77 size=460,0 text="It is up since this morning." style=mine anchor=left,top,right
+bubble the_glass_looks_great at=0,124 size=460,0 text="The glass looks great. Can we make the corners a bit rounder?" hint="Linus | 10:31" anchor=left,top,right
+bubble on_it at=0,219 size=460,0 text="On it." style=mine anchor=left,top,right
+input input at=0,266 size=373,0 hint="Write something"
+button send at=385,266 size=75,34 icon=send style=accent anchor=left,top,right
+)megui"},
+{"What happened", "Social", "bell", "Everything new since yesterday", true, R"megui(megui form 1
+form title="What happened" size=440,286
+segmented segmented at=0,0 size=440,0 items="Everything\nAbout me" anchor=left,top,right value=0
+activity activity at=0,48 size=440,0 items="Ada liked your form | Night drive | 5 min\nLinus wrote to you | See you at eight? | 1 h\nGrace follows you | She has 12 forms | 3 h\nNew version | 1.13 is here | Yesterday" anchor=left,top,right value=0
+button i_have_seen_it_all at=0,252 size=440,34 text="I have seen it all" icon=check style=accent anchor=left,top,right
+)megui"},
+{"Business card", "Social", "user", "Who you are, and a code that opens it", true, R"megui(megui form 1
+form title="Business card" size=420,208
+card card at=0,0 size=244,162
+  avatar ada_lovelace at=0,0 size=216,0 text="Ada Lovelace" hint=Mathematician style=online anchor=left,top,right
+  label label at=0,56 size=216,0 text="ada@example.com" style=dim anchor=left,top,right
+  label label2 at=0,86 size=216,0 text=London style=dim anchor=left,top,right
+qr qr at=256,0 size=164,140 anchor=left,top,right value="https://example.com/ada"
+button send_it at=0,174 size=204,34 text="Send it" icon=send style=accent
+button copy_the_link at=216,174 size=204,34 text="Copy the link" icon=copy anchor=left,top,right
+)megui"},
 {"Music player", "Media", "music", "Cover, title and the buttons", true, R"megui(megui form 1
 form title="Music player" size=360,413 background=waveform backdrop=45
 effect effect at=0,0 size=360,190 anchor=left,top,right value=orbs
@@ -1179,6 +1342,25 @@ combo microphone at=0,203 size=360,0 text=Microphone items="Built in\nHeadset" a
 slider level at=0,249 size=360,0 text=Level min=0 max=100 format="%.0f%%" anchor=left,top,right value=65
 button pause at=0,299 size=174,34 text=Pause icon=pause
 button stop at=186,299 size=174,34 text=Stop icon=square style=danger anchor=left,top,right
+)megui"},
+{"Equalizer", "Media", "sliders", "Six bands and what they do", true, R"megui(megui form 1
+form title=Equalizer size=460,386
+visualizer visualizer at=0,0 size=460,90 style=mirror anchor=left,top,right
+segmented segmented at=0,102 size=460,0 items="Flat\nRock\nVoice\nNight" anchor=left,top,right value=1
+equalizer equalizer at=0,150 size=460,190 items="60\n150\n400\n1k\n2.4k\n15k" min=-12 max=12 anchor=left,top,right value=4,2,-1,1,3,5
+button reset at=0,352 size=224,34 text=Reset icon=rotate-left
+button keep_it at=236,352 size=224,34 text="Keep it" icon=check style=accent anchor=left,top,right
+)megui"},
+{"Radio", "Media", "radio", "What plays now, with moving bars", true, R"megui(megui form 1
+form title=Radio size=400,441
+ticker now_northern_lights_by at=0,0 size=400,0 text="Now: Northern Lights by The Demo Band   *   Next: Harbor at Night" step=45 anchor=left,top,right
+visualizer visualizer at=0,42 size=400,110 style=bars anchor=left,top,right
+label label at=0,164 size=400,0 text="Night radio" style=title anchor=left,top,right
+slider volume at=0,201 size=400,0 text=Volume min=0 max=100 format="%.0f%%" anchor=left,top,right value=70
+button skip_back at=0,251 size=125,34 icon=skip-back style=glass
+button play at=137,251 size=125,34 icon=play style=accent
+button skip_forward at=274,251 size=126,34 icon=skip-forward style=glass anchor=left,top,right
+activity activity at=0,297 size=400,0 items="Northern Lights | The Demo Band | now\nSlow Train | Ada and the Engines | 4 min\nPaper Boats | Grace | 9 min" anchor=left,top,right value=0
 )megui"},
 {"Main menu", "Games", "gamepad", "Title and five buttons", true, R"megui(megui form 1
 form title="Main menu" size=380,356 background=synthwave
@@ -1321,6 +1503,54 @@ stat time at=196,66 size=184,0 text=Time style=info anchor=left,top,right value=
 progress level_7 at=0,170 size=380,0 text="Level 7" anchor=left,top,right value=72
 button once_more at=0,216 size=380,44 text="Once more" icon=refresh style=accent anchor=left,top,right
 button main_menu at=0,272 size=380,34 text="Main menu" icon=home style=ghost anchor=left,top,right
+)megui"},
+{"Bag with slots", "Games", "backpack", "24 places, health and what one costs", true, R"megui(megui form 1
+form title="Bag with slots" size=520,310
+health health at=0,0 size=254,0 text=Health icon=heart max=100 value=72
+health energy at=266,0 size=254,0 text=Energy icon=zap max=100 style=energy anchor=left,top,right value=45
+slots bag at=0,50 size=520,0 text=Bag items="sword\nshield\nheart = 5\nkey = 2\nstar = 12\ngem\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n" max=8 anchor=left,top,right value=0
+button use_it at=0,274 size=165,34 text="Use it" icon=hand style=accent
+button sort at=177,274 size=165,34 text=Sort icon=sliders
+hold throw_it_away at=354,274 size=166,0 text="Throw it away" icon=trash style=danger anchor=left,top,right
+)megui"},
+{"Fight", "Games", "sword", "Two sides, their health and what you can do", true, R"megui(megui form 1
+form title=Fight size=560,242 background=embers
+card you at=0,0 size=274,196 text=You icon=user
+  health health at=0,0 size=246,0 text=Health icon=heart max=100 anchor=left,top,right value=84
+  health shield at=0,50 size=246,0 text=Shield icon=shield max=100 style=shield anchor=left,top,right value=40
+  health energy at=0,100 size=246,0 text=Energy icon=zap max=100 style=energy anchor=left,top,right value=60
+card cave_troll at=286,0 size=274,196 text="Cave troll" icon=skull anchor=left,top,right
+  health health2 at=0,0 size=246,0 text=Health icon=heart max=100 anchor=left,top,right value=31
+  health rage at=0,50 size=246,0 text=Rage icon=fire max=5 style=parts anchor=left,top,right value=4
+  badge weak_against at=0,100 size=246,0 text="Weak against" hint=Fire style=error anchor=left,top,right
+button hit at=0,208 size=131,34 text=Hit icon=sword style=accent
+button fire at=143,208 size=131,34 text=Fire icon=fire
+button block at=286,208 size=131,34 text=Block icon=shield
+button run at=429,208 size=131,34 text=Run icon=wind style=ghost anchor=left,top,right
+)megui"},
+{"Compare fighters", "Games", "target", "What two of them are good at", true, R"megui(megui form 1
+form title="Compare fighters" size=560,392
+card ada_the_wizard at=0,0 size=274,268 text="Ada, the wizard" icon=sparkles
+  radar radar at=0,0 size=246,210 items="Strength = 30\nMagic = 95\nSpeed = 55\nLuck = 70\nArmor = 25" max=100 anchor=left,top,right
+card linus_the_knight at=286,0 size=274,268 text="Linus, the knight" icon=shield anchor=left,top,right
+  radar radar2 at=0,0 size=246,210 items="Strength = 90\nMagic = 15\nSpeed = 40\nLuck = 45\nArmor = 95" max=100 anchor=left,top,right
+segmented who_fights at=0,280 size=560,0 text="Who fights?" items="Ada\nLinus" anchor=left,top,right value=0
+button fight at=0,348 size=560,44 text=Fight icon=sword style=accent anchor=left,top,right
+)megui"},
+{"Touch controls", "Games", "gamepad", "A stick and three buttons", true, R"megui(megui form 1
+form title="Touch controls" size=520,184
+joystick move at=0,0 size=198,170 text=Move
+card card at=321,0 size=199,184 anchor=left,top,right
+  button jump at=0,0 size=171,34 text=Jump icon=arrow-up style=accent anchor=left,top,right
+  button hit at=0,46 size=171,34 text=Hit icon=sword anchor=left,top,right
+  button use at=0,92 size=171,34 text=Use icon=hand anchor=left,top,right
+)megui"},
+{"Daily reward", "Games", "gift", "Come back tomorrow for more", true, R"megui(megui form 1
+form title="Daily reward" size=440,268
+label label at=0,0 size=440,0 text="Day 4 of 7" style=gradient font=28 align=center anchor=left,top,right
+slots slots at=0,56 size=440,0 items="check\ncheck\ncheck\ngift\ngem\nstar\ntrophy" max=7 anchor=left,top,right value=3
+countdown the_next_one_in at=0,126 size=440,0 text="The next one in" anchor=left,top,right value=40200
+button take_it at=0,224 size=440,44 text="Take it" icon=gift style=accent effect=shine anchor=left,top,right
 )megui"},
 {"File manager", "Tools", "folder", "Folders, files and a path", true, R"megui(megui form 1
 form title="File manager" size=720,366
@@ -1559,4 +1789,38 @@ form title="Train departures" size=560,309 theme=contrast
 label label at=0,0 size=560,0 text=Departures style=title anchor=left,top,right
 table table at=0,37 size=560,200 items="Time | To | Track | Late\n14:02 | Hamburg | 4 | \n14:10 | Munich | 7 | 5 min\n14:21 | Cologne | 2 | \n14:35 | Dresden | 9 | 12 min" anchor=left,top,right
 alert track_change at=0,249 size=560,0 text="Track change" hint="The 14:10 to Munich leaves from track 7." style=warning anchor=left,top,right
+)megui"},
+{"Alarm clock", "Everyday", "clock", "When to wake up, and how", true, R"megui(megui form 1
+form title="Alarm clock" size=380,300
+time wake_me_at at=0,0 size=380,0 text="Wake me at" anchor=left,top,right value="07:00"
+chips chips at=0,46 size=380,0 items="Mo\nTu\nWe\nTh\nFr\nSa\nSu" anchor=left,top,right value=0,1,2,3,4
+combo sound at=0,120 size=380,0 text=Sound items="Chime\nBirds\nRadio" anchor=left,top,right value=1
+slider volume at=0,166 size=380,0 text=Volume min=0 max=100 format="%.0f%%" anchor=left,top,right value=60
+toggle a_little_later_five_mi at=0,216 size=380,0 text="A little later, five minutes" anchor=left,top,right value=true
+button good_night at=0,256 size=380,44 text="Good night" icon=moon style=accent anchor=left,top,right
+)megui"},
+{"Pick a day and a time", "Everyday", "calendar", "A month, and when on that day", true, R"megui(megui form 1
+form title="Pick a day and a time" size=620,318
+calendar calendar at=0,0 size=304,0 value=2027-01-15
+card on_that_day at=316,0 size=304,272 text="On that day" icon=clock anchor=left,top,right
+  time from at=0,0 size=276,0 text=From anchor=left,top,right value="14:30"
+  time to at=0,46 size=276,0 text=To anchor=left,top,right value="15:30"
+  combo where at=0,92 size=276,0 text=Where items="Room 1\nRoom 2\nOnline" anchor=left,top,right value=0
+  toggle remind_me at=0,138 size=276,0 text="Remind me" anchor=left,top,right value=true
+button cancel at=0,284 size=304,34 text=Cancel
+button take_it at=316,284 size=304,34 text="Take it" icon=check style=accent anchor=left,top,right
+)megui"},
+{"New Year", "Everyday", "sparkles", "Counts down to midnight", true, R"megui(megui form 1
+form title="New Year" size=480,208 background=fireworks
+label label at=0,0 size=480,0 text="Happy New Year" style=rainbow font=34 align=center anchor=left,top,right
+countdown midnight_in at=0,66 size=480,0 text="Midnight in" anchor=left,top,right value=3725
+button celebrate at=0,164 size=480,44 text=Celebrate icon=sparkles style=accent effect=confetti anchor=left,top,right
+)megui"},
+{"Share the Wi-Fi", "Everyday", "wifi", "Guests scan it instead of typing", true, R"megui(megui form 1
+form title="Share the Wi-Fi" size=340,369
+icon wifi at=0,0 size=340,44 icon=wifi style=accent anchor=left,top,right
+label label at=0,56 size=340,0 text="Guests welcome" style=title anchor=left,top,right
+qr qr at=0,93 size=340,200 anchor=left,top,right value="WIFI:T:WPA;S:Our home;P:make your own;;"
+label label2 at=0,305 size=340,0 text="Point the camera of your phone at it." style=dim anchor=left,top,right
+button print_it at=0,335 size=340,34 text="Print it" icon=printer anchor=left,top,right
 )megui"},

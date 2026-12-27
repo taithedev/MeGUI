@@ -1,4 +1,4 @@
-// The MeGUI designer: draw a user interface or write it as code, save it, and load it from any language.
+// The MeGUI designer, for Visual Studio (visualstudio/). On its own, use MeGUI Creator: it has all of this and a timeline (creator.cpp, which includes this file).
 //   megui_designer [form.megui] [--project <file>]
 // With --project, an editor such as Unity runs beside it. It gets a line in that file for each thing it should do: "scripts <form>" or "function <control> <form>", with tabs between.
 #include <megui.hpp>
