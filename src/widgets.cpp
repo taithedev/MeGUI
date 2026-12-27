@@ -682,7 +682,7 @@ static void paragraph(const char* s, float size, int bold, Col c) {
     float w = l.flow == Flow::Cells ? (l.w - l.gap * (l.cols - 1)) / l.cols : l.w, lh = floorf(size * 1.45f);
     auto lines = wrap(s, w, size, bold);
     Rect r = alloc(0, lines.size() * lh);
-    for (size_t i = 0; i < lines.size(); i++) text(r.x, r.y + (i + .5f) * lh, size, bold, c, lines[i].first, lines[i].second);
+    for (size_t i = 0; i < lines.size(); i++) text(r.x + (g->align > 0 ? std::max(0.f, w - text_w(lines[i].first, lines[i].second, size, bold)) * g->align : 0), r.y + (i + .5f) * lh, size, bold, c, lines[i].first, lines[i].second);
 }
 void mg_text(const char* s) { if (g) paragraph(s, fsz(), 0, T(MG_COL_TEXT)); }
 void mg_text_muted(const char* s) { if (g) paragraph(s, fsz() - .5f, 0, T(MG_COL_TEXT_DIM)); }

@@ -461,6 +461,7 @@ struct Ctx {
     std::vector<std::string> customFx;
     signed char packs[8] = {}; // of backgrounds.h: 0 not made yet, 1 ready, -1 the graphics card refused it
     float bloom = 0, bloomRadius = .6f;
+    float align = 0;      // where paragraphs begin: 0 left, .5 in the middle, 1 right
     float emit = -1;      // how much the next primitives glow; below 0 = accent colors glow by themselves
     bool emitted = false; // something glows this frame
     int pageMotion = -1; float pageSeconds = 0, pageStagger = 0;

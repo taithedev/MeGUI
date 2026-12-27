@@ -34,11 +34,13 @@ struct FormStyle {
     int effect = 0, motion = 0;          // see FORM_EFFECTS and FORM_MOTIONS
     float delay = 0;                     // seconds before it enters
     float turn = 0;                      // degrees, clockwise
+    int align = 0;                       // the text of a label, see FORM_ALIGNS
     bool plain() const { return !color && !accent && !fill && !edge && radius < 0 && line < 0 && shadow <= 0 && glow <= 0 && font <= 0 && !effect; }
 };
 extern const char* const FORM_EFFECTS;   // separated by |, the first is none
 extern const char* const FORM_MOTIONS;
-const int FORM_STYLE_COUNT = 14;
+extern const char* const FORM_ALIGNS;
+const int FORM_STYLE_COUNT = 15;
 extern const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT];
 std::string style_get(const FormStyle& s, const std::string& key);
 bool style_set(FormStyle& s, const std::string& key, const std::string& value); // false: no such key, or the value makes no sense

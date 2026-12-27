@@ -1748,6 +1748,14 @@ int main(int argc, char** argv) {
         }
         mg_input_button(0, 0); mg_input_button(1, 0); run(3);
     });
+    test("labels in the middle", [] {
+        CHECK(mg_form_parse("l", "megui form 1\nform title=T size=300,200\nlabel a at=0,0 size=300,0 text=Hello\nlabel b at=0,40 size=300,0 text=Hello align=center\nlabel c at=0,80 size=300,0 text=Hello align=right\nlabel d at=0,120 size=300,0 text=Hello style=gradient align=right\n"));
+        FormStyle s; CHECK(style_set(s, "align", "right") && s.align == 2 && !style_set(s, "align", "middle") && s.align == 2 && style_set(s, "align", "") && s.align == 0);
+        float left[4], right[4]; Form& f = *form_get("l");
+        settle(page([&] { const size_t from = g->dl->v.size(); mg_form_show("l"); for (int k = 0; k < 4; k++) { const Rect r = f.items[(size_t)k].shown; left[k] = 1e9f; right[k] = 0; for (size_t q = from; q < g->dl->v.size(); q++) { const float* v = g->dl->v[q].rect; if (v[1] + v[3] * .5f > r.y && v[1] + v[3] * .5f < r.b()) { left[k] = std::min(left[k], v[0] - r.x); right[k] = std::max(right[k], v[0] + v[2] - r.x); } } } }));
+        CHECK(left[0] < 4 && right[0] < 60); CHECK(fabsf(left[1] + right[1] - 300) < 6 && left[1] > 100); CHECK(fabsf(right[2] - 300) < 4 && left[2] > 240); CHECK(fabsf(right[3] - 300) < 4 && left[3] > 230); CHECK(g->align == 0);
+        CHECK(form_text(f).find("align=center") != std::string::npos && form_text(f).find("align=left") == std::string::npos); mg_form_free("l");
+    });
     test("turned things", [] {
         // the middle goes around the pivot, clips inside turn with it, and those around stay
         auto angle = [](const Inst& i) { return ((i.corners >> 4 & 15) | (i.corners >> 20 & 4080)) * 360.f / 4096; };

@@ -434,6 +434,7 @@ void mg_text_effect(const char* s, const char* effect, float size) {
     if (size <= 0) size = M(MG_METRIC_FONT_SIZE);
     float w = text_w(s, nullptr, size, 1), t = g->animOn ? g->time : 0;
     Rect r = alloc(top().flow == Flow::H ? w : 0.f, size * 1.55f);
+    r.x += std::max(0.f, r.w - w) * g->align;
     int kind = !strcmp(effect, "shimmer") ? 0 : !strcmp(effect, "wave") ? 1 : !strcmp(effect, "rainbow") ? 2 : !strcmp(effect, "type") ? 3 : !strcmp(effect, "gradient") ? 4 : -1;
     Col a = T(MG_COL_ACCENT), b = T(MG_COL_ACCENT2), base = T(MG_COL_TEXT);
     float x = r.x, em = g->emit;

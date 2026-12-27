@@ -8,6 +8,45 @@ namespace {
 
 const char* const PREVIEW = "designer preview";
 struct Template { const char *name, *icon, *about, *text; };
+const Template MOVING[] = { // for the Creator
+    {"Opening", "star", "A logo that arrives, then the start", R"(megui form 1
+form title=Opening size=520,360 animations="intro 2.6 once open\nidle 4 loop after=intro\nstart 0.6" background=nebula
+particles magic at=160,24 size=200,170 items="color=#C7A6FFFF color2=#5AE0FFFF shape=3 amount=36 life=1.8 speed=40 way=270 spread=360 size=13 end=0 area=80 spin=120 sway=6 glow=90" anim="intro value 0=0 1.1=0 1.9=100"
+shape ring at=190,34 size=140,140 style=ring value=8 accent=#5AE0FFFF fill=#A855F7FF glow=60 anim="intro scale 0=0,elastic 1.1=100\nintro turn 0=-180,out 1.1=0\nidle turn 0=0,linear 4=360"
+shape logo at=218,62 size=84,84 style=star accent=#FFC247FF fill=#FF4D8DFF glow=70 anim="intro scale 0.4=0,back 1.1=100\nintro turn 0.4=-90,out 1.2=0\nidle scale 0=100 2=108 4=100\nstart scale 0=100,in 0.5=500\nstart fade 0.2=100 0.5=0"
+label name at=0,196 size=520,0 text="Your name here" style=gradient accent=#5AE0FFFF align=center anchor=left,top,right anim="intro reveal 1=0,linear 1.8=100\nintro y 1=20,out 1.6=0"
+label words at=0,232 size=520,0 text="Something great begins" style=dim align=center anchor=left,top,right anim="intro fade 1.6=0 2.1=100"
+button go at=180,284 size=160,42 text=Start icon=play style=accent anchor=bottom plays="click start" anim="intro y 1.8=80,back 2.4=0\nintro fade 1.8=0 2.1=100\nidle glow 0=0 2=80 4=0"
+)"},
+    {"Game menu", "play", "Buttons that fly in and jump", R"(megui form 1
+form title="Game menu" size=420,430 animations="intro 1.6 once open\nidle 3 loop after=intro\nhi 0.5" background=synthwave
+particles stars at=0,0 size=420,150 items="color=#FFE27AFF color2=#FFFFFFFF shape=3 amount=30 life=1.6 speed=0 spread=0 size=12 end=0 area=100 spin=60 glow=90" anchor=left,top,right
+label title at=0,34 size=420,0 text="STAR RUNNER" style=rainbow font=34 align=center anchor=left,top,right anim="intro y 0=-160,bounce 0.9=0\nidle scale 0=100 1.5=105 3=100"
+label sub at=0,86 size=420,0 text="Press play to begin" style=dim align=center anchor=left,top,right anim="intro fade 0.7=0 1.1=100"
+button play at=90,146 size=240,48 text=Play icon=play style=accent anchor=top plays="hover hi" anim="intro x 0.2=-360,back 0.9=0\nidle glow 0=0 1.5=90 3=0\nhi scale 0=100 0.2=108 0.5=100"
+button options at=90,206 size=240,48 text=Options icon=settings style=glass anchor=top anim="intro x 0.35=360,back 1.05=0"
+button friends at=90,266 size=240,48 text=Friends icon=users style=glass anchor=top anim="intro x 0.5=-360,back 1.2=0"
+button quit at=90,326 size=240,48 text=Quit icon=log-out style=glass anchor=top anim="intro x 0.65=360,back 1.35=0"
+)"},
+    {"Loading", "refresh", "Shapes that dance while people wait", R"(megui form 1
+form title=Loading size=380,260 animations="dance 1.6 loop open\nfill 4 loop open"
+shape a at=94,60 size=36,36 style=ellipse accent=#4D8DFFFF glow=40 anim="dance y 0=0,out 0.3=-40,in 0.6=0\ndance sy 0=80 0.12=110 0.5=100 0.6=78 0.75=100 1.45=100 1.6=80"
+shape b at=146,60 size=36,36 style=box radius=10 accent=#A855F7FF glow=40 anim="dance y 0.2=0,out 0.5=-40,in 0.8=0\ndance turn 0.2=0 0.8=180"
+shape c at=198,60 size=36,36 style=triangle radius=6 accent=#FF4D8DFF glow=40 anim="dance y 0.4=0,out 0.7=-40,in 1=0\ndance turn 0.4=0 1=120"
+shape d at=250,60 size=36,36 style=heart accent=#FFC247FF glow=40 anim="dance y 0.6=0,out 0.9=-40,in 1.2=0\ndance scale 1.2=100 1.35=125 1.6=100"
+label text at=0,134 size=380,0 text="Getting things ready" style=shimmer align=center anchor=left,top,right
+progress bar at=60,172 size=260,0 value=0 anchor=left,top,right anim="fill value 0=0,inout 1.2=35 1.8=42,inout 3=100 4=100"
+)"},
+    {"Celebration", "award", "Confetti and a cup", R"(megui form 1
+form title=Celebration size=440,340 animations="party 2 once open\nagain 1.4\nidle 3 loop after=party"
+particles confetti at=0,60 size=440,60 items="color=#FF5A8AFF color2=#4D8DFFFF shape=2 amount=80 life=2.2 speed=260 way=270 spread=80 fall=260 drag=1.2 size=9 end=9 spin=360 glow=0 area=80" anchor=left,top,right anim="party value 0=0 0.5=0 0.8=100"
+particles sparks at=170,40 size=100,100 items="color=#FFF2B0FF color2=#FF8A1FFF shape=1 amount=70 life=0.8 speed=260 way=270 spread=360 fall=220 drag=1.5 size=4 end=1 glow=100" anim="party value 0=0 0.45=0,hold 0.5=100 1.2=0\nagain value 0=100 1.2=0"
+icon cup at=170,40 size=100,100 icon=award color=#FFC247FF anim="party y 0=-260,bounce 0.9=0\nparty sx 0.33=100 0.42=125 0.6=100\nidle turn 0=-4 1.5=4 3=-4\nagain scale 0=100,out 0.2=130,elastic 1.2=100"
+label title at=0,170 size=440,0 text="You did it!" style=wave font=30 align=center anchor=left,top,right anim="party scale 0.7=0,back 1.2=100"
+label sub at=0,216 size=440,0 text="All 12 levels are done" style=dim align=center anchor=left,top,right anim="party fade 1.1=0 1.6=100"
+button more at=140,262 size=160,40 text="Once more" icon=refresh style=accent anchor=bottom plays="click again" anim="party y 1.2=70,back 1.8=0\nparty fade 1.2=0 1.5=100"
+)"},
+};
 const Template TEMPLATES[] = {
     {"Empty", "square", "Start from nothing", "megui form 1\nform title=\"My form\" size=480,340\n"},
     {"Sign in", "user", "Name, password and a button", R"(megui form 1
@@ -973,6 +1012,7 @@ void look_editor(Designer& d, FormStyle& s, int kind, const Theme& usual) { // k
         mg_fold_end();
     }
     if (mg_fold_begin("Shape and text", "square", &d.openShape)) {
+        if (kind == F_LABEL) choice("Text goes", s.align, FORM_ALIGNS);
         if (!form) { mg_slider_float("Turned", &s.turn, -180, 180, "%.0f\xC2\xB0"); s.turn = roundf(s.turn); }
         if (kind != F_SHAPE) {
         own_size("Corners", s.radius, -1, usual.m[form ? MG_METRIC_WINDOW_RADIUS : kind == F_CARD ? MG_METRIC_CARD_RADIUS : MG_METRIC_FIELD_RADIUS], 0, 40, "%.0f px");
@@ -1327,7 +1367,10 @@ void dialogs(Designer& d, Form& f) {
     if (mg_modal_begin("designer new", "New form", 560)) {
         Rect pairOf;
         int n = 0;
-        for (auto& t : TEMPLATES) {
+        std::vector<Template> all;
+        if (d.creator) all.assign(std::begin(MOVING), std::end(MOVING));
+        all.insert(all.end(), std::begin(TEMPLATES), std::end(TEMPLATES));
+        for (auto& t : all) {
             if (n % 2 == 0) pairOf = alloc(0, 50);
             const Rect r{pairOf.x + (n % 2 ? pairOf.w * .5f + 5 : 0.f), pairOf.y, pairOf.w * .5f - 5, 50};
             n++;
@@ -1492,7 +1535,7 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
 extern "C" int mg_designer(const char* form, unsigned flags) {
     if (!g || g->win || !form) return 0;
     Designer& d = all()[form];
-    if (!form_get(form)) begin(d, form_make(form), TEMPLATES[1].text, "");
+    if (!form_get(form)) begin(d, form_make(form), flags & MG_DESIGNER_CREATOR ? MOVING[0].text : TEMPLATES[1].text, "");
     Form& f = *form_get(form);
     if (d.form.empty()) { d.form = form; d.last = d.seen = d.saved = form_text(f); }
     const bool inside = (flags & MG_DESIGNER_INSIDE) != 0; // the program around it has the file

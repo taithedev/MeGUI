@@ -208,9 +208,10 @@ void write_items(const Form& f, int parent, int depth, std::string& o) {
 } // namespace
 
 const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays",
-    "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn"};
+    "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
 const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font"};
-const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn"};
+const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
+const char* const FORM_ALIGNS = "left|center|right";
 const char* const FORM_EFFECTS = "none|glow|edge|shine|pulse|ripple|breathe|neon|rainbow|chase|rings|sparkle|orbit|dash|corners|scan|embers|bubbles|electric|spotlight|burst";
 const char* const FORM_MOTIONS = "none|fade|up|down|left|right|zoom|pop|drop|bounce|elastic|shrink|rise|glide";
 
@@ -231,6 +232,7 @@ std::string style_get(const FormStyle& s, const std::string& k) {
     if (k == "motion") return word_at(FORM_MOTIONS, s.motion);
     if (k == "delay") return form_num(s.delay);
     if (k == "turn") return form_num(s.turn);
+    if (k == "align") return word_at(FORM_ALIGNS, s.align);
     return "";
 }
 bool style_set(FormStyle& s, const std::string& k, const std::string& v) {
@@ -263,6 +265,7 @@ bool style_set(FormStyle& s, const std::string& k, const std::string& v) {
     if (k == "motion") return word(s.motion, FORM_MOTIONS);
     if (k == "delay") return number(s.delay, 0, 10, 0);
     if (k == "turn") return number(s.turn, -360, 360, 0);
+    if (k == "align") { const int n = index_in(FORM_ALIGNS, v.empty() ? "left" : v); if (n >= 0) s.align = n; return n >= 0; }
     return false;
 }
 void style_theme(const FormStyle& s, bool window) {
@@ -606,11 +609,13 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
         break;
     }
     case F_LABEL:
+        g->align = (float)i.look.align * .5f;
         if (i.style > 3) { const char* const HOW[] = {"shimmer", "wave", "rainbow", "gradient"}; mg_text_effect(i.text.c_str(), HOW[std::min(i.style - 4, 3)], i.look.font > 0 ? i.look.font : fsz() + 5); }
         else if (i.style == 3) mg_heading(i.text.c_str());
         else if (i.style == 2) mg_text_colored(i.text.c_str(), unhex(T(MG_COL_ACCENT2)));
         else if (i.style == 1) mg_text_muted(i.text.c_str());
         else mg_text(i.text.c_str());
+        g->align = 0;
         break;
     case F_MARKDOWN: ch = mg_markdown(i.text.c_str()) != nullptr; break;
     case F_ICON: {
@@ -848,7 +853,7 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
         }
         if (turns) { g->mx = mouseX; g->my = mouseY; transform(*g->dl, from, i.shown.cx(), i.shown.cy(), i.turned, g->clips.back()); }
         if (now.any) { i.look = kept.look; if (now.reveal < 1) i.text = kept.text; if (view.design) i.num[0] = kept.value; }
-        low = std::max(low, i.shown.b() + top().gap);
+        low = std::max(low, i.shown.b() - now.y + top().gap); // one that flies in does not make the form longer
     }
     top().y = low; // so the surroundings can scroll to everything
 }
