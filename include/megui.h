@@ -381,6 +381,31 @@ MG_API int  mg_fold_begin(const char* label, const char* icon, int* open); /* a 
 MG_API void mg_fold_end(void);
 MG_API int  mg_opacity(const char* label, float* value); /* a slider from 0 to 1 that shows how much one can see through */
 
+/* ---- signing in, games, shops --------------------------------------------------- */
+
+MG_API int  mg_segmented(const char* label, const char* const* items, int count, int* index); /* one of a few choices, side by side, up to 12 */
+MG_API int  mg_pin(const char* label, char* buffer, int capacity, int digits, unsigned flags); /* a code of digits, one box for each. digits 0 = 6. flags: MG_TEXT_PASSWORD, MG_TEXT_READ_ONLY. Never saved */
+MG_API int  mg_password(const char* label, char* buffer, int capacity, const char* hint); /* with a button that shows it, and how good it is. Never saved */
+MG_API int  mg_password_strength(const char* password); /* 0 = empty, 1 = easy to guess ... 4 = very good */
+MG_API int  mg_clock(const char* label, int* hour, int* minute); /* hour 0 to 23 */
+MG_API int  mg_calendar(const char* label, int* year, int* month, int* day); /* like mg_date, but the month is always open */
+MG_API int  mg_joystick(const char* label, float* x, float* y, float size); /* -1 to 1, up is 1. Goes back to 0 when it is let go. size 0 = 130 */
+MG_API int  mg_hold(const char* label, const char* icon, float seconds, int style); /* a button that has to be held, for what cannot be undone. 1 = it was held long enough. With the keyboard: Enter three times. style 0 = red, 1 = accent */
+MG_API void mg_bubble(const char* text, const char* name, const char* time, int mine); /* a message in a chat. name and time may be NULL */
+MG_API void mg_countdown(const char* label, float seconds); /* days, hours, minutes and seconds that are left */
+MG_API void mg_ticker(const char* id, const char* text, float speed); /* a line that runs through. It waits while the mouse is on it. speed: pixels in a second, below 0 = to the right */
+MG_API void mg_activity(const char* id, const char* const* items, int count, int current); /* what happened, one below the other: "Title | detail | time". current: the one that is going on, -1 = none */
+MG_API int  mg_price(const char* label, const char* price, const char* per, const char* badge, const char* const* items, int count, const char* button); /* a plan to choose. badge: not empty = it stands out. An item that begins with - is not in it. 1 = the button was clicked */
+MG_API void mg_qr(const char* label, const char* text, float size); /* a QR code for up to 666 bytes. size 0 = 150 */
+MG_API int  mg_faq(const char* label, const char* const* questions, const char* const* answers, int count, int* open); /* questions that open. open: which one, -1 = none */
+enum mg_health_style { MG_HEALTH_AUTO = 0, MG_HEALTH_ACCENT = 1, MG_HEALTH_ACCENT2 = 2, MG_HEALTH_PARTS = 3 };
+MG_API void mg_health(const char* label, const char* icon, float value, float most, int style); /* a bar that shows what was lost, and beats when little is left */
+MG_API int  mg_slots(const char* label, const char* const* icons, const int* counts, int count, int columns, int* selected); /* an inventory. icon "" = empty. counts and selected may be NULL. columns 0 = 6 */
+MG_API void mg_radar(const char* label, const char* const* names, const float* values, int count, float most, float height); /* several qualities of one thing. most 0 = the largest one */
+MG_API int  mg_equalizer(const char* label, float* values, const char* const* names, int count, float min, float max, float height); /* vertical sliders side by side. A double click goes to the middle */
+enum mg_levels_style { MG_LEVELS_BARS = 0, MG_LEVELS_MIRROR = 1, MG_LEVELS_LINE = 2, MG_LEVELS_DOTS = 3 };
+MG_API void mg_levels(const char* label, const float* levels, int count, float height, int style); /* moving bars. levels 0 to 1, NULL = what MeGUI plays right now */
+
 /* ---- data ------------------------------------------------------------------ */
 
 MG_API int  mg_tree_begin(const char* label, const char* icon, int* selected, int value); /* 1 = open: call mg_tree_end */

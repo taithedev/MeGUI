@@ -207,6 +207,59 @@ int mg_slider_vertical(const char* label, float* v, float lo, float hi, float he
 
 // ---- date -----------------------------------------------------------------------------------------
 
+// One month to choose a day from. s.a[0] and s.a[1]: the month on show.
+static bool month_page(u64 pid, State& s, int& y, int& m, int& d) {
+    bool ch = false;
+    int vy = std::max(1, std::min(9999, (int)s.a[0])), vm = std::max(1, std::min(12, (int)s.a[1]));
+    Rect hd = alloc(0, 32);
+    for (int i = 0; i < 2; i++) {
+        Rect b{i ? hd.r() - 30 : hd.x + 2, hd.y + 2, 28, 28};
+        Hit k = hit(hash(pid, i ? "next" : "prev"), b);
+        if (k.hover) rect(b, 6, fade(T(MG_COL_TEXT), .08f));
+        icon(i ? "chevron-right" : "chevron-left", b.cx(), b.cy(), 13, T(MG_COL_TEXT_DIM));
+        focus_ring(k, b, 6);
+        if (k.click) { vm += i ? 1 : -1; if (vm < 1) { vm = 12; vy--; } if (vm > 12) { vm = 1; vy++; } vy = std::max(1, std::min(9999, vy)); s.a[0] = (float)vy; s.a[1] = (float)vm; }
+    }
+    text_center(hd, fsz(), 1, T(MG_COL_TEXT), (std::string(MONTHS[vm - 1]) + " " + std::to_string(vy)).c_str());
+    Rect wk = alloc(0, 20);
+    float cw = wk.w / 7;
+    static const char* const names[] = {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
+    for (int i = 0; i < 7; i++) text_center({wk.x + cw * i, wk.y, cw, 20}, fsz() - 2, 0, T(MG_COL_TEXT_FAINT), names[i]);
+    int first = weekday(vy, vm, 1), n = days_in(vy, vm);
+    Rect grid = alloc(0, 6 * 32.f);
+    for (int i = 1; i <= n; i++) {
+        int at = first + i - 1;
+        Rect c{grid.x + cw * (at % 7) + 2, grid.y + 32.f * (at / 7) + 2, cw - 4, 28};
+        std::string num = std::to_string(i);
+        Hit k = hit(hash(pid, num.c_str()), c);
+        bool on = i == d && vm == m && vy == y;
+        if (on) gradient(c, 7, T(MG_COL_ACCENT2), T(MG_COL_ACCENT), true); else if (k.hover) rect(c, 7, fade(T(MG_COL_TEXT), .08f));
+        text_center(c, fsz() - .5f, on, on ? T(MG_COL_ON_ACCENT) : at % 7 > 4 ? T(MG_COL_TEXT_DIM) : T(MG_COL_TEXT), num.c_str());
+        focus_ring(k, c, 7);
+        if (k.click) { ch = true; y = vy; m = vm; d = i; }
+    }
+    return ch;
+}
+
+int mg_calendar(const char* label, int* year, int* month, int* day) {
+    if (!g || g->lay.empty() || !label || !year || !month || !day || filtered(label)) return 0;
+    const u64 id = widget_id(label);
+    float f[3] = {(float)*year, (float)*month, (float)*day};
+    int ch = persist(id, 'f', 3, f, nullptr);
+    int y = std::max(1, std::min(9999, (int)f[0])), m = std::max(1, std::min(12, (int)f[1])), d = std::max(1, std::min(days_in(y, m), (int)f[2]));
+    State& s = st(hash(id, "page")); // a[2], a[3]: what was chosen, so a new day from outside turns the page
+    if ((int)s.a[0] < 1 || (int)s.a[2] != y || (int)s.a[3] != m) { s.a[0] = s.a[2] = (float)y; s.a[1] = s.a[3] = (float)m; }
+    const Rect o = alloc(top().flow == Flow::H ? 252.f : 0.f, 272);
+    panel(o, M(MG_METRIC_CARD_RADIUS), mix(T(MG_COL_CARD), T(MG_COL_FIELD), .4f), T(MG_COL_BORDER));
+    lay_push(Flow::V, o.inset(8), 4);
+    if (month_page(id, s, y, m, d)) { ch = ch || y != (int)f[0] || m != (int)f[1] || d != (int)f[2]; s.a[2] = (float)y; s.a[3] = (float)m; }
+    lay_pop();
+    set_last(id, o, mouse_in(o));
+    f[0] = (float)y; f[1] = (float)m; f[2] = (float)d;
+    persist(id, 'f', 3, f, nullptr);
+    if (ch) { *year = y; *month = m; *day = d; }
+    return ch;
+}
 int mg_date(const char* label, int* year, int* month, int* day) {
     Row o;
     if (!year || !month || !day || !label || !row(label, 34, o)) return 0;
@@ -230,34 +283,8 @@ int mg_date(const char* label, int* year, int* month, int* day) {
     set_last(o.id, r, h.hover);
     Item keep = g->last;
     if (popup_begin(pid, {r.r() - 252, r.y, 252, r.h}, 252, 330)) {
-        int vy = std::max(1, std::min(9999, (int)s.a[0])), vm = std::max(1, std::min(12, (int)s.a[1]));
-        Rect hd = alloc(0, 32);
-        for (int i = 0; i < 2; i++) {
-            Rect b{i ? hd.r() - 30 : hd.x + 2, hd.y + 2, 28, 28};
-            Hit k = hit(hash(pid, i ? "next" : "prev"), b);
-            if (k.hover) rect(b, 6, fade(T(MG_COL_TEXT), .08f));
-            icon(i ? "chevron-right" : "chevron-left", b.cx(), b.cy(), 13, T(MG_COL_TEXT_DIM));
-            focus_ring(k, b, 6);
-            if (k.click) { vm += i ? 1 : -1; if (vm < 1) { vm = 12; vy--; } if (vm > 12) { vm = 1; vy++; } vy = std::max(1, std::min(9999, vy)); s.a[0] = (float)vy; s.a[1] = (float)vm; }
-        }
-        text_center(hd, fsz(), 1, T(MG_COL_TEXT), (std::string(MONTHS[vm - 1]) + " " + std::to_string(vy)).c_str());
-        Rect wk = alloc(0, 20);
-        float cw = wk.w / 7;
-        static const char* const names[] = {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
-        for (int i = 0; i < 7; i++) text_center({wk.x + cw * i, wk.y, cw, 20}, fsz() - 2, 0, T(MG_COL_TEXT_FAINT), names[i]);
-        int first = weekday(vy, vm, 1), n = days_in(vy, vm);
-        Rect grid = alloc(0, 6 * 32.f);
-        for (int i = 1; i <= n; i++) {
-            int at = first + i - 1;
-            Rect c{grid.x + cw * (at % 7) + 2, grid.y + 32.f * (at / 7) + 2, cw - 4, 28};
-            std::string num = std::to_string(i);
-            Hit k = hit(hash(pid, num.c_str()), c);
-            bool on = i == d && vm == m && vy == y;
-            if (on) gradient(c, 7, T(MG_COL_ACCENT2), T(MG_COL_ACCENT), true); else if (k.hover) rect(c, 7, fade(T(MG_COL_TEXT), .08f));
-            text_center(c, fsz() - .5f, on, on ? T(MG_COL_ON_ACCENT) : at % 7 > 4 ? T(MG_COL_TEXT_DIM) : T(MG_COL_TEXT), num.c_str());
-            focus_ring(k, c, 7);
-            if (k.click) { ch = ch || !on; y = vy; m = vm; d = i; mg_popup_close(); }
-        }
+        const int was[3] = {y, m, d};
+        if (month_page(pid, s, y, m, d)) { ch = ch || y != was[0] || m != was[1] || d != was[2]; mg_popup_close(); }
         popup_end();
     }
     g->last = keep;

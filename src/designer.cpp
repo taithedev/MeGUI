@@ -1058,7 +1058,7 @@ void value_editor(FormItem& i) {
     case 's':
         if (i.kind == F_ICONPICKER) { char b[64]; snprintf(b, sizeof b, "%s", i.str.c_str()); if (mg_icon_picker("Value", b, sizeof b)) i.str = b; }
         else if (i.kind == F_TEXTAREA) edit_area_of("Value", i.str, 76);
-        else edit_text("Value", i.str);
+        else edit_text(i.kind == F_PRICE ? "Its button" : i.kind == F_QR ? "Text or address" : "Value", i.str);
         break;
     case 'c': mg_color("Value", i.num); break;
     case 'd': { int m = (int)i.num[1], q = (int)i.num[2]; if (mg_date("Value", &v, &m, &q)) { i.num[0] = (float)v; i.num[1] = (float)m; i.num[2] = (float)q; } break; }
@@ -1257,8 +1257,9 @@ void properties(Designer& d, Form& f, const Rect& area) {
         }
         opacity_row(i->look, false);
         if (has("text")) { if (i->kind == F_MARKDOWN || i->kind == F_LABEL) edit_area_of("Text", i->text, 62); else edit_text("Text", i->text); }
-        if (has("hint")) edit_text(i->kind == F_STAT ? "Change" : i->kind == F_BADGE ? "Label" : i->kind == F_TILE ? "Second line" : "Hint", i->hint);
-        if (has("icon")) { char b[64]; snprintf(b, sizeof b, "%s", i->icon.c_str()); if (mg_icon_picker("Icon", b, sizeof b)) i->icon = b; }
+        if (has("hint")) edit_text(i->kind == F_STAT ? "Change" : i->kind == F_BADGE ? "Label" : i->kind == F_TILE ? "Second line" : i->kind == F_BUBBLE ? "Name | time" : i->kind == F_PRICE ? "Price | for how long" : "Hint", i->hint);
+        if (i->kind == F_PRICE) edit_text("Small sign on top", i->icon);
+        else if (has("icon")) { char b[64]; snprintf(b, sizeof b, "%s", i->icon.c_str()); if (mg_icon_picker("Icon", b, sizeof b)) i->icon = b; }
         if (*FORM_KINDS[i->kind].styles) {
             std::vector<std::string> s;
             for (const char* q = FORM_KINDS[i->kind].styles;; q++) { if (s.empty() || *q == '|') { s.emplace_back(); if (*q == '|') continue; } if (!*q) break; s.back() += *q; }
@@ -1266,9 +1267,9 @@ void properties(Designer& d, Form& f, const Rect& area) {
             for (auto& q : s) it.push_back(q.c_str());
             mg_combo("Style", &i->style, it.data(), (int)it.size());
         }
-        if (has("items")) edit_area_of(i->kind == F_TABLE ? "Rows, cells between |, first the header" : i->kind == F_CHART ? "Numbers, one per line" : i->kind == F_DONUT ? "Name = number, one per line" : i->kind == F_TABS ? "Tabs, one per line" : "Choices, one per line", i->items, 92);
-        if (has("min")) pair("Min", &i->lo, "Max", &i->hi, -1e6f, 1e6f, i->hi - i->lo <= 2 ? "%.2f" : "%.0f"); else if (has("max")) mg_number("Most", &i->hi, 1, 1, 10, "%.0f");
-        if (has("step")) mg_number("Step", &i->step, .1f, 0, 1e6f, "%.2f");
+        if (has("items")) edit_area_of(i->kind == F_TABLE ? "Rows, cells between |, first the header" : i->kind == F_CHART ? "Numbers, one per line" : i->kind == F_DONUT ? "Name = number, one per line" : i->kind == F_TABS ? "Tabs, one per line" : i->kind == F_ACTIVITY ? "Title | detail | time" : i->kind == F_FAQ ? "Question | answer" : i->kind == F_PRICE ? "What is in it. A - in front: it is not" : i->kind == F_SLOTS ? "Icon = how many, an empty line is an empty slot" : i->kind == F_RADAR ? "Name = number, one per line" : i->kind == F_EQUALIZER ? "Names, one per line" : "Choices, one per line", i->items, 92);
+        if (has("min")) pair("Min", &i->lo, "Max", &i->hi, -1e6f, 1e6f, i->hi - i->lo <= 2 ? "%.2f" : "%.0f"); else if (has("max")) mg_number(i->kind == F_SLOTS ? "In a row" : i->kind == F_PIN ? "Digits" : "Most", &i->hi, 1, 1, i->kind == F_HEALTH || i->kind == F_RADAR || i->kind == F_PAGES ? 1e6f : i->kind == F_SLOTS ? 40.f : i->kind == F_PIN ? 12.f : 10.f, "%.0f");
+        if (i->kind == F_TICKER) mg_number("Pixels in a second", &i->step, 5, -500, 500, "%.0f"); else if (i->kind == F_HOLD) mg_number("Seconds", &i->step, .1f, .1f, 60, "%.1f"); else if (has("step")) mg_number("Step", &i->step, .1f, 0, 1e6f, "%.2f");
         if (has("format")) {
             const char* const F[] = {"", "%.1f", "%.2f", "%.0f%%", "%.0f px", "%.0f ms"}; const char* const S[] = {"12", "12.3", "12.34", "12%", "12 px", "12 ms"};
             int k = 0;
@@ -1508,7 +1509,7 @@ void preview(Designer& d, Form& f, const Rect& whole) {
             return;
         }
     }
-    for (auto& i : v.items) if (i.event) d.event = i.name + (i.kind == F_BUTTON ? " was clicked" : " is now " + std::string(FORM_KINDS[i.kind].value == 's' ? "\"" + i.str.substr(0, 60) + "\"" : FORM_KINDS[i.kind].value == 'i' ? "\"" + std::string(mg_form_text(PREVIEW, i.name.c_str())) + "\"" : form_prop(i, "value")));
+    for (auto& i : v.items) if (i.event) d.event = i.name + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : i.kind == F_PASSWORD || i.kind == F_PIN || (i.kind == F_INPUT && i.style == 1) ? " was changed" : " is now " + std::string(FORM_KINDS[i.kind].value == 's' ? "\"" + i.str.substr(0, 60) + "\"" : FORM_KINDS[i.kind].value == 'i' ? "\"" + std::string(mg_form_text(PREVIEW, i.name.c_str())) + "\"" : form_prop(i, "value")));
     const Rect grip{win.r() - 12, win.b() - 12, 18, 18};
     const Hit q = hit(hash_id("preview size"), grip, false);
     if (q.held && g->pressed[0]) { d.grabW = d.pw - 2 * g->mx; d.grabH = d.ph - g->my; }

@@ -1,5 +1,6 @@
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
 #include "../src/form.h"
+#include "../src/qr.h"
 #include "../src/json.h"
 #include "../src/music.h"
 #include "../src/collab.h"
@@ -1249,6 +1250,81 @@ int main(int argc, char** argv) {
             if (strcmp(icon_, "rocket")) printf("  picked %s, %d popups\n", icon_, (int)g->popups.size());
         }
         settle([&] { int b = 0; mg_window_begin("W", 300, 300, 0); mg_tab_bar(nullptr, nullptr, nullptr, 0, &b); mg_tile(nullptr, nullptr, nullptr, nullptr); mg_chips("x", nullptr, 3, nullptr); mg_rating("r", nullptr, 0); mg_rings("r", nullptr, nullptr, 2, 0); mg_icon_picker("i", nullptr, 0); mg_window_end(); }, 3);
+        mg_theme("graphite");
+    });
+    test("QR codes", [] {
+        // known from the standard: the checks of a small code, and the bits beside the corners
+        CHECK(qr_checks({32, 91, 11, 120, 209, 114, 220, 77, 67, 64, 236, 17, 236, 17, 236, 17}, 10) == (std::vector<u8>{196, 35, 39, 119, 235, 215, 231, 226, 93, 23}));
+        const int marks[] = {0x5412, 0x5125, 0x5E7C, 0x5B4B, 0x45F9, 0x40CE, 0x4F97, 0x4AA0};
+        for (int m = 0; m < 8; m++) CHECK(qr_format(m) == marks[m]);
+        const int blocks[] = {0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16}, extra[] = {0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26}, holds[] = {0, 14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412, 450, 504, 560, 624, 666};
+        for (int v = 1; v <= 20; v++) for (int less = 0; less < 2; less++) {
+            std::string s; for (int k = 0; k < holds[v] - less * 3; k++) s += (char)(33 + (k * 7 + v) % 90);
+            const Qr q = qr_make(s);
+            CHECK(q.version == v && q.n == 17 + 4 * v);
+            if (q.version != v) continue;
+            const int n = q.n;
+            // read it like a phone: the mask, then the way through the squares, then the blocks
+            int bits = 0; for (int i = 0; i < 8; i++) bits |= q.at(n - 1 - i, 8) << i; for (int i = 8; i < 15; i++) bits |= q.at(8, n - 15 + i) << i;
+            int mask = -1; for (int m = 0; m < 8; m++) if (marks[m] == bits) mask = m;
+            CHECK(mask == q.mask);
+            std::vector<int> mid; if (v > 1) { const int k = v / 7 + 2, step = (v * 8 + k * 3 + 5) / (k * 4 - 4) * 2; mid.push_back(6); for (int a = k - 2; a >= 0; a--) mid.push_back(n - 7 - a * step); }
+            auto drawn = [&](int x, int y) { if (x == 6 || y == 6 || (x < 9 && y < 9) || (x > n - 9 && y < 9) || (x < 9 && y > n - 9)) return true; if (v > 6 && ((x < 6 && y > n - 12) || (y < 6 && x > n - 12))) return true;
+                for (int a : mid) for (int b : mid) if (!((a == 6 && b == 6) || (a == 6 && b == n - 7) || (a == n - 7 && b == 6)) && abs(x - a) < 3 && abs(y - b) < 3) return true; return false; };
+            std::vector<u8> all; int held = 0, have = 0; bool up = true;
+            for (int x = n - 1; x > 0; x -= 2, up = !up) { if (x == 6) x--; for (int k = 0; k < n; k++) for (int j = 0; j < 2; j++) { const int a = x - j, b = up ? n - 1 - k : k; if (drawn(a, b)) continue;
+                const int i = b, z = a; const bool f = mask == 0 ? (i + z) % 2 == 0 : mask == 1 ? i % 2 == 0 : mask == 2 ? z % 3 == 0 : mask == 3 ? (i + z) % 3 == 0 : mask == 4 ? (i / 2 + z / 3) % 2 == 0 : mask == 5 ? i * z % 2 + i * z % 3 == 0 : mask == 6 ? (i * z % 2 + i * z % 3) % 2 == 0 : ((i + z) % 2 + i * z % 3) % 2 == 0;
+                held = held << 1 | (q.at(a, b) != f); if (++have == 8) { all.push_back((u8)held); held = have = 0; } } }
+            const int nb = blocks[v], data = (int)all.size() - nb * extra[v], small = nb - data % nb, len = data / nb;
+            std::vector<std::vector<u8>> part((size_t)nb), check((size_t)nb); size_t p = 0;
+            for (int i = 0; i <= len; i++) for (int b = 0; b < nb; b++) if (i < len || b >= small) part[(size_t)b].push_back(all[p++]);
+            for (int i = 0; i < extra[v]; i++) for (int b = 0; b < nb; b++) check[(size_t)b].push_back(all[p++]);
+            std::vector<u8> flat; for (int b = 0; b < nb; b++) { CHECK(qr_checks(part[(size_t)b], extra[v]) == check[(size_t)b]); flat.insert(flat.end(), part[(size_t)b].begin(), part[(size_t)b].end()); }
+            size_t at = 0; auto take = [&](int c) { int o = 0; while (c--) { o = o << 1 | (flat[at >> 3] >> (7 - (at & 7)) & 1); at++; } return o; };
+            CHECK(take(4) == 4); const int l = take(v < 10 ? 8 : 16); std::string back; for (int k = 0; k < l; k++) back += (char)take(8);
+            CHECK(back == s);
+        }
+        CHECK(!qr_make("").n && !qr_make(std::string(667, 'x')).n && qr_make(std::string(666, 'x')).version == 20);
+    });
+    test("more controls", [] {
+        for (const char* th : {"graphite", "liquid light"}) {
+            mg_theme(th);
+            const char *three[] = {"Day", "Week", "Month"}, *answers[] = {"Yes, with one click", "No", "Both"}, *bag[] = {"sword", "", "heart"}; const int many[] = {1, 0, 1200};
+            int seg = 0, hour = 9, minute = 30, y = 2026, m = 1, d = 1, open = -1, slot = -1, held = 0, bought = 0, codes = 0; float jx = 0, jy = 0, eq[3] = {0, 5, -5}; char pin[9] = "", pass[64] = "";
+            std::map<std::string, Rect> r; auto keep = [&](const char* n) { r[n] = g->last.r; };
+            Ui ui = [&] {
+                mg_window_begin("More", 890, 680, 0); mg_content_begin(); mg_columns_begin(3);
+                mg_segmented("Range", three, 3, &seg); keep("seg"); codes += mg_pin("Code", pin, sizeof pin, 6, 0); keep("pin"); mg_password("Secret", pass, sizeof pass, "hint"); keep("pass"); mg_clock("Time", &hour, &minute); keep("time"); mg_calendar("cal", &y, &m, &d); keep("cal"); held += mg_hold("Hold", "trash", .5f, 0); keep("hold");
+                mg_column_next();
+                mg_joystick("Move", &jx, &jy, 130); keep("joy"); bought += mg_price("Pro", "$20", "a month", "Best", three, 3, "Take it"); keep("price"); mg_column_next(); mg_faq("faq", three, answers, 3, &open); keep("faq"); mg_slots("Bag", bag, many, 3, 3, &slot); keep("slots"); mg_equalizer("eq", eq, three, 3, -12, 12, 120); keep("eq");
+                mg_columns_end(); mg_content_end(); mg_window_end(); };
+            mg_input_mouse(-1000, -1000); settle(ui, 40);
+            Rect q = r["seg"]; press(ui, q.r() - 20, q.b() - 15); CHECK(seg == 2); press(ui, q.x + 20, q.b() - 15); CHECK(seg == 0);
+            q = r["pin"]; press(ui, q.x + 10, q.cy()); type(ui, "12a34567"); settle(ui, 4); CHECK(!strcmp(pin, "123456") && codes > 0);
+            mg_input_key(259, 1, 0); mg_input_key(259, 0, 0); settle(ui, 2); CHECK(!strcmp(pin, "12345"));
+            q = r["pass"]; press(ui, q.x + 30, q.y + 17); type(ui, "abc"); settle(ui, 4); CHECK(!strcmp(pass, "abc"));
+            CHECK(mg_password_strength("") == 0 && mg_password_strength(nullptr) == 0 && mg_password_strength("password1") == 1 && mg_password_strength("aaaaaaaaaaaaaaaa") == 1 && mg_password_strength("12345678") == 1 && mg_password_strength("Tr0ub4dor&3-kl!") >= 3 && mg_password_strength("copper lamp violin tuesday") == 4);
+            q = r["time"]; press(ui, q.r() - 20, q.y + 17); settle(ui, 30); CHECK(g->popups.size() == 1);
+            const float cw = (268.f - 16) / 6; const float px = q.r() - 268 + 8, py = q.b(); bool moved = false; // the first hour is somewhere below: tried until it is hit
+            for (float yy = py + 40; yy < py + 130 && !moved; yy += 12) { press(ui, px + cw * .5f, yy); moved = hour != 9; } CHECK(moved && hour >= 0 && hour < 24);
+            mg_input_key(256, 1, 0); mg_input_key(256, 0, 0); settle(ui, 40); CHECK(g->popups.empty());
+            q = r["cal"]; press(ui, q.x + 8 + (q.w - 16) / 7 * 4.5f, q.y + 8 + 32 + 4 + 20 + 4 + 16); CHECK(y == 2026 && m == 1 && d == 2); // January 2026 begins on a Thursday
+            q = r["hold"]; mg_input_mouse(q.cx(), q.cy()); mg_input_button(0, 1); settle(ui, 12); CHECK(held == 0); settle(ui, 30); CHECK(held == 1); settle(ui, 40); CHECK(held == 1); mg_input_button(0, 0); settle(ui, 5); CHECK(held == 1);
+            press(ui, q.cx(), q.cy()); settle(ui, 60); CHECK(held == 1); // a click is not enough
+            q = r["joy"]; mg_input_mouse(q.cx(), q.y + 65); mg_input_button(0, 1); settle(ui, 2); CHECK(fabsf(jx) < .1f && fabsf(jy) < .1f); mg_input_mouse(q.cx() + 400, q.y + 65); settle(ui, 2); CHECK(jx > .99f && fabsf(jy) < .05f); mg_input_mouse(q.cx(), q.y - 200); settle(ui, 2); CHECK(jy > .99f); mg_input_button(0, 0); settle(ui, 2); CHECK(jx == 0 && jy == 0);
+            q = r["price"]; press(ui, q.cx(), q.b() - 30); CHECK(bought == 1);
+            const float shut = r["faq"].h; q = r["faq"]; press(ui, q.x + 40, q.y + 20); settle(ui, 60); CHECK(open == 0 && r["faq"].h > shut + 10); press(ui, q.x + 40, q.y + 20); settle(ui, 60); CHECK(open == -1 && fabsf(r["faq"].h - shut) < 1);
+            q = r["slots"]; press(ui, q.x + 20, q.b() - 20); CHECK(slot == 0); press(ui, q.x + 20, q.b() - 20); CHECK(slot == -1);
+            q = r["eq"]; mg_input_mouse(q.x + q.w / 6, q.y + 9); mg_input_button(0, 1); settle(ui, 3); mg_input_button(0, 0); settle(ui, 3); CHECK(eq[0] > 11 && eq[1] == 5 && eq[2] == -5);
+        }
+        const float odd[] = {NAN, INFINITY, -1, 2}; const char* some[] = {"a", nullptr, "", "b|c|d"}; float zero = NAN, bad[2] = {NAN, INFINITY};
+        settle([&] { int v = 99; char b[2] = "";
+            mg_window_begin("W", 300, 300, 0); mg_content_begin();
+            mg_segmented(nullptr, nullptr, 0, nullptr); mg_segmented("s", some, 4, &v); mg_pin(nullptr, nullptr, 0, 0, 0); mg_pin("p", b, 2, 99, 0); mg_password(nullptr, nullptr, 0, nullptr); mg_password("w", b, 2, nullptr); mg_clock(nullptr, nullptr, nullptr); mg_clock("t", &v, &v); mg_calendar(nullptr, nullptr, nullptr, nullptr); mg_calendar("c", &v, &v, &v);
+            mg_joystick(nullptr, nullptr, nullptr, 0); mg_joystick("j", &zero, &zero, NAN); mg_hold(nullptr, nullptr, 0, 0); mg_hold("h", nullptr, NAN, 9); mg_bubble(nullptr, nullptr, nullptr, 0); mg_bubble("", nullptr, nullptr, 0); mg_bubble("a b", "", "", 1); mg_countdown(nullptr, 0); mg_countdown("c", NAN); mg_countdown("d", -5); mg_countdown("e", 1e30f); mg_ticker(nullptr, nullptr, 0); mg_ticker("t", "", NAN); mg_ticker("u", "x", -90);
+            mg_activity(nullptr, nullptr, 0, 0); mg_activity("a", some, 4, 2); mg_price(nullptr, nullptr, nullptr, nullptr, nullptr, 0, nullptr); mg_price("x", nullptr, nullptr, nullptr, some, 4, nullptr); mg_qr(nullptr, nullptr, 0); mg_qr("q", nullptr, NAN); mg_qr("r", std::string(900, 'x').c_str(), 60); mg_faq(nullptr, nullptr, nullptr, 0, nullptr); mg_faq("f", some, some, 4, &v);
+            mg_health(nullptr, nullptr, 0, 0, 0); mg_health("h", nullptr, NAN, NAN, 7); mg_slots(nullptr, nullptr, nullptr, 0, 0, nullptr); mg_slots("s", some, nullptr, 4, 0, nullptr); mg_radar(nullptr, nullptr, nullptr, 0, 0, 0); mg_radar("r", some, odd, 4, 0, 0); mg_radar("r2", nullptr, odd, 4, NAN, NAN); mg_equalizer(nullptr, nullptr, nullptr, 0, 0, 0, 0); mg_equalizer("e", bad, some, 2, 5, 5, 0); mg_levels(nullptr, nullptr, 0, 0, 0); mg_levels("l", odd, 4, NAN, 3);
+            mg_content_end(); mg_window_end(); }, 6);
         mg_theme("graphite");
     });
     test("sounds", [] {

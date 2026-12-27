@@ -65,8 +65,8 @@ std::string handlers(const Form& f, int lang) {
         if (!*form_gives(i)) continue; // nothing people can change
         put(o, s.indent, named(s.when, i.name));
         const std::string label = one_line(i.text.empty() ? i.name : i.text);
-        put(o, s.indent + step, std::string(s.comment) + " " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (i.kind == F_BUTTON ? " was clicked" : " was changed"));
-        const char* read = i.kind == F_BUTTON ? s.nothing : v == 'b' ? s.flag : v == 'r' ? s.second : v == 'i' ? s.index : v == 'n' || v == 'k' ? s.number : s.text;
+        put(o, s.indent + step, std::string(s.comment) + " " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : " was changed"));
+        const char* read = form_acts(i.kind) ? s.nothing : v == 'b' ? s.flag : v == 'r' ? s.second : v == 'i' ? s.index : v == 'n' || v == 'k' ? s.number : s.text;
         if (*read) put(o, s.indent + step, named(read, i.name));
         if (*s.end) put(o, s.indent, s.end);
     }
@@ -95,7 +95,7 @@ std::string unity_functions(const Form& f) { // a function for each control. MeG
         used.push_back(own);
         const char* with = gives == "switch" ? "bool on" : gives == "number" ? "float value" : gives == "range" ? "float low, float high" : gives == "choice" ? "int index, string choice" : gives == "choices" ? "int bits" : gives == "date" ? "int year, int month, int day" : gives == "color" ? "Color color" : gives == "text" ? "string text" : "";
         const std::string label = one_line(i.text.empty() ? i.name : i.text);
-        o += "\n    [UIEvent(\"" + escaped(i.name) + "\")]\n    void " + own + "(" + with + ")\n    {\n        // " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (i.kind == F_BUTTON ? " was clicked" : " was changed") + "\n    }\n";
+        o += "\n    [UIEvent(\"" + escaped(i.name) + "\")]\n    void " + own + "(" + with + ")\n    {\n        // " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : " was changed") + "\n    }\n";
     }
     return o;
 }
@@ -118,8 +118,8 @@ std::string raw_equals(const std::string& s, const char* open, const char* close
 } // namespace
 
 const char* form_gives(const FormItem& i) {
-    if (i.kind == F_BUTTON) return "click";
-    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || i.kind == F_PARTICLES || (i.kind == F_INPUT && i.style == 2)) return "";
+    if (form_acts(i.kind)) return "click";
+    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || i.kind == F_PARTICLES || i.kind == F_HEALTH || i.kind == F_QR || i.kind == F_ACTIVITY || (i.kind == F_INPUT && i.style == 2)) return "";
     switch (FORM_KINDS[i.kind].value) {
     case 'b': return "switch"; case 'n': case 'k': return "number"; case 'r': return "range"; case 'i': return "choice"; case 'm': return "choices";
     case 's': return "text"; case 'c': return "color"; case 'd': return "date"; default: return "";

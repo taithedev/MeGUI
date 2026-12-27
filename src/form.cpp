@@ -21,6 +21,13 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
     {"skeleton", "Placeholder", "hourglass", "Show", 240, 60, true, false, 0, "style", "Text|Block|Round"},
     {"empty", "Empty state", "inbox", "Show", 280, 150, true, false, 0, "text hint icon", ""},
     {"effect", "Moving picture", "sparkles", "Show", 260, 140, true, false, 's', "value", ""},
+    {"bubble", "Chat bubble", "message", "Show", 300, 0, false, false, 0, "text hint style", "Theirs|Mine"},
+    {"ticker", "Running text", "arrow-left", "Show", 320, 0, false, false, 0, "text step", ""},
+    {"activity", "What happened", "clock", "Show", 300, 0, false, false, 'i', "items value", ""},
+    {"faq", "Questions", "help", "Show", 340, 0, false, false, 'i', "items value", ""},
+    {"price", "Price", "tag", "Show", 230, 0, false, false, 's', "text hint icon items value", ""},
+    {"countdown", "Countdown", "hourglass", "Show", 340, 0, false, false, 'n', "text value", ""},
+    {"qr", "QR code", "qrcode", "Show", 150, 150, true, false, 's', "text value", ""},
     {"button", "Button", "play", "Input", 130, 32, true, false, 0, "text icon style", "Normal|Accent|Ghost|Danger|Glass"},
     {"toggle", "Switch", "toggle-on", "Input", 220, 0, false, false, 'b', "text value", ""},
     {"checkbox", "Checkbox", "check-square", "Input", 200, 0, false, false, 'b', "text value", ""},
@@ -30,6 +37,8 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
     {"multi", "Multiple choice", "list", "Input", 240, 0, false, false, 'm', "text items value", ""},
     {"chips", "Chips", "tag", "Input", 280, 0, false, false, 'm', "items value", ""},
     {"rating", "Stars", "star", "Input", 240, 0, false, false, 'n', "text max value", ""},
+    {"segmented", "Segments", "layout", "Input", 280, 0, false, false, 'i', "text items value", ""},
+    {"hold", "Hold to confirm", "lock", "Input", 220, 0, false, false, 0, "text icon step style", "Danger|Accent"},
     {"input", "Text box", "edit", "Input", 260, 0, false, false, 's', "text hint value style", "Normal|Password|Read only|Search"},
     {"textarea", "Text area", "file-text", "Input", 280, 110, true, false, 's', "value style", "Normal|Code|Read only"},
     {"number", "Number", "hash", "Input", 240, 0, false, false, 'n', "text min max step format value", ""},
@@ -40,6 +49,13 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
     {"color", "Color", "palette", "Input", 260, 0, false, false, 'c', "text value", ""},
     {"key", "Key", "keyboard", "Input", 240, 0, false, false, 'k', "text value", ""},
     {"iconpicker", "Icon picker", "star", "Input", 240, 0, false, false, 's', "text value", ""},
+    {"pin", "Code of digits", "hash", "Input", 320, 0, false, false, 's', "text max value style", "Digits|Hidden"},
+    {"password", "Password", "lock", "Input", 280, 0, false, false, 's', "text hint value", ""},
+    {"time", "Time", "clock", "Input", 260, 0, false, false, 's', "text value", ""},
+    {"calendar", "Calendar", "calendar", "Input", 270, 0, false, false, 'd', "value", ""},
+    {"joystick", "Joystick", "gamepad", "Input", 140, 150, true, false, 'r', "text", ""},
+    {"slots", "Inventory", "grid", "Input", 330, 0, false, false, 'i', "text items max value", ""},
+    {"equalizer", "Equalizer", "sliders", "Input", 340, 160, true, false, 's', "items min max value", ""},
     {"progress", "Progress", "refresh", "Data", 260, 0, false, false, 'n', "text min max value", ""},
     {"gauge", "Gauge", "gauge", "Data", 130, 0, false, false, 'n', "text min max format value", ""},
     {"spinner", "Spinner", "refresh", "Data", 32, 0, false, false, 0, "", ""},
@@ -48,6 +64,9 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
     {"table", "Table", "table", "Data", 340, 170, true, false, 'i', "items value", ""},
     {"chart", "Chart", "chart", "Data", 320, 160, true, false, 0, "text items style", "Line|Area|Bars|Points"},
     {"donut", "Donut", "pie-chart", "Data", 300, 170, true, false, 0, "items", ""},
+    {"health", "Health bar", "heart", "Data", 260, 0, false, false, 'n', "text icon max value style", "Health|Energy|Shield|Parts"},
+    {"radar", "Radar", "target", "Data", 280, 210, true, false, 0, "items max", ""},
+    {"visualizer", "Sound bars", "activity", "Data", 280, 80, true, false, 0, "style", "Bars|Mirror|Line|Dots"},
     {"card", "Card", "square", "Groups", 280, 180, true, true, 0, "text icon", ""},
     {"tabs", "Tabs", "folder", "Groups", 320, 220, true, true, 'i', "items value", ""},
 };
@@ -147,6 +166,12 @@ void fresh(FormItem& i, int kind) {
     if (k.value == 'c') { i.num[0] = .24f; i.num[1] = .48f; i.num[2] = .95f; i.num[3] = 1; }
     if (k.value == 'd') { i.num[0] = 2026; i.num[1] = i.num[2] = 1; }
     if (k.value == 'r') i.num[1] = 100;
+    if (kind == F_JOYSTICK) i.num[1] = 0;
+    if (kind == F_PIN || kind == F_SLOTS) i.hi = 6;
+    if (kind == F_EQUALIZER) { i.lo = -12; i.hi = 12; }
+    if (kind == F_TIME) i.str = "12:00";
+    if (kind == F_TICKER) i.step = 50;
+    if (kind == F_FAQ) i.num[0] = -1;
     if (kind == F_RATING) i.hi = 5;
     if (kind == F_SHAPE) { i.lo = 45; i.hi = 5; i.step = 90; } // how far in the inner points are, points, direction of the gradient
     if (kind == F_PARTICLES) i.num[0] = 100;
@@ -499,6 +524,19 @@ FormItem& form_add(Form& f, int kind, int parent, float x, float y) {
     if (kind == F_PAGES) { i.hi = 10; i.num[0] = 1; }
     if (kind == F_KEYS) { i.text = "Search"; i.hint = "Ctrl+K"; }
     if (kind == F_EMPTY) { i.text = "Nothing here yet"; i.hint = "What you add shows up here."; i.icon = "inbox"; }
+    if (kind == F_BUBBLE) { i.text = "See you at eight?"; i.hint = "Ada | 19:42"; }
+    if (kind == F_TICKER) i.text = "Something new, something loud, something that runs through";
+    if (kind == F_PRICE) { i.text = "Pro"; i.hint = "$20 | a month"; i.icon = "Most chosen"; i.str = "Take Pro"; }
+    if (kind == F_COUNTDOWN) { i.text = "It starts in"; i.num[0] = 93784; }
+    if (kind == F_QR) { i.text = ""; i.str = "https://github.com/taithedev/MeGUI"; }
+    if (kind == F_HOLD) { i.text = "Hold to delete"; i.icon = "trash"; }
+    if (kind == F_PIN) i.text = "Code from your phone";
+    if (kind == F_PASSWORD) i.hint = "At least 12 characters";
+    if (kind == F_SLOTS) { i.text = "Bag"; i.num[0] = 0; }
+    if (kind == F_EQUALIZER) i.str = "3,5,2,-1,-2,1,4,6";
+    if (kind == F_HEALTH) { i.icon = "heart"; i.num[0] = 75; }
+    if (kind == F_ACTIVITY) i.num[0] = 2;
+    if (kind == F_FAQ) i.num[0] = 0;
     if (kind == F_EFFECT) i.str = "galaxy";
     if (kind == F_STEPS) i.num[0] = 1;
     if (kind == F_CRUMBS) i.num[0] = 2;
@@ -511,6 +549,13 @@ FormItem& form_add(Form& f, int kind, int parent, float x, float y) {
     else if (kind == F_DONUT) i.items = "Music = 40\nGames = 35\nWork = 25";
     else if (kind == F_TABLE) i.items = "Name | Size | Kind\nPhotos | 2.4 GB | Folder\nNotes | 12 KB | Text";
     else if (kind == F_TABS) i.items = "General\nMore";
+    else if (kind == F_ACTIVITY) i.items = "Ordered | Paid by card | 9:02\nPacked | In the warehouse | 11:40\nOn its way | Arrives tomorrow | 14:15\nAt your door";
+    else if (kind == F_FAQ) i.items = "Can I stop at any time? | Yes, with one click. You keep what you made.\nIs there a free plan? | Yes, and it stays free.\nWho sees my data? | Only you.";
+    else if (kind == F_PRICE) i.items = "Everything in Free\n5 people at once\nExtra icons and sounds\n- A phone call at night";
+    else if (kind == F_SEGMENTED) i.items = "Day\nWeek\nMonth";
+    else if (kind == F_SLOTS) i.items = "sword\nshield\nheart = 5\nkey = 2\nstar = 12\n\n\n\n\n\n\n";
+    else if (kind == F_EQUALIZER) i.items = "60\n150\n400\n1k\n2k\n5k\n10k\n16k";
+    else if (kind == F_RADAR) i.items = "Speed = 80\nPower = 55\nRange = 70\nArmor = 40\nLuck = 90\nMagic = 60";
     else if (kind == F_CRUMBS) i.items = "Home\nProjects\nMeGUI";
     else if (kind == F_STEPS) i.items = "Account\nAddress\nDone";
     else if (has_word(k.props, "items")) i.items = "First\nSecond\nThird";
@@ -677,6 +722,70 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
         set_last(hash_id(l), q, mouse_in(q));
         break;
     }
+    case F_BUBBLE: case F_PRICE: { // the hint has two parts: name | time, and price | for how long
+        auto trim = [](const std::string& s) { const size_t a = s.find_first_not_of(' '), b = s.find_last_not_of(' '); return a == s.npos ? std::string() : s.substr(a, b - a + 1); };
+        const size_t c = i.hint.find('|');
+        const std::string one = trim(i.hint.substr(0, c)), other = c == i.hint.npos ? "" : trim(i.hint.substr(c + 1));
+        if (i.kind == F_BUBBLE) mg_bubble(i.text.c_str(), one.c_str(), other.c_str(), i.style == 1);
+        else ch = mg_price(l, one.c_str(), other.c_str(), i.icon.c_str(), it.data(), n, i.str.c_str()) != 0;
+        break;
+    }
+    case F_TICKER: mg_ticker(l, i.text.c_str(), i.step); break;
+    case F_ACTIVITY: if (n) mg_activity(l, it.data(), n, v); break;
+    case F_FAQ: if (n) {
+        std::vector<std::string> q, a;
+        for (auto& s : lines) { const size_t c = s.find('|'); q.push_back(s.substr(0, c == s.npos ? c : s.find_last_not_of(' ', c ? c - 1 : 0) + 1)); a.push_back(c == s.npos ? "" : s.substr(std::min(s.size(), s.find_first_not_of(' ', c + 1)))); }
+        std::vector<const char*> qp, ap;
+        for (int k = 0; k < n; k++) { qp.push_back(q[(size_t)k].c_str()); ap.push_back(a[(size_t)k].c_str()); }
+        ch = mg_faq(l, qp.data(), ap.data(), n, &v) != 0; i.num[0] = (float)v;
+        break;
+    } break;
+    case F_COUNTDOWN: {
+        if (!view.design && i.num[0] > 0) { i.num[0] = std::max(0.f, i.num[0] - g->dt); g->animating = true; ch = i.num[0] <= 0; } // it says so once, at the end
+        mg_countdown(l, i.num[0]);
+        break;
+    }
+    case F_QR: mg_qr(l, i.str.c_str(), std::min(r.w, (r.h > 0 ? r.h : 150) - (i.text.empty() ? 0.f : 22.f))); break;
+    case F_SEGMENTED: if (n) { ch = mg_segmented(l, it.data(), n, &v) != 0; i.num[0] = (float)v; } break;
+    case F_HOLD: ch = mg_hold(l, i.icon.c_str(), i.step, i.style) != 0; break;
+    case F_PIN: ch = draw_text_box(i, 32, [&](char* b, int c) { return mg_pin(l, b, c, (int)clampf(i.hi, 1, 12), i.style == 1 ? MG_TEXT_PASSWORD : 0); }); break;
+    case F_PASSWORD: ch = draw_text_box(i, 1024, [&](char* b, int c) { return mg_password(l, b, c, i.hint.c_str()); }); break;
+    case F_TIME: {
+        const size_t c = i.str.find(':');
+        int hh = (int)clampf(to_num(i.str.substr(0, c)), 0, 23), mm = c == i.str.npos ? 0 : (int)clampf(to_num(i.str.substr(c + 1)), 0, 59);
+        ch = mg_clock(l, &hh, &mm) != 0;
+        if (ch) { char b[16]; snprintf(b, sizeof b, "%02d:%02d", hh, mm); i.str = b; }
+        break;
+    }
+    case F_CALENDAR: { int y = v, m = (int)i.num[1], d = (int)i.num[2]; ch = mg_calendar(l, &y, &m, &d) != 0; if (ch) { i.num[0] = (float)y; i.num[1] = (float)m; i.num[2] = (float)d; } break; }
+    case F_JOYSTICK: ch = mg_joystick(l, &i.num[0], &i.num[1], std::min(r.w, (r.h > 0 ? r.h : 150) - (i.text.empty() ? 0.f : 20.f))) != 0; break;
+    case F_SLOTS: if (!i.items.empty()) {
+        std::vector<std::string> what;
+        std::vector<int> many;
+        for (auto& s : form_lines(i.items)) { const size_t e = s.find('='); what.push_back(e == s.npos ? s : e ? s.substr(0, s.find_last_not_of(" =", e) + 1) : ""); many.push_back(e == s.npos ? 1 : (int)clampf(to_num(s.substr(e + 1)), 0, 1e6f)); }
+        std::vector<const char*> p;
+        for (auto& s : what) p.push_back(s.c_str());
+        ch = mg_slots(l, p.data(), many.data(), (int)p.size(), (int)clampf(i.hi, 1, 40), &v) != 0; i.num[0] = (float)v;
+    } break;
+    case F_EQUALIZER: if (n) {
+        std::vector<float> y((size_t)n);
+        size_t p = 0;
+        for (int k = 0; k < n; k++) { const size_t e = std::min(i.str.find(',', p), i.str.size()); y[(size_t)k] = p < i.str.size() ? clampf(to_num(i.str.substr(p, e - p)), lo, hi) : 0; p = std::min(e + 1, i.str.size()); }
+        ch = mg_equalizer(l, y.data(), it.data(), n, lo, hi, r.h > 0 ? r.h : 160) != 0;
+        if (ch) { i.str.clear(); for (float q : y) i.str += (i.str.empty() ? "" : ",") + form_num(roundf(q * 100) / 100); }
+        break;
+    } break;
+    case F_HEALTH: mg_health(l, i.icon.c_str(), i.num[0], hi, i.style); break;
+    case F_RADAR: {
+        std::vector<std::string> names;
+        std::vector<float> y;
+        for (auto& s : lines) { const size_t e = s.find('='); names.push_back(e == s.npos ? s : s.substr(0, s.find_last_not_of(" =", e) + 1)); y.push_back(e == s.npos ? 0 : to_num(s.substr(e + 1))); }
+        std::vector<const char*> p;
+        for (auto& s : names) p.push_back(s.c_str());
+        mg_radar(l, p.data(), y.data(), (int)p.size(), i.hi, r.h > 0 ? r.h : 210);
+        break;
+    }
+    case F_VISUALIZER: mg_levels(l, nullptr, 0, r.h > 0 ? r.h : 80, i.style); break;
     case F_BUTTON: {
         const bool own = r.h > 0;
         if (own) mg_style_metric(MG_METRIC_ROW_HEIGHT, std::max(16.f, r.h - 4)); // a button is 4 higher than a row
@@ -886,7 +995,7 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
             if (*gives ? ch : mouse_in(i.shown) && g->pressed[0]) { if (!i.sound.empty()) mg_sound_play(i.sound.c_str(), 1, 1, 0); f.went = i.goes; }
         }
         if (!view.design && !i.plays.empty()) {
-            const bool over = mouse_in(i.shown), clicks = i.kind == F_BUTTON;
+            const bool over = mouse_in(i.shown), clicks = form_acts(i.kind);
             for (size_t p = 0; p < i.plays.size(); p++) {
                 const int e = i.plays[p].first;
                 if (e == EV_CLICK ? (clicks ? ch : over && g->pressed[0]) : e == EV_CHANGE ? ch : over && !i.over) form_play(f, i.plays[p].second, 1, e == EV_HOVER ? -1.f : 0.f);
