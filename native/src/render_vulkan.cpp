@@ -558,8 +558,12 @@ bool compile(const std::string& src, std::vector<uint32_t>& out, std::string& er
 }
 bool vk_effect(int index, const char* code, std::string& err) {
     std::vector<uint32_t> spv;
-    if (!compile(mg_join({MG_VK_PRELUDE, MG_SHADER_HELPERS, code, MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_GLSL_MAIN}), spv, err)) return false;
-    VkShaderModule m = module(spv.data(), spv.size() * 4);
+    VkShaderModule m = VK_NULL_HANDLE;
+    if (const int pack = index - (FX_PACK - 1); pack >= 0 && pack < MG_PACK_COUNT) m = module(SPV_PACKS[pack].code, SPV_PACKS[pack].bytes); // compiled ahead of time
+    else {
+        if (!compile(mg_join({MG_VK_PRELUDE, MG_SHADER_HELPERS, code, MG_SHADER_EFFECTS, MG_SHADER_SHADE, MG_GLSL_MAIN}), spv, err)) return false;
+        m = module(spv.data(), spv.size() * 4);
+    }
     if (!m) { err = "Vulkan did not accept the shader"; return false; }
     if (custom.size() <= (size_t)index) custom.resize((size_t)index + 1);
     if (custom[(size_t)index]) vk.DestroyShaderModule(dev, custom[(size_t)index], nullptr); // pipelines do not need it any more

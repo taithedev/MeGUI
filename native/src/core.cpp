@@ -1,5 +1,6 @@
 // Frame lifecycle, input, identity, layout, scrolling, popups, persistence.
 #include "internal.h"
+#include "collab.h"
 #include "shader.h"
 
 namespace mg {
@@ -188,6 +189,7 @@ static void shut_last() {
         case Sc::Dock: mg_dock_end(); break;
         case Sc::DockPanel: mg_dock_panel_end(); break;
         case Sc::Tree: mg_tree_end(); break;
+        case Sc::Fold: mg_fold_end(); break;
         case Sc::Table: mg_table_end(); break;
         case Sc::Cell: mg_table_cell_end(); break;
         case Sc::Chart: mg_chart_end(); break;
@@ -749,7 +751,7 @@ void append_list(DrawList& out, const DrawList& d) {
         c.start += base;
         if (!out.cmds.empty() && !c.blur) {
             Cmd& p = out.cmds.back();
-            if ((!c.tex || !p.tex || c.tex == p.tex) && (!c.fx || !p.fx || c.fx == p.fx)) { if (c.tex) p.tex = c.tex; if (c.fx) p.fx = c.fx; continue; }
+            if ((!c.tex || !p.tex || c.tex == p.tex) && same_fx(c.fx, p.fx)) { if (c.tex) p.tex = c.tex; if (c.fx) p.fx = c.fx; continue; }
         }
         out.cmds.push_back(c);
     }
@@ -758,6 +760,7 @@ void append_list(DrawList& out, const DrawList& d) {
 void frame_begin(float w, float h, float scale, float dt) {
     Ctx& c = *g;
     look_frame();
+    collab_frame();
     c.zoom = clampf(c.zoom, .4f, 4);
     c.fbw = (int)(w * scale + .5f); c.fbh = (int)(h * scale + .5f);
     c.scale = c.scale0 = scale * c.zoom;
@@ -953,6 +956,7 @@ void zoom_to(float f) {
 void destroy() {
     if (!g) return;
     look_close();
+    collab_close();
     if (g->rd) g->rd->shutdown();
     sound_close();
     fonts_shutdown();
@@ -969,7 +973,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.9.0"; }
+const char* mg_version(void) { return "1.10.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -1121,6 +1125,10 @@ void mg_notify(int level, const char* title, const char* text, float secs) {
     if (g->toasts.size() >= 6) g->toasts.erase(g->toasts.begin());
     g->toasts.push_back({level, title ? title : "", text ? text : "", secs, secs, 0});
 }
+int mg_background_count(void) { return MG_BACKGROUND_COUNT; }
+const char* mg_background_name(int i) { return i >= 0 && i < MG_BACKGROUND_COUNT ? MG_BACKGROUNDS[i].name : ""; }
+const char* mg_background_group(const char* name) { const int i = name ? mg_background_find(name) : -1; return i < 0 ? "" : MG_BACKGROUNDS[i].group; }
+const char* mg_background_shader(int effect) { return effect >= FX_PACK && effect < FX_PACK + MG_PACK_COUNT ? mg_pack_source(effect - FX_PACK).c_str() : ""; }
 void mg_background(const char* e) {
     if (!g) return;
     DrawList* d = g->dl; g->dl = &g->back;

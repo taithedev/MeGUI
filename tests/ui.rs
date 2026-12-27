@@ -1,5 +1,5 @@
 //! Headless tests for the Rust layer. The core has its own suite on the cpp branch.
-use megui::{ButtonStyle, Direction, Dock, Ease, Embedded, Level, Metric, Motion, OutsideKind, Play, Series, SoundEvent, Style, TextOptions, ThemeColor, Ui, Wave, WindowOptions};
+use megui::{ButtonStyle, Direction, Dock, Ease, Embedded, Level, Metric, Motion, OutsideKind, Play, Presence, Series, Sharing, Skeleton, SoundEvent, Style, TextOptions, ThemeColor, Ui, Wave, WindowOptions};
 use std::sync::{Mutex, MutexGuard};
 
 /// The core is a singleton, so tests take turns.
@@ -319,4 +319,53 @@ fn forms() {
     assert!(form.enable("on", false) && form.property("on", "enabled") == "false" && form.set_property("on", "text", "Off") && !form.set_property("on", "nothing", "1") && form.source().contains("text=Off"));
     assert!(form.title() == "T" && form.size().0 >= 300.0 && form.show_control("on", true));
     e.frame(1200.0, 800.0, 1.0, 1.0 / 60.0, |ui| { form.designer(ui); });
+}
+
+#[test]
+fn parts_of_pages() {
+    let (_turn, mut e) = start();
+    let (mut open, mut fold, mut step, mut page, mut opacity, mut back) = (true, false, 1usize, 3, 0.5f32, String::from("galaxy"));
+    let line = std::cell::Cell::new((0.0, 0.0));
+    let mut inside = 0;
+    let mut build = |ui: &Ui| {
+        if open { ui.alert_closable("Careful", "Text", Level::Warning, &mut open); }
+        let b = ui.item("b", 0.0, 1.0);
+        ui.fold("More", "layers", &mut fold, || { inside += 1; ui.text("inside"); });
+        line.set((b.x + 60.0, b.y + 26.0));
+        ui.alert("Saved", "", Level::Success);
+        assert!(!ui.avatar("Ada Lovelace", 0.0, Presence::Online) && ui.avatars("team", &["Ada", "Grace", "Alan"], 30.0, 2).is_none());
+        ui.person("Ada", "Host", Presence::Away);
+        assert!(!ui.steps("s", &mut step, &["One", "Two", "Three"]) && ui.breadcrumbs("b", &["Home", "Here"]).is_none() && !ui.pages("p", &mut page, 20));
+        ui.key_caps("Ctrl+K", "Find");
+        ui.skeleton(Skeleton::Person, 0.0, 0.0);
+        ui.empty("inbox", "Nothing", "Later", 0.0);
+        assert!(!ui.opacity("Opacity", &mut opacity) && !ui.background_picker("Background", &mut back));
+    };
+    for _ in 0..30 { frame(&mut e, &mut build); }
+    let to = line.get();
+    click(&mut e, to.0, to.1, &mut build);
+    for _ in 0..30 { frame(&mut e, &mut build); }
+    assert!(fold && inside > 0 && open && step == 1 && page == 3 && opacity == 0.5 && back == "galaxy");
+    frame(&mut e, &mut |ui| {
+        let all = ui.backgrounds();
+        assert!(all.len() == 84 && all.iter().any(|b| b == "plasma") && ui.background_group("ocean") == "Nature" && ui.background_group("nope").is_empty());
+        ui.window_opacity(0.5);
+        ui.background("matrix");
+    });
+}
+
+#[test]
+fn shared_forms() {
+    let (_turn, mut e) = start();
+    let (a, b) = (megui::Form::parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n").unwrap(), megui::Form::parse("b", "megui form 1\nform title=Mine\n").unwrap());
+    assert!(a.set_opacity(0.6) && a.property("", "opacity") == "60" && a.set_property("a", "opacity", "40") && a.property("a", "opacity") == "40");
+    assert!(b.join("nonsense", "Grace").is_err() && a.sharing() == Sharing::Off && a.members().is_empty());
+    let invitation = a.host("Ada", 0, true).unwrap();
+    b.join(&invitation, "Grace").unwrap();
+    let mut until = |ok: &dyn Fn() -> bool| (0..4000).any(|_| { frame(&mut e, &mut |_| {}); std::thread::sleep(std::time::Duration::from_millis(1)); ok() });
+    assert!(until(&|| b.sharing() == Sharing::Joined && a.members().len() == 2 && b.title() == "T"), "{}", b.sharing_message());
+    assert!(a.sharing() == Sharing::Hosting && b.members()[0].0 == "Ada" && a.members()[1].0 == "Grace");
+    assert!(b.set_property("a", "text", "Changed") && until(&|| a.property("a", "text") == "Changed"));
+    a.leave();
+    assert!(until(&|| b.sharing() == Sharing::Off) && b.title() == "T");
 }

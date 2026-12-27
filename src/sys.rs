@@ -163,6 +163,13 @@ pub const MG_SHADER_VULKAN_POST_FRAGMENT: c_int = 9;
 pub const MG_OUTSIDE_WINDOW: c_int = 0;
 pub const MG_OUTSIDE_POPUP: c_int = 1;
 pub const MG_OUTSIDE_LABEL: c_int = 2;
+pub const MG_SKELETON_TEXT: c_int = 0;
+pub const MG_SKELETON_BLOCK: c_int = 1;
+pub const MG_SKELETON_PERSON: c_int = 2;
+pub const MG_PERSON_NOTHING: c_int = 0;
+pub const MG_PERSON_ONLINE: c_int = 1;
+pub const MG_PERSON_AWAY: c_int = 2;
+pub const MG_PERSON_BUSY: c_int = 3;
 pub const MG_WAVE_SINE: c_int = 0;
 pub const MG_WAVE_TRIANGLE: c_int = 1;
 pub const MG_WAVE_SQUARE: c_int = 2;
@@ -178,6 +185,11 @@ pub const MG_CODE_JAVASCRIPT: c_int = 6;
 pub const MG_CODE_JAVA: c_int = 7;
 pub const MG_CODE_UNITY: c_int = 8;
 pub const MG_CODE_LUAU: c_int = 9;
+pub const MG_COLLAB_THIS_COMPUTER: c_int = 1;
+pub const MG_COLLAB_OFF: c_int = 0;
+pub const MG_COLLAB_CONNECTING: c_int = 1;
+pub const MG_COLLAB_HOSTING: c_int = 2;
+pub const MG_COLLAB_JOINED: c_int = 3;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -252,6 +264,7 @@ extern "C" {
     pub fn mg_cursor() -> c_int;
     pub fn mg_clipboard_hooks(get: Option<unsafe extern "C" fn() -> *const c_char>, set: Option<unsafe extern "C" fn(*const c_char)>);
     pub fn mg_draw_data() -> *const mg_draw_list;
+    pub fn mg_background_shader(effect: c_int) -> *const c_char;
     pub fn mg_shader_source(shader: c_int) -> *const c_char;
     pub fn mg_outside_frame(app_x: f32, app_y: f32, monitors: *const f32, count: c_int);
     pub fn mg_outside_count() -> c_int;
@@ -261,6 +274,7 @@ extern "C" {
     pub fn mg_outside_mouse(id: c_uint);
     pub fn mg_outside_close(id: c_uint);
     pub fn mg_window_position(x: f32, y: f32);
+    pub fn mg_window_opacity(opacity: f32);
     pub fn mg_window_begin(title: *const c_char, width: f32, height: f32, flags: c_uint) -> c_int;
     pub fn mg_window_end();
     pub fn mg_window_controls() -> c_int;
@@ -341,6 +355,19 @@ extern "C" {
     pub fn mg_spinner(size: f32);
     pub fn mg_notify(level: c_int, title: *const c_char, text: *const c_char, seconds: f32);
     pub fn mg_loading(title: *const c_char, status: *const c_char, fraction: f32);
+    pub fn mg_alert(title: *const c_char, text: *const c_char, level: c_int, open: *mut c_int) -> c_int;
+    pub fn mg_avatar(name: *const c_char, size: f32, state: c_int) -> c_int;
+    pub fn mg_avatars(id: *const c_char, names: *const *const c_char, count: c_int, size: f32, most: c_int) -> c_int;
+    pub fn mg_person(name: *const c_char, detail: *const c_char, state: c_int);
+    pub fn mg_steps(id: *const c_char, items: *const *const c_char, count: c_int, current: *mut c_int) -> c_int;
+    pub fn mg_breadcrumbs(id: *const c_char, items: *const *const c_char, count: c_int) -> c_int;
+    pub fn mg_pages(id: *const c_char, page: *mut c_int, count: c_int) -> c_int;
+    pub fn mg_key_caps(keys: *const c_char, label: *const c_char);
+    pub fn mg_skeleton(kind: c_int, width: f32, height: f32);
+    pub fn mg_empty(icon: *const c_char, title: *const c_char, text: *const c_char, height: f32);
+    pub fn mg_fold_begin(label: *const c_char, icon: *const c_char, open: *mut c_int) -> c_int;
+    pub fn mg_fold_end();
+    pub fn mg_opacity(label: *const c_char, value: *mut f32) -> c_int;
     pub fn mg_tree_begin(label: *const c_char, icon: *const c_char, selected: *mut c_int, value: c_int) -> c_int;
     pub fn mg_tree_end();
     pub fn mg_tree_leaf(label: *const c_char, icon: *const c_char, selected: *mut c_int, value: c_int) -> c_int;
@@ -439,6 +466,10 @@ extern "C" {
     pub fn mg_zoom(factor: f32);
     pub fn mg_background(effect: *const c_char);
     pub fn mg_window_effect(effect: *const c_char, opacity: f32);
+    pub fn mg_background_count() -> c_int;
+    pub fn mg_background_name(index: c_int) -> *const c_char;
+    pub fn mg_background_group(name: *const c_char) -> *const c_char;
+    pub fn mg_background_picker(label: *const c_char, name: *mut c_char, capacity: c_int) -> c_int;
     pub fn mg_draw_glass(x: f32, y: f32, w: f32, h: f32, radius: f32, tint: u32);
     pub fn mg_draw_glass_pair(a: *const f32, b: *const f32, radius: f32, blend: f32, tint: u32);
     pub fn mg_draw_rim(x: f32, y: f32, w: f32, h: f32, radius: f32, strength: f32);
@@ -505,6 +536,15 @@ extern "C" {
     pub fn mg_form_set(form: *const c_char, control: *const c_char, property: *const c_char, value: *const c_char) -> c_int;
     pub fn mg_form_code(form: *const c_char, language: c_int, embed: c_int) -> *const c_char;
     pub fn mg_designer(form: *const c_char, flags: c_uint) -> c_int;
+    pub fn mg_collab_host(form: *const c_char, your_name: *const c_char, port: c_int, flags: c_uint) -> c_int;
+    pub fn mg_collab_invitation(form: *const c_char) -> *const c_char;
+    pub fn mg_collab_join(form: *const c_char, invitation: *const c_char, your_name: *const c_char) -> c_int;
+    pub fn mg_collab_leave(form: *const c_char);
+    pub fn mg_collab_state(form: *const c_char) -> c_int;
+    pub fn mg_collab_message(form: *const c_char) -> *const c_char;
+    pub fn mg_collab_count(form: *const c_char) -> c_int;
+    pub fn mg_collab_member(form: *const c_char, index: c_int) -> *const c_char;
+    pub fn mg_collab_doing(form: *const c_char, index: c_int) -> *const c_char;
     pub fn mg_push_id(id: *const c_char);
     pub fn mg_pop_id();
     pub fn mg_disabled_begin(disabled: c_int);

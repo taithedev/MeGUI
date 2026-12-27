@@ -1,5 +1,5 @@
 // The visual designer for forms: toolbox, canvas, properties, outline, preview and code, all made with MeGUI itself.
-#include "form.h"
+#include "collab.h"
 #include <array>
 
 using namespace mg;
@@ -59,12 +59,55 @@ button play at=134,248 size=72,36 icon=play style=accent anchor=bottom
 button next at=218,248 size=72,36 icon=skip-forward style=glass anchor=bottom
 rating stars at=0,300 size=340,0 text="Your rating" value=4 anchor=left,right,bottom
 )"},
+    {"Contact", "mail", "A message to somebody", R"(megui form 1
+form title="Write to us" size=420,372
+label head at=0,0 size=420,0 text="How can we help?" style=title anchor=left,top,right
+label sub at=0,30 size=420,0 text="We answer within a day." style=dim anchor=left,top,right
+input name at=0,62 size=204,0 text=Name hint="Your name" anchor=left,top
+input email at=216,62 size=204,0 text=Email hint="you@example.com" anchor=left,top,right
+combo topic at=0,130 size=420,0 text=Topic items="A question\nA problem\nAn idea" anchor=left,top,right
+textarea message at=0,174 size=420,146 anchor=left,top,right,bottom
+button send at=290,338 size=130,34 text=Send icon=send style=accent anchor=right,bottom
+)"},
+    {"Checkout", "credit-card", "Steps and a summary", R"(megui form 1
+form title=Checkout size=520,366
+steps way at=0,0 size=520,0 items="Cart\nAddress\nPayment\nDone" value=1 anchor=left,top,right
+input street at=0,74 size=300,0 text=Street hint="Street and number" anchor=left,top,right
+input city at=0,140 size=300,0 text=City hint=City anchor=left,top,right
+checkbox same at=0,210 size=300,0 text="Send the bill there too" value=true anchor=left,top,right
+card sum at=316,74 size=204,170 text=Summary icon=box anchor=top,right
+  stat total at=0,0 size=176,0 text=Total hint="3 things" value="$84"
+alert free at=0,258 size=520,0 text="Free delivery" hint="Your order is over $50." style=success anchor=left,right,bottom
+button back at=0,332 size=110,34 text=Back style=ghost anchor=left,bottom
+button next at=380,332 size=140,34 text=Continue icon=arrow-right style=accent anchor=right,bottom
+)"},
+    {"Profile", "users", "A person, tags and a team", R"(megui form 1
+form title=Profile size=380,330
+avatar who at=0,0 size=380,0 text="Ada Lovelace" hint="Mathematician" style=online anchor=left,top,right
+separator line1 at=0,56 size=380,0 anchor=left,top,right
+markdown about at=0,72 size=380,0 text="Wrote the **first program**, for a machine that was never built." anchor=left,top,right
+chips tags at=0,126 size=380,0 items="Numbers\nMachines\nPoetry" value=0,1 anchor=left,top,right
+card team at=0,170 size=380,112 text=Team icon=users anchor=left,top,right,bottom
+  avatar friend at=0,0 size=352,0 text="Charles Babbage" hint="Engineer" style=away anchor=left,top,right
+button message at=0,296 size=184,34 text=Message icon=send style=accent anchor=left,bottom
+button follow at=196,296 size=184,34 text=Follow icon=heart anchor=right,bottom
+)"},
+    {"Welcome", "sparkles", "A see-through window over space", R"(megui form 1
+form title=Welcome size=440,300 background=galaxy backdrop=90 opacity=92
+icon logo at=196,20 size=48,48 icon=sparkles style=accent anchor=top
+label head at=0,86 size=440,0 text="Good to see you" style=title anchor=left,top,right
+markdown sub at=40,118 size=360,0 text="Everything is ready. Where do you want to begin?" anchor=left,top,right
+button start at=120,176 size=200,40 text="Get started" icon=arrow-right style=accent anchor=top radius=20 effect=shine motion=up
+button tour at=120,226 size=200,34 text="Show me around" style=glass anchor=top radius=17 motion=up delay=0.1
+)"},
 };
 const char* const LANGUAGES[] = {"C++", "C", "C#", "Rust", "Lua", "Python", "JavaScript", "Java", "Unity (C#)", "Roblox (Luau)"};
 const char* const ENDINGS[] = {"cpp", "c", "cs", "rs", "lua", "py", "mjs", "java", "cs", "luau"};
 
 enum Drag { D_NONE, D_MOVE, D_SIZE, D_BOX, D_FORM };
 struct Start { int id; Rect r; };
+struct Past { std::string text; size_t at; }; // at: how many changes of others there were
+struct Said { int id; std::string who, what; float at; };
 struct Designer {
     std::string form;
     std::vector<int> sel; // the last one leads
@@ -75,7 +118,12 @@ struct Designer {
     float px = 0, py = 0; bool moved = false;
     std::vector<Start> start;
     int tool = -1; bool toolOut = false; float toolX = 0, toolY = 0;
-    std::vector<std::string> undo, redo;
+    std::vector<Past> undo, redo;
+    std::vector<Ops> log;  // what others changed since the oldest step
+    std::vector<Said> feed; std::map<int, std::string> people; int follow = -1; // the others
+    Presence me; std::vector<char> nick = std::vector<char>(48), invitation = std::vector<char>(256); int local = 0;
+    std::vector<char> text; int textOf = 0, textAt = 0; bool textFresh = false; // the box to type in after a double click
+    int openColors = 1, openShape = 0, openMotion = 0;
     std::string last, seen, saved;
     float seenAt = 0;
     char find[64] = {};
@@ -101,26 +149,29 @@ void commit(Designer& d, Form& f, bool now) {
     std::string t = form_text(f);
     if (t != d.seen) { d.seen = t; d.seenAt = g->time; g->animating = true; }
     if (t == d.last || (!now && (g->time - d.seenAt < .35f || g->down[0]))) return;
-    if (!d.last.empty()) { d.undo.push_back(d.last); if (d.undo.size() > 200) d.undo.erase(d.undo.begin()); }
+    if (!d.last.empty()) { d.undo.push_back({d.last, d.log.size()}); if (d.undo.size() > 200) d.undo.erase(d.undo.begin()); }
     d.redo.clear();
     d.last = t;
 }
-void restore(Designer& d, Form& f, const std::string& t) {
-    std::vector<std::string> names;
-    for (int id : d.sel) if (FormItem* i = f.find(id)) names.push_back(i->name);
-    std::string err;
-    form_parse(f, t.c_str(), err);
-    d.sel.clear();
-    for (auto& n : names) if (FormItem* i = f.find(n.c_str())) d.sel.push_back(i->id);
-    d.last = d.seen = t;
+void restore(Designer& d, Form& f, const Past& p) { // your own steps only: what others did since then stays
+    Doc doc;
+    if (!doc_read(doc, p.text)) return;
+    for (size_t k = p.at; k < d.log.size(); k++) doc_apply(doc, d.log[k]);
+    form_adopt(f, doc);
+    clean(d, f);
+    d.last = d.seen = form_text(f);
 }
-void step(Designer& d, Form& f, std::vector<std::string>& from, std::vector<std::string>& to) {
+void step(Designer& d, Form& f, std::vector<Past>& from, std::vector<Past>& to) {
     commit(d, f, true);
-    if (from.empty()) return;
-    std::string t = from.back();
-    from.pop_back();
-    to.push_back(d.last);
-    restore(d, f, t);
+    while (!from.empty()) {
+        const Past p = from.back();
+        const std::string was = d.last;
+        from.pop_back();
+        restore(d, f, p);
+        if (d.last == was) continue; // somebody else took it back already
+        to.push_back({was, d.log.size()});
+        return;
+    }
 }
 void undo_step(Designer& d, Form& f) { step(d, f, d.undo, d.redo); }
 void redo_step(Designer& d, Form& f) { std::string t = form_text(f); if (t == d.last) step(d, f, d.redo, d.undo); }
@@ -129,7 +180,7 @@ void begin(Designer& d, Form& f, const std::string& text, const std::string& pat
     std::string err;
     if (!form_parse(f, text.c_str(), err)) { mg_notify(MG_ERROR, "This form cannot be opened", err.c_str(), 6); return; }
     f.path = path;
-    d.sel.clear(); d.undo.clear(); d.redo.clear();
+    d.sel.clear(); d.undo.clear(); d.redo.clear(); d.log.clear();
     d.last = d.seen = d.saved = form_text(f);
     d.placed = false; d.pw = 0;
 }
@@ -158,7 +209,10 @@ bool save(Designer& d, Form& f, bool as) {
     ask_path(d, f, true);
     return false;
 }
+void join(Designer& d, Form& f) { if (!mg_collab_join(f.name.c_str(), d.invitation.data(), d.nick.data())) mg_notify(MG_WARNING, "That is no invitation", mg_error(), 5); }
 void act(Designer& d, Form& f, const std::string& wish) {
+    if (wish == "join") { join(d, f); mg_modal_open("designer share"); return; }
+    if (wish != "close" && collab_state(f.name) != MG_COLLAB_OFF) { mg_notify(MG_INFO, "You are working together", "Leave first, or the others would lose this form.", 5); return; }
     if (wish == "new") mg_modal_open("designer new");
     else if (wish == "close") g->wantClose = true;
     else if (wish == "open") {
@@ -222,7 +276,7 @@ void align(Designer& d, Form& f, int how) {
     }
     if (how >= 8) { // the same space between
         std::vector<FormItem*> v;
-        for (int id : d.sel) if (FormItem* i = f.find(id)) if (i->parent == lead->parent) v.push_back(i);
+        for (int id : d.sel) if (FormItem* i = f.find(id)) if (i->parent == lead->parent && !i->locked) v.push_back(i);
         if (v.size() < 3) return;
         const bool across = how == 8;
         std::sort(v.begin(), v.end(), [&](FormItem* a, FormItem* b) { return across ? a->x < b->x : a->y < b->y; });
@@ -235,7 +289,7 @@ void align(Designer& d, Form& f, int how) {
         return;
     }
     for (int id : d.sel) if (FormItem* i = f.find(id)) {
-        if (d.sel.size() > 1 && (i == lead || i->parent != lead->parent)) continue;
+        if (i->locked || (d.sel.size() > 1 && (i == lead || i->parent != lead->parent))) continue;
         const float h = box_of(*i).h;
         if (how == 0) i->x = to.x;
         if (how == 1) i->x = roundf(to.cx() - i->w * .5f);
@@ -255,20 +309,80 @@ void reorder(Designer& d, Form& f, bool front) {
     f.items = first;
 }
 
+const float CARD_HEAD = 44; // from the top of a card with a title to what is inside
+void wrap_in_card(Designer& d, Form& f) {
+    std::vector<int> v;
+    const std::vector<int> tops = outermost(d, f);
+    const FormItem* lead = tops.empty() ? nullptr : f.find(tops.back());
+    if (!lead) return;
+    const int parent = lead->parent, page = lead->page;
+    float x = 1e9f, y = 1e9f, x2 = -1e9f, y2 = -1e9f;
+    for (int id : tops) if (FormItem* i = f.find(id)) if (i->parent == parent) { const Rect r = box_of(*i); v.push_back(id); x = std::min(x, r.x); y = std::min(y, r.y); x2 = std::max(x2, r.r()); y2 = std::max(y2, r.b()); }
+    const float p = M(MG_METRIC_PADDING);
+    FormItem c = form_add(f, F_CARD, parent, x - p, y - CARD_HEAD); // a copy: the list moves below
+    f.items.pop_back();
+    c.page = page; c.w = x2 - x + 2 * p; c.h = y2 - y + CARD_HEAD + p; c.text = "Group";
+    size_t at = f.items.size();
+    for (size_t k = 0; k < f.items.size(); k++) if (std::find(v.begin(), v.end(), f.items[k].id) != v.end()) { FormItem& i = f.items[k]; at = std::min(at, k); i.parent = c.id; i.page = 0; i.x -= x; i.y -= y; }
+    f.items.insert(f.items.begin() + (long)at, c);
+    d.sel = {c.id};
+}
+void unwrap(Designer& d, Form& f) { // the other way
+    const std::vector<int> was = d.sel;
+    for (int id : was) {
+        const FormItem* c = f.find(id);
+        if (!c || c->kind != F_CARD) continue;
+        const FormItem card = *c;
+        const float dx = card.x + (card.shown.w > 0 ? card.inner.x - card.shown.x : M(MG_METRIC_PADDING)), dy = card.y + (card.shown.w > 0 ? card.inner.y - card.shown.y : CARD_HEAD);
+        d.sel.erase(std::find(d.sel.begin(), d.sel.end(), id));
+        for (auto& i : f.items) if (i.parent == id) { i.parent = card.parent; i.page = card.page; i.x = roundf(i.x + dx); i.y = roundf(i.y + dy); d.sel.push_back(i.id); }
+        remove(f, id);
+    }
+}
+void lock(Designer& d, Form& f) { FormItem* a = d.sel.empty() ? nullptr : f.find(d.sel.back()); if (!a) return; const bool to = !a->locked; for (int id : d.sel) if (FormItem* i = f.find(id)) i->locked = to; }
+
+struct Problem { int id; std::string text; };
+std::vector<Problem> problems(Form& f) { // what people would trip over
+    std::vector<Problem> o;
+    for (size_t k = 0; k < f.items.size() && o.size() < 50; k++) {
+        FormItem& i = f.items[k];
+        const Rect r = box_of(i);
+        FormItem* p = f.find(i.parent);
+        const float w = p ? p->inner.w : f.w, h = p ? p->shown.b() - p->inner.y : f.h;
+        if (!i.visible) continue;
+        if (w > 0 && h > 0 && i.shown.w > 0) {
+            if (r.x >= w || r.y >= h || r.r() <= 0 || r.b() <= 0) o.push_back({i.id, i.name + " is outside of " + (p ? p->name : "the form")});
+            else if (r.x < -1 || r.r() > w + 1 || r.y < -1 || r.b() > h + 1) o.push_back({i.id, i.name + " sticks out of " + (p ? p->name : "the form")});
+        }
+        if (i.look.opacity < 10) o.push_back({i.id, i.name + " can hardly be seen"});
+        if (i.kind == F_BUTTON && i.text.empty() && i.icon.empty()) o.push_back({i.id, i.name + " has no text and no icon"});
+        if (i.kind == F_INPUT && i.text.empty() && i.hint.empty()) o.push_back({i.id, i.name + " does not say what belongs in it"});
+        if (std::string(FORM_KINDS[i.kind].props).find("min max") != std::string::npos && i.lo >= i.hi) o.push_back({i.id, i.name + ": Max has to be more than Min"});
+        if (i.shown.w > 0 && i.kind != F_EFFECT && f.items.size() < 400) for (size_t q = k + 1; q < f.items.size(); q++) {
+            FormItem& z = f.items[q];
+            if (z.parent != i.parent || z.page != i.page || !z.visible || z.shown.w <= 0 || z.kind == F_EFFECT) continue;
+            const Rect c = intersect(r, box_of(z));
+            if (c.w > 4 && c.h > 4) { o.push_back({z.id, z.name + " covers " + i.name}); break; }
+        }
+    }
+    return o;
+}
+
 // ---- canvas -------------------------------------------------------------------------------------------
 
 struct Themed { // draws with the theme of the form, whatever the designer looks like
     Theme old;
-    explicit Themed(const Form& f) : old(g->th) { for (int k = 0; !f.theme.empty() && k < mg_theme_count(); k++) if (f.theme == mg_theme_name(k)) { g->th = k < theme_count() ? theme_make(k) : old; } }
+    explicit Themed(const Form& f) : old(g->th) { for (int k = 0; !f.theme.empty() && k < mg_theme_count(); k++) if (f.theme == mg_theme_name(k)) { g->th = k < theme_count() ? theme_make(k) : old; } style_theme(f.look, true); }
     ~Themed() { g->th = old; }
 };
 float head_h(const Form& f) { return f.titlebar ? M(MG_METRIC_HEADER_HEIGHT) : 0; }
 void frame_of(const Form& f, const Rect& r) { // the window around a form; r is the whole window
     const float rd = M(MG_METRIC_WINDOW_RADIUS);
-    shadow({r.x, r.y + 6, r.w, r.h}, rd, 26, fade(T(MG_COL_SHADOW), .7f));
+    shadow({r.x, r.y + 6, r.w, r.h}, rd, f.look.shadow > 0 ? 14 + f.look.shadow * .4f : 26, fade(T(MG_COL_SHADOW), .7f), f.look.opacity < 100);
     Col bg = T(MG_COL_WINDOW), back = T(MG_COL_BACKGROUND);
     bg = mix(back, bg, bg.a); bg.a = 1;
     panel(r, rd, bg, T(MG_COL_BORDER));
+    if (!f.background.empty()) effect(f.background.c_str(), r.inset(1), rd, clampf(f.backdrop, 0, 100) / 100);
     if (!f.titlebar) return;
     const float h = head_h(f), p = M(MG_METRIC_PADDING);
     text_fit(r.x + p, r.y + h * .5f, r.w - 90, fsz() + 1.5f, 1, T(MG_COL_TEXT), f.title.c_str());
@@ -304,8 +418,10 @@ void lines_of(Designer& d, Form& f, int parent, bool vertical, std::vector<std::
         if (vertical) for (float k : {r.x, r.cx(), r.r()}) out.push_back({k, r.y, r.b()}); else for (float k : {r.y, r.cy(), r.b()}) out.push_back({k, r.x, r.r()});
     }
 }
+std::string* text_of(FormItem& i) { const std::string p = std::string(" ") + FORM_KINDS[i.kind].props + " "; return p.find(" text ") != p.npos ? &i.text : p.find(" items ") != p.npos ? &i.items : nullptr; }
 void drop(Designer& d, Form& f, float ox, float oy) { // into the card or tab under the mouse
     for (int id : outermost(d, f)) {
+        if (f.find(id)->locked) continue;
         const int to = pick(f, 0, g->mx, g->my, &d, true);
         FormItem *i = f.find(id), *b = f.find(to);
         if (!i || i->parent == to || (b && f.inside(b->id, id))) continue;
@@ -335,6 +451,93 @@ Rect handle_at(const Rect& r, int e, float s) {
     return {x - s, y - s, 2 * s, 2 * s};
 }
 
+// ---- the others -------------------------------------------------------------------------------------------
+
+std::string names_of(const std::vector<std::string>& v) { return v.empty() ? "" : v.size() == 1 ? v[0] : std::to_string(v.size()) + " controls"; }
+std::string changes_text(const Ops& ops) { // what somebody did, in a few words
+    std::string what;
+    std::vector<std::string> who;
+    for (auto& o : ops) {
+        std::string w;
+        if (o.kind == Op::Add) w = "Added";
+        else if (o.kind == Op::Remove) w = "Deleted";
+        else if (o.kind == Op::Rename) { if (ops.size() == 1) return "Renamed " + o.name + " to " + o.value; continue; }
+        else if (o.kind == Op::Head) return o.key == "opacity" ? "Changed the opacity of the form" : o.key == "background" ? "Changed the background" : o.key == "size" ? "Resized the form" : "Changed the form";
+        else if (o.kind == Op::Set) {
+            w = o.key == "at" || o.key == "in" || o.key == "page" ? "Moved" : o.key == "size" ? "Resized" : "Changed";
+            for (const char* k : FORM_STYLE_KEYS) if (o.key == k) w = "Styled";
+        } else continue;
+        if (what.empty()) what = w;
+        else if (what != w) what = (what == "Moved" && w == "Resized") || (what == "Resized" && w == "Moved") ? "Resized" : what == "Added" || what == "Deleted" ? what : "Changed";
+        if (std::find(who.begin(), who.end(), o.name) == who.end()) who.push_back(o.name);
+    }
+    return what.empty() ? "Changed the order" : what + " " + names_of(who);
+}
+void say(Designer& d, int id, const std::string& who, const std::string& what) {
+    if (!d.feed.empty() && d.feed.back().id == id && d.feed.back().what == what) { d.feed.back().at = g->time; return; } // one line for a whole drag
+    d.feed.push_back({id, who, what, g->time});
+    if (d.feed.size() > 60) d.feed.erase(d.feed.begin());
+}
+void hear(Designer& d, Form& f) { // what came in since the last frame
+    CollabNews n = collab_news(f.name);
+    if (n.fresh) { d.sel.clear(); d.undo.clear(); d.redo.clear(); d.log.clear(); d.last = d.seen = form_text(f); d.saved.clear(); d.placed = false; d.drag = D_NONE; d.pw = 0; }
+    for (auto& m : collab_members(f.name)) d.people[m.id] = m.name;
+    if (!n.changes.empty() && !n.fresh) {
+        for (std::string* t : {&d.last, &d.seen}) { // not a step of yours
+            Doc doc;
+            if (t->empty() || !doc_read(doc, *t)) continue;
+            for (auto& c : n.changes) doc_apply(doc, c.ops);
+            *t = doc_text(doc);
+        }
+        if (!d.undo.empty() || !d.redo.empty()) for (auto& c : n.changes) d.log.push_back(c.ops);
+        clean(d, f);
+    }
+    const int me = collab_me(f.name);
+    for (auto& c : n.changes) if (c.author != me) say(d, c.author, d.people[c.author], changes_text(c.ops));
+    for (auto& l : n.lines) { say(d, l.id, "", l.text); mg_notify(MG_INFO, l.text.c_str(), "", 4); }
+    if (collab_state(f.name) == MG_COLLAB_OFF) d.follow = -1;
+}
+std::string doing(const Designer& d, Form& f) { // what the others read about you
+    std::vector<std::string> v;
+    for (int id : d.sel) if (FormItem* i = f.find(id)) v.push_back(i->name);
+    if (d.mode == 1 && typing()) return "Writing code";
+    if (d.mode == 2) return "Trying the preview";
+    if (d.mode == 3) return "Reading the code";
+    if (d.tool >= 0) return std::string("Adding: ") + FORM_KINDS[d.tool].title;
+    if (d.drag == D_FORM) return "Resizing the form";
+    if (d.drag == D_MOVE && d.moved) return "Moving " + names_of(v);
+    if (d.drag == D_SIZE && d.moved) return "Resizing " + names_of(v);
+    if (typing() || (g->active && !d.drag && !d.me.pointer)) return v.empty() ? "Changing the form" : "Editing " + names_of(v);
+    return v.empty() ? "Looking around" : "Has " + names_of(v) + " selected";
+}
+void others(Form& f, float ox, float oy, float s) { // what they have selected, and where their mouse is
+    const int me = collab_me(f.name);
+    auto tag = [&](float x, float y, const std::string& t, const Col& c) {
+        const float fs = 11.5f * s, w = text_w(t.c_str(), nullptr, fs, 1) + 12 * s;
+        rect({x, y, w, 18 * s}, 5 * s, c); text_center({x, y, w, 18 * s}, fs, 1, {1, 1, 1, 1}, t.c_str());
+    };
+    auto& all = collab_members(f.name);
+    for (auto& m : all) if (m.id != me) {
+        const Col c = member_color(m.id);
+        bool first = true;
+        for (auto& n : m.at.picked) if (FormItem* i = f.find(n.c_str())) if (i->shown.w > 0) {
+            const Rect q{i->shown.x - 3 * s, i->shown.y - 3 * s, i->shown.w + 6 * s, i->shown.h + 6 * s};
+            border(q, 6, 2 * s, c);
+            if (first) tag(q.x, q.y - 19 * s, m.name, c);
+            first = false;
+        }
+    }
+    for (auto& m : all) if (m.id != me) {
+        if (!m.at.pointer) { m.placed = false; continue; }
+        const float k = m.placed ? 1 - expf(-g->dt * 18) : 1; // smooth, although it only comes a few times a second
+        m.x += (m.at.x - m.x) * k; m.y += (m.at.y - m.y) * k; m.placed = true;
+        const Col c = member_color(m.id);
+        const float x = ox + m.x, y = oy + m.y;
+        icon("cursor", x + 8 * s, y + 9 * s, 22 * s, {1, 1, 1, .9f}); icon("cursor", x + 8 * s, y + 9 * s, 19 * s, c);
+        tag(x + 16 * s, y + 18 * s, m.name, c);
+    }
+}
+
 void canvas(Designer& d, Form& f, const Rect& area) {
     const float p = M(MG_METRIC_PADDING);
     if (d.placed && (d.view[3] != area.w || d.view[4] != area.h)) { // the window got another size: stay in the middle, unless somebody moved the view
@@ -351,6 +554,11 @@ void canvas(Designer& d, Form& f, const Rect& area) {
         const float v[5] = {d.x, d.y, d.zoom, area.w, area.h};
         memcpy(d.view, v, sizeof v);
     }
+    for (auto& m : collab_members(f.name)) if (m.id == d.follow && m.at.pointer) { // keeps the mouse of somebody in sight
+        if ((g->pressed[0] || g->pressed[2] || g->wheel != 0) && area.has(g->mx, g->my)) { d.follow = -1; break; }
+        const float w = area.w / d.zoom, h = area.h / d.zoom, k = 1 - expf(-g->dt * 6);
+        d.x += (m.at.x - w * .5f - d.x) * k; d.y += (m.at.y - h * .5f - d.y) * k;
+    }
     lay_push(Flow::V, area, 0);
     mg_canvas_begin("canvas", area.h, &d.x, &d.y, &d.zoom);
     float ox, oy;
@@ -358,6 +566,8 @@ void canvas(Designer& d, Form& f, const Rect& area) {
     const Rect win{ox - p, oy - p - head_h(f), f.w + 2 * p, f.h + 2 * p + head_h(f)};
     {
         Themed use(f);
+        const float solid = g->alpha;
+        g->alpha *= std::max(.12f, clampf(f.look.opacity, 0, 100) / 100); // never so faint that it cannot be found again
         frame_of(f, win);
         if (d.snap && g->cz > .7f) for (float x = 0; x <= f.w; x += 16) for (float y = 0; y <= f.h; y += 16) rect({ox + x - .5f, oy + y - .5f, 1, 1}, 0, fade(T(MG_COL_TEXT), .13f));
         const bool block = g->block, plain = g->plain;
@@ -367,6 +577,7 @@ void canvas(Designer& d, Form& f, const Rect& area) {
         lay_push(Flow::V, {ox, oy, f.w, f.h}, M(MG_METRIC_GAP));
         form_draw(f, {ox, oy, f.w, f.h}, {true});
         lay_pop();
+        g->alpha = solid;
         g->block = block; g->plain = plain; g->wheel = wheel;
         g->focusOrder.resize(std::min(foc, g->focusOrder.size()));
     }
@@ -383,6 +594,7 @@ void canvas(Designer& d, Form& f, const Rect& area) {
     FormItem* lead = d.sel.size() == 1 ? f.find(d.sel[0]) : nullptr;
     const int HANDLES[] = {ANCHOR_LEFT | ANCHOR_TOP, ANCHOR_RIGHT | ANCHOR_TOP, ANCHOR_LEFT | ANCHOR_BOTTOM, ANCHOR_RIGHT | ANCHOR_BOTTOM, ANCHOR_LEFT, ANCHOR_RIGHT, ANCHOR_TOP, ANCHOR_BOTTOM};
     auto usable = [&](const FormItem& i, int e) { return FORM_KINDS[i.kind].tall || !(e & (ANCHOR_TOP | ANCHOR_BOTTOM)); };
+    if (lead && lead->locked) lead = nullptr;
     if (lead && lead->shown.w > 0 && !d.drag) for (int e : HANDLES) if (!edges && usable(*lead, e) && handle_at(lead->shown, e, 6 * s).has(g->mx, g->my)) edges = e;
     const int under = pick(f, 0, g->mx, g->my);
 
@@ -398,7 +610,8 @@ void canvas(Designer& d, Form& f, const Rect& area) {
             else if (!picked(d, under)) d.sel = {under};
             else { d.sel.erase(std::find(d.sel.begin(), d.sel.end(), under)); d.sel.push_back(under); }
             if (u->kind == F_TABS && g->my < u->shown.y + 32) { const int n = (int)form_lines(u->items).size(); if (n) u->num[0] = clampf(floorf((g->mx - u->shown.x) / u->shown.w * n), 0, (float)n - 1); }
-            if (picked(d, under)) { d.drag = D_MOVE; for (int k : outermost(d, f)) d.start.push_back({k, box_of(*f.find(k))}); }
+            if (picked(d, under)) { d.drag = D_MOVE; for (int k : outermost(d, f)) if (!f.find(k)->locked) d.start.push_back({k, box_of(*f.find(k))}); }
+            if (g->dbl && !(g->mods & 3) && text_of(*u)) { d.textOf = under; d.textFresh = true; d.drag = D_NONE; mg_popup_open("designer text"); }
         } else { if (!(g->mods & 3)) d.sel.clear(); d.drag = D_BOX; }
     }
     if (h.hover && g->pressed[1] && under) { if (!picked(d, under)) d.sel = {under}; }
@@ -469,6 +682,9 @@ void canvas(Designer& d, Form& f, const Rect& area) {
     for (int k : d.sel) if (FormItem* i = f.find(k)) if (i->shown.w > 0) {
         border({i->shown.x - 1 * s, i->shown.y - 1 * s, i->shown.w + 2 * s, i->shown.h + 2 * s}, 4, 1.5f * s, k == d.sel.back() ? ac : fade(ac, .6f));
     }
+    for (int k : d.sel) if (FormItem* i = f.find(k)) if (i->locked && i->shown.w > 0) { circle(i->shown.r(), i->shown.y, 9 * s, ac); icon("lock", i->shown.r(), i->shown.y, 11 * s, T(MG_COL_ON_ACCENT)); }
+    others(f, ox, oy, s);
+    d.me.pointer = h.hover && view.has(g->mx, g->my); d.me.x = g->mx - ox; d.me.y = g->my - oy;
     if (lead && f.find(lead->id) && d.sel.size() == 1 && lead->shown.w > 0) {
         for (int e : HANDLES) if (usable(*lead, e)) { const Rect q = handle_at(lead->shown, e, 4 * s); circle(q.cx(), q.cy(), 4.5f * s, ac); circle(q.cx(), q.cy(), 3 * s, {1, 1, 1, 1}); }
         if (d.drag == D_SIZE || (d.drag == D_MOVE && d.moved)) {
@@ -500,9 +716,13 @@ void keys(Designer& d, Form& f) {
     if (take_key('X', C) && !d.sel.empty()) { clipboard_set(copy_text(d, f)); remove_selected(d, f); }
     if (take_key('V', C)) paste(d, f, clipboard_get());
     if (take_key('D', C)) paste(d, f, copy_text(d, f));
+    if (take_key('G', C)) wrap_in_card(d, f);
+    if (take_key('G', C | 1)) unwrap(d, f);
+    if (take_key('L', C)) lock(d, f);
     if (take_key(256) && !d.sel.empty()) { FormItem* i = f.find(d.sel.back()); const int up = i ? i->parent : 0; d.sel.clear(); if (up) d.sel.push_back(up); }
     const int arrows[4] = {262, 263, 264, 265}; const float ax[4] = {1, -1, 0, 0}, ay[4] = {0, 0, 1, -1};
     for (int k = 0; k < 4; k++) for (int m : {0, 1, 2}) if (!d.sel.empty()) while (take_key(arrows[k], m)) for (int id : outermost(d, f)) if (FormItem* i = f.find(id)) {
+        if (i->locked) continue;
         if (m == 2) { i->w = std::max(16.f, i->w + ax[k]); if (FORM_KINDS[i->kind].tall) i->h = std::max(16.f, i->h + ay[k]); } // Ctrl: the size
         else { i->x += ax[k] * (m ? 8 : 1); i->y += ay[k] * (m ? 8 : 1); }
     }
@@ -603,6 +823,96 @@ void value_editor(FormItem& i) {
     default: break;
     }
 }
+// A color, corners or a size that is the one of the theme until somebody chooses another one.
+bool reset_button(const Rect& o, const char* key) {
+    const u64 id = hash(hash_id("reset"), key);
+    const Rect r{o.r() - 24, o.cy() - 12, 24, 24};
+    const Hit h = hit(id, r, false);
+    if (h.hover) rect(r, 6, fade(T(MG_COL_TEXT), .1f));
+    icon("rotate-left", r.cx(), r.cy(), 13, h.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_DIM));
+    set_last(id, r, h.hover);
+    mg_tooltip("Back to the theme");
+    return h.click;
+}
+bool as_theme(const Rect& o, const char* label, const char* now, const Col* c) { // clicked: wants an own one
+    const u64 id = hash(hash_id("own"), label);
+    const Hit h = hit(id, o, false);
+    if (h.hover) rect(o, 6, fade(T(MG_COL_TEXT), .05f));
+    text_fit(o.x, o.cy(), o.w - 110, fsz(), 0, T(MG_COL_TEXT), label);
+    const float x = c ? o.r() - 30 : o.r() - 4, w = text_w(now, nullptr, fsz() - 1, 0);
+    text(x - w, o.cy(), fsz() - 1, 0, h.hover ? T(MG_COL_ACCENT2) : T(MG_COL_TEXT_DIM), now);
+    if (c) { rect({o.r() - 21, o.cy() - 10.5f, 21, 21}, 6, *c); border({o.r() - 21, o.cy() - 10.5f, 21, 21}, 6, 1, fade(T(MG_COL_TEXT), .2f)); }
+    set_last(id, o, h.hover);
+    mg_tooltip("As in the theme. Click to choose another one");
+    return h.click;
+}
+void own_color(const char* label, unsigned& v, const Col& usual) {
+    const Rect o = alloc(0, 30);
+    if (!v) { if (as_theme(o, label, "Theme", &usual)) v = std::max(1u, (unsigned)unhex(usual)); return; }
+    if (reset_button(o, label)) { v = 0; return; }
+    const Col c = hex(v);
+    float k[4] = {c.r, c.g, c.b, c.a};
+    lay_push(Flow::V, {o.x, o.y, o.w - 32, o.h}, 0);
+    if (mg_color(label, k)) v = std::max(1u, (unsigned)unhex({k[0], k[1], k[2], k[3]})); // 0 would be the theme again
+    lay_pop();
+}
+void own_size(const char* label, float& v, float none, float usual, float lo, float hi, const char* fmt) {
+    const bool own = none < 0 ? v >= 0 : v > 0;
+    const Rect o = alloc(0, own ? 40.f : 30.f);
+    if (!own) { char b[32]; snprintf(b, sizeof b, fmt, usual); if (as_theme(o, label, (std::string("Theme, ") + b).c_str(), nullptr)) v = clampf(usual, lo, hi); return; }
+    if (reset_button(o, label)) { v = none; return; }
+    lay_push(Flow::V, {o.x, o.y, o.w - 32, o.h}, 0);
+    mg_slider_float(label, &v, lo, hi, fmt);
+    v = roundf(v);
+    lay_pop();
+}
+void choice(const char* label, int& v, const char* words) {
+    std::vector<std::string> s(1);
+    for (const char* q = words; *q; q++) if (*q == '|') s.emplace_back(); else s.back() += s.back().empty() ? (char)toupper((u8)*q) : *q;
+    std::vector<const char*> it;
+    for (auto& q : s) it.push_back(q.c_str());
+    mg_combo(label, &v, it.data(), (int)it.size());
+}
+void opacity_row(FormStyle& s, bool form) {
+    float a = clampf(s.opacity, 0, 100) / 100;
+    if (mg_opacity("Opacity", &a)) s.opacity = roundf(std::max(form ? .1f : 0.f, a) * 100); // a form nobody can see could not be closed
+}
+void look_editor(Designer& d, FormStyle& s, int kind, const Theme& usual) { // kind -1 = the form itself
+    const bool form = kind < 0;
+    static FormStyle kept; static bool has = false;
+    if (mg_fold_begin("Colors", "palette", &d.openColors)) {
+        own_color("Text", s.color, usual.c[MG_COL_TEXT]);
+        own_color("Accent", s.accent, usual.c[MG_COL_ACCENT]);
+        own_color(form ? "Window" : "Surface", s.fill, usual.c[form ? MG_COL_WINDOW : MG_COL_CARD]);
+        own_color("Border", s.edge, usual.c[MG_COL_BORDER]);
+        mg_fold_end();
+    }
+    if (mg_fold_begin("Shape and text", "square", &d.openShape)) {
+        own_size("Corners", s.radius, -1, usual.m[form ? MG_METRIC_WINDOW_RADIUS : kind == F_CARD ? MG_METRIC_CARD_RADIUS : MG_METRIC_FIELD_RADIUS], 0, 40, "%.0f px");
+        own_size("Border width", s.line, -1, usual.m[MG_METRIC_BORDER_WIDTH], 0, 8, "%.0f px");
+        own_size("Text size", s.font, 0, usual.m[MG_METRIC_FONT_SIZE], 8, 40, "%.0f px");
+        mg_slider_float("Shadow", &s.shadow, 0, 100, "%.0f%%");
+        if (!form) mg_slider_float("Glow", &s.glow, 0, 100, "%.0f%%");
+        s.shadow = roundf(s.shadow); s.glow = roundf(s.glow);
+        mg_fold_end();
+    }
+    if (!form && mg_fold_begin("Effect and entrance", "sparkles", &d.openMotion)) {
+        choice("Effect", s.effect, FORM_EFFECTS);
+        choice("Enters", s.motion, FORM_MOTIONS);
+        if (s.motion) mg_slider_float("After", &s.delay, 0, 3, "%.2f s");
+        mg_fold_end();
+    }
+    mg_row_begin(3);
+    if (mg_button_ex("Copy##look", "", 0)) { kept = s; has = true; mg_notify(MG_SUCCESS, "Look copied", "Paste it on other controls.", 2); }
+    mg_tooltip("Copies opacity, colors, shape and effect");
+    mg_disabled_begin(!has);
+    if (mg_button_ex("Paste##look", "", 0) && has) s = kept;
+    mg_disabled_end();
+    if (mg_button_ex("Reset##look", "", 0)) s = FormStyle();
+    mg_row_end();
+}
+Theme theme_of(const Form& f, bool own) { Form q; q.theme = f.theme; if (own) q.look = f.look; Themed use(q); return g->th; }
+
 void align_buttons(Designer& d, Form& f) {
     const char* const TIPS[] = {"Left edges", "Centers, side by side", "Right edges", "Top edges", "Centers, one above the other", "Bottom edges", "Same width", "Same height", "Same space across", "Same space down"};
     const Rect r = alloc(0, 62);
@@ -637,6 +947,7 @@ void properties(Designer& d, Form& f, const Rect& area) {
         auto has = [&](const char* w) { std::string s = std::string(" ") + p + " "; return s.find(std::string(" ") + w + " ") != s.npos; };
         std::string name = i->name;
         if (edit_text("Name", name) && !name.empty()) i->name = form_unique(f, name, i->id);
+        opacity_row(i->look, false);
         if (has("text")) { if (i->kind == F_MARKDOWN || i->kind == F_LABEL) edit_area_of("Text", i->text, 62); else edit_text("Text", i->text); }
         if (has("hint")) edit_text(i->kind == F_STAT ? "Change" : i->kind == F_BADGE ? "Label" : i->kind == F_TILE ? "Second line" : "Hint", i->hint);
         if (has("icon")) { char b[64]; snprintf(b, sizeof b, "%s", i->icon.c_str()); if (mg_icon_picker("Icon", b, sizeof b)) i->icon = b; }
@@ -671,23 +982,36 @@ void properties(Designer& d, Form& f, const Rect& area) {
         int on = i->enabled, seen = i->visible;
         if (mg_toggle("Can be used", &on)) i->enabled = on != 0;
         if (mg_toggle("Visible", &seen)) i->visible = seen != 0;
+        int fixed = i->locked;
+        if (mg_toggle("Locked in place", &fixed)) i->locked = fixed != 0;
         if (!FORM_KINDS[i->kind].box) edit_text("Tooltip", i->tooltip);
+        mg_separator();
+        look_editor(d, i->look, i->kind, theme_of(f, true));
+        mg_separator();
     } else if (d.sel.empty()) {
         edit_text("Title", f.title);
+        opacity_row(f.look, true);
         pair("W", &f.w, "H", &f.h, 60, 10000, "%.0f", 8);
+        const char* const SIZES[] = {"Own", "Small, 320 x 240", "Medium, 480 x 360", "Large, 800 x 600", "Wide, 960 x 540", "Phone, 360 x 640", "Side panel, 280 x 560"};
+        const float WH[][2] = {{0, 0}, {320, 240}, {480, 360}, {800, 600}, {960, 540}, {360, 640}, {280, 560}};
+        int fit = 0;
+        for (int k = 1; k < 7; k++) if (f.w == WH[k][0] && f.h == WH[k][1]) fit = k;
+        if (mg_combo("Size", &fit, SIZES, 7) && fit) { f.w = WH[fit][0]; f.h = WH[fit][1]; d.placed = false; }
         std::vector<std::string> names{"The app's"};
         for (int k = 0; k < mg_theme_count(); k++) names.push_back(mg_theme_name(k));
         std::vector<const char*> it;
         int at = 0;
         for (size_t k = 0; k < names.size(); k++) { it.push_back(names[k].c_str()); if (names[k] == f.theme) at = (int)k; }
         if (mg_combo("Theme", &at, it.data(), (int)it.size())) f.theme = at ? names[(size_t)at] : "";
-        const char* const B[] = {"none", "aurora", "silk", "flow", "eclipse", "waves", "grid", "nebula", "stars", "particles", "fireflies", "snow", "rain", "confetti", "lights"};
-        int b = 0;
-        for (int k = 0; k < 15; k++) if (f.background == B[k]) b = k;
-        if (mg_combo("Background", &b, B, 15)) f.background = b ? B[b] : "";
+        char back[64];
+        snprintf(back, sizeof back, "%s", f.background.c_str());
+        if (mg_background_picker("Background", back, sizeof back)) f.background = back;
+        if (!f.background.empty()) { mg_slider_float("Strength", &f.backdrop, 0, 100, "%.0f%%"); f.backdrop = roundf(f.backdrop); }
         int bar = f.titlebar, size = f.resize;
         if (mg_toggle("Title bar", &bar)) f.titlebar = bar != 0;
         if (mg_toggle("Can be resized", &size)) f.resize = size != 0;
+        mg_separator();
+        look_editor(d, f.look, -1, theme_of(f, false));
         mg_text_muted("Drag a control from the left onto the form, or click it. Click a control to change it.");
     } else {
         FormItem* first = f.find(d.sel.back());
@@ -696,6 +1020,17 @@ void properties(Designer& d, Form& f, const Rect& area) {
         int on = first && first->enabled, seen = first && first->visible;
         if (mg_toggle("Can be used", &on)) for (int id : d.sel) if (FormItem* q = f.find(id)) q->enabled = on != 0;
         if (mg_toggle("Visible", &seen)) for (int id : d.sel) if (FormItem* q = f.find(id)) q->visible = seen != 0;
+        int fixed = first && first->locked;
+        if (mg_toggle("Locked in place", &fixed)) for (int id : d.sel) if (FormItem* q = f.find(id)) q->locked = fixed != 0;
+        mg_separator();
+        if (first) { // shows the look of the last one; what changes goes to all of them
+            FormStyle s2 = first->look;
+            const FormStyle was = s2;
+            opacity_row(s2, false);
+            look_editor(d, s2, first->kind, theme_of(f, true));
+            for (const char* k : FORM_STYLE_KEYS) { const std::string v = style_get(s2, k); if (v != style_get(was, k)) for (int id : d.sel) if (FormItem* q = f.find(id)) style_set(q->look, k, v); }
+        }
+        mg_separator();
     }
     if (!d.sel.empty()) {
         mg_text_muted(one ? "Line up inside the form" : "Line up with the last one");
@@ -704,6 +1039,7 @@ void properties(Designer& d, Form& f, const Rect& area) {
         if (mg_button_ex("To the front", "arrow-up", 0)) reorder(d, f, true);
         if (mg_button_ex("To the back", "arrow-down", 0)) reorder(d, f, false);
         if (mg_button_ex("Duplicate", "copy", 0)) paste(d, f, copy_text(d, f));
+        if (mg_button_ex("Into a card", "square", 0)) wrap_in_card(d, f);
         if (mg_button_ex("Delete", "trash", MG_BUTTON_DANGER)) remove_selected(d, f);
         mg_row_end();
     }
@@ -726,12 +1062,63 @@ void outline(Designer& d, Form& f, int parent, int depth) {
         const float x = r.x + 8 + 14.f * (float)depth;
         icon(FORM_KINDS[i.kind].icon, x + 6, r.cy(), 13, on ? T(MG_COL_ACCENT2) : T(MG_COL_TEXT_DIM));
         text_fit(x + 20, r.cy(), r.r() - x - 24, fsz() - .5f, 0, i.visible ? T(MG_COL_TEXT) : T(MG_COL_TEXT_FAINT), i.name.c_str());
+        float side = r.r() - 12;
+        for (auto& m : collab_members(f.name)) if (m.id != collab_me(f.name) && std::find(m.at.picked.begin(), m.at.picked.end(), i.name) != m.at.picked.end()) { circle(side, r.cy(), 5, member_color(m.id)); side -= 14; }
+        if (i.locked) icon("lock", side, r.cy(), 12, T(MG_COL_TEXT_DIM));
         if (h.click) {
             if (g->mods & 3) { if (on) d.sel.erase(std::find(d.sel.begin(), d.sel.end(), i.id)); else d.sel.push_back(i.id); } else d.sel = {i.id};
             for (int q = i.id; q;) { FormItem *c = f.find(q), *b = c ? f.find(c->parent) : nullptr; if (b && b->kind == F_TABS) b->num[0] = (float)c->page; q = b ? b->id : 0; } // open the tabs around it
         }
         outline(d, f, i.id, depth + 1);
     }
+}
+
+void people(Designer& d, Form& f) { // everybody, and what they do right now
+    const int me = collab_me(f.name);
+    for (auto& m : collab_members(f.name)) {
+        const Rect r = alloc(0, 40);
+        top().y -= top().gap - 2;
+        const u64 id = hash(hash_id("person"), std::to_string(m.id).c_str());
+        const Hit h = m.id == me ? Hit() : hit(id, r, false);
+        const bool on = d.follow == m.id;
+        const Col c = member_color(m.id);
+        rect(r, 7, on ? fade(c, .22f) : fade(T(MG_COL_TEXT), h.hover ? .07f : 0.f));
+        face(m.name, r.x + 19, r.cy(), 28, 0, &c);
+        text_fit(r.x + 40, r.y + 12, r.w - (on ? 62.f : 44.f), fsz() - .5f, 1, T(MG_COL_TEXT), (m.name + (m.id == me ? " (you)" : m.id == 0 ? " (host)" : "")).c_str());
+        text_fit(r.x + 40, r.y + 28, r.w - (on ? 62.f : 44.f), fsz() - 2, 0, T(MG_COL_TEXT_DIM), (m.id == me ? d.me.doing : m.at.doing).c_str());
+        if (on) icon("eye", r.r() - 14, r.cy(), 15, c);
+        if (h.click) d.follow = on ? -1 : m.id;
+        if (m.id != me) { set_last(id, r, h.hover); mg_tooltip(on ? "Stop following" : "Follow: the view goes along with this person"); }
+    }
+}
+void bar(Designer& d, Form& f, const Rect& area) { // below the canvas
+    float x = area.x;
+    auto button = [&](const char* key, const char* ic, const std::string& t, const char* tip) {
+        const float w = t.empty() ? 28.f : text_w(t.c_str(), nullptr, fsz() - 1, 0) + (*ic ? 38.f : 18.f);
+        const Rect r{x, area.y, w, area.h};
+        const u64 id = hash(hash_id("bar"), key);
+        const Hit h = hit(id, r, false);
+        const Col c = h.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_DIM);
+        if (h.hover) rect(r, 6, fade(T(MG_COL_TEXT), .08f));
+        if (*ic) icon(ic, r.x + 14, r.cy(), 14, c);
+        if (!t.empty()) text(r.x + (*ic ? 28.f : 9.f), r.cy(), fsz() - 1, 0, c, t.c_str());
+        set_last(id, r, h.hover);
+        mg_tooltip(tip);
+        x += w + 2;
+        return h.click;
+    };
+    float to = 0;
+    if (button("out", "zoom-out", "", "Smaller")) to = d.zoom / 1.25f;
+    if (button("one", "", std::to_string((int)lroundf(d.zoom * 100)) + "%", "Real size")) to = 1;
+    if (button("in", "zoom-in", "", "Larger")) to = d.zoom * 1.25f;
+    if (to > 0) { to = clampf(to, .25f, 3); d.x += d.view[3] * .5f * (1 / d.zoom - 1 / to); d.y += d.view[4] * .5f * (1 / d.zoom - 1 / to); d.zoom = to; }
+    const auto p = problems(f);
+    if (button("check", p.empty() ? "check" : "warning", p.empty() ? "No problems" : std::to_string(p.size()) + (p.size() == 1 ? " problem" : " problems"), "What does not fit, overlaps or has no text")) if (!p.empty()) mg_popup_open("designer problems");
+    std::string t;
+    if (FormItem* i = d.sel.size() == 1 ? f.find(d.sel[0]) : nullptr) t = i->name + "   " + form_num(i->x) + ", " + form_num(i->y) + "   " + form_num(i->w) + " x " + form_num(box_of(*i).h);
+    else t = d.sel.empty() ? "Ctrl+K: everything you can do" : std::to_string(d.sel.size()) + " selected";
+    const float w = std::min(area.r() - x - 8, text_w(t.c_str(), nullptr, fsz() - 1, 0));
+    if (w > 30) text_fit(area.r() - w - 4, area.cy(), w + 2, fsz() - 1, 0, T(MG_COL_TEXT_DIM), t.c_str());
 }
 
 void preview(Designer& d, Form& f, const Rect& area) {
@@ -745,12 +1132,15 @@ void preview(Designer& d, Form& f, const Rect& area) {
     const Rect win{floorf(area.cx() - w * .5f), floorf(area.y + 16), w, h};
     {
         Themed use(v);
+        const float solid = g->alpha;
+        g->alpha *= clampf(v.look.opacity, 0, 100) / 100;
         frame_of(v, win);
         const Rect in{win.x, win.y + hh, win.w, win.h - hh};
         scroll_begin(hash_id("preview"), in, p, M(MG_METRIC_GAP), false);
         const Rect c{top().x, top().y, in.w - 2 * p, in.h - 2 * p};
         form_draw(v, c, {});
         scroll_end();
+        g->alpha = solid;
     }
     for (auto& i : v.items) if (i.event) d.event = i.name + (i.kind == F_BUTTON ? " was clicked" : " is now " + std::string(FORM_KINDS[i.kind].value == 's' ? "\"" + i.str.substr(0, 60) + "\"" : FORM_KINDS[i.kind].value == 'i' ? "\"" + std::string(mg_form_text(PREVIEW, i.name.c_str())) + "\"" : form_prop(i, "value")));
     const Rect grip{win.r() - 12, win.b() - 12, 18, 18};
@@ -770,7 +1160,7 @@ void write_read(Designer& d, Form& f) { // the text became something else: draw 
     const std::string t = d.code.data();
     d.own = t.compare(0, 11, "megui form ") == 0;
     d.moved2 = false;
-    Form n; n.name = f.name; n.path = f.path; n.title = f.title; n.theme = f.theme; n.background = f.background; n.titlebar = f.titlebar; n.resize = f.resize;
+    Form n; n.name = f.name; n.path = f.path; n.title = f.title; n.theme = f.theme; n.background = f.background; n.titlebar = f.titlebar; n.resize = f.resize; n.look = f.look; n.backdrop = f.backdrop;
     if (!form_from_code(n, t, d.trouble, d.left)) return;
     d.trouble.clear();
     const bool size = n.w != f.w || n.h != f.h;
@@ -827,15 +1217,19 @@ void code(Designer& d, Form& f, const Rect& area) {
 }
 
 void dialogs(Designer& d, Form& f) {
-    if (mg_modal_begin("designer new", "New form", 440)) {
+    if (mg_modal_begin("designer new", "New form", 560)) {
+        Rect pairOf;
+        int n = 0;
         for (auto& t : TEMPLATES) {
-            const Rect r = alloc(0, 50);
+            if (n % 2 == 0) pairOf = alloc(0, 50);
+            const Rect r{pairOf.x + (n % 2 ? pairOf.w * .5f + 5 : 0.f), pairOf.y, pairOf.w * .5f - 5, 50};
+            n++;
             const u64 id = widget_id(t.name);
             const Hit h = hit(id, r);
             panel(r, M(MG_METRIC_FIELD_RADIUS), mix(T(MG_COL_FIELD), fade(T(MG_COL_ACCENT), .25f), h.hover ? 1.f : 0.f), h.hover ? T(MG_COL_ACCENT) : T(MG_COL_BORDER));
             icon(t.icon, r.x + 26, r.cy(), 20, T(MG_COL_ACCENT2));
             text(r.x + 52, r.y + 17, fsz(), 1, T(MG_COL_TEXT), t.name);
-            text(r.x + 52, r.y + 34, fsz() - 1.5f, 0, T(MG_COL_TEXT_DIM), t.about);
+            text_fit(r.x + 52, r.y + 34, r.w - 58, fsz() - 1.5f, 0, T(MG_COL_TEXT_DIM), t.about);
             focus_ring(h, r, M(MG_METRIC_FIELD_RADIUS));
             if (h.click) { begin(d, f, t.text, ""); d.saved = ""; mg_popup_close(); }
         }
@@ -858,7 +1252,74 @@ void dialogs(Designer& d, Form& f) {
         mg_row_end();
         mg_modal_end();
     }
-    if (mg_popup_begin("designer menu", 210)) {
+    if (mg_modal_begin("designer share", "Work together", 470)) {
+        const char* const name = f.name.c_str();
+        const int state = collab_state(f.name);
+        if (state == MG_COLLAB_OFF) {
+            mg_text_muted("Up to 4 people edit this form at the same time and see what the others do.");
+            mg_input_text("Your name", d.nick.data(), (int)d.nick.size(), "What the others see", 0);
+            mg_separator();
+            mg_toggle("Only programs on this computer", &d.local);
+            if (mg_button_ex("Share this form", "share", MG_BUTTON_ACCENT)) { d.feed.clear(); if (!mg_collab_host(name, d.nick.data(), 0, d.local ? MG_COLLAB_THIS_COMPUTER : 0)) mg_notify(MG_ERROR, "Cannot share", mg_error(), 6); }
+            mg_separator();
+            mg_input_text("Invitation", d.invitation.data(), (int)d.invitation.size(), "192.168.1.20:47110#ABCDEFGH", 0);
+            mg_row_begin(2);
+            if (mg_button_ex("Paste##invitation", "clipboard", 0)) snprintf(d.invitation.data(), d.invitation.size(), "%s", std::string(clipboard_get()).substr(0, 200).c_str());
+            if (mg_button_ex("Join", "log-in", 0)) { d.feed.clear(); mg_popup_close(); ask(d, f, "join"); }
+            mg_row_end();
+            if (*mg_collab_message(name)) mg_alert("", mg_collab_message(name), MG_WARNING, nullptr);
+            mg_text_muted("It works between computers in one network or VPN. What is sent is not encrypted, so use a network you trust. Joining replaces the form you have open.");
+        } else if (state == MG_COLLAB_CONNECTING) {
+            mg_text("Connecting ...");
+            if (mg_button("Cancel##joining")) mg_collab_leave(name);
+        } else {
+            if (state == MG_COLLAB_HOSTING) {
+                const std::string v = mg_collab_invitation(name);
+                mg_text_muted("Send this to the others. Whoever has it can change the form.");
+                const Rect r = alloc(0, 40);
+                panel(r, M(MG_METRIC_FIELD_RADIUS), T(MG_COL_FIELD), T(MG_COL_BORDER));
+                text_center(r, fsz() + 1, 1, T(MG_COL_TEXT), v.c_str());
+                if (mg_button_ex("Copy the invitation", "copy", MG_BUTTON_ACCENT)) { clipboard_set(v); mg_notify(MG_SUCCESS, "Copied", "Send it to the others.", 2); }
+            }
+            mg_text_muted(("Members, " + std::to_string(collab_members(f.name).size()) + " of 4").c_str());
+            people(d, f);
+            top().y += 8;
+            if (!d.feed.empty()) {
+                mg_text_muted("What happened");
+                for (size_t k = d.feed.size() > 6 ? d.feed.size() - 6 : 0; k < d.feed.size(); k++) {
+                    const Said& q = d.feed[k];
+                    const Rect r = alloc(0, 20);
+                    top().y -= top().gap - 1;
+                    circle(r.x + 8, r.cy(), 4, q.id < 0 ? T(MG_COL_TEXT_DIM) : member_color(q.id));
+                    text_fit(r.x + 20, r.cy(), r.w - 20, fsz() - 1, 0, T(MG_COL_TEXT_DIM), (q.who.empty() ? q.what : q.who + ": " + q.what).c_str());
+                }
+                top().y += 8;
+            }
+            if (mg_button_ex(state == MG_COLLAB_HOSTING ? "Stop for everybody" : "Leave", "log-out", MG_BUTTON_DANGER)) { mg_collab_leave(name); mg_popup_close(); }
+        }
+        mg_modal_end();
+    }
+    if (mg_popup_begin("designer text", 280)) {
+        if (FormItem* i = f.find(d.textOf)) if (std::string* t = text_of(*i)) {
+            const bool many = t == &i->items || i->kind == F_MARKDOWN || i->kind == F_LABEL;
+            if (d.textFresh) { d.text.assign(t->size() + 4096, 0); memcpy(d.text.data(), t->c_str(), t->size()); }
+            if (many) mg_text_area("##direct", d.text.data(), (int)d.text.size(), 100, 0); else mg_input_text("##direct", d.text.data(), (int)d.text.size(), "Text", 0);
+            const bool fresh = d.textFresh;
+            if (fresh) { g->focus = g->last.id; g->focusVisible = d.textFresh = false; d.textAt = g->frame; }
+            if (*t != d.text.data()) *t = d.text.data();
+            if (!many && g->frame > d.textAt + 2 && !typing()) mg_popup_close(); // Enter
+        } else mg_popup_close();
+        mg_popup_end();
+    }
+    if (mg_popup_begin("designer problems", 330)) {
+        const auto p = problems(f);
+        int n = 0;
+        for (auto& q : p) if (n++ < 12 && mg_menu_item((q.text + "##" + std::to_string(n)).c_str(), "warning", "")) { d.sel = {q.id}; for (int k = q.id; k;) { FormItem *c = f.find(k), *b = c ? f.find(c->parent) : nullptr; if (b && b->kind == F_TABS) b->num[0] = (float)c->page; k = b ? b->id : 0; } }
+        if (p.size() > 12) mg_text_muted(("and " + std::to_string(p.size() - 12) + " more").c_str());
+        if (p.empty()) mg_text_muted("All is well.");
+        mg_popup_end();
+    }
+    if (mg_popup_begin("designer menu", 230)) {
         const bool any = !d.sel.empty();
         if (any && mg_menu_item("Cut", "x", "Ctrl+X")) { clipboard_set(copy_text(d, f)); remove_selected(d, f); }
         if (any && mg_menu_item("Copy", "copy", "Ctrl+C")) clipboard_set(copy_text(d, f));
@@ -867,9 +1328,37 @@ void dialogs(Designer& d, Form& f) {
         if (any) mg_separator();
         if (any && mg_menu_item("To the front", "arrow-up", "")) reorder(d, f, true);
         if (any && mg_menu_item("To the back", "arrow-down", "")) reorder(d, f, false);
+        if (any && mg_menu_item("Into a card", "square", "Ctrl+G")) wrap_in_card(d, f);
+        FormItem* on = any ? f.find(d.sel.back()) : nullptr;
+        if (on && on->kind == F_CARD && mg_menu_item("Out of the card", "layers", "Ctrl+Shift+G")) unwrap(d, f);
+        if (on && f.find(on->id) && mg_menu_item(on->locked ? "Unlock" : "Lock in place", on->locked ? "unlock" : "lock", "Ctrl+L")) lock(d, f);
         if (any && mg_menu_item("Delete", "trash", "Del")) remove_selected(d, f);
         mg_popup_end();
     }
+}
+
+void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
+    if (!mg_palette_begin("Add a control, or find something to do")) return;
+    const bool any = !d.sel.empty();
+    if (!inside && mg_palette_item("New form", "file-plus", "Ctrl+N")) ask(d, f, "new");
+    if (!inside && mg_palette_item("Open", "folder", "Ctrl+O")) ask(d, f, "open");
+    if (!inside && mg_palette_item("Save", "save", "Ctrl+S")) save(d, f, false);
+    if (mg_palette_item("Work together", "users", "")) mg_modal_open("designer share");
+    const char* const M4[] = {"Design", "Write", "Preview", "Code"}; const char* const I4[] = {"edit", "code", "play", "file-text"};
+    for (int k = 0; k < 4; k++) if (mg_palette_item((std::string("Go to: ") + M4[k]).c_str(), I4[k], "")) d.mode = k;
+    if (mg_palette_item("Undo", "rotate-left", "Ctrl+Z")) undo_step(d, f);
+    if (mg_palette_item("Redo", "rotate-right", "Ctrl+Y")) redo_step(d, f);
+    if (mg_palette_item("Show the whole form", "maximize", "")) d.placed = false;
+    if (any && mg_palette_item("Duplicate", "copy", "Ctrl+D")) paste(d, f, copy_text(d, f));
+    if (any && mg_palette_item("Into a card", "square", "Ctrl+G")) wrap_in_card(d, f);
+    if (any && mg_palette_item("Lock or unlock", "lock", "Ctrl+L")) lock(d, f);
+    if (any && mg_palette_item("To the front", "arrow-up", "")) reorder(d, f, true);
+    if (any && mg_palette_item("To the back", "arrow-down", "")) reorder(d, f, false);
+    if (any && mg_palette_item("Delete", "trash", "Del")) remove_selected(d, f);
+    for (int k = 0; k < F_KIND_COUNT; k++) if (mg_palette_item((std::string("Add: ") + FORM_KINDS[k].title).c_str(), FORM_KINDS[k].icon, "")) { d.mode = 0; add_at(d, f, k, 0, 0, true); }
+    for (int k = 0; k < mg_theme_count(); k++) if (mg_palette_item((std::string("Theme of the form: ") + mg_theme_name(k)).c_str(), "palette", "")) f.theme = mg_theme_name(k);
+    for (int k = 0; k < mg_background_count(); k++) if (mg_palette_item((std::string("Background: ") + mg_background_name(k)).c_str(), "image", "")) f.background = mg_background_name(k);
+    mg_palette_end();
 }
 
 } // namespace
@@ -886,6 +1375,8 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     const std::string before = d.saved;
     const bool plain = g->plain;
     g->plain = true; // the designer has its own undo
+    hear(d, f);
+    d.me.pointer = false;
     clean(d, f);
     if (mg_window_begin("MeGUI Designer", 1180, 760, flags)) {
         const bool dirty = !inside && form_text(f) != d.saved;
@@ -898,6 +1389,20 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
         mg_tabs("mode", M4, 4, &d.mode);
         if (d.shown != d.mode) { d.placed = false; d.shown = d.mode; }
         mg_header_right();
+        const int together = collab_state(f.name);
+        if (together == MG_COLLAB_HOSTING || together == MG_COLLAB_JOINED) {
+            auto& all = collab_members(f.name);
+            const float step = 21, w = step * (float)all.size() + 9;
+            const Rect r = alloc(w, 30);
+            const u64 id = hash_id("members");
+            const Hit h = hit(id, r, false);
+            for (size_t k = 0; k < all.size(); k++) { const Col c = member_color(all[k].id); const float x = r.x + 15 + step * (float)k; circle(x, r.cy(), 15, T(MG_COL_WINDOW)); face(all[k].name, x, r.cy(), 27, 0, &c); }
+            if (h.click) mg_modal_open("designer share");
+            set_last(id, r, h.hover);
+            mg_tooltip("Who is here");
+        }
+        if (mg_button_ex(together ? "Shared" : "Share", together ? "users" : "user-plus", MG_BUTTON_GHOST)) mg_modal_open("designer share");
+        mg_tooltip("Work on this form with up to 3 others");
         if (mg_icon_button("undo", "rotate-left", "Undo (Ctrl+Z)")) undo_step(d, f);
         if (mg_icon_button("redo", "rotate-right", "Redo (Ctrl+Y)")) redo_step(d, f);
         if (mg_icon_button("grid", d.snap ? "grid" : "grid-dots", d.snap ? "Grid: on" : "Grid: off")) d.snap = !d.snap;
@@ -922,8 +1427,18 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
         const Rect mid{l.x + (left > 0 ? left + gap : 0), l.y, std::max(100.f, l.w - left - right - (left > 0 ? 2 * gap : 0)), h};
         if (d.mode == 0) {
             const float tree = floorf(h * .3f);
-            toolbox(d, {l.x, l.y, left, h});
-            canvas(d, f, mid);
+            const int here = mg_collab_count(f.name.c_str());
+            const float crowd = here > 0 ? std::min(h * .45f, 58 + 42.f * (float)here) : 0;
+            toolbox(d, {l.x, l.y, left, h - (crowd > 0 ? crowd + gap : 0)});
+            if (crowd > 0) {
+                lay_push(Flow::V, {l.x, l.y + h - crowd, left, crowd}, M(MG_METRIC_GAP));
+                mg_panel_begin("Together##people", "users", crowd);
+                people(d, f);
+                mg_panel_end();
+                lay_pop();
+            }
+            canvas(d, f, {mid.x, mid.y, mid.w, mid.h - 32});
+            bar(d, f, {mid.x, mid.b() - 27, mid.w, 27});
             clean(d, f);
             properties(d, f, {l.x + l.w - right, l.y, right, h - tree - gap});
             clean(d, f);
@@ -945,9 +1460,13 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
         dialogs(d, f);
     }
     mg_window_end();
+    if (flags & MG_WINDOW_FILL) everything(d, f, inside);
     g->plain = plain;
     f.w = clampf(f.w, 80, 10000); f.h = clampf(f.h, 60, 10000);
     clean(d, f);
     commit(d, f, false);
+    d.me.mode = d.mode; d.me.picked.clear(); d.me.doing = doing(d, f);
+    for (int id : d.sel) if (FormItem* i = f.find(id)) if (d.me.picked.size() < 100) d.me.picked.push_back(i->name);
+    collab_presence(f.name, d.me);
     return inside ? wants : d.saved != before && !f.path.empty();
 }

@@ -36,6 +36,15 @@ pub enum Level { #[default] Info, Success, Warning, Error }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ButtonStyle { #[default] Default, Accent, Ghost, Danger, /// Liquid glass.
     Glass }
+/// Whether somebody is there, for [`Ui::avatar`] and [`Ui::person`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Presence { #[default] Nothing, Online, Away, Busy }
+/// What a placeholder stands for, see [`Ui::skeleton`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Skeleton { #[default] Text, Block, Person }
+/// Whether a form is shared, see [`Form::host`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sharing { #[default] Off, Connecting, Hosting, Joined }
 /// A color of the theme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeColor { Background, Background2, Window, Sidebar, Card, Field, Border, Text, TextDim, TextFaint, Accent, Accent2, OnAccent, Danger, Success, Warning, Shadow }
@@ -690,6 +699,43 @@ impl Ui {
     }
 }
 
+/// Parts of pages.
+impl Ui {
+    /// A message on the page.
+    pub fn alert(&self, title: &str, text: &str, level: Level) { unsafe { sys::mg_alert(c(title).as_ptr(), c(text).as_ptr(), level as c_int, std::ptr::null_mut()); } }
+    /// A message with a button that closes it. True when it was closed now.
+    pub fn alert_closable(&self, title: &str, text: &str, level: Level, open: &mut bool) -> bool { flag(open, |p| unsafe { sys::mg_alert(c(title).as_ptr(), c(text).as_ptr(), level as c_int, p) }) }
+    /// A round picture with the first letters. Size 0 is the usual one. True when clicked.
+    pub fn avatar(&self, name: &str, size: f32, presence: Presence) -> bool { unsafe { sys::mg_avatar(c(name).as_ptr(), size, presence as c_int) != 0 } }
+    /// Several that overlap, the rest as +3. `most` 0 shows all. The one that was clicked.
+    pub fn avatars(&self, id: &str, names: &[&str], size: f32, most: i32) -> Option<usize> { usize::try_from(list(names, |p, n| unsafe { sys::mg_avatars(c(id).as_ptr(), p, n, size, most) })).ok() }
+    /// A picture with two lines.
+    pub fn person(&self, name: &str, detail: &str, presence: Presence) { unsafe { sys::mg_person(c(name).as_ptr(), c(detail).as_ptr(), presence as c_int) } }
+    /// Where somebody is in a process. `current` = the number of items: all done.
+    pub fn steps(&self, id: &str, current: &mut usize, items: &[&str]) -> bool { list(items, |p, n| index(current, |v| unsafe { sys::mg_steps(c(id).as_ptr(), p, n, v) })) }
+    /// The way to this page. The one that was clicked.
+    pub fn breadcrumbs(&self, id: &str, items: &[&str]) -> Option<usize> { usize::try_from(list(items, |p, n| unsafe { sys::mg_breadcrumbs(c(id).as_ptr(), p, n) })).ok() }
+    /// Page numbers from 1 to `count`.
+    pub fn pages(&self, id: &str, page: &mut i32, count: i32) -> bool { unsafe { sys::mg_pages(c(id).as_ptr(), page, count) != 0 } }
+    /// `Ctrl+K` drawn as keys, with a label.
+    pub fn key_caps(&self, keys: &str, label: &str) { unsafe { sys::mg_key_caps(c(keys).as_ptr(), c(label).as_ptr()) } }
+    /// Holds the place of something that is still loading. Width 0 fills, height 0 is the usual one.
+    pub fn skeleton(&self, kind: Skeleton, width: f32, height: f32) { unsafe { sys::mg_skeleton(kind as c_int, width, height) } }
+    /// For a page or list with nothing in it. Height 0 is automatic.
+    pub fn empty(&self, icon: &str, title: &str, text: &str, height: f32) { unsafe { sys::mg_empty(c(icon).as_ptr(), c(title).as_ptr(), c(text).as_ptr(), height) } }
+    /// A line that opens and closes what `build` adds.
+    pub fn fold(&self, label: &str, icon: &str, open: &mut bool, build: impl FnOnce()) {
+        let mut v = *open as c_int;
+        if unsafe { sys::mg_fold_begin(c(label).as_ptr(), c(icon).as_ptr(), &mut v) } != 0 {
+            build();
+            unsafe { sys::mg_fold_end() }
+        }
+        *open = v != 0;
+    }
+    /// A slider from 0 to 1 that shows how much one can see through.
+    pub fn opacity(&self, label: &str, value: &mut f32) -> bool { unsafe { sys::mg_opacity(c(label).as_ptr(), value) != 0 } }
+}
+
 /// Charts, and tables with controls.
 impl Ui {
     /// Axes, a legend and a tooltip around the [`series`](Self::series) that `build` adds. Drag to pan, wheel to zoom
@@ -977,6 +1023,14 @@ impl Ui {
     /// none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name.
     pub fn background(&self, effect: &str) { unsafe { sys::mg_background(c(effect).as_ptr()) } }
     pub fn window_effect(&self, effect: &str, opacity: f32) { unsafe { sys::mg_window_effect(c(effect).as_ptr(), opacity) } }
+    /// How much one sees of the next window and everything in it, from 0 to 1.
+    pub fn window_opacity(&self, opacity: f32) { unsafe { sys::mg_window_opacity(opacity) } }
+    /// The names of all backgrounds that are built in.
+    pub fn backgrounds(&self) -> Vec<String> { unsafe { (0..sys::mg_background_count()).map(|i| text(sys::mg_background_name(i))).collect() } }
+    /// Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in.
+    pub fn background_group(&self, name: &str) -> String { text(unsafe { sys::mg_background_group(c(name).as_ptr()) }) }
+    /// A field that opens a gallery with moving pictures of all of them.
+    pub fn background_picker(&self, label: &str, name: &mut String) -> bool { edit(name, 128, |p, n| unsafe { sys::mg_background_picker(c(label).as_ptr(), p, n) }) }
     pub fn animations(&self, enabled: bool) { unsafe { sys::mg_animations(enabled as c_int) } }
     pub fn disabled(&self, disabled: bool, build: impl FnOnce()) {
         unsafe { sys::mg_disabled_begin(disabled as c_int) };
@@ -1129,6 +1183,28 @@ impl Form {
     pub fn save(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_form_save(self.id().as_ptr(), path(file.as_ref()).as_ptr()) != 0 } }
     /// The text of the file.
     pub fn source(&self) -> String { text(unsafe { sys::mg_form_source(self.id().as_ptr()) }) }
+    /// How much one sees of the whole form, from 0 to 1. Controls have the property `opacity`, from 0 to 100.
+    pub fn set_opacity(&self, opacity: f32) -> bool { self.set_property("", "opacity", &format!("{:.0}", opacity * 100.0)) }
+    /// Lets up to 3 others work on this form. Returns the invitation for them. What is sent is not encrypted: use it in networks you trust.
+    /// Port 0 is automatic. `this_computer`: only programs on this computer can join.
+    pub fn host(&self, your_name: &str, port: u16, this_computer: bool) -> Result<String, Error> {
+        let flags = if this_computer { sys::MG_COLLAB_THIS_COMPUTER as u32 } else { 0 };
+        if unsafe { sys::mg_collab_host(self.id().as_ptr(), c(your_name).as_ptr(), port as c_int, flags) } == 0 { return Err(Error(text(unsafe { sys::mg_error() }))); }
+        Ok(text(unsafe { sys::mg_collab_invitation(self.id().as_ptr()) }))
+    }
+    /// Replaces this form by the one of the host as soon as it is connected, see [`sharing`](Self::sharing).
+    pub fn join(&self, invitation: &str, your_name: &str) -> Result<(), Error> {
+        if unsafe { sys::mg_collab_join(self.id().as_ptr(), c(invitation).as_ptr(), c(your_name).as_ptr()) } == 0 { Err(Error(text(unsafe { sys::mg_error() }))) } else { Ok(()) }
+    }
+    /// When the host leaves it ends for everybody. All keep the form.
+    pub fn leave(&self) { unsafe { sys::mg_collab_leave(self.id().as_ptr()) } }
+    pub fn sharing(&self) -> Sharing { match unsafe { sys::mg_collab_state(self.id().as_ptr()) } { sys::MG_COLLAB_CONNECTING => Sharing::Connecting, sys::MG_COLLAB_HOSTING => Sharing::Hosting, sys::MG_COLLAB_JOINED => Sharing::Joined, _ => Sharing::Off } }
+    /// Why sharing ended or did not work.
+    pub fn sharing_message(&self) -> String { text(unsafe { sys::mg_collab_message(self.id().as_ptr()) }) }
+    /// The name of everybody in the form, you too, and what they are editing.
+    pub fn members(&self) -> Vec<(String, String)> {
+        unsafe { (0..sys::mg_collab_count(self.id().as_ptr())).map(|i| (text(sys::mg_collab_member(self.id().as_ptr(), i)), text(sys::mg_collab_doing(self.id().as_ptr(), i)))).collect() }
+    }
     /// The designer for this form, as a window that fills the app. True when the user saved.
     pub fn designer(&self, _ui: &Ui) -> bool { unsafe { sys::mg_designer(self.id().as_ptr(), sys::MG_WINDOW_FILL as u32) != 0 } }
 }
