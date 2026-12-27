@@ -106,6 +106,24 @@ template <class A, class B> void split(const char* id, bool vertical, float& rat
 
 // ---- docking ------------------------------------------------------------------------
 
+// ---- parts of pages ------------------------------------------------------------------
+
+enum class Person { Nothing, Online, Away, Busy };
+enum class Skeleton { Text, Block, Person };
+inline void alert(const char* title, const char* text = "", Level level = Level::Info) { mg_alert(title, text, (int)level, nullptr); }
+inline bool alert(const char* title, const char* text, Level level, bool& open) { int i = open; bool c = mg_alert(title, text, (int)level, &i) != 0; open = i != 0; return c; } // with a button that closes it
+inline bool avatar(const char* name, float size = 0, Person state = Person::Nothing) { return mg_avatar(name, size, (int)state) != 0; }
+inline int avatars(const char* id, const Items& names, float size = 0, int most = 0) { return mg_avatars(id, names.data(), names.size(), size, most); }
+inline void person(const char* name, const char* detail = "", Person state = Person::Nothing) { mg_person(name, detail, (int)state); }
+inline bool steps(const char* id, int& current, const Items& items) { return mg_steps(id, items.data(), items.size(), &current) != 0; }
+inline int breadcrumbs(const char* id, const Items& items) { return mg_breadcrumbs(id, items.data(), items.size()); }
+inline bool pages(const char* id, int& page, int count) { return mg_pages(id, &page, count) != 0; }
+inline void key_caps(const char* keys, const char* label = "") { mg_key_caps(keys, label); }
+inline void skeleton(Skeleton kind = Skeleton::Text, float width = 0, float height = 0) { mg_skeleton((int)kind, width, height); }
+inline void empty(const char* icon, const char* title, const char* text = "", float height = 0) { mg_empty(icon, title, text, height); }
+template <class F> bool fold(const char* label, bool& open, F&& f, const char* icon = "") { int i = open; const bool on = mg_fold_begin(label, icon, &i) != 0; if (on) { f(); mg_fold_end(); } open = i != 0; return on; }
+inline bool opacity(const char* label, float& v) { return mg_opacity(label, &v) != 0; }
+
 enum class Dock { Center, Left, Right, Top, Bottom, Below, Float, Outside };
 template <class F> void dock(const char* id, float height, F&& f) { mg_dock_begin(id, height); f(); mg_dock_end(); }
 template <class F> void dock(const char* id, F&& f) { dock(id, 0, f); }
@@ -334,6 +352,13 @@ inline void accent(mg_color_t c) { mg_accent(c, c); }
 inline void accent(mg_color_t c, mg_color_t gradient_end) { mg_accent(c, gradient_end); }
 inline void background(const char* effect) { mg_background(effect); }
 inline void window_effect(const char* effect, float opacity = 1) { mg_window_effect(effect, opacity); }
+inline void window_opacity(float opacity) { mg_window_opacity(opacity); } // of the next window, with all that is in it
+inline std::vector<std::string> background_names() { std::vector<std::string> v; for (int i = 0; i < mg_background_count(); i++) v.push_back(mg_background_name(i)); return v; }
+inline bool background_picker(const char* label, std::string& name) { // a gallery with moving pictures
+    char b[128]; std::snprintf(b, sizeof b, "%s", name.c_str());
+    if (!mg_background_picker(label, b, sizeof b)) return false;
+    name = b; return true;
+}
 template <class F> void disabled(bool off, F&& f) { mg_disabled_begin(off); f(); mg_disabled_end(); }
 template <class F> void scope(const char* id, F&& f) { mg_push_id(id); f(); mg_pop_id(); }
 inline void filter(const std::string& s) { mg_filter(s.c_str()); }
@@ -400,6 +425,16 @@ public:
     bool rect(const char* control, float (&xywh)[4]) const { return mg_form_rect(id(), control, xywh) != 0; } // where it was drawn; false = not visible
     void enable(const char* control, bool on = true) { set(control, "enabled", on ? "true" : "false"); }
     void visible(const char* control, bool on = true) { set(control, "visible", on ? "true" : "false"); }
+    std::string get(const char* property) const { return mg_form_get(id(), "", property); } // of the form itself: "opacity", "background", "title" ...
+    bool look(const char* property, const std::string& v) { return mg_form_set(id(), "", property, v.c_str()) != 0; }
+    bool opacity(float v) { return look("opacity", std::to_string((int)(v * 100 + .5f))); } // 0 to 1
+
+    // Several people in one form, see mg_collab_host. host returns the invitation for the others, "" when it failed.
+    std::string host(const std::string& your_name, bool this_computer_only = false, int port = 0) { return mg_collab_host(id(), your_name.c_str(), port, this_computer_only ? MG_COLLAB_THIS_COMPUTER : 0) ? mg_collab_invitation(id()) : ""; }
+    bool join(const std::string& invitation, const std::string& your_name) { return mg_collab_join(id(), invitation.c_str(), your_name.c_str()) != 0; }
+    void leave() { mg_collab_leave(id()); }
+    int members() const { return mg_collab_count(id()); }
+
     const char* id() const { return name_.c_str(); }
 private:
     std::string name_;

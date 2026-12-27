@@ -163,6 +163,13 @@ MG_SHADER_VULKAN_POST_FRAGMENT = 9
 MG_OUTSIDE_WINDOW = 0
 MG_OUTSIDE_POPUP = 1
 MG_OUTSIDE_LABEL = 2
+MG_SKELETON_TEXT = 0
+MG_SKELETON_BLOCK = 1
+MG_SKELETON_PERSON = 2
+MG_PERSON_NOTHING = 0
+MG_PERSON_ONLINE = 1
+MG_PERSON_AWAY = 2
+MG_PERSON_BUSY = 3
 MG_WAVE_SINE = 0
 MG_WAVE_TRIANGLE = 1
 MG_WAVE_SQUARE = 2
@@ -178,6 +185,11 @@ MG_CODE_JAVASCRIPT = 6
 MG_CODE_JAVA = 7
 MG_CODE_UNITY = 8
 MG_CODE_LUAU = 9
+MG_COLLAB_THIS_COMPUTER = 1
+MG_COLLAB_OFF = 0
+MG_COLLAB_CONNECTING = 1
+MG_COLLAB_HOSTING = 2
+MG_COLLAB_JOINED = 3
 
 
 class mg_draw_command(Structure):
@@ -222,6 +234,7 @@ FUNCTIONS = {
     "mg_cursor": (c_int, []),
     "mg_clipboard_hooks": (None, [c_void_p, c_void_p]),
     "mg_draw_data": (POINTER(mg_draw_list), []),
+    "mg_background_shader": (c_char_p, [c_int]),
     "mg_shader_source": (c_char_p, [c_int]),
     "mg_outside_frame": (None, [c_float, c_float, POINTER(c_float), c_int]),
     "mg_outside_count": (c_int, []),
@@ -231,6 +244,7 @@ FUNCTIONS = {
     "mg_outside_mouse": (None, [c_uint]),
     "mg_outside_close": (None, [c_uint]),
     "mg_window_position": (None, [c_float, c_float]),
+    "mg_window_opacity": (None, [c_float]),
     "mg_window_begin": (c_int, [c_char_p, c_float, c_float, c_uint]),
     "mg_window_end": (None, []),
     "mg_window_controls": (c_int, []),
@@ -311,6 +325,19 @@ FUNCTIONS = {
     "mg_spinner": (None, [c_float]),
     "mg_notify": (None, [c_int, c_char_p, c_char_p, c_float]),
     "mg_loading": (None, [c_char_p, c_char_p, c_float]),
+    "mg_alert": (c_int, [c_char_p, c_char_p, c_int, POINTER(c_int)]),
+    "mg_avatar": (c_int, [c_char_p, c_float, c_int]),
+    "mg_avatars": (c_int, [c_char_p, POINTER(c_char_p), c_int, c_float, c_int]),
+    "mg_person": (None, [c_char_p, c_char_p, c_int]),
+    "mg_steps": (c_int, [c_char_p, POINTER(c_char_p), c_int, POINTER(c_int)]),
+    "mg_breadcrumbs": (c_int, [c_char_p, POINTER(c_char_p), c_int]),
+    "mg_pages": (c_int, [c_char_p, POINTER(c_int), c_int]),
+    "mg_key_caps": (None, [c_char_p, c_char_p]),
+    "mg_skeleton": (None, [c_int, c_float, c_float]),
+    "mg_empty": (None, [c_char_p, c_char_p, c_char_p, c_float]),
+    "mg_fold_begin": (c_int, [c_char_p, c_char_p, POINTER(c_int)]),
+    "mg_fold_end": (None, []),
+    "mg_opacity": (c_int, [c_char_p, POINTER(c_float)]),
     "mg_tree_begin": (c_int, [c_char_p, c_char_p, POINTER(c_int), c_int]),
     "mg_tree_end": (None, []),
     "mg_tree_leaf": (c_int, [c_char_p, c_char_p, POINTER(c_int), c_int]),
@@ -409,6 +436,10 @@ FUNCTIONS = {
     "mg_zoom": (None, [c_float]),
     "mg_background": (None, [c_char_p]),
     "mg_window_effect": (None, [c_char_p, c_float]),
+    "mg_background_count": (c_int, []),
+    "mg_background_name": (c_char_p, [c_int]),
+    "mg_background_group": (c_char_p, [c_char_p]),
+    "mg_background_picker": (c_int, [c_char_p, c_char_p, c_int]),
     "mg_draw_glass": (None, [c_float, c_float, c_float, c_float, c_float, c_uint]),
     "mg_draw_glass_pair": (None, [POINTER(c_float), POINTER(c_float), c_float, c_float, c_uint]),
     "mg_draw_rim": (None, [c_float, c_float, c_float, c_float, c_float, c_float]),
@@ -475,6 +506,15 @@ FUNCTIONS = {
     "mg_form_set": (c_int, [c_char_p, c_char_p, c_char_p, c_char_p]),
     "mg_form_code": (c_char_p, [c_char_p, c_int, c_int]),
     "mg_designer": (c_int, [c_char_p, c_uint]),
+    "mg_collab_host": (c_int, [c_char_p, c_char_p, c_int, c_uint]),
+    "mg_collab_invitation": (c_char_p, [c_char_p]),
+    "mg_collab_join": (c_int, [c_char_p, c_char_p, c_char_p]),
+    "mg_collab_leave": (None, [c_char_p]),
+    "mg_collab_state": (c_int, [c_char_p]),
+    "mg_collab_message": (c_char_p, [c_char_p]),
+    "mg_collab_count": (c_int, [c_char_p]),
+    "mg_collab_member": (c_char_p, [c_char_p, c_int]),
+    "mg_collab_doing": (c_char_p, [c_char_p, c_int]),
     "mg_push_id": (None, [c_char_p]),
     "mg_pop_id": (None, []),
     "mg_disabled_begin": (None, [c_int]),

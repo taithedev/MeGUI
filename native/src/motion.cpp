@@ -327,6 +327,7 @@ int mg_effect_register(const char* name, const char* code) {
     int at = -1;
     for (size_t i = 0; i < g->customFx.size(); i++) if (g->customFx[i] == name) at = (int)i;
     int index = at < 0 ? (int)g->customFx.size() : at;
+    if (index >= FX_PACK - 1) { g_error = "Too many effects"; return 0; }
     if (g->rd && !g->rd->effect(index, code, g_error)) return 0; // an earlier version of the effect keeps working
     if (at < 0) g->customFx.push_back(name);
     return 1;

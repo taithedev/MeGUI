@@ -61,7 +61,7 @@ std::string handlers(const Form& f, int lang) {
     std::string o;
     for (auto& i : f.items) {
         const char v = FORM_KINDS[i.kind].value;
-        if ((!v && i.kind != F_BUTTON) || i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT) continue; // nothing people can change
+        if ((!v && i.kind != F_BUTTON) || i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT) continue; // nothing people can change
         if (i.kind == F_INPUT && i.style == 2) continue;
         put(o, s.indent, named(s.when, i.name));
         const std::string label = one_line(i.text.empty() ? i.name : i.text);

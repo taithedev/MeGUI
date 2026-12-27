@@ -2,6 +2,7 @@
 import datetime
 import inspect
 import os
+import time
 import sys
 import tempfile
 import unittest
@@ -320,13 +321,67 @@ class Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Line 1"):
             ui.Form.parse("bad", "nothing")
 
+    def test_parts_of_pages(self):
+        state = {"open": True, "fold": False, "step": 1, "page": 3, "opacity": 0.5, "back": "galaxy", "inside": 0}
+
+        def build():
+            state["open"] = ui.alert("Careful", "Text", "warning", state["open"])
+            ui.alert("Saved")
+            at = ui.item("at", 0, 1)
+            state["at"] = (at[0] + 60, at[1] + 26)
+            with ui.fold("More", state["fold"], "layers") as state["fold"]:
+                if state["fold"]:
+                    state["inside"] += 1
+                    ui.text("inside")
+            self.assertFalse(ui.avatar("Ada Lovelace", presence="online"))
+            self.assertIsNone(ui.avatars("team", ["Ada", "Grace", "Alan"], 30, 2))
+            ui.person("Ada", "Host", "away")
+            state["step"] = ui.steps("s", state["step"], ["One", "Two", "Three"])
+            self.assertIsNone(ui.breadcrumbs("b", ["Home", "Here"]))
+            state["page"] = ui.pages("p", state["page"], 20)
+            ui.key_caps("Ctrl+K", "Find")
+            ui.skeleton("person")
+            ui.empty("inbox", "Nothing", "Later")
+            state["opacity"] = ui.opacity("Opacity", state["opacity"])
+            state["back"] = ui.background_picker("Background", state["back"])
+
+        self.draw(build, 30)
+        self.click(*state["at"], build)
+        self.draw(build, 30)
+        self.assertTrue(state["fold"] and state["inside"])
+        self.assertEqual([state[k] for k in ("open", "step", "page", "opacity", "back")], [True, 1, 3, 0.5, "galaxy"])
+        self.assertEqual((len(ui.backgrounds()), ui.background_group("ocean"), ui.background_group("nope")), (84, "Nature", ""))
+
+    def test_working_together(self):
+        a, b = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), ui.Form.parse("b", "megui form 1\nform title=Mine\n")
+        self.assertTrue(a.set_opacity(0.6) and a.set_property("a", "opacity", 40))
+        self.assertEqual((a.property("", "opacity"), a.property("a", "opacity")), ("60", "40"))
+        self.assertFalse(b.join("nonsense", "Grace"))
+        self.assertEqual((a.sharing, a.members), ("off", []))
+
+        def until(ok):
+            for _ in range(4000):
+                with self.screen.frame():
+                    pass
+                if ok():
+                    return True
+                time.sleep(0.001)
+            return False
+
+        self.assertTrue(b.join(a.host("Ada", this_computer=True), "Grace"))
+        self.assertTrue(until(lambda: b.sharing == "joined" and len(a.members) == 2 and b.title == "T"), b.sharing_message)
+        self.assertEqual((a.sharing, b.members[0][0], a.members[1][0]), ("hosting", "Ada", "Grace"))
+        self.assertTrue(b.set_property("a", "text", "Changed") and until(lambda: a.property("a", "text") == "Changed"))
+        a.leave()
+        self.assertTrue(until(lambda: b.sharing == "off") and b.title == "T")
+
     def test_names(self):
         self.assertEqual(len(ui.themes()), 32)
         self.assertIn("home", ui.icons())
         self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.9.0")
+        self.assertEqual(ui.__version__, "1.10.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 

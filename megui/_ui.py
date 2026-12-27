@@ -13,6 +13,8 @@ _lib = n.load(_library.find())
 T = TypeVar("T")
 Path = Union[str, "os.PathLike[str]"]
 Level = Literal["info", "success", "warning", "error"]
+Presence = Literal["nothing", "online", "away", "busy"]
+Sharing = Literal["off", "connecting", "hosting", "joined"]
 Style = Literal["default", "accent", "ghost", "danger", "glass"]
 Side = Literal["center", "left", "right", "top", "bottom", "below", "float", "outside"]
 Ease = Literal["linear", "in", "out", "in_out", "back", "elastic", "bounce"]
@@ -20,6 +22,9 @@ Series = Literal["line", "area", "bars", "scatter"]
 Motion = Literal["fade", "up", "down", "left", "right", "zoom", "pop"]
 
 _LEVELS = {"info": 0, "success": 1, "warning": 2, "error": 3}
+_PRESENCE = {"nothing": 0, "online": 1, "away": 2, "busy": 3}
+_SKELETONS = {"text": 0, "block": 1, "person": 2}
+_SHARING = ("off", "connecting", "hosting", "joined")
 _STYLES = {"default": 0, "accent": 1, "ghost": 2, "danger": 3, "glass": 4}
 _SIDEBARS = {"full": 0, "stacked": 1, "icons": 2}
 _SIDES = {"center": 0, "left": 1, "right": 2, "top": 3, "bottom": 4, "below": 5, "float": 6, "outside": 7}
@@ -815,12 +820,32 @@ def zoom(factor: float) -> None:
 
 
 def background(effect: str) -> None:
-    """none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name."""
+    """``none``, one of ``backgrounds()``, or a registered name."""
     _lib.mg_background(_c(effect))
 
 
 def window_effect(effect: str, opacity: float = 1) -> None:
     _lib.mg_window_effect(_c(effect), opacity)
+
+
+def window_opacity(opacity: float) -> None:
+    """How much one sees of the next window and everything in it, from 0 to 1."""
+    _lib.mg_window_opacity(opacity)
+
+
+def backgrounds() -> builtins.list[str]:
+    """The names of all backgrounds that are built in."""
+    return [_s(_lib.mg_background_name(i)) for i in builtins.range(_lib.mg_background_count())]
+
+
+def background_group(name: str) -> str:
+    """Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in."""
+    return _s(_lib.mg_background_group(_c(name)))
+
+
+def background_picker(label: str, name: str) -> str:
+    """A field that opens a gallery with moving pictures of all of them."""
+    return _edit(name, 128, lambda b, size: _lib.mg_background_picker(_c(label), b, size))
 
 
 def disabled(disabled: bool = True) -> _Part:
@@ -1502,6 +1527,85 @@ def visualizer(id: str, bands: int = 32, height: float = 64) -> None:
     _lib.mg_visualizer(_c(id), bands, height)
 
 
+# ---- parts of pages ------------------------------------------------------------
+
+
+def alert(title: str, text: Any = "", level: Level = "info", open: Optional[bool] = None) -> bool:
+    """A message on the page. With ``open`` it has a button that closes it: ``shown = ui.alert("Careful", "...", "warning", shown)``"""
+    if open is None:
+        _lib.mg_alert(_c(title), _c(text), _pick(_LEVELS, level), None)
+        return True
+    v = c_int(open)
+    _did(_lib.mg_alert(_c(title), _c(text), _pick(_LEVELS, level), byref(v)))
+    return v.value != 0
+
+
+def avatar(name: str, size: float = 0, presence: Presence = "nothing") -> bool:
+    """A round picture with the first letters. True when clicked."""
+    return _did(_lib.mg_avatar(_c(name), size, _pick(_PRESENCE, presence)))
+
+
+def avatars(id: str, names: Sequence[str], size: float = 0, most: int = 0) -> Optional[int]:
+    """Several that overlap, the rest as +3. ``most`` 0 shows all. The one that was clicked, or None."""
+    i = _lib.mg_avatars(_c(id), _strings(names), len(names), size, most)
+    return i if i >= 0 else None
+
+
+def person(name: str, detail: Any = "", presence: Presence = "nothing") -> None:
+    """A picture with two lines."""
+    _lib.mg_person(_c(name), _c(detail), _pick(_PRESENCE, presence))
+
+
+def steps(id: str, current: int, items: Sequence[str]) -> int:
+    """Where somebody is in a process. The number of items means all done."""
+    v = c_int(current)
+    _did(_lib.mg_steps(_c(id), _strings(items), len(items), byref(v)))
+    return v.value
+
+
+def breadcrumbs(id: str, items: Sequence[str]) -> Optional[int]:
+    """The way to this page. The one that was clicked, or None."""
+    i = _lib.mg_breadcrumbs(_c(id), _strings(items), len(items))
+    return i if i >= 0 else None
+
+
+def pages(id: str, page: int, count: int) -> int:
+    """Page numbers from 1 to ``count``."""
+    v = c_int(page)
+    _did(_lib.mg_pages(_c(id), byref(v), count))
+    return v.value
+
+
+def key_caps(keys: str, label: str = "") -> None:
+    """``Ctrl+K`` drawn as keys, with a label."""
+    _lib.mg_key_caps(_c(keys), _c(label))
+
+
+def skeleton(kind: Literal["text", "block", "person"] = "text", width: float = 0, height: float = 0) -> None:
+    """Holds the place of something that is still loading. Width 0 fills."""
+    _lib.mg_skeleton(_pick(_SKELETONS, kind), width, height)
+
+
+def empty(icon: str, title: str, text: Any = "", height: float = 0) -> None:
+    """For a page or list with nothing in it."""
+    _lib.mg_empty(_c(icon), _c(title), _c(text), height)
+
+
+def fold(label: str, open: bool, icon: str = "") -> _Part:
+    """A line that opens and closes what follows: ``with ui.fold("More", more) as more: if more: ...``"""
+    v = c_int(open)
+    is_open = _lib.mg_fold_begin(_c(label), _c(icon), byref(v)) != 0
+    return _Part(_lib.mg_fold_end if is_open else None, v.value != 0)
+
+
+def opacity(label: str, value: float) -> float:
+    """A slider from 0 to 1 that shows how much one can see through."""
+    v = c_float(value)
+    before = v.value
+    _did(_lib.mg_opacity(_c(label), byref(v)))
+    return value if v.value == before else v.value
+
+
 class Form:
     """A user interface from a file. Draw it in the designer, then ask for its controls by name.
 
@@ -1610,6 +1714,39 @@ class Form:
     def source(self) -> str:
         """The text of the file."""
         return _s(_lib.mg_form_source(self._id))
+
+    def set_opacity(self, opacity: float) -> bool:
+        """How much one sees of the whole form, from 0 to 1. Controls have the property ``opacity``, from 0 to 100."""
+        return self.set_property("", "opacity", builtins.round(opacity * 100))
+
+    def host(self, your_name: str, port: int = 0, this_computer: bool = False) -> str:
+        """Lets up to 3 others work on this form. Returns the invitation for them. With ``this_computer`` only programs on it can join.
+        What is sent is not encrypted: use it in networks you trust."""
+        if not _lib.mg_collab_host(self._id, _c(your_name), port, n.MG_COLLAB_THIS_COMPUTER if this_computer else 0):
+            raise OSError(_s(_lib.mg_error()))
+        return _s(_lib.mg_collab_invitation(self._id))
+
+    def join(self, invitation: str, your_name: str) -> bool:
+        """Replaces this form by the one of the host as soon as it is connected, see ``sharing``. False when that is no invitation."""
+        return _lib.mg_collab_join(self._id, _c(invitation), _c(your_name)) != 0
+
+    def leave(self) -> None:
+        """When the host leaves it ends for everybody. All keep the form."""
+        _lib.mg_collab_leave(self._id)
+
+    @builtins.property
+    def sharing(self) -> Sharing:
+        return _SHARING[_lib.mg_collab_state(self._id)]  # type: ignore[return-value]
+
+    @builtins.property
+    def sharing_message(self) -> str:
+        """Why sharing ended or did not work."""
+        return _s(_lib.mg_collab_message(self._id))
+
+    @builtins.property
+    def members(self) -> builtins.list[tuple[str, str]]:
+        """The name of everybody in the form, you too, and what they are editing."""
+        return [(_s(_lib.mg_collab_member(self._id, i)), _s(_lib.mg_collab_doing(self._id, i))) for i in builtins.range(_lib.mg_collab_count(self._id))]
 
     def designer(self) -> bool:
         """The designer for this form, as a window that fills the app. True when the user saved."""
