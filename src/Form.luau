@@ -1,0 +1,440 @@
+--!nonstrict
+-- Shows a form made with the MeGUI designer. MeGUI.form opens it as a window, group:form puts it in a page.
+local FormFile = require(script.Parent.FormFile)
+local Group = require(script.Parent.Group)
+local Util = require(script.Parent.Util)
+local new = Util.new
+
+local Form = {}
+Form.__index = Form
+
+local LEVELS = { info = "info", success = "success", warning = "warning", error = "error" }
+local CARD_TOP, CARD_SIDE, TABS_TOP = 46, 14, 44
+
+local function trim(text: string): string
+	return (string.match(text, "^%s*(.-)%s*$"))
+end
+local function cells(line: string): { string }
+	local list = {}
+	for cell in string.gmatch(line .. "|", "([^|]*)|") do
+		table.insert(list, trim(cell))
+	end
+	return list
+end
+-- The files store keys as the numbers of GLFW.
+local NAMED = { [32] = "Space", [256] = "Escape", [257] = "Return", [258] = "Tab", [259] = "Backspace", [260] = "Insert", [261] = "Delete", [262] = "Right", [263] = "Left", [264] = "Down", [265] = "Up", [266] = "PageUp", [267] = "PageDown", [268] = "Home", [269] = "End", [340] = "LeftShift", [341] = "LeftControl", [342] = "LeftAlt", [344] = "RightShift", [345] = "RightControl", [346] = "RightAlt" }
+local DIGITS = { "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" }
+local function keyOf(code: number)
+	local name = NAMED[code]
+	if code >= 65 and code <= 90 then
+		name = string.char(code)
+	elseif code >= 48 and code <= 57 then
+		name = DIGITS[code - 47]
+	elseif code >= 290 and code <= 301 then
+		name = "F" .. (code - 289)
+	end
+	return if name then (Enum.KeyCode :: any)[name] else nil
+end
+local function pick(items, index)
+	return items[index + 1]
+end
+local function picks(items, list)
+	local result = {}
+	for _, index in list do
+		table.insert(result, items[index + 1])
+	end
+	return result
+end
+
+-- Every function builds one kind and returns its control. A second result changes what form:set gets.
+local BUILD = {}
+function BUILD.label(group, item, options)
+	if item.style == "title" then
+		return group:heading(item.text)
+	end
+	options.color = if item.style == "dim" then "dim" elseif item.style == "accent" then "accent2" else "text"
+	return group:text(item.text, options)
+end
+function BUILD.markdown(group, item, options)
+	return group:markdown(item.text, options)
+end
+function BUILD.icon(group, item, options)
+	local frame = group:_row("Icon", if item.h > 0 then item.h else item.w)
+	if item.icon ~= "" then
+		group.window:_icon(frame, item.icon, math.min(item.w, if item.h > 0 then item.h else item.w), if item.style == "dim" then "dim" elseif item.style == "accent" then "accent2" else "text")
+	end
+	return group:_control(item.name, frame, options)
+end
+function BUILD.badge(group, item, options)
+	options.value, options.level = item.hint, LEVELS[item.style]
+	return group:badge(item.text, options)
+end
+function BUILD.separator(group, item, options)
+	local frame = group:_row("Separator", 9)
+	group.window.painter:bind(new("Frame", { Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 1), Parent = frame }), { BackgroundColor3 = "edge", BackgroundTransparency = "edgeT" })
+	return group:_control(item.name, frame, options)
+end
+function BUILD.button(group, item, options)
+	options.icon = if item.icon ~= "" then item.icon else nil
+	options.style = if item.style == "normal" or item.style == "glass" then "default" else item.style
+	return group:button(item.text, options)
+end
+function BUILD.toggle(group, item, options)
+	return group:toggle(item.text, options)
+end
+function BUILD.checkbox(group, item, options)
+	return group:checkbox(item.text, options)
+end
+function BUILD.tile(group, item, options)
+	options.icon, options.description = item.icon, item.hint
+	return group:tile(item.text, options)
+end
+function BUILD.radio(group, item, options, items)
+	options.items, options.value = items, pick(items, item.value)
+	return group:radio("", options)
+end
+function BUILD.combo(group, item, options, items)
+	options.items, options.value, options.optional = items, pick(items, item.value), true
+	return group:dropdown(item.text, options)
+end
+function BUILD.multi(group, item, options, items)
+	options.items, options.value = items, picks(items, item.value)
+	return group:multiDropdown(item.text, options)
+end
+function BUILD.chips(group, item, options, items)
+	options.items, options.value = items, picks(items, item.value)
+	return group:chips(item.text, options)
+end
+function BUILD.rating(group, item, options)
+	options.max = item.hi
+	return group:rating(item.text, options)
+end
+function BUILD.input(group, item, options)
+	options.placeholder = if item.style == "search" and item.hint == "" then "Search" else item.hint
+	options.password, options.readOnly, options.live = item.style == "password", item.style == "read only", item.style == "search"
+	return group:input(item.text, options)
+end
+function BUILD.textarea(group, item, options)
+	options.height, options.readOnly, options.placeholder = item.h, item.style == "read only", item.hint
+	if item.style == "code" then
+		return group:code(item.text, options)
+	end
+	return group:textArea(item.text, options)
+end
+function BUILD.number(group, item, options)
+	options.step = if item.step > 0 then item.step else 1
+	return group:number(item.text, options)
+end
+function BUILD.slider(group, item, options)
+	return group:slider(item.text, options)
+end
+function BUILD.range(group, item, options)
+	return group:range(item.text, options)
+end
+function BUILD.knob(group, item, options)
+	return group:knob(item.text, options)
+end
+function BUILD.date(group, item, options)
+	options.value = string.format("%04d-%02d-%02d", item.value[1], item.value[2], item.value[3])
+	return group:date(item.text, options)
+end
+function BUILD.color(group, item, options)
+	options.value = Color3.new(item.value[1], item.value[2], item.value[3])
+	return group:color(item.text, options)
+end
+function BUILD.key(group, item, options)
+	options.value = keyOf(item.value)
+	return group:keybind(item.text, options)
+end
+function BUILD.iconpicker(group, item, options)
+	return group:iconPicker(item.text, options)
+end
+local function part(item, options)
+	return function(value)
+		return ((tonumber(value) or 0) - item.lo) / (options.max - item.lo)
+	end
+end
+function BUILD.progress(group, item, options)
+	local at = part(item, options)
+	options.value = at(item.value)
+	return group:progress(item.text, options), function(control, value)
+		control:set(at(value))
+	end
+end
+function BUILD.gauge(group, item, options)
+	local at = part(item, options)
+	local format = options.format
+	options.value, options.text = at(item.value), string.format(format, item.value)
+	return group:gauge(item.text, options), function(control, value)
+		control:set(at(value), string.format(format, tonumber(value) or 0))
+	end
+end
+function BUILD.spinner(group, item, options)
+	options.size = math.min(item.w, 64)
+	return group:spinner("", options)
+end
+function BUILD.stat(group, item, options)
+	options.value, options.change, options.level = item.value, if item.hint ~= "" then item.hint else nil, LEVELS[item.style]
+	return group:stat(item.text, options), function(control, value)
+		control:set(if type(value) == "table" then value else { value = value })
+	end
+end
+function BUILD.list(group, item, options, items)
+	options.items, options.value, options.icon, options.height = items, pick(items, item.value), item.icon, item.h
+	return group:listBox(item.text, options)
+end
+function BUILD.table(group, item, options, items)
+	local rows = {}
+	for i = 2, #items do
+		rows[i - 1] = cells(items[i])
+	end
+	options.columns, options.rows, options.height, options.fill = cells(items[1] or ""), rows, item.h, true
+	return group:table(item.text, options)
+end
+function BUILD.chart(group, item, options, items)
+	local values = {}
+	for i, line in items do
+		values[i] = FormFile.number(line) or 0
+	end
+	options.value, options.height, options.min, options.max = values, item.h, nil, nil
+	if item.style == "bars" then
+		return group:barChart(item.text, options)
+	end
+	return group:lineChart(item.text, options)
+end
+function BUILD.donut(group, item, options, items)
+	local parts = {}
+	for i, line in items do
+		local name, value = string.match(line, "^([^=]*)=(.*)$")
+		parts[i] = { trim(name or line), if value then math.max(0, FormFile.number(value) or 0) else 1 }
+	end
+	options.items, options.height = parts, item.h
+	return group:donut(item.text, options)
+end
+
+local FILLS = { button = true, textarea = true, list = true, table = true, chart = true, donut = true, card = true, tabs = true }
+
+-- Puts the children of a card, of one page of tabs, or of the form (parent nil) into a frame that was
+-- width by height when the form was drawn.
+local function place(form, group, parent, page, frame, width, height)
+	local window = group.window
+	for order, item in form.file.items do
+		if item.parent ~= parent or (page and item.page ~= page) then
+			continue
+		end
+		local x = if item.left then UDim.new(0, item.x) elseif item.right then UDim.new(1, item.x - width) else UDim.new(0.5, item.x - width / 2)
+		local y = if item.top then UDim.new(0, item.y) elseif item.bottom then UDim.new(1, item.y - height) else UDim.new(0.5, item.y - height / 2)
+		local fills = FILLS[item.kind] == true
+		local w = if item.left and item.right then UDim.new(1, item.w - width) else UDim.new(0, item.w)
+		local h = if item.top and item.bottom and fills and item.kind ~= "button" and item.h > 0 then UDim.new(1, item.h - height) else UDim.new(0, item.h)
+		local holder = new("Frame", { Name = item.name, Position = UDim2.new(x.Scale, x.Offset, y.Scale, y.Offset), Size = UDim2.new(w.Scale, w.Offset, h.Scale, h.Offset), ZIndex = order, Parent = frame })
+		if item.h <= 0 then
+			holder.AutomaticSize = Enum.AutomaticSize.Y
+		end
+		holder.Visible = item.visible
+		local own = Group.new(window, holder, `{group._path}/{item.name}`, group)
+		table.insert(group.rows, own) -- so a search and a disabled card reach it
+		local entry = { item = item, group = own, frame = holder, changed = Util.signal() }
+		form._entries[item.name] = entry
+
+		local items = FormFile.lines(item.items)
+		if item.kind == "card" then
+			window:_panel(holder)
+			local left = CARD_SIDE
+			if item.icon ~= "" then
+				window:_icon(holder, item.icon, 16, "accent2").Position = UDim2.fromOffset(left + 8, 24)
+				left += 24
+			end
+			window:_text(holder, item.text, { Position = UDim2.fromOffset(left, 12), Size = UDim2.new(1, -left - CARD_SIDE, 0, 24), TextSize = 15, FontFace = window.bold, TextTruncate = Enum.TextTruncate.AtEnd }, "text")
+			local inner = new("Frame", { Name = "Inner", Position = UDim2.fromOffset(CARD_SIDE, CARD_TOP), Size = UDim2.new(1, -CARD_SIDE * 2, 1, -CARD_TOP - CARD_SIDE), Parent = holder })
+			place(form, own, item, nil, inner, item.w - CARD_SIDE * 2, item.h - CARD_TOP - CARD_SIDE)
+		elseif item.kind == "tabs" then
+			local pages, texts = {}, {}
+			local bar = new("Frame", { Name = "Bar", Size = UDim2.fromOffset(0, 34), AutomaticSize = Enum.AutomaticSize.X, Parent = holder }, { Util.corner(9), Util.list(2, { FillDirection = Enum.FillDirection.Horizontal }), Util.pad(3, 3, 3, 3) })
+			window.painter:bind(bar, { BackgroundColor3 = "field", BackgroundTransparency = "fieldT" })
+			entry.value = math.clamp(item.value, 0, math.max(0, #items - 1))
+			local function show(index: number)
+				entry.value = index
+				for i, inner in pages do
+					inner.Visible = i - 1 == index
+				end
+				for _, parts in texts do
+					window.painter:update(parts[1])
+					window.painter:update(parts[2])
+				end
+			end
+			for i, name in items do
+				local button = new("TextButton", { Name = name, Text = "", AutoButtonColor = false, LayoutOrder = i, Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X, Parent = bar }, { Util.corner(7), Util.pad(0, 14, 0, 14) })
+				window.painter:bind(button, {
+					BackgroundColor3 = "accent",
+					BackgroundTransparency = function()
+						return if entry.value == i - 1 then 0 else 1
+					end,
+				})
+				local text = window:_text(button, name, { Size = UDim2.fromScale(0, 1), AutomaticSize = Enum.AutomaticSize.X }, function(t)
+					return if entry.value == i - 1 then t.onAccent else t.dim
+				end)
+				texts[i] = { button, text }
+				button.Activated:Connect(function()
+					if own:_active() and entry.value ~= i - 1 then
+						show(i - 1)
+						entry.changed:fire(name)
+					end
+				end)
+				pages[i] = new("Frame", { Name = name, Position = UDim2.fromOffset(0, TABS_TOP), Size = UDim2.new(1, 0, 1, -TABS_TOP), Parent = holder })
+				place(form, own, item, i - 1, pages[i], item.w, item.h - TABS_TOP)
+			end
+			entry.get = function()
+				return items[entry.value + 1]
+			end
+			entry.set = function(_, name)
+				local at = table.find(items, name)
+				if at then
+					show(at - 1)
+				end
+			end
+			show(entry.value)
+		else
+			local options = {
+				id = `{form._path}/{item.name}`,
+				value = item.value,
+				min = item.lo,
+				max = if item.hi > item.lo then item.hi else item.lo + 1,
+				format = if item.format ~= "" then item.format else "%.0f",
+				tooltip = if item.tooltip ~= "" then item.tooltip else nil,
+			}
+			local control, set = BUILD[item.kind](own, item, options, items)
+			entry.control = control
+			if set then
+				entry.set = set
+				entry.value = item.value
+			end
+			if fills and item.h > 0 then
+				control.frame.AutomaticSize = Enum.AutomaticSize.None
+				control.frame.Size = UDim2.fromScale(1, 1)
+			end
+			if options.tooltip and item.value == nil then
+				control:tooltip(options.tooltip) -- the others did this themselves
+			end
+			control.changed:connect(function(value)
+				entry.changed:fire(value)
+			end)
+			if control.activated then
+				control.activated:connect(function()
+					entry.changed:fire()
+				end)
+			end
+			if item.kind == "table" then
+				options.activated = function(row)
+					entry.value = row
+					entry.changed:fire(row)
+				end
+				entry.get = function()
+					return entry.value
+				end
+				entry.value = control.value[item.value + 1]
+			end
+		end
+		if not item.enabled then
+			own._off = true
+			window:_cover(holder, true)
+		end
+	end
+end
+
+-- Fills a frame of a window with the form.
+function Form.build(group, file, frame, path: string)
+	local form = setmetatable({ file = file, window = group.window, title = file.title, frame = frame, _entries = {}, _path = path }, Form)
+	place(form, group, nil, nil, frame, file.w, file.h)
+	return form
+end
+
+local function entryOf(form, name: string)
+	return form._entries[name] or error(`MeGUI: the form "{form.title}" has no control named "{name}"`, 3)
+end
+
+-- Runs a function when the user changes or presses a control. It gets the new value. Returns a function that stops it.
+function Form:on(name: string, handler: (any) -> ()): () -> ()
+	return entryOf(self, name).changed:connect(handler)
+end
+-- The value of a control: a boolean, a number, text, a Color3, an Enum.KeyCode, the item, or a set of items.
+function Form:get(name: string): any
+	local entry = entryOf(self, name)
+	if entry.get then
+		return entry.get()
+	elseif entry.set then
+		return entry.value
+	end
+	return if entry.control then entry.control.value else nil
+end
+-- Changes a value without running the functions of on.
+function Form:set(name: string, value: any)
+	local entry = entryOf(self, name)
+	if entry.set then
+		if entry.control then
+			entry.value = if type(value) == "table" then value.value else value
+		end
+		entry.set(entry.control, value)
+	elseif entry.control then
+		if entry.control._normalize and entry.item.kind ~= "table" and entry.item.kind ~= "badge" and entry.item.kind ~= "chart" and entry.item.kind ~= "donut" then
+			entry.control:set(value, true)
+		else
+			entry.control:set(value)
+		end
+	end
+	return self
+end
+-- Changes the text of a label or a button.
+function Form:setText(name: string, text: string)
+	local control = entryOf(self, name).control
+	assert(control and control.setText, `MeGUI: "{name}" has no text to change`)
+	control:setText(text)
+	return self
+end
+function Form:setVisible(name: string, visible: boolean)
+	entryOf(self, name).frame.Visible = visible
+	return self
+end
+function Form:setEnabled(name: string, enabled: boolean)
+	local entry = entryOf(self, name)
+	entry.group._off = not enabled
+	self.window:_cover(entry.frame, not enabled)
+	return self
+end
+-- The control itself, with everything it can do. Cards and tabs have none.
+function Form:control(name: string)
+	return entryOf(self, name).control
+end
+-- Every value by the name of its control, for example to send it with a RemoteEvent.
+function Form:values(): { [string]: any }
+	local data = {}
+	for name, entry in self._entries do
+		local letter = FormFile.kinds[entry.item.kind][3]
+		if letter ~= "" then
+			data[name] = self:get(name)
+		end
+	end
+	return data
+end
+function Form:open()
+	self.window:setOpen(true)
+	return self
+end
+function Form:close()
+	self.window:setOpen(false)
+	return self
+end
+
+-- Puts a form into a card or a page.
+function Group:form(text: string)
+	local file, problem = FormFile.parse(text)
+	if not file then
+		error(`MeGUI: the form can't be read. {problem}`, 2)
+	end
+	local frame = self:_row("Form", file.h)
+	local group = Group.new(self.window, frame, `{self._path}/{file.title}`, self)
+	table.insert(self.rows, group)
+	return Form.build(group, file, frame, group._path)
+end
+
+return Form

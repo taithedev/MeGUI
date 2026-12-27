@@ -109,6 +109,42 @@ data:card("Table", "list", { full = true }):table("Table", {
 	},
 })
 
+-- More
+local more = window:page("More", "sparkles")
+local picks = more:card("Choices", "star")
+picks:tile("Night mode", { icon = "moon", description = "Until morning", value = true })
+picks:chips("Filters", { items = { "Glow", "Fog", "Rain", "Snow" }, value = { "Glow", "Rain" } })
+picks:rating("Rating", { value = 4 })
+picks:date("Date", { value = "2026-12-31" })
+picks:iconPicker("Icon", { value = "star" })
+local dials = more:card("Dials", "gauge"):row()
+dials:knob("Gain", { max = 10, value = 6 })
+dials:knob("Pan", { min = -50, max = 50, value = -10 })
+more:card("List", "list"):listBox("Servers", { items = { "Harbor", "Old forest", "Snow peak" }, value = "Harbor", icon = "globe", height = 110 })
+more:card("Donut", "chart"):donut("Time", { items = { { "Building", 6 }, { "Trading", 3 }, { "Quests", 2 } }, height = 130 })
+local words = more:card("Text", "edit", { full = true })
+words:markdown("# Markdown\n**Bold**, *italic*, `code` and\n- lists")
+words:textArea("Notes", { height = 100, placeholder = "Several lines" })
+words:input("Password", { password = true, placeholder = "Shown as dots" })
+words:button("Open a window made with the designer", {
+	style = "accent",
+	icon = "layout",
+	activated = function()
+		local form
+		form = MeGUI.form([=[
+megui form 1
+form title="Sign in" size=320,170
+input user at=0,0 size=320,0 text=Name hint="Your name" anchor=left,top,right
+toggle remember at=0,72 size=320,0 text="Remember me" value=true anchor=left,top,right
+button ok at=0,120 size=320,34 text="Sign in" icon=check style=accent anchor=left,right,bottom
+]=])
+		form:on("ok", function()
+			window:notify({ title = "Hello", text = form:get("user"), level = "success" })
+			form.window:destroy()
+		end)
+	end,
+})
+
 -- Code
 local code = window:page("Code", "code")
 code:card("Editor", "terminal", { full = true }):code("Editor", {

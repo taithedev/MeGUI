@@ -67,6 +67,38 @@ Players can drag the window, resize it from the corner and search all controls o
 | `save()`, `load(data)` | Every value as a plain table |
 | `showPage(name)`, `setFooter(text)`, `destroy()` | |
 
+## Forms and the designer
+
+You can draw a window instead of writing it. The MeGUI designer works like the one of WinForms: drag controls onto a form, set their properties and save. Get `megui_designer.exe` from the [releases](https://github.com/taithedev/MeGUI/releases), draw your form, and choose **Luau** on its Code tab. It gives you a finished LocalScript:
+
+```lua
+local MeGUI = require(game:GetService("ReplicatedStorage"):WaitForChild("MeGUI"))
+
+local form = MeGUI.form([=[
+megui form 1
+form title="Sign in" size=320,170
+input user at=0,0 size=320,0 text=Name anchor=left,top,right
+toggle remember at=0,72 size=320,0 text="Remember me" value=true anchor=left,top,right
+button ok at=0,120 size=320,34 text="Sign in" style=accent anchor=left,right,bottom
+]=])
+
+form:on("ok", function()
+	print(form:get("user"), form:get("remember"))
+end)
+```
+
+The same file also opens in the C++, Rust, C#, Python, JavaScript, Java, Lua and Unity versions of MeGUI. Edges stay attached the way you anchored them when a player resizes the window.
+
+| Form method | |
+|---|---|
+| `on(name, fn)` | Runs `fn(value)` when the player changes or presses that control |
+| `get(name)`, `set(name, value)`, `values()` | The value, or all of them by name |
+| `setText(name, text)`, `setVisible(name, on)`, `setEnabled(name, on)` | |
+| `control(name)`, `window` | The control and the window, with everything they can do |
+| `open()`, `close()` | |
+
+`card:form(text)` puts a form inside a page you wrote. The second argument of `MeGUI.form` takes the options of a window, such as `toggleKey` or `parent`.
+
 ## Controls
 
 Cards, tabs, pages and dialogs all take the same controls:
@@ -92,6 +124,16 @@ card:barChart("Biomes", { labels = { "Forest", "Snow" }, value = { 42, 27 } })
 card:table("Players", { columns = { "Name", "Level" }, rows = { { "Avery", 24 } } })
 card:log("Output"):add("success", "World ready")
 card:code("Script", { value = "print('hi')" })
+card:tile("Night mode", { icon = "moon", description = "Until morning" })
+card:chips("Filters", { items = { "New", "Friends" }, value = { "New" } })   -- value.New == true
+card:rating("Your rating", { max = 5, value = 4 })
+card:knob("Gain", { min = 0, max = 10, value = 3 })
+card:date("Birthday", { value = "2010-05-17" })
+card:listBox("Servers", { items = { "Harbor", "Old forest" }, icon = "globe" })
+card:iconPicker("Icon", { value = "star" })
+card:textArea("About", { height = 100 })  card:input("Password", { password = true })
+card:donut("Time", { items = { { "Building", 6 }, { "Trading", 2 } } })
+card:markdown("# Title\n**bold**, *italic*, `code` and\n- lists")  card:spinner("Loading")
 card:row():button("Left")                    -- a row shares one line
 card:image("rbxassetid://...")  card:custom(80)   -- custom returns an empty Frame
 ```
@@ -120,6 +162,8 @@ window:load(savedData)        -- before or after you create the controls
 A value is stored under its page, card and label. Set `id = "fov"` to keep the value when you rename or move a control, or `save = false` to leave it out.
 
 ## Loading screen and icons
+
+MeGUI comes with 913 icons, and `"star+check"` puts a small sign on any of them: plus, minus, x, check, alert, up, down, clock or off. Any of them can also be a path of your own:
 
 ```lua
 local loading = MeGUI.loading({ title = "Skyhaven", status = "Loading the world" })

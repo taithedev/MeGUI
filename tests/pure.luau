@@ -15,7 +15,8 @@ local function near(a, b)
 end
 
 for name, data in Icons do
-	local strokes = Path.parse(data)
+	local base, sign = string.match(data, "^@(.+)%+(%a+)$")
+	local strokes = if base then Path.join(Path.parse(Icons[base]) or {}, sign) else Path.parse(data)
 	check(strokes and #strokes > 0, `icon {name} has no strokes`)
 	for _, stroke in strokes do
 		check(#stroke <= 50, `icon {name} has too many points for Path2D`)

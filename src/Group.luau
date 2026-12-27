@@ -271,17 +271,20 @@ function Group:checkbox(label: string, options)
 	end)
 end
 
--- One choice of a few, all visible.
+-- One choice of a few, all visible. The label can be empty.
 function Group:radio(label: string, options)
 	local window = self.window
 	local items = assert(options and options.items, "MeGUI: radio needs items")
 	local line = window.rowHeight
-	local frame = self:_row("Radio", 20 + #items * line)
-	self:_label(frame, label, { Size = UDim2.new(1, 0, 0, 20) }, "faint")
+	local top = if label == "" then 0 else 20
+	local frame = self:_row("Radio", top + #items * line)
+	if top > 0 then
+		self:_label(frame, label, { Size = UDim2.new(1, 0, 0, 20) }, "faint")
+	end
 	local control
 	local marks = {}
 	for i, item in items do
-		local button = new("TextButton", { Name = item, Text = "", Position = UDim2.fromOffset(0, 20 + (i - 1) * line), Size = UDim2.new(1, 0, 0, line), Parent = frame })
+		local button = new("TextButton", { Name = item, Text = "", Position = UDim2.fromOffset(0, top + (i - 1) * line), Size = UDim2.new(1, 0, 0, line), Parent = frame })
 		local function chosen()
 			return control ~= nil and control.value == item
 		end
@@ -615,12 +618,12 @@ function Group:_option(panel, order: number, item: string, picked: () -> boolean
 	end)
 end
 
--- One item of a list. The value is the item.
+-- One item of a list. The value is the item. With optional = true it can be nil.
 function Group:dropdown(label: string, options)
 	local items = table.clone(assert(options and options.items, "MeGUI: dropdown needs items"))
 	local control = self:_picker("Dropdown", label, options, {
 		_normalize = function(_, value)
-			return if table.find(items, value) then value else items[1]
+			return if table.find(items, value) then value elseif options.optional then nil else items[1]
 		end,
 		_render = function(c)
 			c._readout.Text = tostring(c.value or "")
@@ -689,14 +692,31 @@ function Group:multiDropdown(label: string, options)
 end
 
 -- A line of text. The value changes when the user leaves the field, or on every key with live = true.
+-- password = true shows dots, readOnly = true only shows the text. The label can be empty.
 function Group:input(label: string, options)
 	options = options or {}
-	local frame = self:_row("Input", 58)
-	self:_label(frame, label, { Size = UDim2.new(1, 0, 0, 20) })
-	local field, focus = self:_field(frame, { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, 0, 0, 34) })
+	local top = if label == "" then 0 else 22
+	local frame = self:_row("Input", 36 + top)
+	if top > 0 then
+		self:_label(frame, label, { Size = UDim2.new(1, 0, 0, 20) })
+	end
+	local field, focus = self:_field(frame, { Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 34) })
 	local box = self.window:_text(field, "", { Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, 0), ClipsDescendants = true, PlaceholderText = options.placeholder or "" }, "text", "TextBox")
 	box.ClearTextOnFocus = false
 	self.window.painter:bind(box, { PlaceholderColor3 = "faint" })
+	box.TextEditable = options.readOnly ~= true
+	if options.password then
+		box.TextTransparency = 1
+		local dots = self:_label(field, "", { Position = box.Position, Size = box.Size, ClipsDescendants = true }, "text")
+		box:GetPropertyChangedSignal("Text"):Connect(function()
+			dots.Text = string.rep("•", utf8.len(box.Text) or #box.Text)
+		end)
+		self.window.painter:bind(box, {
+			TextTransparency = function()
+				return 1
+			end,
+		})
+	end
 	local limit = options.maxLength or 200
 	local control
 	control = self:_control(label, frame, options, {
@@ -1298,7 +1318,7 @@ function Group:table(label: string, options)
 	window.painter:bind(head, { BackgroundColor3 = "field", BackgroundTransparency = "fieldT" })
 	local body = frame
 	if options.height then
-		body = new("ScrollingFrame", { Size = UDim2.new(1, 0, 0, options.height - 32), LayoutOrder = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3, Parent = frame }, { Util.list(0) })
+		body = new("ScrollingFrame", { Size = if options.fill then UDim2.new(1, 0, 1, -32) else UDim2.new(1, 0, 0, options.height - 32), LayoutOrder = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 3, Parent = frame }, { Util.list(0) })
 		window.painter:bind(body, { ScrollBarImageColor3 = "faint" })
 	end
 	local control = self:_control(label, frame, options)
@@ -1468,5 +1488,7 @@ function Group:code(label: string, options)
 	window.themeChanged:connect(draw)
 	return self:_finish(control, options.value, options)
 end
+
+require(script.Parent.Extras)(Group)
 
 return Group

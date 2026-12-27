@@ -1,7 +1,7 @@
 // Joins the library and a script into one LocalScript: node tools/bundle.mjs examples/elements.luau out.luau
 import fs from "node:fs";
 const [, , input, output] = process.argv;
-const names = ["Util", "Path", "Icons", "Themes", "Highlight", "Effects", "Group", "init"];
+const names = ["Util", "Path", "Icons", "Themes", "Highlight", "Effects", "Extras", "Group", "FormFile", "Form", "init"];
 let out = "-- MeGUI: every UI element, in one script.\n-- The library comes first. The part to edit is at the very bottom, after YOUR UI.\n\n";
 for (const name of names) {
   const code = fs.readFileSync(`src/${name}.luau`, "utf8")

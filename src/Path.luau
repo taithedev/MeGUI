@@ -171,6 +171,77 @@ function Path.parse(data: string): { { Node } }?
 	return strokes
 end
 
+local SIGNS = {
+	plus = "M18 14.2V21.8M14.2 18H21.8",
+	minus = "M14.2 18H21.8",
+	x = "M15.3 15.3L20.7 20.7M20.7 15.3L15.3 20.7",
+	check = "M14 18.4L16.8 21.2L22 15.4",
+	alert = "M18 13.8V18.6M18 21.5H18.1",
+	up = "M18 22V14.4M14.8 17.4L18 14.2L21.2 17.4",
+	down = "M18 14V21.6M14.8 18.6L18 21.8L21.2 18.6",
+	clock = "M18 22.6A4.4 4.4 0 1 0 18 13.8A4.4 4.4 0 1 0 18 22.6M18 15.8V18.3L19.7 19.4",
+	off = "M3 3L21 21",
+}
+
+-- An icon with a small sign in its corner, or a line across it for "off". What is under the sign is cut away.
+function Path.join(base: { { Node } }, sign: string): { { Node } }?
+	local mark = SIGNS[sign] and Path.parse(SIGNS[sign])
+	if not mark then
+		return nil
+	end
+	local function hidden(x, y)
+		if sign == "off" then
+			return math.abs(x - y) < 3.4 and x + y > 3 and x + y < 45
+		end
+		return (x - 18) ^ 2 + (y - 18) ^ 2 < 39
+	end
+	local made = {}
+	for _, stroke in base do
+		local current = nil
+		for i = 2, #stroke do
+			local a, b = stroke[i - 1], stroke[i]
+			local px = { a.x, a.x + a.rx, b.x + b.lx, b.x }
+			local py = { a.y, a.y + a.ry, b.y + b.ly, b.y }
+			local function at(p, t)
+				local s = 1 - t
+				return s * s * s * p[1] + 3 * s * s * t * p[2] + 3 * s * t * t * p[3] + t * t * t * p[4]
+			end
+			local function slope(p, t)
+				local s = 1 - t
+				return 3 * s * s * (p[2] - p[1]) + 6 * s * t * (p[3] - p[2]) + 3 * t * t * (p[4] - p[3])
+			end
+			local steps = 32
+			local from = nil
+			for k = 0, steps do
+				local t = k / steps
+				local shown = not hidden(at(px, t), at(py, t))
+				if shown and not from then
+					from = t
+				end
+				if from and (not shown or k == steps) then
+					local to = if shown then t else (k - 1) / steps
+					if to > from then
+						local third = (to - from) / 3
+						if not current or from > 0 then
+							current = { { x = at(px, from), y = at(py, from), lx = 0, ly = 0, rx = 0, ry = 0 } }
+							table.insert(made, current)
+						end
+						local last = current[#current]
+						last.rx, last.ry = slope(px, from) * third, slope(py, from) * third
+						table.insert(current, { x = at(px, to), y = at(py, to), lx = -slope(px, to) * third, ly = -slope(py, to) * third, rx = 0, ry = 0 })
+					end
+					from = nil
+				end
+				if not shown then
+					current = nil
+				end
+			end
+		end
+	end
+	table.move(mark, 1, #mark, #made + 1, made)
+	return made
+end
+
 -- Points for an arc inside a unit square. Angles are in degrees, clockwise from the right.
 function Path.arc(radius: number, from: number, to: number): { Node }
 	local start = math.rad(from)

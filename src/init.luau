@@ -14,6 +14,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Effects = require(script.Effects)
+local Form = require(script.Form)
+local FormFile = require(script.FormFile)
 local Group = require(script.Group)
 local Icons = require(script.Icons)
 local Path = require(script.Path)
@@ -21,7 +23,7 @@ local Themes = require(script.Themes)
 local Util = require(script.Util)
 local new = Util.new
 
-local MeGUI = { version = "1.0.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
+local MeGUI = { version = "1.8.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
 
 export type Level = "info" | "success" | "warning" | "error"
 export type WindowOptions = {
@@ -43,14 +45,22 @@ export type WindowOptions = {
 	parent: Instance?, -- defaults to PlayerGui
 	font: Font?,
 	boldFont: Font?,
+	bare: boolean?, -- no sidebar and no pages, only a title bar: fill window.content yourself
+	titlebar: boolean?, -- false removes the title bar of a bare window
+	resize: boolean?, -- false keeps the size
 }
 
 -- ---- shared drawing ------------------------------------------------------------------------------
 
 local parsed = {}
-local function strokes(name: string)
+local function strokes(name: string): any
 	if parsed[name] == nil then
-		parsed[name] = if Icons[name] then Path.parse(Icons[name]) or {} else false
+		local base, sign = string.match(Icons[name] or `@{name}`, "^@(.+)%+(%a+)$") -- "star+check" works for every icon
+		if base and Icons[base] then
+			parsed[name] = Path.join(strokes(base) or {}, sign) or {}
+		else
+			parsed[name] = if Icons[name] then Path.parse(Icons[name]) or {} else false
+		end
 	end
 	return parsed[name]
 end
@@ -69,6 +79,7 @@ function MeGUI.icons(): { string }
 	table.sort(list)
 	return list
 end
+local iconNames = MeGUI.icons
 
 local function getTheme(name: string)
 	local theme = Themes.themes[name]
@@ -323,6 +334,7 @@ function MeGUI.window(options: WindowOptions)
 		_size = options.size or Vector2.new(820, 560),
 		_order = 0,
 		_query = "",
+		_iconNames = iconNames,
 	}, Window)
 
 	-- The root holds everything, so one UIScale resizes all of it.
@@ -462,26 +474,40 @@ function Window:_buildWindow()
 	end
 
 	-- Move and resize
-	for _, handle in { self._header, brand } do
-		local start, from
-		self:_drag(handle, nil, function(position, first)
-			if first then
-				start, from = position, self._offset
-			end
-			self._offset = from + Vector2.new(position.X - start.X, position.Y - start.Y) / self._scale
-			self:_layout()
-		end)
+	self:_moves(self._header)
+	self:_moves(brand)
+	if options.bare then
+		self._title.Text = options.title
+		self._title.Size = UDim2.new(1, -70, 1, 0)
+		self._header.Visible = options.titlebar ~= false
+		self.content = self._body
+		if options.titlebar == false then
+			self:_moves(self.frame)
+		end
 	end
-	local grip = new("TextButton", { Name = "Resize", Text = "", Selectable = false, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(20, 20), ZIndex = 5, Parent = self.frame })
+	local grip = new("TextButton", { Name = "Resize", Text = "", Visible = options.resize ~= false, Selectable = false, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(20, 20), ZIndex = 5, Parent = self.frame })
 	local start, size, offset
 	self:_drag(grip, nil, function(position, first)
 		if first then
 			start, size, offset = position, self._shown, self._offset
 		end
 		local wanted = size + Vector2.new(position.X - start.X, position.Y - start.Y) / self._scale
-		self._size = Vector2.new(math.max(360, wanted.X), math.max(280, wanted.Y))
+		local least = if options.bare then Vector2.new(160, 100) else Vector2.new(360, 280)
+		self._size = Vector2.new(math.max(least.X, wanted.X), math.max(least.Y, wanted.Y))
 		self:_layout()
 		self._offset = offset + (self._shown - size) / 2 -- the top left corner stays in place
+		self:_layout()
+	end)
+end
+
+-- Dragging this part moves the window.
+function Window:_moves(handle)
+	local start, from
+	self:_drag(handle, nil, function(position, first)
+		if first then
+			start, from = position, self._offset
+		end
+		self._offset = from + Vector2.new(position.X - start.X, position.Y - start.Y) / self._scale
 		self:_layout()
 	end)
 end
@@ -509,6 +535,14 @@ function Window:_layout()
 	self._offset = Vector2.new(math.clamp(self._offset.X, -limit.X, limit.X), math.clamp(self._offset.Y, math.min(0, size.Y / 2 - room.Y / 2), room.Y / 2 + size.Y / 2 - 54))
 	self.frame.Size = UDim2.fromOffset(size.X, size.Y)
 	self.frame.Position = UDim2.new(0.5, self._offset.X, 0.5, self._offset.Y)
+
+	if self.options.bare then
+		local top = if self.options.titlebar == false then 0 else 54
+		self._side.Visible = false
+		self._main.Size = UDim2.fromScale(1, 1)
+		self._body.Position, self._body.Size = UDim2.fromOffset(0, top), UDim2.new(1, 0, 1, -top)
+		return
+	end
 
 	local mode = self.options.sidebar or "full"
 	if size.X < 640 then
@@ -1120,6 +1154,37 @@ function Window:destroy()
 		end
 	end
 	self.gui:Destroy()
+end
+
+-- ---- forms -----------------------------------------------------------------------------------------------------
+
+-- Opens a form made with the MeGUI designer as a window. text is what the .megui file holds. Options are
+-- those of a window, and win over what the file says.
+--
+--   local form = MeGUI.form(text)
+--   form:on("save", function() print(form:get("name")) end)
+function MeGUI.form(text: string, options: { [string]: any }?)
+	local file, problem = FormFile.parse(text)
+	if not file then
+		error(`MeGUI: the form can't be read. {problem}`, 2)
+	end
+	local pad = 14
+	local all: { [string]: any } = {
+		title = file.title,
+		theme = if Themes.themes[file.theme] then file.theme else nil,
+		background = if table.find(Effects.names, file.background) then file.background else nil,
+		size = Vector2.new(file.w + pad * 2, file.h + pad * 2 + (if file.titlebar then 54 else 0)),
+		titlebar = file.titlebar,
+		resize = file.resize,
+		search = false,
+	}
+	for key, value in options or {} do
+		all[key] = value
+	end
+	all.bare = true
+	local window = MeGUI.window(all :: any)
+	local frame = new("Frame", { Name = "Form", Position = UDim2.fromOffset(pad, pad), Size = UDim2.new(1, -pad * 2, 1, -pad * 2), Parent = window._body })
+	return Form.build(Group.new(window, frame, file.title, nil), file, frame, file.title)
 end
 
 -- ---- loading screen --------------------------------------------------------------------------------------------

@@ -91,6 +91,68 @@ return function(modulePath: ModuleScript?)
 		other:image("")
 		check(other:custom(20):IsA("Frame"), "custom")
 
+		-- more controls
+		local more = page:card("More")
+		check(more:tile("Tile", { icon = "bell", description = "Hint", value = true }).value, "tile")
+		local chips = more:chips("Chips", { items = { "A", "B" }, value = { "B", "Q" } })
+		check(chips.value.B and not chips.value.Q, "chips value")
+		chips:set({ A = true })
+		check(chips.value.A and not chips.value.B, "chips set")
+		check(more:rating("Rating", { max = 5, value = 9 }).value == 5, "rating clamps")
+		local knob = more:knob("Knob", { min = 0, max = 10, step = 0.5, value = 3.3 })
+		check(knob.value == 3.5 and knob:set(99).value == 10, "knob snaps and clamps")
+		local date = more:date("Date", { value = "2024-02-31" })
+		check(date.value == "2024-02-29", "a date stays in its month")
+		check(date:set("junk").value == "2024-02-29", "a bad date changes nothing")
+		check(more:textArea("Area", { value = "a\nb", maxLength = 2 }).value == "a\n", "text area limit")
+		local list = more:listBox("List", { items = { "A", "B" }, value = "B", icon = "file" })
+		check(list.value == "B" and list:setItems({ "C" }).value == nil, "list")
+		check(more:iconPicker("Icon", { value = "nothing" }).value == "", "icon picker takes only icons")
+		check(more:iconPicker("Icon 2", { value = "home" }).value == "home", "icon picker")
+		check(#more:donut("Donut", { items = { { "A", 1 }, { "B", 3 }, { "C", 0 } } }).value == 3, "donut")
+		more:spinner("Working")
+		more:markdown("# Title\n**bold** and *italic* and `code <b>`\n- item"):setText("*x*")
+		more:input("Password", { password = true, value = "abc" })
+		more:input("", { readOnly = true, value = "abc" })
+		check(more:dropdown("None", { items = { "A" }, optional = true }).value == nil, "an optional dropdown can be empty")
+
+		-- forms
+		local text = [[
+megui form 1
+form title="My form" size=400,300 theme=violet
+tabs pages at=0,0 size=400,240 items="One\nTwo" anchor=left,top,right,bottom
+  card box at=0,0 size=300,180 text=Box icon=user
+    input name at=0,0 size=272,0 text=Name value=Ann anchor=left,right,top
+    combo color at=0,70 size=272,0 text=Color items="Red\nBlue" value=1
+  slider volume at=0,4 size=400,0 page=1 text=Volume value=70 anchor=left,top,right
+progress done at=0,250 size=200,0 text=Done min=0 max=50 value=25
+button save at=300,260 size=100,34 text=Save style=accent anchor=right,bottom
+]]
+		local form = MeGUI.form(text, { parent = screen })
+		local pressed, volume = 0, nil
+		form:on("save", function()
+			pressed += 1
+		end)
+		form:on("volume", function(value)
+			volume = value
+		end)
+		form:control("save").activated:fire()
+		form:control("volume"):set(30)
+		check(pressed == 1 and volume == 30, "form events")
+		form:set("volume", 40)
+		check(volume == 30 and form:get("volume") == 40, "form:set runs no events")
+		check(form:get("name") == "Ann" and form:get("color") == "Blue" and form:get("pages") == "One", "form values")
+		form:set("pages", "Two"):set("done", 50):setText("save", "OK"):setVisible("name", false):setEnabled("box", false)
+		check(form:get("pages") == "Two" and form:get("done") == 50 and form:control("done").value == 1, "form set")
+		check(not form:control("name"):_active(), "a disabled card turns its controls off")
+		check(form:values().color == "Blue" and form:values().save == nil, "form:values")
+		check(not pcall(form.get, form, "nothing"), "an unknown name is an error")
+		local bad, problem = pcall(MeGUI.form, "megui form 1\nbottun a")
+		check(not bad and string.find(problem, "Line 2") ~= nil, "a bad form says where")
+		form:close():open()
+		form.window:destroy()
+		check(page:card("Form"):form(text):get("volume") == 70, "a form in a card")
+
 		local tabs = window:page("Two", "settings")
 		local first = tabs:tab("First")
 		first:card("In tab"):toggle("Toggle")
@@ -155,6 +217,7 @@ return function(modulePath: ModuleScript?)
 		close()
 		check(#window._popups == 0, "modal closes once")
 		window:notify({ title = "Hi", text = "There", level = "success", duration = 0.1 })()
+		check(#window:_icon(screen, "star+check", 16, "text"):GetChildren() > 1, "an icon with a sign")
 		for _, name in MeGUI.icons() do
 			window:_icon(screen, name, 16, "text")
 		end
