@@ -9,7 +9,7 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.10.0", "version");
+Check(Ui.Version == "1.11.0", "version");
 Check(Ui.Themes.Count == 32 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
@@ -178,6 +178,7 @@ unsafe
     for (int i = 0; i < 30; i++) Draw();
     Check(form.Rect("on", out var at) && !form.Rect("no", out _), "where it is");
     Native.mg_input_mouse(at.X + at.Z - 12, at.Y + at.W / 2); Draw(); Native.mg_input_button(0, 1); Draw(); Native.mg_input_button(0, 0); Draw();
+    Check(form.Controls.First() == "on" && form.Gives("on") == "switch" && form.Gives("pick") == "choice" && form.Gives("name") == "text" && form.Gives("nobody") == "", "controls of a form");
     Check(events.SequenceEqual(new[] { "on" }) && form.On("on") && form.Event("on"), "form event");
     Check(form.Text("name") == "Ada" && form.Text("pick") == "y" && form.Number("pick") == 1 && form.Number("span", 1) == 80, "form values");
     Check(form.Set("pick", "x") && form.Set("on", false) && form.Set("name", "Eve") && !form.Set("no", 1) && !form.On("on") && form.Number("pick") == 0 && form.Text("name") == "Eve", "setting form values");
@@ -196,7 +197,7 @@ unsafe
     for (int i = 0; i < 30; i++) Draw();
     Native.mg_input_mouse(atX, atY); Draw(); Native.mg_input_button(0, 1); Draw(); Native.mg_input_button(0, 0); for (int i = 0; i < 30; i++) Draw();
     Check(fold && inside > 0, "fold opens"); Check(none && noticed && stage == 1 && leafed == 3 && see == .5f && behind == "galaxy", "parts change nothing by themselves");
-    Check(Ui.Backgrounds.Count == 84 && Ui.Backgrounds.Contains("plasma") && Ui.BackgroundGroup("ocean") == "Nature" && Ui.BackgroundGroup("nope") == "", "backgrounds");
+    Check(Ui.Backgrounds.Count == 120 && Ui.Backgrounds.Contains("plasma") && Ui.BackgroundGroup("ocean") == "Nature" && Ui.BackgroundGroup("nope") == "", "backgrounds");
 }
 { // working together
     Form a = Form.Parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), b = Form.Parse("b", "megui form 1\nform title=Mine\n");

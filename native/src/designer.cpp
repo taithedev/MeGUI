@@ -130,6 +130,7 @@ struct Designer {
     int over = 0; // the box things would drop into
     struct Guide { bool vertical; float at, a, b; };
     std::vector<Guide> guides;
+    bool scripts = false; std::string out; // for the program around it, see mg_designer_wish
     std::string wish;    // what to do after unsaved changes are dealt with
     std::vector<char> code; std::string wrote, trouble, left; bool own = true, moved2 = false; int shown = 0; // the Write tab: its text, the form it stands for, and what went wrong
     std::string preview, event; float pw = 0, ph = 0; float grabW = 0, grabH = 0; bool sizing = false;
@@ -947,6 +948,10 @@ void properties(Designer& d, Form& f, const Rect& area) {
         auto has = [&](const char* w) { std::string s = std::string(" ") + p + " "; return s.find(std::string(" ") + w + " ") != s.npos; };
         std::string name = i->name;
         if (edit_text("Name", name) && !name.empty()) i->name = form_unique(f, name, i->id);
+        if (d.scripts && *form_gives(*i)) {
+            if (mg_button_ex("Its function", "code", 0)) d.out = "function " + i->name;
+            mg_tooltip("Opens the function that runs when somebody uses it (F12)");
+        }
         opacity_row(i->look, false);
         if (has("text")) { if (i->kind == F_MARKDOWN || i->kind == F_LABEL) edit_area_of("Text", i->text, 62); else edit_text("Text", i->text); }
         if (has("hint")) edit_text(i->kind == F_STAT ? "Change" : i->kind == F_BADGE ? "Label" : i->kind == F_TILE ? "Second line" : "Hint", i->hint);
@@ -1370,7 +1375,8 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     Form& f = *form_get(form);
     if (d.form.empty()) { d.form = form; d.last = d.seen = d.saved = form_text(f); }
     const bool inside = (flags & MG_DESIGNER_INSIDE) != 0; // the program around it has the file
-    flags &= ~(unsigned)MG_DESIGNER_INSIDE;
+    d.scripts = (flags & MG_DESIGNER_SCRIPTS) != 0;
+    flags &= ~(unsigned)(MG_DESIGNER_INSIDE | MG_DESIGNER_SCRIPTS);
     bool wants = false;
     const std::string before = d.saved;
     const bool plain = g->plain;
@@ -1385,6 +1391,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
         if (!inside && mg_button_ex("New", "file-plus", MG_BUTTON_GHOST)) ask(d, f, "new");
         if (!inside && mg_button_ex("Open", "folder", MG_BUTTON_GHOST)) ask(d, f, "open");
         if (!inside && mg_button_ex("Save", "save", dirty ? MG_BUTTON_ACCENT : MG_BUTTON_GHOST)) save(d, f, false);
+        if (d.scripts) { if (mg_button_ex("Scripts", "code", MG_BUTTON_GHOST)) d.out = "scripts"; mg_tooltip("Creates or opens the scripts of this form"); }
         const char* const M4[] = {"Design", "Write", "Preview", "Code"};
         mg_tabs("mode", M4, 4, &d.mode);
         if (d.shown != d.mode) { d.placed = false; d.shown = d.mode; }
@@ -1413,6 +1420,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
             if (take_key('Z', 2)) undo_step(d, f);
             if (take_key('Y', 2) || take_key('Z', 3)) redo_step(d, f);
         }
+        if (d.scripts && take_key(301, 0)) { const FormItem* i = d.sel.size() == 1 ? f.find(d.sel[0]) : nullptr; d.out = i && *form_gives(*i) ? "function " + i->name : "scripts"; }
         if (inside) wants = take_key('S', 2);
         else {
             if (take_key('S', 2)) save(d, f, false);
@@ -1468,5 +1476,12 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     d.me.mode = d.mode; d.me.picked.clear(); d.me.doing = doing(d, f);
     for (int id : d.sel) if (FormItem* i = f.find(id)) if (d.me.picked.size() < 100) d.me.picked.push_back(i->name);
     collab_presence(f.name, d.me);
+    if (!inside && !d.out.empty() && (f.path.empty() || form_text(f) != d.saved) && !save(d, f, false)) d.out.clear(); // the scripts read the file
     return inside ? wants : d.saved != before && !f.path.empty();
+}
+extern "C" const char* mg_designer_wish(const char* form) {
+    static std::string s;
+    s.clear();
+    if (g && form && all().count(form)) s.swap(all()[form].out);
+    return s.c_str();
 }

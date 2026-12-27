@@ -74,7 +74,8 @@ enum mg_window_flags {
     MG_WINDOW_NO_RESIZE = 4,
     MG_WINDOW_NO_SHADOW = 8,
     MG_WINDOW_GLASS     = 16, /* liquid glass with any theme */
-    MG_DESIGNER_INSIDE  = 32 /* mg_designer only: the program around it opens and saves the form. 1 = the user wants to save */
+    MG_DESIGNER_INSIDE  = 32 /* mg_designer only: the program around it opens and saves the form. 1 = the user wants to save */,
+    MG_DESIGNER_SCRIPTS = 64 /* mg_designer only: the program around it writes scripts, see mg_designer_wish */
 };
 
 enum mg_sidebar_style {
@@ -106,7 +107,8 @@ enum mg_chart_flags {
 };
 enum mg_pad_button { MG_PAD_ACCEPT = 1, MG_PAD_BACK = 2, MG_PAD_UP = 4, MG_PAD_DOWN = 8, MG_PAD_LEFT = 16, MG_PAD_RIGHT = 32, MG_PAD_NEXT = 64, MG_PAD_PREVIOUS = 128 };
 enum mg_easing { MG_EASE_LINEAR = 0, MG_EASE_IN = 1, MG_EASE_OUT = 2, MG_EASE_IN_OUT = 3, MG_EASE_BACK = 4, MG_EASE_ELASTIC = 5, MG_EASE_BOUNCE = 6 };
-enum mg_motion_kind { MG_MOTION_FADE = 0, MG_MOTION_UP = 1, MG_MOTION_DOWN = 2, MG_MOTION_LEFT = 3, MG_MOTION_RIGHT = 4, MG_MOTION_ZOOM = 5, MG_MOTION_POP = 6 };
+enum mg_motion_kind { MG_MOTION_FADE = 0, MG_MOTION_UP = 1, MG_MOTION_DOWN = 2, MG_MOTION_LEFT = 3, MG_MOTION_RIGHT = 4, MG_MOTION_ZOOM = 5, MG_MOTION_POP = 6,
+    MG_MOTION_DROP = 7, MG_MOTION_BOUNCE = 8, MG_MOTION_ELASTIC = 9, MG_MOTION_SHRINK = 10, MG_MOTION_RISE = 11, MG_MOTION_GLIDE = 12 };
 
 enum mg_item_state { MG_ITEM_HOVERED = 1, MG_ITEM_HELD = 2, MG_ITEM_CLICKED = 4, MG_ITEM_RIGHT_CLICKED = 8 };
 
@@ -539,7 +541,8 @@ MG_API void mg_animations(int enabled); /* 0 = everything jumps to its end state
 
 MG_API void mg_bloom(float strength, float radius); /* accent colors and effects glow; strength 0 = off, 1 = strong; radius 0..1 */
 MG_API void mg_emission(float amount); /* how much the next mg_draw_* calls glow, 0..1; -1 = automatic */
-MG_API void mg_item_effect(const char* effect, float strength); /* on the previous item or card: glow, edge, shine, pulse, ripple */
+MG_API void mg_item_effect(const char* effect, float strength); /* on the previous item or card: glow, edge, shine, pulse, ripple, breathe, neon, rainbow, chase, rings,
+    sparkle, orbit, dash, corners, scan, embers, bubbles, electric, spotlight (follows the mouse), burst (when clicked) */
 MG_API void mg_burst(const char* kind, float x, float y); /* once: confetti, sparks, ring */
 MG_API void mg_text_effect(const char* text, const char* effect, float size); /* shimmer, wave, rainbow, type, gradient; size 0 = normal */
 /* Your own background: vec3 effect(vec2 uv, float aspect, float time). uv is 0..1 down and 0..aspect across.
@@ -586,6 +589,8 @@ MG_API int  mg_form_window(const char* form, unsigned flags);  /* the form in a 
 MG_API int  mg_form_show(const char* form);                    /* the form inside the current window */
 MG_API int  mg_form_size(const char* form, float* width, float* height); /* of its window */
 MG_API const char* mg_form_title(const char* form);
+MG_API const char* mg_form_control(const char* form, int index); /* the names of all controls, "" after the last */
+MG_API const char* mg_form_gives(const char* form, const char* control); /* what an event of it is about: click, switch, number, range, choice, choices, text, date, color, or "" when it has none */
 MG_API int  mg_form_event(const char* form, const char* control); /* 1 = clicked, or changed by the user, in this frame */
 MG_API const char* mg_form_event_name(const char* form, int index); /* the names of all of them, "" after the last */
 MG_API float mg_form_number(const char* form, const char* control, int part); /* switches 0 or 1, choices from 0, several choices as bits. part: 0, or 0-1 for a range, 0-2 for a date, 0-3 for a color */
@@ -599,6 +604,7 @@ MG_API int  mg_form_set(const char* form, const char* control, const char* prope
 enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU };
 MG_API const char* mg_form_code(const char* form, int language, int embed); /* a program for the form. embed: with the form inside instead of a file */
 MG_API int  mg_designer(const char* form, unsigned flags);     /* the designer, a window like mg_window_begin makes. 1 = the user saved */
+MG_API const char* mg_designer_wish(const char* form);         /* with MG_DESIGNER_SCRIPTS, after mg_designer: "scripts", or "function <control>" when the user wants to see its code. "" = nothing */
 
 /* Several people in one form, up to 4 with the host. The designer has a button for this; here it is for your own programs.
  * It works directly between computers that reach each other: in one network, over a VPN, or with the port forwarded. There is no server in between.

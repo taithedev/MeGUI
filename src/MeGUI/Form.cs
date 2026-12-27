@@ -41,6 +41,10 @@ public sealed unsafe class Form
     public bool Event(string control) => Native.mg_form_event(Name, control) != 0;
     /// <summary>The names of all controls with an event in this frame.</summary>
     public IEnumerable<string> Events { get { for (int i = 0; EventName(i) is { Length: > 0 } name; i++) yield return name; } }
+    /// <summary>The names of all its controls.</summary>
+    public IEnumerable<string> Controls { get { for (int i = 0; Str(Native.mg_form_control(Name, i)) is { Length: > 0 } name; i++) yield return name; } }
+    /// <summary>What an event of the control is about: click, switch, number, range, choice, choices, text, date, color, or "" when it has none.</summary>
+    public string Gives(string control) => Str(Native.mg_form_gives(Name, control));
     private string EventName(int index) => Str(Native.mg_form_event_name(Name, index));
     public bool On(string control) => Number(control) != 0;
     /// <summary>Choices count from 0. <paramref name="part"/>: 0 and 1 of a range, 0 to 2 of a date, 0 to 3 of a color.</summary>

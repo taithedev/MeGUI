@@ -25,6 +25,7 @@ public static unsafe partial class Native
     public const int WindowNoShadow = 8;
     public const int WindowGlass = 16;
     public const int DesignerInside = 32;
+    public const int DesignerScripts = 64;
     public const int SidebarFull = 0;
     public const int SidebarStacked = 1;
     public const int SidebarIcons = 2;
@@ -77,6 +78,12 @@ public static unsafe partial class Native
     public const int MotionRight = 4;
     public const int MotionZoom = 5;
     public const int MotionPop = 6;
+    public const int MotionDrop = 7;
+    public const int MotionBounce = 8;
+    public const int MotionElastic = 9;
+    public const int MotionShrink = 10;
+    public const int MotionRise = 11;
+    public const int MotionGlide = 12;
     public const int ItemHovered = 1;
     public const int ItemHeld = 2;
     public const int ItemClicked = 4;
@@ -1068,6 +1075,12 @@ public static unsafe partial class Native
     public static partial nint mg_form_title(string? form);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_form_control(string? form, int index);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_form_gives(string? form, string? control);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_form_event(string? form, string? control);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -1099,6 +1112,9 @@ public static unsafe partial class Native
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_designer(string? form, uint flags);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_designer_wish(string? form);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_collab_host(string? form, string? your_name, int port, uint flags);

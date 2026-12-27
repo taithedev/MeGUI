@@ -23,7 +23,7 @@ Ui.Run("Hello MeGUI", 460, 380, () =>
 
 ## Add it to your project
 
-**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.10.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
+**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.11.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
 
 ```sh
 dotnet nuget add source C:/packages --name MeGUI
@@ -74,7 +74,7 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 84.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
 
 **Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
 
@@ -158,7 +158,7 @@ Ui.Theme("violet");        // ocean violet rose frost crimson eclipse lunar emer
                            // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                            // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 Ui.Accent(0x22C55EFF);     // 0xRRGGBBAA
-Ui.Background("aurora");   // every frame. 84 to choose from: galaxy ocean matrix plasma ... see Ui.Backgrounds
+Ui.Background("aurora");   // every frame. 120 to choose from: galaxy ocean matrix plasma ... see Ui.Backgrounds
 ```
 
 **Let people change the look themselves**
