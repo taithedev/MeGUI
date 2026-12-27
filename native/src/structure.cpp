@@ -26,11 +26,16 @@ bool mg::on_wallpaper() { return g->win && g->win->bare && g->cards.empty() && g
 
 extern "C" {
 
-void mg_window_position(float x, float y) { if (g) { g->hasNextPos = true; g->nextX = x; g->nextY = y; } }
+void mg_window_position(float x, float y) { if (g && std::isfinite(x) && std::isfinite(y)) { g->hasNextPos = true; g->nextX = x; g->nextY = y; } }
 
 int mg_window_begin(const char* title, float width, float height, unsigned flags) {
-    if (!g || g->win) return 0;
+    if (!g) return 0;
+    if (g->win) { g->refused++; return 0; } // its mg_window_end must not close the window around it
+    close_loose();
+    Opening scope(Sc::Window);
     if (!title) title = "Window";
+    width = std::isfinite(width) ? clampf(width, 1, 16384) : 480;
+    height = std::isfinite(height) ? clampf(height, 1, 16384) : 360;
     u64 id = hash(hash(14695981039346656037ull, "window:"), title);
     Window& w = *find_window(title, id);
     bool fill = (flags & MG_WINDOW_FILL) != 0;
@@ -132,6 +137,8 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
 }
 
 void mg_window_end(void) {
+    if (g && g->refused > 0) { g->refused--; return; }
+    if (!close_scope(Sc::Window)) return;
     if (!g || !g->win) return;
     Window& w = *g->win;
     // Recover from missing *_end calls instead of corrupting the frame.
@@ -163,6 +170,7 @@ void mg_window_end(void) {
 int mg_window_controls(void) {
     if (!g || !g->win) return 0;
     bool fill = (g->win->flags & MG_WINDOW_FILL) != 0, closed = false;
+    if (fill && g->page) return 0;
     if (fill && mg_icon_button("##minimize", "minus", nullptr)) g->wantMinimize = true;
     if (mg_icon_button("##close", "x", nullptr)) { closed = true; if (fill) g->wantClose = true; }
     return closed;
@@ -171,7 +179,8 @@ int mg_window_controls(void) {
 // ---- sidebar ---------------------------------------------------------------------
 
 void mg_sidebar_begin(int style, float width) {
-    if (!g || !g->win) return;
+    if (!g || !g->win || !within(Sc::Window)) return;
+    Opening scope(Sc::Sidebar);
     Window& w = *g->win;
     g->sideStyle = style;
     if (width <= 0) width = (style == MG_SIDEBAR_FULL ? 176.f : style == MG_SIDEBAR_STACKED ? 92.f : 60.f) + (liquid() ? 2 * SIDE_GAP : 0);
@@ -215,6 +224,7 @@ void mg_sidebar_begin(int style, float width) {
     }
 }
 void mg_sidebar_bottom(void) {
+    if (!within(Sc::Sidebar)) return;
     if (!g || !g->win || g->sideBottom) return;
     Layout& l = top();
     g->sideBottom = true;
@@ -222,6 +232,7 @@ void mg_sidebar_bottom(void) {
     l.y = g->sideBottomY;
 }
 void mg_sidebar_end(void) {
+    if (!close_scope(Sc::Sidebar)) return;
     if (!g || !g->win) return;
     Window& w = *g->win;
     if (g->sideBottom) w.bottomH = top().y - top().gap - g->sideBottomY;
@@ -329,7 +340,8 @@ int mg_profile(const char* name, const char* detail) {
 // ---- header and footer ------------------------------------------------------------
 
 void mg_header_begin(void) {
-    if (!g || !g->win) return;
+    if (!g || !g->win || !within(Sc::Window)) return;
+    Opening scope(Sc::Header);
     Window& w = *g->win;
     float hh = M(MG_METRIC_HEADER_HEIGHT);
     Rect r{w.body.x, w.body.y, w.body.w, hh};
@@ -339,6 +351,7 @@ void mg_header_begin(void) {
     g->headerRight = false;
 }
 void mg_header_right(void) {
+    if (!within(Sc::Header)) return;
     if (!g || !g->win || g->headerRight || top().flow != Flow::H) return;
     Layout& l = top();
     g->headerRight = true;
@@ -346,6 +359,7 @@ void mg_header_right(void) {
     l.x = g->headerX;
 }
 void mg_header_end(void) {
+    if (!close_scope(Sc::Header)) return;
     if (!g || !g->win || top().flow != Flow::H) return;
     if (g->headerRight) g->win->rightW = top().x - top().gap - g->headerX;
     lay_pop();
@@ -462,7 +476,8 @@ void mg_footer(const char* left, const char* right) {
 // ---- content -----------------------------------------------------------------------
 
 void mg_content_begin(void) {
-    if (!g || !g->win || g->win->inContent) return;
+    if (!g || !g->win || g->win->inContent || !within(Sc::Window)) return;
+    Opening scope(Sc::Content);
     Window& w = *g->win;
     w.inContent = true;
     Rect v = w.body;
@@ -476,6 +491,7 @@ void mg_content_begin(void) {
     top().y += (1 - w.pageAnim) * 10;
 }
 void mg_content_end(void) {
+    if (!close_scope(Sc::Content)) return;
     if (!g || !g->win || !g->win->inContent) return;
     if (g->win->barFrame >= g->frame - 1) top().y += 66; // room to scroll out from under the tab bar
     scroll_end();
@@ -485,6 +501,7 @@ void mg_content_end(void) {
 }
 
 void mg_columns_begin(int n) {
+    Opening scope(Sc::Columns);
     if (!g || g->lay.empty()) return;
     Layout& l = top();
     n = std::max(1, std::min(n, 8));
@@ -496,6 +513,7 @@ void mg_columns_begin(int n) {
     top().bottom = b;
 }
 void mg_column_next(void) {
+    if (!within(Sc::Columns)) return;
     if (!g || g->columns.empty()) return;
     ColumnSet& c = g->columns.back();
     Layout& l = top();
@@ -506,6 +524,7 @@ void mg_column_next(void) {
     l.y = c.y;
 }
 void mg_columns_end(void) {
+    if (!close_scope(Sc::Columns)) return;
     if (!g || g->columns.empty()) return;
     ColumnSet c = g->columns.back();
     g->columns.pop_back();
@@ -514,6 +533,7 @@ void mg_columns_end(void) {
     top().y = c.maxY;
 }
 void mg_row_begin(int n) {
+    Opening scope(Sc::Row);
     if (!g || g->lay.empty()) return;
     Layout l = top();
     lay_push(Flow::Cells, {l.x, l.y, l.w, l.h}, std::max(8.f, l.gap));
@@ -521,6 +541,7 @@ void mg_row_begin(int n) {
     top().bottom = l.bottom;
 }
 void mg_row_end(void) {
+    if (!close_scope(Sc::Row)) return;
     if (!g || top().flow != Flow::Cells) return;
     Layout l = top();
     float gp = l.gap;
@@ -604,20 +625,22 @@ static void card_head(const char* title, const char* ic, int* enabled, bool isPa
     if (enabled && !*enabled) { g->cards.back().dim = true; mg_disabled_begin(1); }
 }
 
-void mg_card_begin(const char* title, const char* ic) { if (g && g->lay.size()) card_head(title ? title : "", ic, nullptr, false, 0); }
+void mg_card_begin(const char* title, const char* ic) { Opening scope(Sc::Card); if (g && g->lay.size()) card_head(title ? title : "", ic, nullptr, false, 0); }
 int mg_card_toggle_begin(const char* title, const char* ic, int* on) {
+    Opening scope(Sc::Card);
     if (!g || g->lay.empty() || !on) return 0;
     card_head(title ? title : "", ic, on, false, 0);
     return *on != 0;
 }
 void mg_panel_begin(const char* title, const char* ic, float height) {
+    Opening scope(Sc::Card);
     if (!g || g->lay.empty()) return;
     if (height <= 0) height = std::max(80.f, top().bottom - top().y);
     card_head(title ? title : "", ic, nullptr, true, height);
 }
 void mg_card_end(void) {
+    if (!close_scope(Sc::Card)) return;
     if (!g || g->cards.empty()) return;
-    if (g->cards.back().glass) { mg_glass_end(); return; }
     Card c = g->cards.back();
     g->cards.pop_back();
     if (c.dim) mg_disabled_end();
@@ -645,6 +668,7 @@ void mg_card_end(void) {
 void mg_panel_end(void) { mg_card_end(); }
 
 void mg_scroll_begin(const char* id, float h) {
+    Opening scope(Sc::Scroll);
     if (!g || g->lay.empty()) return;
     if (h <= 0) h = std::max(40.f, top().bottom - top().y);
     u64 i = widget_id(id);
@@ -652,9 +676,10 @@ void mg_scroll_begin(const char* id, float h) {
     scroll_begin(i, r, 0, 5, false);
     top().w -= 10; // room for the bar
 }
-void mg_scroll_end(void) { if (g) scroll_end(); }
+void mg_scroll_end(void) { if (!close_scope(Sc::Scroll)) return; if (g) scroll_end(); }
 
 void mg_split_begin(const char* label, int vertical, float* ratio, float h) {
+    Opening scope(Sc::Split);
     if (!g || g->lay.empty() || !ratio) return;
     if (h <= 0) h = std::max(60.f, top().bottom - top().y);
     u64 id = widget_id(label);
@@ -676,6 +701,7 @@ void mg_split_begin(const char* label, int vertical, float* ratio, float h) {
     lay_push(Flow::V, pane, M(MG_METRIC_GAP));
 }
 void mg_split_next(void) {
+    if (!within(Sc::Split)) return;
     if (!g || g->splits.empty() || g->splits.back().part) return;
     auto& s = g->splits.back();
     s.part = 1;
@@ -687,6 +713,7 @@ void mg_split_next(void) {
     lay_push(Flow::V, pane, M(MG_METRIC_GAP));
 }
 void mg_split_end(void) {
+    if (!close_scope(Sc::Split)) return;
     if (!g || g->splits.empty()) return;
     g->splits.pop_back();
     lay_pop();
@@ -696,6 +723,7 @@ void mg_split_end(void) {
 // ---- popups ------------------------------------------------------------------------------
 
 int mg_settings_begin(void) {
+    Opening scope(Sc::Popup);
     if (!g || !g->last.id) return 0;
     Item it = g->last;
     u64 id = hash(it.id, "gear");
@@ -713,9 +741,10 @@ int mg_settings_begin(void) {
     top().x += 6; top().x0 += 6; top().w -= 12; top().y += 4; top().gap = 5;
     return 1;
 }
-void mg_settings_end(void) { if (g) { top().y += 4; popup_end(); } }
+void mg_settings_end(void) { if (!close_scope(Sc::Popup)) return; if (g) { top().y += 4; popup_end(); } }
 void mg_popup_open(const char* id) { if (g) popup_open(hash(77, id ? id : ""), false); }
 int mg_popup_begin(const char* id, float width) {
+    Opening scope(Sc::Popup);
     if (!g) return 0;
     u64 h = hash(77, id ? id : "");
     if (!popup_is_open(h)) return 0;
@@ -723,10 +752,11 @@ int mg_popup_begin(const char* id, float width) {
     if (g->popups[(size_t)g->popLevel]->opened >= g->frame - 1 && s.frame != g->popups[(size_t)g->popLevel]->opened) { s.frame = g->popups[(size_t)g->popLevel]->opened; s.a[0] = g->mx; s.a[1] = g->my; }
     return popup_begin(h, {s.a[0], s.a[1] - 4, 1, 1}, width > 0 ? width : 200, 460);
 }
-void mg_popup_end(void) { if (g) popup_end(); }
+void mg_popup_end(void) { if (!close_scope(Sc::Popup)) return; if (g) popup_end(); }
 void mg_popup_close(void) { if (g && g->popLevel > 0) g->popups[(size_t)g->popLevel - 1]->opened = -1; }
 void mg_modal_open(const char* id) { if (g) { int l = g->popLevel; g->popLevel = 0; popup_open(hash(78, id ? id : ""), true); g->popLevel = l; } }
 int mg_modal_begin(const char* id, const char* title, float width) {
+    Opening scope(Sc::Popup);
     if (!g) return 0;
     if (!popup_begin(hash(78, id ? id : ""), {}, width > 0 ? width : 380, g->h - 40)) return 0;
     if (title && *title) {
@@ -735,11 +765,12 @@ int mg_modal_begin(const char* id, const char* title, float width) {
     }
     return 1;
 }
-void mg_modal_end(void) { if (g) popup_end(); }
+void mg_modal_end(void) { if (!close_scope(Sc::Popup)) return; if (g) popup_end(); }
 
 // ---- menus, drag and drop, long lists ---------------------------------------------------------
 
 int mg_menu_begin(const char* label) {
+    Opening scope(Sc::Popup);
     if (!g || g->lay.empty() || !label) return 0;
     float fs = M(MG_METRIC_FONT_SIZE), fr = M(MG_METRIC_FIELD_RADIUS);
     u64 id = widget_id(label);
@@ -756,7 +787,7 @@ int mg_menu_begin(const char* label) {
     g->last = {id, r, h.hover, false};
     return popup_begin(id, r, 220, 480);
 }
-void mg_menu_end(void) { if (g) popup_end(); }
+void mg_menu_end(void) { if (!close_scope(Sc::Popup)) return; if (g) popup_end(); }
 int mg_menu_item(const char* label, const char* ic, const char* shortcut) {
     if (!g || g->lay.empty() || !label) return 0;
     float fs = M(MG_METRIC_FONT_SIZE), fr = M(MG_METRIC_FIELD_RADIUS);
@@ -796,6 +827,7 @@ int mg_drop_target(const char* type, int* payload) {
 }
 
 void mg_list_begin(const char* id, float height, int count, float itemHeight, int* first, int* last) {
+    Opening scope(Sc::List);
     if (first) *first = 0;
     if (last) *last = 0;
     if (!g || g->lay.empty()) return;
@@ -812,12 +844,14 @@ void mg_list_begin(const char* id, float height, int count, float itemHeight, in
     l.y = f.y0 + a * itemHeight;
 }
 void mg_list_end(void) {
+    if (!close_scope(Sc::List)) return;
     if (!g || g->lists.empty()) return;
     if (!g->scrollStack.empty()) { top().y = g->lists.back().first; scroll_end(); }
     g->lists.pop_back();
 }
 
 void mg_glass_begin(const char* id, float height) {
+    Opening scope(Sc::Glass);
     if (!g || g->lay.empty()) return;
     Layout l = top();
     Card c;
@@ -837,6 +871,7 @@ void mg_glass_begin(const char* id, float height) {
     else { lay_push(Flow::V, {l.x + p, l.y + p, l.w - 2 * p, 0}, 5); top().bottom = l.bottom - p; }
 }
 void mg_glass_end(void) {
+    if (!close_scope(Sc::Glass)) return;
     if (!g || g->cards.empty() || !g->cards.back().glass) return;
     Card c = g->cards.back();
     g->cards.pop_back();

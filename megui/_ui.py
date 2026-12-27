@@ -1336,6 +1336,58 @@ def add_theme(name: str) -> bool:
     return _lib.mg_theme_add(_c(name)) != 0
 
 
+_LOOK = ("theme", "accent", "colors", "size", "shape", "glass", "motion", "sound", "share")
+
+
+def _parts(parts: tuple) -> int:
+    return sum(1 << _LOOK.index(p) for p in set(parts))
+
+
+def look(*parts: str) -> bool:
+    """Controls with which the people who use your program change its look. What they choose stays on top of your own theme.
+
+    parts: "theme", "accent", "colors", "size", "shape", "glass", "motion", "sound", "share". None = all. True when something changed.
+    """
+    return _did(_lib.mg_look(_parts(parts)))
+
+
+def look_button(*parts: str) -> bool:
+    """A small palette button that shows the controls of look() in a popup."""
+    return _did(_lib.mg_look_button(_parts(parts)))
+
+
+def look_file(path: Path) -> None:
+    """Call it once before the app starts: restores what the user chose, and saves each change.
+
+    ui.look_file(ui.user_file("My app", "look.txt"))
+    """
+    _lib.mg_look_file(_c(os.fspath(path)))
+
+
+def look_themes(*names: str) -> None:
+    """Offers only these themes in look()."""
+    _lib.mg_look_themes(_strings(names), len(names))
+
+
+def look_text() -> str:
+    """What the user chose as text, to store it yourself. Empty when nothing was changed."""
+    return _s(_lib.mg_look_text())
+
+
+def look_apply(text: str) -> bool:
+    return _lib.mg_look_apply(_c(text)) != 0
+
+
+def look_reset() -> None:
+    """Back to the look of the program."""
+    _lib.mg_look_reset()
+
+
+def user_file(app: str, name: str) -> str:
+    """A path in the settings folder of the current user. The folder is made if needed."""
+    return _s(_lib.mg_user_file(_c(app), _c(name)))
+
+
 def save_theme(path: Path) -> bool:
     """Writes the look to a small text file."""
     return _lib.mg_theme_save(_c(os.fspath(path))) != 0

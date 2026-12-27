@@ -141,6 +141,15 @@ MG_METRIC_GLASS_HIGHLIGHT = 29
 MG_METRIC_GLASS_DEPTH = 30
 MG_METRIC_GLASS_LIGHT = 31
 MG_METRIC_COUNT = 32
+MG_LOOK_THEME = 1
+MG_LOOK_ACCENT = 2
+MG_LOOK_COLORS = 4
+MG_LOOK_SIZE = 8
+MG_LOOK_SHAPE = 16
+MG_LOOK_GLASS = 32
+MG_LOOK_MOTION = 64
+MG_LOOK_SOUND = 128
+MG_LOOK_SHARE = 256
 MG_SHADER_GLSL_VERTEX = 0
 MG_SHADER_GLSL_FRAGMENT = 1
 MG_SHADER_GLSL_POST_VERTEX = 2
@@ -188,6 +197,7 @@ FUNCTIONS = {
     "mg_app_begin": (c_int, []),
     "mg_app_end": (None, []),
     "mg_app_quit": (None, []),
+    "mg_app_run": (None, [c_void_p, c_void_p]),
     "mg_app_close": (None, []),
     "mg_app_handle": (c_void_p, []),
     "mg_error": (c_char_p, []),
@@ -381,6 +391,14 @@ FUNCTIONS = {
     "mg_theme_metric": (None, [c_int, c_float]),
     "mg_theme_color_get": (c_uint, [c_int]),
     "mg_theme_metric_get": (c_float, [c_int]),
+    "mg_look": (c_int, [c_uint]),
+    "mg_look_button": (c_int, [c_uint]),
+    "mg_look_file": (c_int, [c_char_p]),
+    "mg_look_themes": (None, [POINTER(c_char_p), c_int]),
+    "mg_look_text": (c_char_p, []),
+    "mg_look_apply": (c_int, [c_char_p]),
+    "mg_look_reset": (None, []),
+    "mg_user_file": (c_char_p, [c_char_p, c_char_p]),
     "mg_theme_add": (c_int, [c_char_p]),
     "mg_theme_save": (c_int, [c_char_p]),
     "mg_theme_load": (c_int, [c_char_p]),

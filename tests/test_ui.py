@@ -195,7 +195,9 @@ class Tests(unittest.TestCase):
             self.assertEqual(ui.date("D", day), day)
             s["city"] = ui.input_suggest("City", s["city"], ["Rome", "Oslo"])
             self.assertIsNone(ui.markdown("# Hi\n[a](b)"))
-            ui.theme_editor()
+            ui.theme_editor(); ui.look(); ui.look_button("theme", "colors")
+            assert ui.look_apply("megui-look 1\ntheme nord") and "theme nord" in ui.look_text()
+            ui.look_reset(); assert ui.look_text() == ""
 
         self.draw(build, 5)
         r = s["under"]
@@ -319,12 +321,12 @@ class Tests(unittest.TestCase):
             ui.Form.parse("bad", "nothing")
 
     def test_names(self):
-        self.assertEqual(len(ui.themes()), 12)
+        self.assertEqual(len(ui.themes()), 32)
         self.assertIn("home", ui.icons())
         self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.8.1")
+        self.assertEqual(ui.__version__, "1.9.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 
