@@ -157,6 +157,16 @@ pub const MG_WAVE_TRIANGLE: c_int = 1;
 pub const MG_WAVE_SQUARE: c_int = 2;
 pub const MG_WAVE_SAW: c_int = 3;
 pub const MG_WAVE_NOISE: c_int = 4;
+pub const MG_CODE_CPP: c_int = 0;
+pub const MG_CODE_C: c_int = 1;
+pub const MG_CODE_CSHARP: c_int = 2;
+pub const MG_CODE_RUST: c_int = 3;
+pub const MG_CODE_LUA: c_int = 4;
+pub const MG_CODE_PYTHON: c_int = 5;
+pub const MG_CODE_JAVASCRIPT: c_int = 6;
+pub const MG_CODE_JAVA: c_int = 7;
+pub const MG_CODE_UNITY: c_int = 8;
+pub const MG_CODE_LUAU: c_int = 9;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
@@ -452,6 +462,28 @@ extern "C" {
     pub fn mg_visualizer(id: *const c_char, bands: c_int, height: f32);
     pub fn mg_sound_external(enabled: c_int);
     pub fn mg_sound_mix(stereo: *mut f32, frames: c_int, rate: c_int);
+    pub fn mg_form_load(form: *const c_char, path: *const c_char) -> c_int;
+    pub fn mg_form_parse(form: *const c_char, text: *const c_char) -> c_int;
+    pub fn mg_form_live(form: *const c_char) -> c_int;
+    pub fn mg_form_save(form: *const c_char, path: *const c_char) -> c_int;
+    pub fn mg_form_source(form: *const c_char) -> *const c_char;
+    pub fn mg_form_free(form: *const c_char);
+    pub fn mg_form_open(form: *const c_char) -> c_int;
+    pub fn mg_form_window(form: *const c_char, flags: c_uint) -> c_int;
+    pub fn mg_form_show(form: *const c_char) -> c_int;
+    pub fn mg_form_size(form: *const c_char, width: *mut f32, height: *mut f32) -> c_int;
+    pub fn mg_form_title(form: *const c_char) -> *const c_char;
+    pub fn mg_form_event(form: *const c_char, control: *const c_char) -> c_int;
+    pub fn mg_form_event_name(form: *const c_char, index: c_int) -> *const c_char;
+    pub fn mg_form_number(form: *const c_char, control: *const c_char, part: c_int) -> f32;
+    pub fn mg_form_set_number(form: *const c_char, control: *const c_char, part: c_int, value: f32) -> c_int;
+    pub fn mg_form_text(form: *const c_char, control: *const c_char) -> *const c_char;
+    pub fn mg_form_set_text(form: *const c_char, control: *const c_char, text: *const c_char) -> c_int;
+    pub fn mg_form_rect(form: *const c_char, control: *const c_char, xywh: *mut f32) -> c_int;
+    pub fn mg_form_get(form: *const c_char, control: *const c_char, property: *const c_char) -> *const c_char;
+    pub fn mg_form_set(form: *const c_char, control: *const c_char, property: *const c_char, value: *const c_char) -> c_int;
+    pub fn mg_form_code(form: *const c_char, language: c_int, embed: c_int) -> *const c_char;
+    pub fn mg_designer(form: *const c_char, flags: c_uint) -> c_int;
     pub fn mg_push_id(id: *const c_char);
     pub fn mg_pop_id();
     pub fn mg_disabled_begin(disabled: c_int);

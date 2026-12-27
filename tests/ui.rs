@@ -301,3 +301,21 @@ fn sounds() {
     frame(&mut e, &mut build);
     assert!(heard.contains(&SoundEvent::On), "{heard:?}");
 }
+
+#[test]
+fn forms() {
+    let (_turn, mut e) = start();
+    assert!(megui::Form::load("missing.megui").is_err() && megui::Form::parse("bad", "nothing").unwrap_err().to_string().contains("Line 1"));
+    let form = megui::Form::parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n").unwrap();
+    let mut events = vec![];
+    let mut build = |ui: &Ui| { form.show(ui); events.extend(form.events()); };
+    for _ in 0..30 { frame(&mut e, &mut build); }
+    let r = form.rect("on").unwrap();
+    click(&mut e, r[0] + r[2] - 12.0, r[1] + r[3] / 2.0, &mut build);
+    assert!(events == ["on"] && form.on("on") && form.event("on"));
+    assert!(form.text("name") == "Ada" && form.text("pick") == "y" && form.number("pick") == 1.0 && form.number_at("span", 1) == 80.0);
+    assert!(form.set("pick", "x") && form.set("on", false) && form.set("name", "Eve") && !form.set("no", 1) && !form.on("on") && form.number("pick") == 0.0 && form.text("name") == "Eve");
+    assert!(form.enable("on", false) && form.property("on", "enabled") == "false" && form.set_property("on", "text", "Off") && !form.set_property("on", "nothing", "1") && form.source().contains("text=Off"));
+    assert!(form.title() == "T" && form.size().0 >= 300.0 && form.show_control("on", true));
+    e.frame(1200.0, 800.0, 1.0, 1.0 / 60.0, |ui| { form.designer(ui); });
+}

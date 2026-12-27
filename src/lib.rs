@@ -1023,3 +1023,90 @@ impl Ui {
     pub fn text_width(&self, text: &str, size: f32, bold: bool) -> f32 { unsafe { sys::mg_text_width(c(text).as_ptr(), size, bold as c_int) } }
     pub fn draw_icon(&self, x: f32, y: f32, size: f32, rgba: u32, icon: &str) { unsafe { sys::mg_draw_icon(x, y, size, rgba, c(icon).as_ptr()) } }
 }
+
+/// A user interface from a file. Draw it in the designer, then ask for its controls by name.
+///
+/// ```no_run
+/// let form = megui::Form::load("login.megui")?;
+/// form.run(|_ui| {
+///     if form.event("ok") { println!("Hello {}", form.text("user")); }
+/// })?;
+/// # Ok::<(), megui::Error>(())
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Form { name: String, _one_thread: PhantomData<*const ()> }
+/// What [`Form::set`] accepts: `bool`, `i32`, `f32` and text.
+pub trait FormValue {
+    #[doc(hidden)]
+    fn put(self, form: &CStr, control: &CStr) -> bool;
+}
+impl FormValue for f32 { fn put(self, form: &CStr, control: &CStr) -> bool { unsafe { sys::mg_form_set_number(form.as_ptr(), control.as_ptr(), 0, self) != 0 } } }
+impl FormValue for i32 { fn put(self, form: &CStr, control: &CStr) -> bool { (self as f32).put(form, control) } }
+impl FormValue for bool { fn put(self, form: &CStr, control: &CStr) -> bool { (self as i32).put(form, control) } }
+impl FormValue for &str { fn put(self, form: &CStr, control: &CStr) -> bool { unsafe { sys::mg_form_set_text(form.as_ptr(), control.as_ptr(), c(self).as_ptr()) != 0 } } }
+impl FormValue for &String { fn put(self, form: &CStr, control: &CStr) -> bool { self.as_str().put(form, control) } }
+impl Form {
+    fn new(name: &str, ok: c_int) -> Result<Self, Error> {
+        if ok == 0 { Err(Error(text(unsafe { sys::mg_error() }))) } else { Ok(Self { name: name.into(), _one_thread: PhantomData }) }
+    }
+    /// Reads a file made with the designer. The path is also the name of the form.
+    pub fn load(file: impl AsRef<Path>) -> Result<Self, Error> {
+        let name = file.as_ref().to_string_lossy();
+        let p = c(&name);
+        Self::new(&name, unsafe { sys::mg_form_load(p.as_ptr(), p.as_ptr()) })
+    }
+    /// Reads the text of such a file, for example from `include_str!`.
+    pub fn parse(name: &str, source: &str) -> Result<Self, Error> { Self::new(name, unsafe { sys::mg_form_parse(c(name).as_ptr(), c(source).as_ptr()) }) }
+    fn id(&self) -> CString { c(&self.name) }
+    /// Opens the app window for the form and calls `frame` until it is closed.
+    /// Saving the file in the designer changes the running program at once.
+    #[cfg(feature = "app")]
+    pub fn run(&self, mut frame: impl FnMut(&Ui)) -> Result<(), Error> {
+        let (width, height) = self.size();
+        run(&self.title(), width as i32, height as i32, |ui| { self.live(); self.window(ui); frame(ui); })
+    }
+    /// The form as a window that fills the app. Returns how many controls reported something.
+    pub fn window(&self, _ui: &Ui) -> i32 { unsafe { sys::mg_form_window(self.id().as_ptr(), sys::MG_WINDOW_FILL as u32) } }
+    /// The form in a window that floats inside the app.
+    pub fn floating_window(&self, _ui: &Ui) -> i32 { unsafe { sys::mg_form_window(self.id().as_ptr(), 0) } }
+    /// The form inside the current window.
+    pub fn show(&self, _ui: &Ui) -> i32 { unsafe { sys::mg_form_show(self.id().as_ptr()) } }
+    /// Takes over changes of the file. Call it every frame; [`run`](Self::run) does.
+    pub fn live(&self) -> bool { unsafe { sys::mg_form_live(self.id().as_ptr()) != 0 } }
+    /// The size of its window.
+    pub fn size(&self) -> (f32, f32) {
+        let (mut w, mut h) = (0.0, 0.0);
+        unsafe { sys::mg_form_size(self.id().as_ptr(), &mut w, &mut h) };
+        (w, h)
+    }
+    pub fn title(&self) -> String { text(unsafe { sys::mg_form_title(self.id().as_ptr()) }) }
+    /// Whether the control was clicked, or changed by the user, in this frame.
+    pub fn event(&self, control: &str) -> bool { unsafe { sys::mg_form_event(self.id().as_ptr(), c(control).as_ptr()) != 0 } }
+    /// The names of all controls with an event in this frame.
+    pub fn events(&self) -> Vec<String> { (0..).map(|i| text(unsafe { sys::mg_form_event_name(self.id().as_ptr(), i) })).take_while(|s| !s.is_empty()).collect() }
+    pub fn on(&self, control: &str) -> bool { self.number(control) != 0.0 }
+    /// Choices count from 0.
+    pub fn number(&self, control: &str) -> f32 { self.number_at(control, 0) }
+    /// One number of a range (0 and 1), a date (0 to 2) or a color (0 to 3).
+    pub fn number_at(&self, control: &str, part: i32) -> f32 { unsafe { sys::mg_form_number(self.id().as_ptr(), c(control).as_ptr(), part) } }
+    /// What is typed or chosen, or the label of the control.
+    pub fn text(&self, control: &str) -> String { text(unsafe { sys::mg_form_text(self.id().as_ptr(), c(control).as_ptr()) }) }
+    /// False when there is no such control, or no such choice.
+    pub fn set(&self, control: &str, value: impl FormValue) -> bool { value.put(&self.id(), &c(control)) }
+    pub fn set_number_at(&self, control: &str, part: i32, value: f32) -> bool { unsafe { sys::mg_form_set_number(self.id().as_ptr(), c(control).as_ptr(), part, value) != 0 } }
+    /// A property as it is in the file: `text`, `items`, `enabled`, `max` ...
+    pub fn property(&self, control: &str, property: &str) -> String { text(unsafe { sys::mg_form_get(self.id().as_ptr(), c(control).as_ptr(), c(property).as_ptr()) }) }
+    pub fn set_property(&self, control: &str, property: &str, value: &str) -> bool { unsafe { sys::mg_form_set(self.id().as_ptr(), c(control).as_ptr(), c(property).as_ptr(), c(value).as_ptr()) != 0 } }
+    pub fn enable(&self, control: &str, on: bool) -> bool { self.set_property(control, "enabled", if on { "true" } else { "false" }) }
+    pub fn show_control(&self, control: &str, on: bool) -> bool { self.set_property(control, "visible", if on { "true" } else { "false" }) }
+    /// Where the control was drawn: x, y, width and height. `None` when it is not visible.
+    pub fn rect(&self, control: &str) -> Option<[f32; 4]> {
+        let mut r = [0.0; 4];
+        (unsafe { sys::mg_form_rect(self.id().as_ptr(), c(control).as_ptr(), r.as_mut_ptr()) } != 0).then_some(r)
+    }
+    pub fn save(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_form_save(self.id().as_ptr(), path(file.as_ref()).as_ptr()) != 0 } }
+    /// The text of the file.
+    pub fn source(&self) -> String { text(unsafe { sys::mg_form_source(self.id().as_ptr()) }) }
+    /// The designer for this form, as a window that fills the app. True when the user saved.
+    pub fn designer(&self, _ui: &Ui) -> bool { unsafe { sys::mg_designer(self.id().as_ptr(), sys::MG_WINDOW_FILL as u32) != 0 } }
+}
