@@ -50,7 +50,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
+This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_designer` (draws forms, see below), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
 
 ## What you get
 
@@ -110,6 +110,43 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 | Track record | New | Used in production for over ten years |
 
 Choose Dear ImGui if you need a ready-made Metal renderer or its long track record.
+
+## Draw the window in a designer
+
+MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer` in the build folder, and `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
+
+![The designer](docs/previews/designer.png)
+
+The Code tab writes the C++ program around your form:
+
+```cpp
+#include <megui.hpp>
+namespace ui = megui;
+
+int main() {
+    ui::Form form("sign_in");
+    if (!form.load("sign_in.megui")) { std::fprintf(stderr, "%s\n", mg_error()); return 1; }
+    return form.run([&] {
+        if (form.event("user")) {
+            // Text box "Name" was changed
+            std::string text = form.text("user");
+        }
+        if (form.event("remember")) {
+            // Switch "Remember me" was changed
+            bool on = form.on("remember");
+        }
+        if (form.event("ok")) {
+            // Button "Sign in" was clicked
+        }
+    });
+}
+```
+
+- The form is a small text file, `sign_in.megui`. While your program runs, it shows changes as soon as you save them in the designer. The Code tab can also put the form inside the program, so there is no file to ship.
+- Anchors keep edges in place when the window is resized. Cards and tabs hold other controls.
+- Change a form while it runs with `form.set(name, value)`, `form.enable(name, on)`, `form.set(name, "text", "…")` for a property.
+- `form.show()` draws the form inside a window you wrote yourself, next to other controls.
+- The same file opens in every language of MeGUI, in Unity and in Roblox.
 
 ## Common tasks
 

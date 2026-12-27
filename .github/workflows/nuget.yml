@@ -57,17 +57,34 @@ jobs:
         with:
           name: nuget
           path: packages/*.nupkg
+  designer:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          cmake -S . -B build -A x64 -DMEGUI_TESTS=OFF
+          -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+      - run: cmake --build build --config Release --target megui_designer --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: designer
+          path: build/Release/megui_designer.exe
   release:
-    needs: package
+    needs: [package, designer]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
       id-token: write # proves to nuget.org which workflow this is
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: nuget
+          path: packages
+      - uses: actions/download-artifact@v4
+        with:
+          name: designer
           path: packages
       - name: Attach the package to the release of this version
         env:
@@ -77,6 +94,7 @@ jobs:
         run: |
           gh release view "v$VERSION" > /dev/null 2>&1 || gh release create "v$VERSION" --target cpp --title "MeGUI $VERSION" --notes "NuGet packages: MeGUI.Cpp for C++ and MeGUI.Net for C#. Every language has its own branch." || true
           gh release upload "v$VERSION" packages/* --clobber
+          gh release edit "v$VERSION" --notes-file docs/release-notes.md
       # nuget.org trusts this workflow (Trusted Publishing), so no key is stored. A version there can never be replaced,
       # so nothing is published by a push: run this job again on GitHub to publish.
       - if: github.run_attempt == 1
