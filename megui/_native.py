@@ -207,6 +207,7 @@ FUNCTIONS = {
     "mg_input_gamepad": (None, [c_uint, c_float, c_float]),
     "mg_wants_mouse": (c_int, []),
     "mg_wants_keyboard": (c_int, []),
+    "mg_cursor": (c_int, []),
     "mg_clipboard_hooks": (None, [c_void_p, c_void_p]),
     "mg_draw_data": (POINTER(mg_draw_list), []),
     "mg_shader_source": (c_char_p, [c_int]),

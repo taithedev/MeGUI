@@ -975,6 +975,7 @@ void mg_input_char(unsigned cp) {
     g->idleFrames = 0;
 }
 int mg_wants_mouse(void) { return g && (g->hoverLayer || g->active || !g->popups.empty()); }
+int mg_cursor(void) { return g ? g->cursor : 0; }
 int mg_wants_keyboard(void) { return g && (g->keyCapture || !g->popups.empty() || (g->edit.id && g->focus == g->edit.id)); }
 void mg_clipboard_hooks(mg_clipboard_get_fn get, mg_clipboard_set_fn set) { if (g) { g->clipGet = get; g->clipSet = set; } }
 
