@@ -1,17 +1,22 @@
-**New in 1.12.0: MeGUI Creator. Animate your forms, draw, add particles, and work on them with people anywhere.**
+**New in 1.13.0: projects with pages, 161 presets, AI, a marketplace, music, and MeGUI Pro.**
 
-- **MeGUI Creator** is the designer with a timeline: 32 ready-made moves, keys for 19 properties, 8 curves and your own, and recording with the mouse.
-- **Animations in forms.** They start with the form, after each other, or on a click, a change or the mouse. Your program starts them with `form.play("name")`.
-- **Shapes, drawings and particles**, every control can be turned, and labels can shimmer, wave or be in the middle.
-- **4 moving starts:** Opening, Game menu, Loading and Celebration.
-- **TypeScript** in the Code and Write tabs, with the names of your controls and animations as types.
-- **Work together from anywhere, up to 3 people.** Through your router, or at a relay you run yourself. Everything is encrypted now, in your own network too.
-- **For your own drawing code:** `mg_group_begin_ex` turns and stretches what is inside, `mg_draw_figure` draws stars, hearts, polygons and rings.
-- **Fixed:** loading a sound file in a web page could overwrite other memory.
+- **Projects with several pages.** Buttons open pages without code, the window glides to the size of the page, and everything is one file.
+- **Presets:** 96 forms and 65 blocks, in a gallery with pictures.
+- **Backgrounds and themes of your own**, with sliders or code. They are kept in the form.
+- **30 new backgrounds** in the groups Calm and Games, 150 in all, and **22 new themes**, 54 in all.
+- **40 new sounds**, 9 sets of sounds for the controls, and **25 soundtracks** that need no files.
+- **`megui_mcp`** lets Claude, ChatGPT, Gemini and GitHub Copilot work on your forms.
+- **The Marketplace** in the designer, and a server for it that you can run yourself.
+- **`megui_embed_forms`** puts forms into your program, so there is nothing of MeGUI beside it.
+- **For Visual Studio:** a C# template with ten finished programs, in the branch visual-studio-template.
+- **MeGUI Pro**, $20: 5 people in one form, 62 more icons and 32 more sounds. Everything else stays free.
+- **Also new:** Enter can press a button, `mg_clipboard_get` and `mg_clipboard_set`, `MG_WINDOW_NO_CONTROLS`, and `page/control` in all functions for forms.
 
-To work together, everybody needs 1.12.0. Older versions show a form without its animations, and do not open one with shapes, drawings or particles.
+Older versions do not open projects with several pages. While you share a project, the others follow you to the page you open.
 
 | File | For |
 |---|---|
-| `megui_creator` | The Creator, built from the branch MeGUI-Creator |
+| `megui_designer` | The designer |
+| `megui_mcp` | The server for AIs. Start it once with `--setup` |
+| `megui_creator` | The Creator, with the timeline |
 | `megui_relay` | The meeting point for a server |

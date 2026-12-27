@@ -1905,6 +1905,24 @@ int main(int argc, char** argv) {
         mg_input_button(0, 0); mg_input_button(1, 0); run(3); CHECK(mg_collab_state("other") == MG_COLLAB_JOINED); CHECK(until([&] { return same(); })); for (int k = 0; k < 300; k++) mg_input_key('Z', 1, 2), ui(), mg_input_key('Z', 0, 0); CHECK(until([&] { return same(); }));
         mg_collab_leave("team"); mg_collab_leave("other");
     });
+    test("designer together in a project", [] { // the others follow to the page the host opens
+        CHECK(mg_form_parse("team2", "megui project 1\nproject title=P start=first\n==== first\nmegui form 1\nform title=One size=400,300\nbutton a at=16,16 size=100,32 text=A\ncard box at=16,80 size=200,200\n  toggle t at=0,0 size=100,0\n==== second\nmegui form 1\nform title=Two size=300,200\nlabel word at=0,0 size=200,0 text=Hello\ncard more at=0,40 size=200,100\n  slider s at=0,0 size=100,0\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("team2", MG_WINDOW_FILL); mg_frame_end(); };
+        auto until = [&](const std::function<bool()>& ok) { for (int k = 0; k < 4000; k++) { ui(); if (ok()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(1)); } return ok(); };
+        auto tap = [&](int k, int m = 0) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); for (int n = 0; n < 40; n++) ui(); };
+        auto go = [&](const char* page) { tap('K', 2); type(ui, (std::string("Page: ") + page).c_str()); for (int n = 0; n < 10; n++) ui(); mg_input_key(257, 1, 0); ui(); mg_input_key(257, 0, 0); };
+        for (int k = 0; k < 30; k++) ui();
+        CHECK(mg_collab_host("team2", "Ada", 0, MG_COLLAB_THIS_COMPUTER) && mg_collab_join("guest2", mg_collab_invitation("team2"), "Grace") && until([] { return mg_collab_state("guest2") == MG_COLLAB_JOINED; }));
+        Form *f = form_get("team2"), *o = form_get("guest2"); auto same = [&] { return doc_of(*f) == doc_of(*o); };
+        CHECK(until([&] { return same(); }) && o->title == "One" && o->find("a"));
+        o->find("a")->text = "By Grace"; CHECK(until([&] { return f->find("a")->text == "By Grace"; }));
+        go("second"); o->find("a")->x = 99; o->find("t")->text = "Late"; // in the same moment
+        CHECK(until([&] { return same() && o->title == "Two"; })); CHECK(f->items.size() == 3 && o->items.size() == 3 && !o->find("a") && o->find("word")->text == "Hello" && f->find("word")->x == 0 && o->find("s")->parent == o->find("more")->id && f->find("more")->text != "Late");
+        o->find("word")->text = "Hi"; form_add(*o, F_BUTTON, 0, 5, 150).name = "extra"; CHECK(until([&] { return same() && f->find("extra"); }));
+        go("first"); CHECK(until([&] { return same() && o->title == "One"; })); CHECK(o->find("a")->text == "By Grace" && !o->find("extra") && o->find("t")->parent == o->find("box")->id);
+        go("second"); CHECK(until([&] { return same() && o->title == "Two" && o->find("extra"); })); CHECK(f->find("word")->text == "Hi");
+        mg_collab_leave("team2"); mg_collab_leave("guest2"); for (int k = 0; k < 5; k++) ui(); CHECK(form_get("guest2")->title == "Two");
+    });
 #endif
     test("parts of pages", [] {
         int open = 1, at = 0, pg = 1, clicks = 0, crumb = -1, fold = 0; float op = 1; char back[32] = ""; Rect ra, rs, rp, rc, rf, ro, rb;
@@ -1920,9 +1938,9 @@ int main(int argc, char** argv) {
         press(ui, rb.cx(), rb.cy()); type(ui, "galaxy"); settle(ui); CHECK(!g->popups.empty()); { const Rect q = g->popups.back()->r; press(ui, q.x + 70, q.y + 110); } settle(ui); CHECK(!strcmp(back, "galaxy") && g->popups.empty());
     });
     test("backgrounds", [] {
-        CHECK(mg_background_count() == 120); std::set<std::string> names; for (int k = 0; k < mg_background_count(); k++) { names.insert(mg_background_name(k)); CHECK(*mg_background_group(mg_background_name(k))); } CHECK(names.size() == 120);
+        CHECK(mg_background_count() == 150); std::set<std::string> names; for (int k = 0; k < mg_background_count(); k++) { names.insert(mg_background_name(k)); CHECK(*mg_background_group(mg_background_name(k))); } CHECK(names.size() == 150);
         int k = 0; Ui ui = [&] { mg_background(mg_background_name(k)); mg_window_begin("W", 300, 200, 0); mg_window_effect(mg_background_name(k), .5f); mg_window_end(); };
-        for (; k < 120; k++) { frame(ui); size_t n = 0; for (auto& i : g->back.v) n += i.kind == K_CUSTOM || i.kind >= K_AURORA; CHECK(n || k < 14); } // some of the first ones are made of dots
+        for (; k < mg_background_count(); k++) { frame(ui); size_t n = 0; for (auto& i : g->back.v) n += i.kind == K_CUSTOM || i.kind >= K_AURORA; CHECK(n || k < 14); } // some of the first ones are made of dots
     });
     test("form animations", [] {
         const char* src = "megui form 1\nform title=T size=400,300 animations=\"intro 1 once open\\nidle 2 swing after=intro\\nhit 0.5\\nover 0.4\"\n"

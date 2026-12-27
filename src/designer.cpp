@@ -247,7 +247,9 @@ void open_page(Designer& d, Form& f, int k) {
     if (shared) d.steps.clear(); else d.steps[d.p.pages[(size_t)d.page].name] = {d.undo, d.redo};
     std::string err;
     d.page = k;
+    const int used = f.next;
     form_parse(f, d.p.pages[(size_t)k].text.c_str(), err);
+    if (shared) { for (auto& i : f.items) { i.id += used; if (i.parent) i.parent += used; } f.next += used; } // other controls, also for what somebody did to the old ones a moment ago
     const auto was = d.steps.find(d.p.pages[(size_t)k].name);
     d.undo = was == d.steps.end() || shared ? std::vector<Past>() : was->second.undo; d.redo = was == d.steps.end() || shared ? std::vector<Past>() : was->second.redo;
     d.sel.clear(); d.log.clear();

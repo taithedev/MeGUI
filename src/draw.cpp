@@ -967,6 +967,7 @@ void effect(const char* name, const Rect& r, float radius, float op) {
     int fx = 0, part = 0;
     if (!kind) for (size_t i = 0; i < g->customFx.size(); i++) if (g->customFx[i] == name) { kind = K_CUSTOM; fx = (int)i + 1; }
     if (const int b = kind ? -1 : mg_background_find(name); b >= 0 && MG_BACKGROUNDS[b].pack >= 0) { // after those of the program, which may have one with the same name
+        static_assert(MG_PACK_COUNT <= sizeof g->packs, "more packs than places for them");
         const int pack = MG_BACKGROUNDS[b].pack;
         if (!g->packs[pack]) g->packs[pack] = !g->rd || g->rd->effect(FX_PACK - 1 + pack, mg_pack_source(pack).c_str(), g_error) ? 1 : -1;
         kind = g->packs[pack] > 0 ? K_CUSTOM : K_AURORA;

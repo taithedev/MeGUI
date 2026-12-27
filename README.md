@@ -32,7 +32,7 @@ C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended
 
 ## Add it to your project
 
-**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.12.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
+**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.13.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
 
 **CMake:**
 
@@ -95,10 +95,10 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 - **Data:** line, area, bar and scatter charts with zoom and a legend, donut, heatmap, gauges, stat tiles, tables with resizable, movable and hideable columns and controls in cells, selecting many rows, trees, logs, lists with a million rows
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
 - **Motion:** 7 easing curves, springs, keyframes, entrance transitions, staggered page changes
-- **Effects:** bloom, 120 backgrounds with a gallery to choose from, your own shader backgrounds, button and text effects, confetti
+- **Effects:** bloom, 150 backgrounds with a gallery to choose from, backgrounds of your own from sliders or code, button and text effects, confetti
 - **Liquid glass:** refraction, blur, color fringes, light on the rim, drops that merge. For the whole app or a single button
-- **Sound:** 20 built-in sounds, WAV files, your own samples and tones, pitch, pan, loops, a spectrum, optional sounds for every control
-- **Look:** 32 themes that cross-fade, controls with which your users change the look, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
+- **Sound:** 61 built-in sounds, 9 sets of sounds for the controls, 25 soundtracks made in code, WAV files, your own samples and tones, pitch, pan, loops, a spectrum
+- **Look:** 54 themes that cross-fade, controls with which your users change the look, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
 
 ## How it differs from Dear ImGui
 
@@ -195,11 +195,42 @@ MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form
 
 ![The Write tab](docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120. A label can be on the left, in the middle or on the right.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 150. A label can be on the left, in the middle or on the right.
 
-**Work on it together.** Press Share, and up to 3 others in your network can join with the invitation you send them, or up to 2 from anywhere. [How it works](#work-on-it-together-from-anywhere).
+**Work on it together.** Press Share, and up to 3 others in your network can join with the invitation you send them, or up to 2 from anywhere. With [MeGUI Pro](#megui-pro) it is 4 others, everywhere. [How it works](#work-on-it-together-from-anywhere).
 
 ![Four people in one form](docs/previews/designer-together.png)
+
+**Start from something finished.** Press New, then Gallery: 96 forms, from sign-in to dashboards, shops and games. **Blocks**, at the bottom, has 65 parts that you drop into a form you already have.
+
+![The gallery](docs/previews/designer-gallery.png)
+
+**Several pages.** Press **Pages**, add as many as you like, and save all of them as one project. A button, or anything that can be clicked, gets the page it opens under "When it is clicked", without any code. The window glides to the size of the page. In your program a control of a page is called `page/control`:
+
+```cpp
+ui::Form app("app");
+app.load("app.megui");
+app.run([&] {
+    if (app.event("sign_in/ok")) app.go("home");
+    if (app.event("settings/volume")) mg_sound_volume(app.number("settings/volume") / 100);
+});
+```
+
+**A background and a theme of your own.** Click the form itself. **My background** has 12 kinds with sliders, or you write the shader:
+
+```glsl
+vec3 effect(vec2 uv, float aspect, float time) {
+    return mix(BACK, ACCENT, .5 + .5 * sin(uv.x * 12. + time));
+}
+```
+
+**My theme** has every color and size. Both are kept in the form, so they look the same everywhere.
+
+**Enter presses a button.** Click a text box and choose the button under "Enter presses".
+
+**The Marketplace.** Press **Market** to look through forms other people shared, open a copy, and share your own. Code and web links of others never come with a form. It needs a server that somebody runs: [how to run one](marketplace/README.md). Its address goes into the tab Address.
+
+![The marketplace](docs/previews/marketplace.png)
 
 **Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The app and the extension are the same designer.
 
@@ -234,6 +265,36 @@ int main() {
 - `form.show()` draws the form inside a window you wrote yourself, next to other controls.
 - The same file opens in every language of MeGUI, in Unity and in Roblox.
 
+## Let an AI work on your forms
+
+`megui_mcp` is a small program that gives Claude, ChatGPT (in Codex), Gemini and GitHub Copilot tools for your forms: read and change them step by step, make pages, find icons and presets, and look at a picture of the result. While the designer has the form open, you see each change at once.
+
+```sh
+megui_mcp --setup     # prints what to paste for each of them
+```
+
+It speaks the Model Context Protocol over standard input and output, opens no port, and can only reach `.megui` files in the folder after `--folder`.
+
+## Nothing of MeGUI beside your program
+
+The library is linked into your program. With one line in CMake your forms are inside of it too, so you ship one file:
+
+```cmake
+megui_embed_forms(my_program sign_in.megui app.megui)
+```
+
+`form.load("sign_in.megui")` finds them there. A debug build still follows the file, so what you save in the designer appears at once. With the NuGet package it is enough to add the form to the project. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) does the same, and has ten finished programs to start from.
+
+## MeGUI Pro
+
+MeGUI is free and stays under the MIT license, with everything on this page. **MeGUI Pro** is $20 and adds:
+
+- up to **5 people** in one form at the same time, everywhere,
+- **62 more icons** for games, tools, food and weather,
+- **32 more sounds**.
+
+You get a license as a text, and paste it into the designer under **Pro**. It is checked on your computer, without the internet. Programs you make never need a license, and the people who use them do not either.
+
 ## Common tasks
 
 **Look**
@@ -243,9 +304,19 @@ ui::theme("violet");          // ocean violet rose frost crimson eclipse lunar e
                               // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                               // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui::accent(0x22C55EFF);       // 0xRRGGBBAA
-ui::background("aurora");     // every frame. 120 to choose from: galaxy ocean matrix plasma ... see ui::background_names()
+ui::background("aurora");     // every frame. 150 to choose from: galaxy ocean matrix plasma ... see ui::background_names()
 ui::window_effect("snow");    // inside the current window
 mg_zoom(1.25f);
+```
+
+![New backgrounds](docs/previews/backgrounds.png)
+
+**Music and sounds without files**
+
+```cpp
+mg_soundtrack("lofi", .4f);      // 25 of them, see mg_soundtrack_name. "" is silence
+mg_sound_play("coin", 1, 1, 0);
+mg_ui_sound_pack("glass");       // other sounds for all controls
 ```
 
 **Let people change the look themselves**

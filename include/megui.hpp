@@ -411,6 +411,11 @@ public:
     int window(unsigned flags = MG_WINDOW_FILL) { return mg_form_window(id(), flags); }
     int show() { return mg_form_show(id()); } // inside the current window
 
+    // A project with several pages. A control of a page is "page/control"
+    bool go(const char* page) { return mg_project_go(id(), page) != 0; }
+    bool back() { return mg_project_back(id()) != 0; }
+    std::string page() const { return mg_project_now(id()); }
+
     // Animations made in MeGUI Creator
     bool play(const char* animation) { return mg_form_play(id(), animation) != 0; }
     bool play_back(const char* animation) { return mg_form_play_back(id(), animation) != 0; }
