@@ -44,6 +44,8 @@ public enum ChartFlags { None = 0, /// <summary>No panning or zooming.</summary>
 public struct CanvasView { public float X, Y, Zoom; public CanvasView() => Zoom = 1; }
 public enum SidebarStyle { Full, Stacked, Icons }
 public enum ButtonStyle { Default, Accent, Ghost, Danger, Glass }
+public enum HealthStyle { Auto, Accent, Accent2, Parts }
+public enum LevelsStyle { Bars, Mirror, Line, Dots }
 public enum ThemeColor { Background, Background2, Window, Sidebar, Card, Field, Border, Text, TextDim, TextFaint, Accent, Accent2, OnAccent, Danger, Success, Warning, Shadow }
 /// <summary>A size of the theme. See MG_METRIC_ in megui.h for what each one does.</summary>
 public enum Metric { WindowRadius, CardRadius, FieldRadius, FontSize, RowHeight, Padding, Gap, Glass, Glow, Solid, Smoothing, BorderWidth, Shadow, PopupRadius, ButtonRadius, SwitchRadius, CheckRadius, KnobRadius, KnobSize, TrackHeight, Scrollbar, HeaderHeight, IconStroke, MotionSpeed, Bounce, Liquid, GlassBlur, GlassRefraction, GlassDispersion, GlassHighlight, GlassDepth, GlassLight }
@@ -241,6 +243,52 @@ public static unsafe class Ui
     public static bool Tile(string label, string icon, ref bool value, string detail = "") { int v = value ? 1 : 0; bool r = Native.mg_tile(label, detail, icon, &v) != 0; value = v != 0; return r; }
     /// <summary>Stars.</summary>
     public static bool Rating(string label, ref int value, int most = 5) { fixed (int* p = &value) return Native.mg_rating(label, p, most) != 0; }
+    /// <summary>One of a few choices, side by side, up to 12.</summary>
+    public static bool Segmented(string label, ref int index, params string[] items) { fixed (int* p = &index) return Native.mg_segmented(label, items, items.Length, p) != 0; }
+    /// <summary>A code of digits, one box for each.</summary>
+    public static bool Pin(string label, ref string code, int digits = 6, TextFlags flags = TextFlags.None) => Edit(ref code, 64, (b, n) => Native.mg_pin(label, (byte*)b, n, digits, (uint)flags));
+    /// <summary>A password with a button that shows it, and how good it is.</summary>
+    public static bool Password(string label, ref string password, string hint = "") => Edit(ref password, 512, (b, n) => Native.mg_password(label, (byte*)b, n, hint));
+    /// <summary>0 is empty, 1 is easy to guess, 4 is very good.</summary>
+    public static int PasswordStrength(string password) => Native.mg_password_strength(password);
+    /// <summary>A time, with hours from 0 to 23.</summary>
+    public static bool Clock(string label, ref int hour, ref int minute) { fixed (int* h = &hour, m = &minute) return Native.mg_clock(label, h, m) != 0; }
+    /// <summary>Like a date, but the month is always open.</summary>
+    public static bool Calendar(string label, ref int year, ref int month, ref int day) { fixed (int* y = &year, m = &month, d = &day) return Native.mg_calendar(label, y, m, d) != 0; }
+    /// <summary>From -1 to 1, up is 1. It goes back to 0 when it is let go.</summary>
+    public static bool Joystick(string label, ref Vector2 at, float size = 0) { fixed (Vector2* p = &at) return Native.mg_joystick(label, (float*)p, (float*)p + 1, size) != 0; }
+    /// <summary>A button that has to be held, for what cannot be undone. True when it was held long enough.</summary>
+    public static bool Hold(string label, string icon = "", float seconds = 1, bool accent = false) => Native.mg_hold(label, icon, seconds, accent ? 1 : 0) != 0;
+    /// <summary>A message in a chat.</summary>
+    public static void Bubble(string text, bool mine, string name = "", string time = "") => Native.mg_bubble(text, name, time, mine ? 1 : 0);
+    /// <summary>Days, hours, minutes and seconds that are left.</summary>
+    public static void Countdown(string label, float seconds) => Native.mg_countdown(label, seconds);
+    /// <summary>A line that runs through, in pixels a second. It waits while the mouse is on it.</summary>
+    public static void Ticker(string id, string text, float speed = 50) => Native.mg_ticker(id, text, speed);
+    /// <summary>What happened, one below the other: "Title | detail | time". current is the one that is going on, -1 for none.</summary>
+    public static void Activity(string id, int current, params string[] items) => Native.mg_activity(id, items, items.Length, current);
+    /// <summary>A plan to choose. With a badge it stands out, and an item that begins with - is not in it. True when its button was clicked.</summary>
+    public static bool Price(string label, string price, string per, string button, string badge, params string[] items) => Native.mg_price(label, price, per, badge, items, items.Length, button) != 0;
+    /// <summary>A QR code for up to 666 bytes.</summary>
+    public static void Qr(string label, string text, float size = 0) => Native.mg_qr(label, text, size);
+    /// <summary>Questions that open. open is which one, -1 for none.</summary>
+    public static bool Faq(string label, string[] questions, string[] answers, ref int open) { fixed (int* p = &open) return Native.mg_faq(label, questions, answers, Math.Min(questions.Length, answers.Length), p) != 0; }
+    /// <summary>A bar that shows what was lost, and beats when little is left.</summary>
+    public static void Health(string label, float value, float most = 100, string icon = "heart", HealthStyle style = HealthStyle.Auto) => Native.mg_health(label, icon, value, most, (int)style);
+    /// <summary>An inventory. An empty icon is an empty place, and counts may be null.</summary>
+    public static bool Slots(string label, string[] icons, ref int selected, int columns = 0, int[]? counts = null)
+    {
+        if (counts != null && counts.Length < icons.Length) throw new ArgumentException("one count for each icon", nameof(counts));
+        fixed (int* c = counts, p = &selected) return Native.mg_slots(label, icons, c, icons.Length, columns, p) != 0;
+    }
+    /// <summary>Several qualities of one thing. most 0 is the largest one.</summary>
+    public static void Radar(string label, string[] names, Floats values, float most = 0, float height = 0) { fixed (float* p = values) Native.mg_radar(label, names, p, Math.Min(names.Length, values.Length), most, height); }
+    /// <summary>Vertical sliders side by side. A double click goes to the middle.</summary>
+    public static bool Equalizer(string label, float[] values, string[] names, float min = -12, float max = 12, float height = 0) { fixed (float* p = values) return Native.mg_equalizer(label, p, names, Math.Min(names.Length, values.Length), min, max, height) != 0; }
+    /// <summary>Moving bars for what MeGUI plays right now.</summary>
+    public static void Levels(string label, float height = 0, LevelsStyle style = LevelsStyle.Bars) => Native.mg_levels(label, null, 0, height, (int)style);
+    /// <summary>Moving bars for levels of your own, from 0 to 1.</summary>
+    public static void Levels(string label, Floats levels, float height = 0, LevelsStyle style = LevelsStyle.Bars) { fixed (float* p = levels) Native.mg_levels(label, p, levels.Length, height, (int)style); }
     /// <summary>A field that opens all icons, with a search.</summary>
     public static bool IconPicker(string label, ref string icon) => Edit(ref icon, 64, (b, n) => Native.mg_icon_picker(label, (byte*)b, n));
     /// <summary>A key code, or -(button + 1) for a mouse button. 0 is none.</summary>

@@ -54,6 +54,45 @@ try
 
     var my = new Person(new MyApp()); my.Click("click"); my.Click("click"); Check(my.Text("home/clicks") == "2", "starter: clicks " + my.Text("home/clicks")); my.Click("go_people"); Check(my.Form.Page == "people", "starter: page " + my.Form.Page); my.Click("name"); my.Type("Ada"); my.Click("add"); Check(!my.Form.Property("people/list", "items").Contains("Ada"), "starter: needs an address"); my.Click("email"); my.Type("ada@example.com"); my.Click("add"); Check(my.Form.Property("people/list", "items") == "Name|Email\nAda|ada@example.com" && my.Text("home/count") == "1", "starter: person"); my.Click("go_settings"); my.Click("me"); my.Type("Sam"); my.Click("go_home"); Check(my.Text("home/hello") == "Welcome, Sam", "starter: name"); my = new Person(new MyApp()); Check(my.Text("home/clicks") == "2" && my.Text("home/hello") == "Welcome, Sam", "starter: keeps it"); my.Click("go_settings"); my.Click("forget"); Check(my.Text("home/clicks") == "0", "starter: forgets");
 
+    // every new control, and what a click, a key or a held button does to the value in C#
+    {
+        int view = 0, hour = 7, minute = 30, year = 2026, month = 12, day = 24, open = -1, slot = 0, erased = 0, bought = 0; string code = "", pass2 = ""; Vector2 stick = default; float[] bands = [0, 0, 0]; string what = "";
+        void Frame()
+        {
+            Native.mg_frame_begin(500, 600, 1, 1 / 60f); using (Ui.Window("Controls"))
+            {
+                switch (what)
+                {
+                    case "segmented": Ui.Segmented("View", ref view, "Day", "Week", "Month"); break;
+                    case "pin": Ui.Pin("Code", ref code, 4); break;
+                    case "password": Ui.Password("Password", ref pass2); break;
+                    case "clock": Ui.Clock("Time", ref hour, ref minute); break;
+                    case "calendar": Ui.Calendar("Day", ref year, ref month, ref day); break;
+                    case "joystick": Ui.Joystick("Move", ref stick); break;
+                    case "hold": if (Ui.Hold("Delete", "trash", .5f)) erased++; break;
+                    case "price": if (Ui.Price("Pro", "$20", "a month", "Take it", "", "5 people", "-Calls")) bought++; break;
+                    case "faq": Ui.Faq("Questions", ["One?", "Two?"], ["Yes", "No"], ref open); break;
+                    case "slots": Ui.Slots("Bag", ["heart", "", "star"], ref slot, 3, [1, 0, 7]); break;
+                    case "equalizer": Ui.Equalizer("Sound", bands, ["Low", "Mid", "High"]); break;
+                    case "shows": Ui.Bubble("Hello", true, "Ada", "10:24"); Ui.Countdown("Left", 90061); Ui.Ticker("news", "News"); Ui.Activity("log", 1, "Ordered | by card | 9:02", "Sent"); Ui.Qr("Link", "https://example.com"); Ui.Health("Health", 20); Ui.Radar("Hero", ["A", "B", "C"], [1f, 2f, 3f]); Ui.Levels("Now", 60, LevelsStyle.Dots); Ui.Levels("Mine", [0f, .5f, 1f]); break;
+                }
+            } Native.mg_frame_end();
+        }
+        void Run(int n) { for (int k = 0; k < n; k++) Frame(); }
+        // clicks on a grid of places, until something happened
+        bool Find(string control, Func<bool> done, int held = 1) { what = control; Native.mg_input_mouse(-10, -10); Run(30); for (int y = 34; y < 420; y += 14) for (int x = 24; x < 490; x += 34) { Native.mg_input_mouse(x, y); Run(1); Native.mg_input_button(0, 1); Run(held); if (done()) { Native.mg_input_button(0, 0); Run(20); return true; } Native.mg_input_button(0, 0); Run(1); if (done()) return true; } return false; }
+        void Keys(string t) { foreach (char c in t) { Native.mg_input_char(c); Run(1); } Run(2); }
+        Check(Find("segmented", () => view == 2), "segmented: " + view);
+        what = "pin"; Native.mg_input_mouse(-10, -10); Run(30); for (int y = 34; y < 200 && code == ""; y += 14) { Native.mg_input_mouse(40, y); Run(1); Native.mg_input_button(0, 1); Run(1); Native.mg_input_button(0, 0); Run(1); Keys("12x34"); } Check(code == "1234", "pin: " + code);
+        what = "password"; Native.mg_input_mouse(-10, -10); Run(30); for (int y = 34; y < 200 && pass2 == ""; y += 14) { Native.mg_input_mouse(40, y); Run(1); Native.mg_input_button(0, 1); Run(1); Native.mg_input_button(0, 0); Run(1); Keys("pässword"); } Check(pass2 == "pässword" && Ui.PasswordStrength("") == 0 && Ui.PasswordStrength("1234") == 1 && Ui.PasswordStrength("Tr4in-over-hill-91!") == 4, "password: " + pass2.Length);
+        Check(Find("calendar", () => day != 24) && month is >= 1 and <= 12, "calendar: " + day);
+        Check(Find("joystick", () => stick != default) && Math.Abs(stick.X) <= 1, "joystick"); Run(40); Check(stick == default, "joystick: goes back " + stick);
+        Check(Find("hold", () => erased > 0, 45) && erased == 1, "hold: " + erased); Check(Find("price", () => bought > 0) && bought == 1, "price: " + bought);
+        Check(Find("faq", () => open >= 0), "faq"); Check(Find("slots", () => slot == 2), "slots: " + slot); Check(Find("equalizer", () => bands.Any(b => b != 0)) && bands.All(b => b is >= -12 and <= 12), "equalizer");
+        what = "clock"; Run(30); Check(hour == 7 && minute == 30, "clock"); what = "shows"; Run(60); bool thrown = false; try { Ui.Slots("Bag", ["a", "b"], ref slot, 2, [1]); } catch (ArgumentException) { thrown = true; } Check(thrown, "slots: too few counts");
+        Native.mg_input_mouse(-10, -10);
+    }
+
     File.WriteAllText(Path.Combine(folder, "MeGUI Tasks", "data.json"), "{ broken"); Check(new Person(new TasksApp()).Form.Property("list", "items") == "" && File.Exists(Path.Combine(folder, "MeGUI Tasks", "data.broken.json")), "a broken file is kept aside");
 }
 catch (Exception e) { bad++; Console.WriteLine("  FAILED " + e); }
