@@ -68,7 +68,8 @@ const [, , native, out] = process.argv;
 if (!native) fs.writeFileSync(plugins["win-x64"].file + ".meta", meta(plugins["win-x64"]));
 else {
   fs.mkdirSync(out, { recursive: true });
-  for (const name of fs.readdirSync(".")) if (!/^\.|~$/.test(name)) fs.cpSync(name, path.join(out, name), { recursive: true });
+  const skip = new Set([native, out].map((p) => path.relative(".", p).split(path.sep)[0])); // both may be in this folder
+  for (const name of fs.readdirSync(".")) if (!/^\.|^(docs|tools)~$/.test(name) && !skip.has(name)) fs.cpSync(name, path.join(out, name), { recursive: true });
   const home = process.cwd();
   native && process.chdir(out);
   for (const [rid, p] of Object.entries(plugins)) {
