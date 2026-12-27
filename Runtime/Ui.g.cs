@@ -33,6 +33,9 @@ public enum DockSide { Center, Left, Right, Top, Bottom, Below, Float, Outside }
 public enum Ease { Linear, In, Out, InOut, Back, Elastic, Bounce }
 /// <summary>How something enters.</summary>
 public enum Entrance { Fade, Up, Down, Left, Right, Zoom, Pop }
+/// <summary>Parts of the controls in <see cref="Ui.Look"/>.</summary>
+[Flags]
+public enum LookParts { All = 0, Theme = 1, Accent = 2, Colors = 4, Size = 8, Shape = 16, Glass = 32, Motion = 64, Sound = 128, Share = 256 }
 [Flags]
 public enum TextFlags { None = 0, Password = 1, ReadOnly = 2, LineNumbers = 4, Code = 8 }
 [Flags]
@@ -121,7 +124,7 @@ public static unsafe partial class Ui
     public static void Brand(string title, string subtitle = "", string icon = "") => Native.mg_brand(title, subtitle, icon);
     public static void NavGroup(string label) => Native.mg_nav_group(label);
     public static bool Nav(string label, string icon, ref int current, int value) { fixed (int* p = &current) return Native.mg_nav_item(label, icon, p, value) != 0; }
-    public static bool Nav<T>(string label, string icon, ref T current, T value) where T : struct, Enum
+    public static bool Nav<T>(string label, string icon, ref T current, T value) where T : struct, System.Enum
     {
         int c = Convert.ToInt32(current);
         bool r = Nav(label, icon, ref c, Convert.ToInt32(value));
@@ -134,7 +137,7 @@ public static unsafe partial class Ui
     public static void HeaderRight() => Native.mg_header_right();
     public static void Title(string title, string subtitle = "") => Native.mg_title(title, subtitle);
     public static bool Tabs(string id, ref int current, params string[] items) { fixed (int* p = &current) return Native.mg_tabs(id, items, items.Length, p) != 0; }
-    /// <summary>Floats over the bottom of the window, on glass. Call it after the content.</summary>
+    /// <summary>ReadOnlySpan<float> over the bottom of the window, on glass. Call it after the content.</summary>
     public static bool TabBar(string id, ref int current, params (string Name, string Icon)[] items) { fixed (int* p = &current) return Native.mg_tab_bar(id, Array.ConvertAll(items, q => q.Name), Array.ConvertAll(items, q => q.Icon), items.Length, p) != 0; }
     public static bool IconButton(string id, string icon, string tooltip = "") => Native.mg_icon_button(id, icon, tooltip) != 0;
     public static void Footer(string left, string right = "") => Native.mg_footer(left, right);
@@ -167,14 +170,14 @@ public static unsafe partial class Ui
     public static bool Number(string label, ref float value, float step = 1, float min = -1e9f, float max = 1e9f, string format = "%.0f") { fixed (float* p = &value) return Native.mg_number(label, p, step, min, max, format) != 0; }
     public static bool Combo(string label, ref int current, params string[] items) { fixed (int* p = &current) return Native.mg_combo(label, p, items, items.Length) != 0; }
     /// <summary>Picks a value of an enum by name.</summary>
-    public static bool Combo<T>(string label, ref T current) where T : struct, Enum
+    public static bool Combo<T>(string label, ref T current) where T : struct, System.Enum
     {
         int i = Array.IndexOf(EnumCache<T>.Values, current);
         bool r = Combo(label, ref i, EnumCache<T>.Names);
         if (r) current = EnumCache<T>.Values[i];
         return r;
     }
-    private static class EnumCache<T> where T : struct, Enum { public static readonly T[] Values = (T[])Enum.GetValues(typeof(T)); public static readonly string[] Names = Enum.GetNames(typeof(T)); }
+    private static class EnumCache<T> where T : struct, System.Enum { public static readonly T[] Values = (T[])Enum.GetValues(typeof(T)); public static readonly string[] Names = Enum.GetNames(typeof(T)); }
     /// <summary>Any of up to 32 items, one bit each.</summary>
     public static bool MultiCombo(string label, ref uint mask, params string[] items) { fixed (uint* p = &mask) return Native.mg_multi_combo(label, p, items, items.Length) != 0; }
     /// <summary>Small switches that wrap, up to 32. One bit of the mask for each.</summary>
@@ -243,7 +246,7 @@ public static unsafe partial class Ui
     public static void Cell(string text, Level level) => Native.mg_table_cell_badge(text, (int)level);
     public static Scope Log(string id, float height = 0) { Native.mg_log_begin(id, height); return new(Scope.Kind.Log); }
     public static void LogLine(Level level, string time, string text) => Native.mg_log_line((int)level, time, text);
-    public static void Stat(string label, string value, string change = "", Level level = Level.Success, ReadOnlySpan<float> history = default) { fixed (float* p = history) Native.mg_stat(label, value, change, (int)level, p, history.Length); }
+    public static void Stat(string label, string value, string change = "", Level level = Level.Success, ReadOnlySpan<float> history = default) { fixed (float* p = history) Native.mg_stat(label, value, change, (int)level, p, p == null ? 0 : history.Length); }
     /// <summary>Equal min and max fit the data.</summary>
     public static void PlotLine(string id, ReadOnlySpan<float> values, float min = 0, float max = 0, float height = 130) { fixed (float* p = values) Native.mg_plot_line(id, p, values.Length, min, max, height); }
     public static void PlotBars(string id, ReadOnlySpan<float> values, float min = 0, float max = 0, float height = 130) { fixed (float* p = values) Native.mg_plot_bars(id, p, values.Length, min, max, height); }
@@ -376,7 +379,7 @@ public static unsafe partial class Ui
     public static bool NodeSelected(int node) => Native.mg_node_selected(node) != 0;
     /// <summary>Right after <see cref="Nodes"/>: shows every node.</summary>
     public static void NodesFit() => Native.mg_nodes_fit();
-    /// <summary>Points from 0 to 1, sorted by X. Double-click adds one, right-click removes one.</summary>
+    /// <summary>ReadOnlySpan<Vector2> from 0 to 1, sorted by X. Double-click adds one, right-click removes one.</summary>
     public static bool Curve(string label, List<Vector2> points, float height = 150)
     {
         int n = points.Count, room = Math.Max(32, n + 1);
@@ -474,6 +477,22 @@ public static unsafe partial class Ui
     public static Scope Style(Metric slot, float value) { Native.mg_style_metric((int)slot, value); return new(1); }
     /// <summary>Keeps the current look as a theme with this name.</summary>
     public static bool AddTheme(string name) => Native.mg_theme_add(name) != 0;
+    /// <summary>Controls with which the people who use your program change its look: a theme, colors, size, corners and more. What they choose stays on top of your own theme.</summary>
+    /// <returns>True when something changed.</returns>
+    public static bool Look(LookParts parts = LookParts.All) => Native.mg_look((uint)parts) != 0;
+    /// <summary>A small palette button that shows these controls in a popup.</summary>
+    public static bool LookButton(LookParts parts = LookParts.All) => Native.mg_look_button((uint)parts) != 0;
+    /// <summary>Call it once before the app starts: restores what the user chose, and saves each change. <c>Ui.LookFile(Ui.UserFile("My app", "look.txt"))</c></summary>
+    public static void LookFile(string path) => Native.mg_look_file(path);
+    /// <summary>Offers only these themes.</summary>
+    public static void LookThemes(params string[] names) => Native.mg_look_themes(names, names.Length);
+    /// <summary>What the user chose as text, to store it yourself. Empty when nothing was changed.</summary>
+    public static string LookText => Str(Native.mg_look_text());
+    public static bool LookApply(string text) => Native.mg_look_apply(text) != 0;
+    /// <summary>Back to the look of the program.</summary>
+    public static void LookReset() => Native.mg_look_reset();
+    /// <summary>A path in the settings folder of the current user. The folder is made if needed.</summary>
+    public static string UserFile(string app, string name) => Str(Native.mg_user_file(app, name));
     /// <summary>Writes the look to a small text file.</summary>
     public static bool SaveTheme(string path) => Native.mg_theme_save(path) != 0;
     public static bool LoadTheme(string path) => Native.mg_theme_load(path) != 0;

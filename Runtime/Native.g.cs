@@ -173,6 +173,15 @@ public static unsafe class Native
     public const int MetricGlassDepth = 30;
     public const int MetricGlassLight = 31;
     public const int MetricCount = 32;
+    public const int LookTheme = 1;
+    public const int LookAccent = 2;
+    public const int LookColors = 4;
+    public const int LookSize = 8;
+    public const int LookShape = 16;
+    public const int LookGlass = 32;
+    public const int LookMotion = 64;
+    public const int LookSound = 128;
+    public const int LookShare = 256;
     public const int ShaderGlslVertex = 0;
     public const int ShaderGlslFragment = 1;
     public const int ShaderGlslPostVertex = 2;
@@ -210,6 +219,8 @@ public static unsafe class Native
     public static extern void mg_app_end();
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_app_quit();
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_app_run(nint frame, nint user);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern void mg_app_close();
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
@@ -605,6 +616,23 @@ public static unsafe class Native
     public static extern uint mg_theme_color_get(int slot);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern float mg_theme_metric_get(int slot);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_look(uint parts);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_look_button(uint parts);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_look_file([MarshalAs(UnmanagedType.LPUTF8Str)] string? path);
+    [DllImport(Lib, EntryPoint = "mg_look_themes", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void mg_look_themes_(byte** names, int count);
+    public static void mg_look_themes(string[] names, int count) { using var u = new Texts(names); mg_look_themes_(u[0], count); }
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_look_text();
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int mg_look_apply([MarshalAs(UnmanagedType.LPUTF8Str)] string? text);
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void mg_look_reset();
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    public static extern nint mg_user_file([MarshalAs(UnmanagedType.LPUTF8Str)] string? app, [MarshalAs(UnmanagedType.LPUTF8Str)] string? name);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     public static extern int mg_theme_add([MarshalAs(UnmanagedType.LPUTF8Str)] string? name);
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]

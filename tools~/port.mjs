@@ -58,6 +58,8 @@ out("Native.g.cs", wrap(n));
 // ---- the wrapper ----
 const vectors = (s) => s.replace("using System.Numerics;\n", "using UnityEngine;\n");
 let u = vectors(read(cs + "/src/MeGUI/Ui.cs"));
+for (const [name, type] of Object.entries({ Floats: "ReadOnlySpan<float>", Points: "ReadOnlySpan<Vector2>", Bytes: "ReadOnlySpan<byte>", FloatSpan: "Span<float>", BoolSpan: "Span<bool>" })) u = must(u, new RegExp(`\\b${name} (?=[a-z])`, "g"), type + " ");
+u = u.replaceAll("default!", "default");
 const cut = (from, to) => { const a = u.indexOf(from), b = u.indexOf(to, a); if (a < 0 || b < 0) throw new Error("not found: " + from); u = u.slice(0, a) + u.slice(b); };
 cut("    // Runs before any other code here", "    // ---- app ---");
 cut("    /// <summary>Opens a window and calls", "    public static string Version");
@@ -72,11 +74,9 @@ u = must(u, "public float X, Y, Zoom; public CanvasView() => Zoom = 1; }", "publ
 u = must(u, "Enum.GetValues<T>()", "(T[])Enum.GetValues(typeof(T))"); u = must(u, "Enum.GetNames<T>()", "Enum.GetNames(typeof(T))");
 u = must(u, "DateOnly", "DateTime");
 u = must(u, "{ _kind = kind; Open = open; }", "{ _kind = kind; _count = 0; Open = open; }");
-u = must(u, "CollectionsMarshal.AsSpan(points)", "points.ToArray()"); u = must(u, "points.AddRange(buffer.AsSpan(0, n));", "for (int i = 0; i < n; i++) points.Add(buffer[i]);");
+u = must(u, "CollectionsMarshal.AsSpan(points)", "points.ToArray()");
 u = must(u, "&p.X, &p.Y", "&p.x, &p.y"); u = must(u, "&p->X, &p->Y", "&p->x, &p->y");
-u = must(u, "ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels);", "if (channels <= 0) throw new ArgumentOutOfRangeException(nameof(channels));");
 u = must(u, "public enum Motion ", "public enum Entrance "); u = must(u, "Motion motion", "Entrance motion"); // UnityEngine has a Motion
-u = must(u, "Encoding.UTF8.GetBytes(text, _buffer)", "Encoding.UTF8.GetBytes(text, 0, text.Length, _buffer, 0)");
 u = must(u, "=> Marshal.PtrToStringUTF8(Native.mg_markdown(text));", "{ nint p = Native.mg_markdown(text); return p == 0 ? null : Str(p); }");
 u = must(u, "public static float Fps", "internal static string Str(nint p)\n    {\n        if (p == 0) return \"\";\n        int n = 0;\n        while (((byte*)p)[n] != 0) n++;\n        return Encoding.UTF8.GetString((byte*)p, n);\n    }\n    public static float Fps");
 out("Ui.g.cs", wrap(u));
