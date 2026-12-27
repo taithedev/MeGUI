@@ -268,6 +268,14 @@ int mg_app_open(const char* title, int w, int h, unsigned flags) {
     return 1;
 }
 
+int mg_form_open(const char* form) {
+    float w, h;
+    if (!mg_form_size(form, &w, &h)) { g_error = "There is no form with this name"; return 0; }
+    const std::string title = mg_form_title(form);
+    if (!mg_app_open(title.c_str(), (int)w, (int)h, MG_APP_BORDERLESS | MG_APP_TRANSPARENT)) return 0;
+    mg_form_size(form, &w, &h);
+    return 1;
+}
 int mg_app_begin(void) {
     if (!win || !g) return 0;
     bool hidden = (appFlags & MG_APP_HIDDEN) != 0;

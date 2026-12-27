@@ -6,7 +6,7 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.7.0", "version");
+Check(Ui.Version == "1.8.0", "version");
 Check(Ui.Themes.Count == 12 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
@@ -166,6 +166,20 @@ unsafe
     }
     Native.mg_frame_end();
     File.Delete(file);
+}
+{ // forms
+    var form = Form.Parse("t", "megui form 1\nform title=T size=300,200\ntoggle on at=0,0 size=300,0 text=On\ninput name at=0,40 size=300,0 value=Ada\ncombo pick at=0,110 size=300,0 items=\"x\\ny\" value=1\nrange span at=0,150 size=300,0 value=20,80\n");
+    var events = new List<string>();
+    void Draw() { Native.mg_frame_begin(800, 600, 1, 1 / 60f); using (Ui.Window("Form", 500, 500)) using (Ui.Content()) form.Show(); Native.mg_frame_end(); events.AddRange(form.Events); }
+    for (int i = 0; i < 30; i++) Draw();
+    Check(form.Rect("on", out var at) && !form.Rect("no", out _), "where it is");
+    Native.mg_input_mouse(at.X + at.Z - 12, at.Y + at.W / 2); Draw(); Native.mg_input_button(0, 1); Draw(); Native.mg_input_button(0, 0); Draw();
+    Check(events.SequenceEqual(new[] { "on" }) && form.On("on") && form.Event("on"), "form event");
+    Check(form.Text("name") == "Ada" && form.Text("pick") == "y" && form.Number("pick") == 1 && form.Number("span", 1) == 80, "form values");
+    Check(form.Set("pick", "x") && form.Set("on", false) && form.Set("name", "Eve") && !form.Set("no", 1) && !form.On("on") && form.Number("pick") == 0 && form.Text("name") == "Eve", "setting form values");
+    Check(form.Enable("on", false) && form.Property("on", "enabled") == "false" && form.SetProperty("on", "text", "Off") && !form.SetProperty("on", "nothing", "1") && form.Source.Contains("text=Off") && form.Title == "T" && form.Size.X >= 300, "form properties");
+    Native.mg_frame_begin(1200, 800, 1, 1 / 60f); form.Designer(); Native.mg_frame_end();
+    string message = ""; try { Form.Parse("bad", "nothing"); } catch (FormatException e) { message = e.Message; } Check(message.Contains("Line 1"), "a wrong form says why");
 }
 Native.mg_embed_shutdown();
 Console.WriteLine($"{checks} checks, {failed} failed");

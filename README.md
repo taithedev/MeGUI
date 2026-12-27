@@ -23,7 +23,7 @@ Ui.Run("Hello MeGUI", 460, 380, () =>
 
 ## Add it to your project
 
-**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.7.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
+**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.8.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
 
 ```sh
 dotnet nuget add source C:/packages --name MeGUI
