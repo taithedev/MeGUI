@@ -20,6 +20,7 @@ MG_WINDOW_NO_RESIZE = 4
 MG_WINDOW_NO_SHADOW = 8
 MG_WINDOW_GLASS = 16
 MG_DESIGNER_INSIDE = 32
+MG_DESIGNER_SCRIPTS = 64
 MG_SIDEBAR_FULL = 0
 MG_SIDEBAR_STACKED = 1
 MG_SIDEBAR_ICONS = 2
@@ -72,6 +73,12 @@ MG_MOTION_LEFT = 3
 MG_MOTION_RIGHT = 4
 MG_MOTION_ZOOM = 5
 MG_MOTION_POP = 6
+MG_MOTION_DROP = 7
+MG_MOTION_BOUNCE = 8
+MG_MOTION_ELASTIC = 9
+MG_MOTION_SHRINK = 10
+MG_MOTION_RISE = 11
+MG_MOTION_GLIDE = 12
 MG_ITEM_HOVERED = 1
 MG_ITEM_HELD = 2
 MG_ITEM_CLICKED = 4
@@ -495,6 +502,8 @@ FUNCTIONS = {
     "mg_form_show": (c_int, [c_char_p]),
     "mg_form_size": (c_int, [c_char_p, POINTER(c_float), POINTER(c_float)]),
     "mg_form_title": (c_char_p, [c_char_p]),
+    "mg_form_control": (c_char_p, [c_char_p, c_int]),
+    "mg_form_gives": (c_char_p, [c_char_p, c_char_p]),
     "mg_form_event": (c_int, [c_char_p, c_char_p]),
     "mg_form_event_name": (c_char_p, [c_char_p, c_int]),
     "mg_form_number": (c_float, [c_char_p, c_char_p, c_int]),
@@ -506,6 +515,7 @@ FUNCTIONS = {
     "mg_form_set": (c_int, [c_char_p, c_char_p, c_char_p, c_char_p]),
     "mg_form_code": (c_char_p, [c_char_p, c_int, c_int]),
     "mg_designer": (c_int, [c_char_p, c_uint]),
+    "mg_designer_wish": (c_char_p, [c_char_p]),
     "mg_collab_host": (c_int, [c_char_p, c_char_p, c_int, c_uint]),
     "mg_collab_invitation": (c_char_p, [c_char_p]),
     "mg_collab_join": (c_int, [c_char_p, c_char_p, c_char_p]),

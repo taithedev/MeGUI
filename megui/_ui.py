@@ -19,7 +19,9 @@ Style = Literal["default", "accent", "ghost", "danger", "glass"]
 Side = Literal["center", "left", "right", "top", "bottom", "below", "float", "outside"]
 Ease = Literal["linear", "in", "out", "in_out", "back", "elastic", "bounce"]
 Series = Literal["line", "area", "bars", "scatter"]
-Motion = Literal["fade", "up", "down", "left", "right", "zoom", "pop"]
+Motion = Literal["fade", "up", "down", "left", "right", "zoom", "pop", "drop", "bounce", "elastic", "shrink", "rise", "glide"]
+Effect = Literal["glow", "edge", "shine", "pulse", "ripple", "breathe", "neon", "rainbow", "chase", "rings", "sparkle", "orbit",
+                 "dash", "corners", "scan", "embers", "bubbles", "electric", "spotlight", "burst"]
 
 _LEVELS = {"info": 0, "success": 1, "warning": 2, "error": 3}
 _PRESENCE = {"nothing": 0, "online": 1, "away": 2, "busy": 3}
@@ -29,7 +31,7 @@ _STYLES = {"default": 0, "accent": 1, "ghost": 2, "danger": 3, "glass": 4}
 _SIDEBARS = {"full": 0, "stacked": 1, "icons": 2}
 _SIDES = {"center": 0, "left": 1, "right": 2, "top": 3, "bottom": 4, "below": 5, "float": 6, "outside": 7}
 _EASES = {"linear": 0, "in": 1, "out": 2, "in_out": 3, "back": 4, "elastic": 5, "bounce": 6}
-_MOTIONS = {"fade": 0, "up": 1, "down": 2, "left": 3, "right": 4, "zoom": 5, "pop": 6}
+_MOTIONS = {"fade": 0, "up": 1, "down": 2, "left": 3, "right": 4, "zoom": 5, "pop": 6, "drop": 7, "bounce": 8, "elastic": 9, "shrink": 10, "rise": 11, "glide": 12}
 
 _SERIES = {"line": 0, "area": 1, "bars": 2, "scatter": 3}
 
@@ -774,7 +776,7 @@ def emission(amount: Optional[float] = None) -> None:
     _lib.mg_emission(-1 if amount is None else amount)
 
 
-def effect(name: Literal["glow", "edge", "shine", "pulse", "ripple"], strength: float = 1) -> None:
+def effect(name: Effect, strength: float = 1) -> None:
     """On the previous item or card."""
     _lib.mg_item_effect(_c(name), strength)
 
@@ -839,7 +841,7 @@ def backgrounds() -> builtins.list[str]:
 
 
 def background_group(name: str) -> str:
-    """Classic, Space, Nature, Pattern, Tech or Soft. Empty when it is not built in."""
+    """Classic, Space, Nature, Pattern, Tech, Soft, World, Energy or Abstract. Empty when it is not built in."""
     return _s(_lib.mg_background_group(_c(name)))
 
 
@@ -1660,6 +1662,17 @@ class Form:
     @builtins.property
     def title(self) -> str:
         return _s(_lib.mg_form_title(self._id))
+
+    def controls(self) -> builtins.list[str]:
+        """The names of all its controls."""
+        found: builtins.list[str] = []
+        while name := _s(_lib.mg_form_control(self._id, len(found))):
+            found.append(name)
+        return found
+
+    def gives(self, control: str) -> str:
+        """What an event of the control is about: click, switch, number, range, choice, choices, text, date, color, or "" when it has none."""
+        return _s(_lib.mg_form_gives(self._id, _c(control)))
 
     def event(self, control: str) -> bool:
         """Whether the control was clicked, or changed by the user, in this frame."""

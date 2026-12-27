@@ -350,7 +350,7 @@ class Tests(unittest.TestCase):
         self.draw(build, 30)
         self.assertTrue(state["fold"] and state["inside"])
         self.assertEqual([state[k] for k in ("open", "step", "page", "opacity", "back")], [True, 1, 3, 0.5, "galaxy"])
-        self.assertEqual((len(ui.backgrounds()), ui.background_group("ocean"), ui.background_group("nope")), (84, "Nature", ""))
+        self.assertEqual((len(ui.backgrounds()), ui.background_group("ocean"), ui.background_group("nope")), (120, "Nature", ""))
 
     def test_working_together(self):
         a, b = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), ui.Form.parse("b", "megui form 1\nform title=Mine\n")
@@ -381,7 +381,7 @@ class Tests(unittest.TestCase):
         self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.10.0")
+        self.assertEqual(ui.__version__, "1.11.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 
