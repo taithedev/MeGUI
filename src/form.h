@@ -194,6 +194,7 @@ bool form_words(const std::string& line, std::vector<std::pair<std::string, std:
 bool form_read(const char* path, std::string& out);
 bool form_write(const char* path, const std::string& s);
 bool open_link(const std::string& address);
+std::string program_beside(const char* name); // the path of a program in the folder of this one, or only its name when it is not there
 std::string user_file(const char* app, const char* name); // where a program keeps things of its user
 std::string form_code(Form& f, int language, bool embed);
 std::string project_code(const Project& p, int language, bool embed);

@@ -1510,6 +1510,21 @@ int main(int argc, char** argv) {
         CHECK(mg_form_load("pg", path.c_str())); run(5); CHECK(is_project(text()) && form_get("pg")->path == path && !project_get("pg")); // the designer took it
         CHECK(mg_form_parse("pg", "megui form 1\nform title=\"Alone\" size=300,200\n")); ui(); CHECK(!is_project(text())); remove(path.c_str());
     });
+    test("files that others change", [] {
+        const std::string path = "megui_test_watch.megui", one = "megui form 1\nform title=\"T\" size=300,200\nbutton a at=0,0 size=100,38 text=One\nbutton b at=0,60 size=100,38 text=Two\n";
+        CHECK(form_write(path.c_str(), one) && mg_form_load("w", path.c_str()));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("w", MG_WINDOW_FILL); mg_frame_end(); };
+        auto run = [&](int n) { for (int k = 0; k < n; k++) ui(); }; auto tap = [&](int k, int m = 0) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); run(40); };
+        run(60); Form& f = *form_get("w"); f.find("a")->text = "Mine"; run(40); // not saved
+        std::string t = one; t.replace(t.find("Two"), 3, "Theirs"); t += "toggle c at=0,120 size=200 text=New\n"; CHECK(form_write(path.c_str(), t)); run(80);
+        CHECK(f.find("a")->text == "Mine" && f.find("b")->text == "Theirs" && f.find("c")); tap('Z', 2); CHECK(f.find("a")->text == "Mine" && f.find("b")->text == "Two" && !f.find("c")); tap('Y', 2); CHECK(f.find("c")); // one step
+        CHECK(form_write(path.c_str(), "megui form 1\nbut")); run(80); CHECK(f.find("c") && f.find("a")->text == "Mine"); // half written
+        CHECK(form_write(path.c_str(), t)); run(80); CHECK(f.items.size() == 3);
+        // the same with pages
+        const std::string many = "megui project 1\nproject title=P start=x\n==== x\n" + one + "==== y\n" + one; CHECK(form_write(path.c_str(), many) && mg_form_load("w", path.c_str())); run(60);
+        form_get("w")->find("a")->text = "Mine"; run(40); std::string n = many; n.replace(n.rfind("Two"), 3, "Far"); n.replace(n.find("Two"), 3, "Near"); n += "==== z\n" + one; CHECK(form_write(path.c_str(), n)); run(80);
+        const std::string now = mg_form_source("w"); CHECK(now.find("Mine") != now.npos && now.find("Near") != now.npos && now.find("Far") != now.npos && now.find("==== z") != now.npos && form_get("w")->find("b")->text == "Near"); remove(path.c_str()); run(80); CHECK(mg_form_source("w") == now);
+    });
     test("own backgrounds and themes", [] {
         for (int h = 0; h < 36; h++) for (int s = 0; s <= 4; s++) for (int v = 1; v <= 4; v++) for (int light = 0; light < 2; light++) for (float tint : {0.f, .7f, 1.f}) { // any color gives a theme that can be read
             const Theme t = theme_from(from_hsv((float)h / 36, (float)s / 4, (float)v / 4), light != 0, tint);

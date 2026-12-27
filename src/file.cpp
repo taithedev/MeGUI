@@ -52,6 +52,26 @@ static std::string plain_name(const char* s) {
     while (!o.empty() && (o.back() == '.' || o.back() == ' ')) o.pop_back();
     return o.empty() ? "megui" : o;
 }
+std::string program_beside(const char* name) {
+    std::string me;
+#if defined(_WIN32)
+    wchar_t w[2048] = {};
+    char b[6144] = {};
+    if (GetModuleFileNameW(nullptr, w, 2047) && WideCharToMultiByte(CP_UTF8, 0, w, -1, b, sizeof b, nullptr, nullptr) > 0) me = b;
+    const char* const END = ".exe";
+#else
+    const char* const END = "";
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
+    char b[4096] = {};
+    if (readlink("/proc/self/exe", b, sizeof b - 1) > 0) me = b;
+#endif
+#endif
+    const size_t p = me.find_last_of("/\\");
+    if (p == me.npos) return name;
+    const std::string there = me.substr(0, p + 1) + name + END;
+    if (FILE* f = open_file(there.c_str(), "rb")) { fclose(f); return there; }
+    return name;
+}
 std::string user_file(const char* app, const char* name) {
     const std::string a = plain_name(app), n = plain_name(name);
 #if defined(_WIN32)

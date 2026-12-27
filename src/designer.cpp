@@ -178,7 +178,7 @@ struct Designer {
     Presence me; std::vector<char> nick = std::vector<char>(48), invitation = std::vector<char>(256), relay = std::vector<char>(200); int reach = 0, byRelay = 0; // 0 this network, 1 everywhere, 2 this computer
     std::vector<char> text; int textOf = 0, textAt = 0; bool textFresh = false; // the box to type in after a double click
     int openColors = 1, openShape = 0, openMotion = 0;
-    std::string last, seen, saved;
+    std::string last, seen, saved, disk; float looked = 0; // disk: what the file said the last time
     float seenAt = 0;
     char find[64] = {};
     int over = 0; // the box things would drop into
@@ -326,12 +326,14 @@ void begin(Designer& d, Form& f, const std::string& all, const std::string& path
     d.sel.clear(); d.undo.clear(); d.redo.clear(); d.log.clear();
     d.last = d.seen = form_text(f);
     d.saved = whole(d, f);
+    d.disk.clear();
     d.placed = false; d.pw = 0;
 }
 bool open_path(Designer& d, Form& f, const std::string& path) {
     std::string t;
     if (!form_read(path.c_str(), t)) { mg_notify(MG_ERROR, "Cannot open the file", path.c_str(), 6); return false; }
     begin(d, f, t, path);
+    d.disk = t;
     return true;
 }
 bool save_to(Designer& d, Form& f, std::string path) {
@@ -340,7 +342,7 @@ bool save_to(Designer& d, Form& f, std::string path) {
     const std::string all = whole(d, f);
     if (!form_write(path.c_str(), all)) { mg_notify(MG_ERROR, "Cannot save", path.c_str(), 6); return false; }
     f.path = path;
-    f.file = d.saved = all;
+    f.file = d.saved = d.disk = all;
     mg_notify(MG_SUCCESS, "Saved", short_name(f).c_str(), 2);
     return true;
 }
@@ -618,6 +620,58 @@ void hear(Designer& d, Form& f) { // what came in since the last frame
     for (auto& c : n.changes) if (c.author != me) say(d, c.author, d.people[c.author], changes_text(c.ops));
     for (auto& l : n.lines) { say(d, l.id, "", l.text); mg_notify(MG_INFO, l.text.c_str(), "", 4); }
     if (collab_state(f.name) == MG_COLLAB_OFF) d.follow = -1;
+}
+std::string merged(const std::string& base, const std::string& theirs, const std::string& mine) { // theirs and mine both started from base
+    Doc a, b, c;
+    if (!doc_read(a, base) || !doc_read(b, theirs) || !doc_read(c, mine)) return "";
+    Ops ops = doc_diff(a, b);
+    Names moved;
+    doc_merge(c, ops, moved);
+    return doc_text(c);
+}
+void watch(Designer& d, Form& f) { // another program changed the file, for example an AI. What you did stays, and this is one step that can be taken back
+    if (f.path.empty() || d.drag != D_NONE || g->down[0] || typing() || (g->time >= d.looked && g->time - d.looked < .5f)) return;
+    d.looked = g->time;
+    std::string s, err;
+    if (!form_read(f.path.c_str(), s) || s == d.saved || s == d.disk) return;
+    const bool first = d.disk.empty() && d.saved.empty();
+    d.disk = s;
+    Project next, base;
+    const bool many = is_project(s);
+    Form test;
+    if (first || (many ? !project_parse(next, s, err) : !form_parse(test, s.c_str(), err))) return; // half written, or wrong
+    const bool mine = whole(d, f) != d.saved;
+    if (many != d.many || (many && !project_parse(base, d.saved, err))) {
+        if (mine) { mg_notify(MG_WARNING, "The file changed", "Another program changed it, and you have changes that are not saved. Save under another name to keep both.", 8); return; }
+        begin(d, f, s, f.path);
+        mg_notify(MG_INFO, "The file changed", "This is what another program made of it.", 4);
+        return;
+    }
+    commit(d, f, true);
+    std::string now = form_text(f);
+    if (many) {
+        const std::string here = d.p.pages[(size_t)d.page].name;
+        d.p.pages[(size_t)d.page].text = now;
+        for (auto& q : next.pages) {
+            const int own = d.p.find(q.name), was = base.find(q.name);
+            if (own < 0) { if (was < 0) d.p.pages.push_back(q); continue; }
+            if (was < 0 || q.text == base.pages[(size_t)was].text) continue;
+            const std::string t = merged(base.pages[(size_t)was].text, q.text, d.p.pages[(size_t)own].text);
+            if (!t.empty()) { d.p.pages[(size_t)own].text = t; if (own != d.page) d.steps.erase(q.name); else now = t; }
+        }
+        for (auto& q : base.pages) { const int own = d.p.find(q.name); if (next.find(q.name) < 0 && own >= 0 && d.p.pages[(size_t)own].text == q.text && q.name != here && d.p.pages.size() > 1) d.p.pages.erase(d.p.pages.begin() + own); } // deleted, and you did not touch it
+        d.page = std::max(0, d.p.find(here));
+        if (next.title != base.title) d.p.title = next.title;
+        if (next.change != base.change) d.p.change = next.change;
+        const std::string start = next.pages[(size_t)next.start].name;
+        d.p.start = std::max(0, d.p.find(start != base.pages[(size_t)base.start].name || d.p.start >= (int)d.p.pages.size() ? start : d.p.pages[(size_t)d.p.start].name));
+        d.trail.clear();
+    } else now = merged(d.saved, s, now);
+    Doc doc;
+    if (!now.empty() && doc_read(doc, now)) { form_adopt(f, doc); clean(d, f); }
+    d.saved = s;
+    f.file = s;
+    mg_notify(MG_INFO, "Changed by another program", mine ? "Your own changes are still there." : "Ctrl+Z takes it back.", 3);
 }
 std::string doing(const Designer& d, Form& f) { // what the others read about you
     std::vector<std::string> v;
@@ -1389,6 +1443,7 @@ void bar(Designer& d, Form& f, const Rect& area) { // below the canvas
     if (d.creator && d.mode == 0 && button("pen", d.pen ? "x" : "pen", d.pen ? "Stop drawing" : "Draw", "Draw with the mouse, right on the form (P)")) d.pen = d.pen ? 0 : 1;
     const auto p = problems(d, f);
     if (button("blocks", "layers", "Blocks", "Parts that are ready to use (Ctrl+B)")) mg_modal_open("designer blocks");
+    if (button("ai", "bot", "AI", "Let Claude, ChatGPT, Gemini or Copilot work on your forms")) mg_modal_open("designer ai");
     if (button("pro", mg_pro() ? "check-circle" : "gem", "Pro", mg_pro() ? "MeGUI Pro is on" : "What MeGUI Pro has")) mg_modal_open("designer pro");
     if (!d.many && button("pages", "file-plus", "Pages", "Makes a project with several pages")) mg_modal_open("designer page");
     if (button("check", p.empty() ? "check" : "warning", p.empty() ? "No problems" : std::to_string(p.size()) + (p.size() == 1 ? " problem" : " problems"), "What does not fit, overlaps or has no text")) if (!p.empty()) mg_popup_open("designer problems");
@@ -1572,6 +1627,25 @@ void dialogs(Designer& d, Form& f) {
         mg_popup_end();
     }
     own_studio(f);
+    if (mg_modal_begin("designer ai", "Connect an AI", 640)) {
+        static int who = 0;
+        const char* const WHO[] = {"Claude", "ChatGPT", "Gemini", "Copilot"};
+        mg_text_muted("It reads and changes the forms in one folder, and looks at them as you do. What it does appears here at once, and Ctrl+Z takes it back.");
+        mg_tabs("ai", WHO, 4, &who);
+        const std::string exe = program_beside("megui_mcp"), dir = f.path.empty() ? "C:/your/project" : f.path.find_last_of("/\\") == f.path.npos ? "." : f.path.substr(0, f.path.find_last_of("/\\"));
+        auto js = [](const std::string& s) { std::string o; for (char c : s) { if (c == '\\' || c == '"') o += '\\'; o += c; } return o; };
+        const std::string run = "-- \"" + exe + "\" --folder \"" + dir + "\"", args = "\"command\": \"" + js(exe) + "\", \"args\": [\"--folder\", \"" + js(dir) + "\"]";
+        const std::string text = who == 0 ? "claude mcp add megui " + run : who == 1 ? "codex mcp add megui " + run : who == 2 ? "{ \"mcpServers\": { \"megui\": { " + args + " } } }" : "{ \"servers\": { \"megui\": { \"type\": \"stdio\", " + args + " } } }";
+        const char* const WHERE[] = {"Run this once in a terminal, for Claude Code. For Claude on the desktop, the settings have a file for it: Settings, Developer, Edit config.", "Run this once in a terminal. ChatGPT works on files through Codex, in the terminal or your editor.", "Put this in the file .gemini/settings.json of your project, for the Gemini CLI.", "Put this in the file .vscode/mcp.json of your project for Visual Studio Code, or in .mcp.json beside the solution for Visual Studio."};
+        mg_text_muted(WHERE[who]);
+        std::vector<char> b(text.begin(), text.end());
+        b.push_back(0); b.push_back(0);
+        mg_text_area("ai text", b.data(), (int)b.size(), 92, MG_TEXT_READ_ONLY | MG_TEXT_CODE);
+        if (f.path.empty()) mg_alert("Save your form first", "Then the folder is right.", MG_INFO, nullptr);
+        if (exe.find('/') == exe.npos && exe.find('\\') == exe.npos) mg_alert("megui_mcp was not found", "It belongs beside the designer. Write the whole path to it.", MG_WARNING, nullptr);
+        if (mg_button_ex("Copy##ai", "copy", MG_BUTTON_ACCENT)) { clipboard_set(text); mg_notify(MG_SUCCESS, "Copied", "", 2); }
+        mg_modal_end();
+    }
     if (mg_modal_begin("designer blocks", "Blocks", 860)) {
         if (const Preset* p = preset_gallery("blocks", false, 500)) {
             Form c;
@@ -1744,6 +1818,7 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (mg_palette_item("Make a background", "sparkles", "")) own_studio_open(0);
     if (mg_palette_item("Make a theme", "palette", "")) own_studio_open(1);
     if (mg_palette_item("MeGUI Pro", "gem", "")) mg_modal_open("designer pro");
+    if (mg_palette_item("Connect an AI: Claude, ChatGPT, Gemini, Copilot", "bot", "")) mg_modal_open("designer ai");
     if (mg_palette_item("Work together", "users", "")) mg_modal_open("designer share");
     const char* const M4[] = {"Design", "Write", "Preview", "Code", "Animate"}; const char* const I4[] = {"edit", "code", "play", "file-text", "film"};
     for (int k = 0; k < (d.creator ? 5 : 4); k++) if (mg_palette_item((std::string("Go to: ") + M4[k]).c_str(), I4[k], "")) d.mode = k;
@@ -1783,10 +1858,11 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
         mg_project_free(form);
         d.form = form;
         begin(d, form_make(form), t, path);
+        if (!path.empty()) form_read(path.c_str(), d.disk);
     }
     if (!form_get(form)) begin(d, form_make(form), flags & MG_DESIGNER_CREATOR ? MOVING[0].text : TEMPLATES[1].text, "");
     Form& f = *form_get(form);
-    if (d.form.empty()) { d.form = form; d.last = d.seen = d.saved = form_text(f); }
+    if (d.form.empty()) { d.form = form; d.last = d.seen = d.saved = form_text(f); d.disk = f.file; }
     const bool inside = (flags & MG_DESIGNER_INSIDE) != 0; // the program around it has the file
     d.scripts = (flags & MG_DESIGNER_SCRIPTS) != 0;
     d.creator = (flags & MG_DESIGNER_CREATOR) != 0;
@@ -1797,6 +1873,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     const bool plain = g->plain;
     g->plain = true; // the designer has its own undo
     hear(d, f);
+    if (!inside) watch(d, f);
     if (d.many && collab_state(f.name) == MG_COLLAB_JOINED) { d.many = false; f.path.clear(); } // it is the form of somebody else now
     d.me.pointer = false;
     clean(d, f);
