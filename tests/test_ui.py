@@ -324,7 +324,7 @@ class Tests(unittest.TestCase):
         self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.8.0")
+        self.assertEqual(ui.__version__, "1.8.1")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 
