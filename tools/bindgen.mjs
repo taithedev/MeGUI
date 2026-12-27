@@ -1,7 +1,7 @@
 // Generates the raw C# or Rust declarations from native/include/megui.h.
 // Usage: node tools/bindgen.mjs cs|rs <output file>
 import { readFileSync, writeFileSync } from "node:fs";
-const [lang, out] = process.argv.slice(2);
+const [name, out] = process.argv.slice(2), old = name === "cs-old", lang = old ? "cs" : name; // cs-old: for .NET before 7
 const src = readFileSync(new URL("../native/include/megui.h", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 const enums = [...src.matchAll(/enum\s+(\w+)\s*\{([^}]*)\}/g)].map(([, name, body]) => {
@@ -29,7 +29,7 @@ if (funcs.length !== expected) throw new Error(`parsed ${funcs.length} of ${expe
 const map = {
   cs: { void: "void", int: "int", "unsigned long long": "ulong", unsigned: "uint", float: "float", mg_color_t: "uint", "void*": "nint", "const char*": "string?", "char*": "byte*", "int*": "int*", "unsigned*": "uint*", "float*": "float*",
     "const float*": "float*", "const char* const*": "string[]", "const unsigned char*": "byte*", "unsigned char*": "byte*", "const void*": "void*", "const mg_draw_command*": "DrawCommand*", "const mg_draw_list*": "DrawList*", "mg_outside*": "Outside*",
-    mg_gl_loader: "delegate* unmanaged[Cdecl]<byte*, nint>", mg_clipboard_get_fn: "delegate* unmanaged[Cdecl]<byte*>", mg_clipboard_set_fn: "delegate* unmanaged[Cdecl]<byte*, void>" },
+    mg_frame_fn: "delegate* unmanaged[Cdecl]<nint, void>", mg_gl_loader: "delegate* unmanaged[Cdecl]<byte*, nint>", mg_clipboard_get_fn: "delegate* unmanaged[Cdecl]<byte*>", mg_clipboard_set_fn: "delegate* unmanaged[Cdecl]<byte*, void>" },
   rs: { void: "()", int: "c_int", "unsigned long long": "u64", unsigned: "c_uint", float: "f32", mg_color_t: "u32", "void*": "*mut c_void", "const char*": "*const c_char", "char*": "*mut c_char", "int*": "*mut c_int", "unsigned*": "*mut c_uint", "float*": "*mut f32",
     "const float*": "*const f32", "const char* const*": "*const *const c_char", "const unsigned char*": "*const u8", "unsigned char*": "*mut u8", "const void*": "*const c_void", "const mg_draw_command*": "*const mg_draw_command", "const mg_draw_list*": "*const mg_draw_list", "mg_outside*": "*mut mg_outside",
     mg_gl_loader: "Option<unsafe extern \"C\" fn(*const c_char) -> *mut c_void>", mg_clipboard_get_fn: "Option<unsafe extern \"C\" fn() -> *const c_char>", mg_clipboard_set_fn: "Option<unsafe extern \"C\" fn(*const c_char)>" },
@@ -43,7 +43,43 @@ if (lang === "cs") {
     "/// <summary>The C API, one to one. See native/include/megui.h for documentation.</summary>\npublic static unsafe partial class Native\n{\n    private const string Lib = \"megui_native\";\n\n";
   for (const e of enums) for (const [k, v] of e.items) o += `    public const int ${pascal(k.replace(/^MG_/, ""))} = ${v};\n`;
   o += "\n";
+  if (old) o += `    /// <summary>Lists of texts as UTF-8, for one call.</summary>
+    private readonly struct Texts : System.IDisposable
+    {
+        private readonly nint _memory;
+        private readonly int _first;
+        public Texts(string[] a, string[]? b = null)
+        {
+            string[] all = b == null ? a : [.. a, .. b];
+            int size = all.Length * sizeof(byte*) + 1;
+            foreach (string s in all) size += System.Text.Encoding.UTF8.GetMaxByteCount(s?.Length ?? 0) + 1;
+            _first = a.Length;
+            _memory = Marshal.AllocHGlobal(size);
+            byte** list = (byte**)_memory;
+            byte* at = (byte*)(list + all.Length), end = (byte*)_memory + size;
+            for (int i = 0; i < all.Length; i++)
+            {
+                string s = all[i] ?? "";
+                list[i] = at;
+                fixed (char* p = s) if (s.Length > 0) at += System.Text.Encoding.UTF8.GetBytes(p, s.Length, at, (int)(end - at));
+                *at++ = 0;
+            }
+        }
+        public byte** this[int list] => (byte**)_memory + (list == 0 ? 0 : _first);
+        public void Dispose() => Marshal.FreeHGlobal(_memory);
+    }
+
+`;
   for (const f of funcs) {
+    if (old) {
+      const args = f.args.map((a) => ({ t: ty(a.type), id: (kw.has(a.name) ? "@" : "") + a.name })), lists = args.filter((a) => a.t === "string[]");
+      const ret = f.ret === "const char*" ? "nint" : ty(f.ret);
+      const raw = args.map((a) => a.t === "string?" ? `[MarshalAs(UnmanagedType.LPUTF8Str)] string? ${a.id}` : a.t === "string[]" ? `byte** ${a.id}` : `${a.t} ${a.id}`).join(", ");
+      if (!lists.length) { o += `    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]\n    public static extern ${ret} ${f.name}(${raw});\n`; continue; }
+      o += `    [DllImport(Lib, EntryPoint = "${f.name}", CallingConvention = CallingConvention.Cdecl)]\n    private static extern ${ret} ${f.name}_(${raw});\n` +
+        `    public static ${ret} ${f.name}(${args.map((a) => a.t + " " + a.id).join(", ")}) { using var u = new Texts(${lists.map((a) => a.id).join(", ")}); ${ret === "void" ? "" : "return "}${f.name}_(${args.map((a) => a.t === "string[]" ? `u[${lists.indexOf(a)}]` : a.id).join(", ")}); }\n`;
+      continue;
+    }
     const str = f.args.some((a) => /char\*( const\*)?$/.test(a.type) && a.type.startsWith("const char"));
     const ret = f.ret === "const char*" ? "nint" : ty(f.ret);
     o += `    [LibraryImport(Lib${str ? ", StringMarshalling = StringMarshalling.Utf8" : ""})]\n    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]\n` +

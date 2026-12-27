@@ -23,7 +23,7 @@ Ui.Run("Hello MeGUI", 460, 380, () =>
 
 ## Add it to your project
 
-**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.8.1.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
+**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.9.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
 
 ```sh
 dotnet nuget add source C:/packages --name MeGUI
@@ -41,7 +41,15 @@ dotnet add reference MeGUI/src/MeGUI/MeGUI.csproj
 
 The repository has the native library for **Windows x64**. On other platforms, build it once with CMake and a C++ compiler: `tools/build-native.sh`. On Linux, install `xorg-dev libwayland-dev libxkbcommon-dev` first.
 
-You need .NET 8 or newer and OpenGL 3.3.
+You need OpenGL 3.3 and one of these:
+
+| .NET | |
+|---|---|
+| .NET 8, 9, 10 | Everything |
+| .NET Core 3, .NET 5, 6, 7 | Everything |
+| .NET Framework 4.7.2, 4.8 | Windows only. Where other versions take spans, it takes arrays. Dates are `DateTime` |
+
+The project needs C# 7.3 or newer, which every one of them has. On .NET Framework the native library is copied next to your program, for "Any CPU" too.
 
 Try the examples:
 
@@ -134,9 +142,27 @@ using (var modal = Ui.Modal("delete", "Delete this file?"))
 
 ```csharp
 Ui.Theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald graphite light liquid "liquid light"
+                           // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
+                           // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 Ui.Accent(0x22C55EFF);     // 0xRRGGBBAA
 Ui.Background("aurora");   // every frame: aurora silk eclipse waves grid nebula stars particles fireflies snow rain confetti lights
 ```
+
+**Let people change the look themselves**
+
+One call gives the people who use your program controls for its theme, colors, text size, corners, glass, motion and sounds. What they pick lies on top of your own theme and is saved for the next start. Text and fields follow the chosen colors, so everything stays readable.
+
+![The look controls](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/look.png)
+
+```csharp
+Ui.LookFile(Ui.UserFile("My app", "look.txt"));      // once before the start: restores and saves the choice
+Ui.LookThemes("ocean", "nord", "paper");             // offer only these themes
+
+Ui.Look();                                           // the controls, for example on a settings page
+Ui.LookButton(LookParts.Theme | LookParts.Accent);   // or a small button for the header that shows them
+```
+
+Name only some parts to offer less. The parts are theme, accent, colors, size, shape, glass, motion, sound and share. "Share" copies and pastes the look as text.
 
 **Glass, sound and styles of your own**
 

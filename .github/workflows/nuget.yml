@@ -74,15 +74,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
       - uses: actions/download-artifact@v4
         with:
           name: nuget
           path: packages
       - if: runner.os == 'Windows'
-        run: dotnet build nuget/test
+        shell: bash
+        run: |
+          dotnet build nuget/test -f net8.0
+          for f in net472 net8.0 net10.0; do for cpu in x64 x86; do dotnet build nuget/test/Headless -f $f -p:PlatformTarget=$cpu -o out/$f-$cpu; done; done
+          for f in net472 net8.0 net10.0; do ./out/$f-x64/Headless.exe; done
+          ./out/net472-x86/Headless.exe
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 && xvfb-run -a dotnet run --project nuget/test
+        run: sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libglx-mesa0 && xvfb-run -a dotnet run -f net8.0 --project nuget/test && dotnet run -f net10.0 --project nuget/test/Headless
   release:
     needs: [package, try]
     if: github.event_name == 'push'

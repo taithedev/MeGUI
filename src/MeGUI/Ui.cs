@@ -50,6 +50,9 @@ public enum DockSide { Center, Left, Right, Top, Bottom, Below, Float, Outside }
 public enum Ease { Linear, In, Out, InOut, Back, Elastic, Bounce }
 /// <summary>How something enters.</summary>
 public enum Motion { Fade, Up, Down, Left, Right, Zoom, Pop }
+/// <summary>Parts of the controls in <see cref="Ui.Look"/>.</summary>
+[Flags]
+public enum LookParts { All = 0, Theme = 1, Accent = 2, Colors = 4, Size = 8, Shape = 16, Glass = 32, Motion = 64, Sound = 128, Share = 256 }
 [Flags]
 public enum TextFlags { None = 0, Password = 1, ReadOnly = 2, LineNumbers = 4, Code = 8 }
 [Flags]
@@ -113,6 +116,7 @@ public static unsafe class Ui
 #pragma warning disable CA2255
     [ModuleInitializer]
 #pragma warning restore CA2255
+#if NET8_0_OR_GREATER
     internal static void RegisterLibrary() => NativeLibrary.SetDllImportResolver(typeof(Ui).Assembly, Resolve);
 
     /// <summary>Finds the library beside the app or in runtimes/, which also covers plain project references.</summary>
@@ -126,6 +130,9 @@ public static unsafe class Ui
             if (File.Exists(p) && NativeLibrary.TryLoad(p, out nint h)) return h;
         return 0; // fall back to the system search
     }
+#else
+    internal static void RegisterLibrary() => OldLoader.Load();
+#endif
 
     private static string Str(nint p) => Marshal.PtrToStringUTF8(p) ?? "";
 
@@ -159,7 +166,7 @@ public static unsafe class Ui
     public static void Brand(string title, string subtitle = "", string icon = "") => Native.mg_brand(title, subtitle, icon);
     public static void NavGroup(string label) => Native.mg_nav_group(label);
     public static bool Nav(string label, string icon, ref int current, int value) { fixed (int* p = &current) return Native.mg_nav_item(label, icon, p, value) != 0; }
-    public static bool Nav<T>(string label, string icon, ref T current, T value) where T : struct, Enum
+    public static bool Nav<T>(string label, string icon, ref T current, T value) where T : struct, System.Enum
     {
         int c = Convert.ToInt32(current);
         bool r = Nav(label, icon, ref c, Convert.ToInt32(value));
@@ -205,14 +212,14 @@ public static unsafe class Ui
     public static bool Number(string label, ref float value, float step = 1, float min = -1e9f, float max = 1e9f, string format = "%.0f") { fixed (float* p = &value) return Native.mg_number(label, p, step, min, max, format) != 0; }
     public static bool Combo(string label, ref int current, params string[] items) { fixed (int* p = &current) return Native.mg_combo(label, p, items, items.Length) != 0; }
     /// <summary>Picks a value of an enum by name.</summary>
-    public static bool Combo<T>(string label, ref T current) where T : struct, Enum
+    public static bool Combo<T>(string label, ref T current) where T : struct, System.Enum
     {
         int i = Array.IndexOf(EnumCache<T>.Values, current);
         bool r = Combo(label, ref i, EnumCache<T>.Names);
         if (r) current = EnumCache<T>.Values[i];
         return r;
     }
-    private static class EnumCache<T> where T : struct, Enum { public static readonly T[] Values = Enum.GetValues<T>(); public static readonly string[] Names = Enum.GetNames<T>(); }
+    private static class EnumCache<T> where T : struct, System.Enum { public static readonly T[] Values = Enum.GetValues<T>(); public static readonly string[] Names = Enum.GetNames<T>(); }
     /// <summary>Any of up to 32 items, one bit each.</summary>
     public static bool MultiCombo(string label, ref uint mask, params string[] items) { fixed (uint* p = &mask) return Native.mg_multi_combo(label, p, items, items.Length) != 0; }
     /// <summary>Small switches that wrap, up to 32. One bit of the mask for each.</summary>
@@ -238,7 +245,7 @@ public static unsafe class Ui
         text ??= "";
         int need = Encoding.UTF8.GetMaxByteCount(text.Length) + room;
         if (_buffer.Length < need) _buffer = new byte[need * 2];
-        int n = Encoding.UTF8.GetBytes(text, _buffer);
+        int n = Encoding.UTF8.GetBytes(text, 0, text.Length, _buffer, 0);
         _buffer[n] = 0;
         fixed (byte* p = _buffer)
         {
@@ -281,10 +288,10 @@ public static unsafe class Ui
     public static void Cell(string text, Level level) => Native.mg_table_cell_badge(text, (int)level);
     public static Scope Log(string id, float height = 0) { Native.mg_log_begin(id, height); return new(Scope.Kind.Log); }
     public static void LogLine(Level level, string time, string text) => Native.mg_log_line((int)level, time, text);
-    public static void Stat(string label, string value, string change = "", Level level = Level.Success, ReadOnlySpan<float> history = default) { fixed (float* p = history) Native.mg_stat(label, value, change, (int)level, p, history.Length); }
+    public static void Stat(string label, string value, string change = "", Level level = Level.Success, Floats history = default!) { fixed (float* p = history) Native.mg_stat(label, value, change, (int)level, p, p == null ? 0 : history.Length); }
     /// <summary>Equal min and max fit the data.</summary>
-    public static void PlotLine(string id, ReadOnlySpan<float> values, float min = 0, float max = 0, float height = 130) { fixed (float* p = values) Native.mg_plot_line(id, p, values.Length, min, max, height); }
-    public static void PlotBars(string id, ReadOnlySpan<float> values, float min = 0, float max = 0, float height = 130) { fixed (float* p = values) Native.mg_plot_bars(id, p, values.Length, min, max, height); }
+    public static void PlotLine(string id, Floats values, float min = 0, float max = 0, float height = 130) { fixed (float* p = values) Native.mg_plot_line(id, p, values.Length, min, max, height); }
+    public static void PlotBars(string id, Floats values, float min = 0, float max = 0, float height = 130) { fixed (float* p = values) Native.mg_plot_bars(id, p, values.Length, min, max, height); }
     public static void Gauge(string label, string value, float fraction) => Native.mg_gauge(label, value, fraction);
 
     // ---- popups ------------------------------------------------------------------------------
@@ -332,7 +339,7 @@ public static unsafe class Ui
     // ---- number fields, dates, suggestions ------------------------------------------------------------
 
     /// <summary>1 to 4 numbers, such as a position. Drag sideways, or click to type.</summary>
-    public static bool Vector(string label, Span<float> values, float step = .1f, string format = "%.2f") { fixed (float* p = values) return Native.mg_vector(label, p, Math.Min(values.Length, 4), step, format) != 0; }
+    public static bool Vector(string label, FloatSpan values, float step = .1f, string format = "%.2f") { fixed (float* p = values) return Native.mg_vector(label, p, Math.Min(values.Length, 4), step, format) != 0; }
     public static bool Vector(string label, ref Vector2 value, float step = .1f, string format = "%.2f") { fixed (Vector2* p = &value) return Native.mg_vector(label, (float*)p, 2, step, format) != 0; }
     public static bool Vector(string label, ref Vector3 value, float step = .1f, string format = "%.2f") { fixed (Vector3* p = &value) return Native.mg_vector(label, (float*)p, 3, step, format) != 0; }
     public static bool Vector(string label, ref Vector4 value, float step = .1f, string format = "%.2f") { fixed (Vector4* p = &value) return Native.mg_vector(label, (float*)p, 4, step, format) != 0; }
@@ -357,19 +364,19 @@ public static unsafe class Ui
     public static void AxisY(string label, float min = 0, float max = 0, string format = "") => Native.mg_chart_axis(1, label, min, max, format);
     /// <summary>The values are at x = 0, 1, 2 and so on.</summary>
     /// <param name="rgba">0 picks a color.</param>
-    public static void Plot(Series kind, string name, ReadOnlySpan<float> y, uint rgba = 0) { if (rgba != 0) Native.mg_chart_color(rgba); fixed (float* p = y) Native.mg_chart_series((int)kind, name, null, p, y.Length); }
-    public static void Plot(Series kind, string name, ReadOnlySpan<float> x, ReadOnlySpan<float> y, uint rgba = 0) { if (rgba != 0) Native.mg_chart_color(rgba); fixed (float* a = x, b = y) Native.mg_chart_series((int)kind, name, a, b, Math.Min(x.Length, y.Length)); }
+    public static void Plot(Series kind, string name, Floats y, uint rgba = 0) { if (rgba != 0) Native.mg_chart_color(rgba); fixed (float* p = y) Native.mg_chart_series((int)kind, name, null, p, y.Length); }
+    public static void Plot(Series kind, string name, Floats x, Floats y, uint rgba = 0) { if (rgba != 0) Native.mg_chart_color(rgba); fixed (float* a = x, b = y) Native.mg_chart_series((int)kind, name, a, b, Math.Min(x.Length, y.Length)); }
     /// <summary>Rings like those of a fitness watch, up to 6. 1 is a full round, more than 1 goes around again.</summary>
     public static void Rings(string id, float height, params (string Name, float Value)[] parts) { fixed (float* p = Array.ConvertAll(parts, q => q.Value)) Native.mg_rings(id, Array.ConvertAll(parts, q => q.Name), p, parts.Length, height); }
     public static void Donut(string id, float height, params (string Name, float Value)[] parts) { fixed (float* p = Array.ConvertAll(parts, q => q.Value)) Native.mg_donut(id, Array.ConvertAll(parts, q => q.Name), p, parts.Length, height); }
     /// <param name="values">Row by row.</param>
-    public static void Heatmap(string id, ReadOnlySpan<float> values, int columns, float height = 0, float min = 0, float max = 0) { fixed (float* p = values) Native.mg_heatmap(id, p, columns > 0 ? values.Length / columns : 0, columns, min, max, height); }
+    public static void Heatmap(string id, Floats values, int columns, float height = 0, float min = 0, float max = 0) { fixed (float* p = values) Native.mg_heatmap(id, p, columns > 0 ? values.Length / columns : 0, columns, min, max, height); }
     /// <summary>A table cell with a control in it. Check <see cref="Scope.Open"/> before adding the control.</summary>
     public static Scope CellControl() => new(Scope.Kind.Cell, Native.mg_table_cell_begin() != 0);
     /// <summary>For the rows that follow.</summary>
     public static void TableRowHeight(float height) => Native.mg_table_row_height(height);
     /// <summary>Ctrl+click, Shift+click and Ctrl+A for any list or table. Call it for each item; <paramref name="clicked"/> is what the row returned.</summary>
-    public static bool MultiSelect(string id, bool clicked, int index, Span<bool> selected) { fixed (bool* p = selected) return Native.mg_multi_select(id, clicked ? 1 : 0, index, (byte*)p, selected.Length) != 0; }
+    public static bool MultiSelect(string id, bool clicked, int index, BoolSpan selected) { fixed (bool* p = selected) return Native.mg_multi_select(id, clicked ? 1 : 0, index, (byte*)p, selected.Length) != 0; }
 
     // ---- canvas, nodes, curves, timeline ------------------------------------------------------------------
 
@@ -424,7 +431,7 @@ public static unsafe class Ui
         fixed (Vector2* p = buffer) changed = Native.mg_curve(label, (float*)p, &n, room, height);
         if (changed == 0) return false;
         points.Clear();
-        points.AddRange(buffer.AsSpan(0, n));
+        for (int i = 0; i < n; i++) points.Add(buffer[i]);
         return true;
     }
     public static float CurveAt(List<Vector2> points, float x) { fixed (Vector2* p = CollectionsMarshal.AsSpan(points)) return Native.mg_curve_at((float*)p, points.Count, x); }
@@ -477,7 +484,7 @@ public static unsafe class Ui
     /// <summary>0 to 1 and back.</summary>
     public static float Pulse(float seconds) => Native.mg_pulse(seconds);
     /// <param name="keys">X is the time and Y the value, sorted by time.</param>
-    public static float Keyframes(ReadOnlySpan<Vector2> keys, float time, Ease ease = Ease.InOut) { fixed (Vector2* p = keys) return Native.mg_keyframes((float*)p, keys.Length, time, (int)ease); }
+    public static float Keyframes(Points keys, float time, Ease ease = Ease.InOut) { fixed (Vector2* p = keys) return Native.mg_keyframes((float*)p, keys.Length, time, (int)ease); }
     /// <summary>What follows enters like this when it first appears, or appears again.</summary>
     public static Scope Enter(string id, Motion motion, float seconds = .35f, float delay = 0) { Native.mg_motion_begin(id, (int)motion, seconds, delay); return new(Scope.Kind.Motion); }
     public static void Replay(string id) => Native.mg_motion_replay(id);
@@ -515,6 +522,22 @@ public static unsafe class Ui
     public static Scope Style(Metric slot, float value) { Native.mg_style_metric((int)slot, value); return new(1); }
     /// <summary>Keeps the current look as a theme with this name.</summary>
     public static bool AddTheme(string name) => Native.mg_theme_add(name) != 0;
+    /// <summary>Controls with which the people who use your program change its look: a theme, colors, size, corners and more. What they choose stays on top of your own theme.</summary>
+    /// <returns>True when something changed.</returns>
+    public static bool Look(LookParts parts = LookParts.All) => Native.mg_look((uint)parts) != 0;
+    /// <summary>A small palette button that shows these controls in a popup.</summary>
+    public static bool LookButton(LookParts parts = LookParts.All) => Native.mg_look_button((uint)parts) != 0;
+    /// <summary>Call it once before the app starts: restores what the user chose, and saves each change. <c>Ui.LookFile(Ui.UserFile("My app", "look.txt"))</c></summary>
+    public static void LookFile(string path) => Native.mg_look_file(path);
+    /// <summary>Offers only these themes.</summary>
+    public static void LookThemes(params string[] names) => Native.mg_look_themes(names, names.Length);
+    /// <summary>What the user chose as text, to store it yourself. Empty when nothing was changed.</summary>
+    public static string LookText => Str(Native.mg_look_text());
+    public static bool LookApply(string text) => Native.mg_look_apply(text) != 0;
+    /// <summary>Back to the look of the program.</summary>
+    public static void LookReset() => Native.mg_look_reset();
+    /// <summary>A path in the settings folder of the current user. The folder is made if needed.</summary>
+    public static string UserFile(string app, string name) => Str(Native.mg_user_file(app, name));
     /// <summary>Writes the look to a small text file.</summary>
     public static bool SaveTheme(string path) => Native.mg_theme_save(path) != 0;
     public static bool LoadTheme(string path) => Native.mg_theme_load(path) != 0;
@@ -546,19 +569,19 @@ public static unsafe class Ui
     public static void SoundVolume(float volume) => Native.mg_sound_volume(volume);
     /// <summary>A WAV file.</summary>
     public static bool LoadSound(string name, string path) => Native.mg_sound_load(name, path) != 0;
-    public static bool LoadSound(string name, ReadOnlySpan<byte> wav) { fixed (byte* p = wav) return Native.mg_sound_load_memory(name, p, wav.Length) != 0; }
+    public static bool LoadSound(string name, Bytes wav) { fixed (byte* p = wav) return Native.mg_sound_load_memory(name, p, wav.Length) != 0; }
     /// <summary>Samples from -1 to 1. With 2 channels: left, right, left, right.</summary>
-    public static bool CreateSound(string name, ReadOnlySpan<float> samples, int channels = 1, int rate = 48000) { ArgumentOutOfRangeException.ThrowIfNegativeOrZero(channels); fixed (float* p = samples) return Native.mg_sound_create(name, p, samples.Length / channels, channels, rate) != 0; }
+    public static bool CreateSound(string name, Floats samples, int channels = 1, int rate = 48000) { if (channels <= 0) throw new ArgumentOutOfRangeException(nameof(channels)); fixed (float* p = samples) return Native.mg_sound_create(name, p, samples.Length / channels, channels, rate) != 0; }
     /// <summary>A tone that slides from one pitch to another and fades away.</summary>
     public static bool CreateTone(string name, Wave wave, float fromHz, float toHz, float seconds, float volume = 1) => Native.mg_sound_tone(name, (int)wave, fromHz, toHz, seconds, volume) != 0;
     public static (float Left, float Right) SoundLevel { get { float l, r; Native.mg_sound_level(&l, &r); return (l, r); } }
     /// <summary>Fills the bands from low to high, each 0 to 1.</summary>
-    public static void SoundSpectrum(Span<float> bands) { fixed (float* p = bands) Native.mg_sound_spectrum(p, bands.Length); }
+    public static void SoundSpectrum(FloatSpan bands) { fixed (float* p = bands) Native.mg_sound_spectrum(p, bands.Length); }
     /// <summary>Bars that move with the sound.</summary>
     public static void Visualizer(string id, int bands = 32, float height = 64) => Native.mg_visualizer(id, bands, height);
     /// <summary>Hands the sound to your own engine instead of the system's output. Then call <see cref="SoundMix"/> from its audio thread.</summary>
     public static void ExternalSound(bool enabled) => Native.mg_sound_external(enabled ? 1 : 0);
-    public static void SoundMix(Span<float> stereo, int rate) { fixed (float* p = stereo) Native.mg_sound_mix(p, stereo.Length / 2, rate); }
+    public static void SoundMix(FloatSpan stereo, int rate) { fixed (float* p = stereo) Native.mg_sound_mix(p, stereo.Length / 2, rate); }
 
     public static void Zoom(float factor) => Native.mg_zoom(factor);
     /// <summary>none, aurora, silk, eclipse, waves, grid, nebula, stars, particles, fireflies, snow, rain, confetti, lights, or a registered name.</summary>
@@ -581,7 +604,7 @@ public static unsafe class Ui
     public static void RegisterIcon(string name, string svgPath) => Native.mg_icon_register(name, svgPath);
     public static bool Font(string regularPath, string boldPath = "") => Native.mg_font(regularPath, boldPath) != 0;
     public static bool FontFallback(string path) => Native.mg_font_fallback(path) != 0;
-    public static uint CreateTexture(ReadOnlySpan<byte> rgba, int width, int height)
+    public static uint CreateTexture(Bytes rgba, int width, int height)
     {
         if (rgba.Length < (long)width * height * 4) throw new ArgumentException("Needs width * height * 4 bytes.", nameof(rgba));
         fixed (byte* p = rgba) return Native.mg_texture_create(p, width, height);

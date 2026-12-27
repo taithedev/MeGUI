@@ -5,6 +5,14 @@
 #include "internal.h"
 #include "shader.h"
 
+#if defined(__EMSCRIPTEN__) // browsers have WebGL
+namespace mg {
+bool vulkan_init(void*, void*, void*, void*, void*, int, std::string& err) { err = "There is no Vulkan in a browser"; return false; }
+void vulkan_target(void*, unsigned long long, unsigned long long, int, int, int, int) {}
+unsigned vulkan_shader_hash() { return 0; }
+}
+#else
+
 #include <cstddef>
 #include <functional>
 #if defined(_WIN32)
@@ -633,3 +641,4 @@ void vulkan_target(void* commands, unsigned long long image, unsigned long long 
 }
 
 } // namespace mg
+#endif

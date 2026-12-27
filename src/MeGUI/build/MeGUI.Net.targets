@@ -1,0 +1,9 @@
+<!-- Projects for .NET Framework get the native library beside their program. Newer .NET does this by itself. -->
+<Project>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)..\..\runtimes\**\megui_native.dll" Visible="false">
+      <Link>runtimes\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+</Project>

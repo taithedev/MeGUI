@@ -48,7 +48,9 @@ static bool layout_parse(Table& s, const std::string& text) {
 extern "C" {
 
 int mg_table_begin(const char* label, const char* const* heads, int n, float h) {
+    Opening scope(Sc::Table);
     if (!g || g->lay.empty() || !heads || n <= 0) return 0;
+    if (g->table.cols) g->tablesAround.push_back(g->table); // a table inside of a table
     auto& t = g->table;
     size_t N = (size_t)n;
     t.id = widget_id(label);
@@ -148,7 +150,7 @@ void mg_table_sort(int* c, int* d) {
 }
 void mg_table_row_height(float h) { if (g) g->table.height = clampf(h, 16, 400); }
 int mg_table_row(int sel) {
-    if (!g || !g->table.cols) return 0;
+    if (!within(Sc::Table) || !g->table.cols) return 0;
     auto& t = g->table;
     t.row = alloc(0, t.height);
     t.cell = 0;
@@ -172,6 +174,7 @@ int mg_table_row(int sel) {
     return h.click;
 }
 void mg_table_cell(const char* s) {
+    if (!within(Sc::Table)) return;
     if (!g) return;
     auto& t = g->table;
     size_t i = (size_t)t.cell++;
@@ -179,6 +182,7 @@ void mg_table_cell(const char* s) {
     text_fit(t.x[i] + 10, t.row.cy(), t.w[i] - 14, fsz() - .5f, 0, i == 0 || t.selected ? T(MG_COL_TEXT) : T(MG_COL_TEXT_DIM), s);
 }
 void mg_table_cell_badge(const char* s, int level) {
+    if (!within(Sc::Table)) return;
     if (!g) return;
     auto& t = g->table;
     size_t i = (size_t)t.cell++;
@@ -188,7 +192,8 @@ void mg_table_cell_badge(const char* s, int level) {
     clip_pop();
 }
 int mg_table_cell_begin(void) {
-    if (!g || !g->table.cols || g->table.inCell) return 0;
+    if (!within(Sc::Table) || !g->table.cols || g->table.inCell) return 0;
+    Opening scope(Sc::Cell);
     auto& t = g->table;
     size_t i = (size_t)t.cell++;
     if (i >= t.x.size()) return 0;
@@ -205,6 +210,7 @@ int mg_table_cell_begin(void) {
     return 1;
 }
 void mg_table_cell_end(void) {
+    if (!close_scope(Sc::Cell)) return;
     if (!g || !g->table.inCell) return;
     g->table.inCell = false;
     g->plain = g->table.plain;
@@ -213,10 +219,12 @@ void mg_table_cell_end(void) {
     id_pop();
 }
 void mg_table_end(void) {
+    if (!close_scope(Sc::Table)) return;
     if (!g || !g->table.cols) return;
     g->table.cols = 0;
     if (g->table.scroll) scroll_end();
     else { float y = top().y; lay_pop(); top().y = y + top().gap; }
+    if (!g->tablesAround.empty()) { g->table = std::move(g->tablesAround.back()); g->tablesAround.pop_back(); }
 }
 
 // ---- selection --------------------------------------------------------------------------
@@ -290,6 +298,7 @@ void charts_clear() { chart = Chart(); views.clear(); }
 extern "C" {
 
 void mg_chart_begin(const char* label, float h, unsigned flags) {
+    Opening scope(Sc::Chart, &chart.open);
     if (!g || g->lay.empty() || chart.open) return;
     chart = Chart();
     chart.id = widget_id(label);
@@ -318,6 +327,7 @@ void mg_chart_series(int kind, const char* name, const float* x, const float* y,
     chart.series.push_back(std::move(s));
 }
 void mg_chart_end(void) {
+    if (!close_scope(Sc::Chart)) return;
     if (!g || !chart.open) return;
     chart.open = false;
     Chart& c = chart;

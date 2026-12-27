@@ -26,6 +26,9 @@ inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b :
 inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
 FILE* open_file(const char* utf8_path, const char* mode); // null if it cannot be opened
+void web_keep(const char* path); // web only
+bool web_restore(const char* path);
+void keep_file(const char* path);                        // in a browser, files last until the page is closed unless this is called
 
 struct Rect {
     float x = 0, y = 0, w = 0, h = 0;
@@ -134,6 +137,26 @@ extern const char* const COLOR_NAMES[];
 extern const char* const METRIC_NAMES[];
 int theme_count();
 Theme theme_make(int index);
+Theme theme_at(int index); // also those the program added
+void on_accent(Theme& t);  // black or white, whichever can be read
+
+// What the person at the screen changed, see mg_look. NAN and colors that are not set follow the program.
+struct Look {
+    enum { SIZE, TEXT, SPACE, CORNERS, LIQUID, FROST, GLOW, CALM, SOUND, COUNT };
+    std::string theme, path, source;
+    bool has[MG_COL_COUNT] = {};
+    Col c[MG_COL_COUNT];
+    float v[COUNT] = {NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN, NAN};
+    Theme base;                    // of the program
+    float zoom0 = 1, sound0 = 0;   // of the program
+    bool on = false, dirty = false, all = false;
+    std::vector<std::string> offer; // empty = every theme
+    bool any() const { return on; }
+};
+Theme look_over(const Theme& base);
+void look_frame();
+void zoom_to(float factor);
+void look_close();
 
 // ---- context --------------------------------------------------------------
 
@@ -219,7 +242,7 @@ struct Popup {
     float t = 0, s = .9f, sv = 0, px = 0, py = 0; // fade, size and its speed, the point it grows from
     DrawList dl;
 };
-struct Layer { u64 layer; DrawList* dl; int popups; float alpha; bool inPopup; size_t clips, layouts, ids; bool outside; float cz = 1; bool block = false, plain = false; };
+struct Layer { u64 layer; DrawList* dl; int popups; float alpha; bool inPopup; size_t clips, layouts, ids; bool outside; float cz = 1; bool block = false, plain = false; size_t disabled = 0; };
 
 // What just closed keeps its last picture while it fades out.
 struct Ghost { DrawList dl; Rect r; float t, x, y; };
@@ -303,7 +326,16 @@ struct Surface { u32 id; int kind; Rect r; int pw, ph; DrawList dl; std::string 
 struct Group { DrawList* dl; size_t from; float x, y, s, a; int motion; float t; Rect clip; };
 struct Burst { int kind; float x, y, start; int seed; };
 
+// What can be open, see core.cpp. A function that begins something declares an Opening first: it sees by itself whether that worked.
+enum class Sc : unsigned char { Window, Sidebar, Header, Content, Columns, Row, Card, Glass, Scroll, List, Split, Popup, Palette, Dock, DockPanel, Tree, Table, Cell, Chart, Canvas, Nodes, Node, Timeline, Group, Id };
+struct Opening { Sc kind; const bool* flag; size_t depth; bool was; Opening(Sc k, const bool* flag = nullptr); ~Opening(); };
+bool close_scope(Sc k);
+bool within(Sc k);
+void close_loose(); // what was left open outside of windows; names and groups can go around windows
+
 struct Ctx {
+    std::vector<Sc> scopes;
+    int refused = 0; // windows that were begun inside of a window
     // frame
     int frame = 0;
     float time = 0, dt = 0, fps = 0;
@@ -315,6 +347,8 @@ struct Ctx {
     // input
     float mx = -1e6f, my = -1e6f, pmx = 0, pmy = 0, wheel = 0, wheelX = 0;
     bool down[5] = {}, pressed[5] = {}, released[5] = {}, dbl = false;
+    struct MouseEvent { int button; bool down; float x, y; }; // button -1: moved
+    std::vector<MouseEvent> late; // happened too fast for one frame, so later frames get them
     float lastClick = -10, lastClickX = 0, lastClickY = 0;
     int mods = 0;
     std::vector<Key> keys;
@@ -351,7 +385,7 @@ struct Ctx {
     std::vector<ColumnSet> columns;
     std::vector<Card> cards;
     std::vector<ScrollFrame> scrollStack;
-    std::vector<std::unique_ptr<Popup>> popups;
+    std::vector<std::unique_ptr<Popup>> popups, closedPopups; // closed ones stay until the frame ends: one of them may be the one being drawn
     std::vector<Layer> layers;
     int popLevel = 0;
     std::vector<int> disabled;
@@ -383,6 +417,7 @@ struct Ctx {
     // table
     struct TableRun { u64 id = 0; int cols = 0, cell = 0; Rect row; std::vector<float> x, w; int rows = 0; bool visible = false, scroll = false, selected = false, inCell = false, plain = false; float height = 31; };
     TableRun table;
+    std::vector<TableRun> tablesAround;
     u64 selectList = 0; // the last list clicked with mg_multi_select
     int logRows = 0;
     int treeDepth = 0;
@@ -409,6 +444,7 @@ struct Ctx {
     Atlas atlas;
     Theme th, thTo;
     int themeIndex = 0;
+    Look look;
     std::vector<std::pair<std::string, Theme>> themes; // added by the program
     std::vector<Style> styles;
     Radii corners;           // for the next shape or control
@@ -431,6 +467,7 @@ struct Ctx {
     // app window actions requested by the UI
     bool rounded = false;    // the app window is borderless with rounded corners
     bool borderless = false;
+    bool page = false;       // part of a web page: nothing to minimize or close
     int cue = -1, lastCue = -1; // what the user did in this frame, for sounds
     int wantOsEdge = 0;
     bool wantOsMove = false, wantMinimize = false, wantClose = false;
@@ -514,6 +551,7 @@ void close_menus();
 bool take_key(int key, int mods = 0, bool anyMods = false);
 void focus_ring(const Hit& h, const Rect& r, float radius);
 void popups_cut(size_t keep); // closes the others
+void popups_drop(size_t keep); // the same without a sound or a last picture
 inline void cue(int event) { g->cue = std::max(g->cue, event); }
 Layout& top();
 Rect alloc(float w, float h);
@@ -567,6 +605,8 @@ void dock_recover();
 void sound_quiet(bool on); // never open the system's output: tests and hidden windows
 void sound_frame();
 void sound_close();
+void sound_ui_set(float volume);
+float sound_ui(); // volume of the sounds of controls
 
 // ---- widgets.cpp -------------------------------------------------------------
 

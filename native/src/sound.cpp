@@ -20,6 +20,10 @@
 #include <dlfcn.h>
 #endif
 
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
+
 namespace mg {
 namespace {
 
@@ -46,7 +50,8 @@ Mixer& mixer() { static Mixer* m = new Mixer; return *m; } // never destroyed: t
 
 // These are never destroyed either, so a program may simply exit while something plays.
 std::thread& worker = *new std::thread;
-std::atomic<bool> running{false}, stopping{false};
+std::atomic<bool> running{false};
+[[maybe_unused]] std::atomic<bool> stopping{false};
 std::condition_variable& wake = *new std::condition_variable;
 std::mutex& wakeLock = *new std::mutex;
 bool quiet = false, external = false, failed = false;
@@ -207,6 +212,38 @@ End play_device() {
     close(q, 1);
     return ok ? End::Done : End::Missing;
 }
+#elif defined(__EMSCRIPTEN__)
+// Browsers have no audio threads for this, so each frame of the program mixes a little ahead.
+EM_JS(int, web_audio_room, (int rate), {
+    const m = Module.megui;
+    if (!m) return 0;
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!m.audio && Audio && m.used) { m.audio = new Audio({sampleRate: rate, latencyHint: "interactive"}); m.next = 0; } // only after the user did something
+    if (!m.audio || m.audio.state !== "running") return -1;
+    const now = m.audio.currentTime;
+    if (m.next < now + .005) m.next = now + .012;
+    return Math.max(0, Math.ceil((now + .065 - m.next) * rate));
+});
+EM_JS(void, web_audio_push, (const float* stereo, int frames, int rate), {
+    const m = Module.megui, b = m.audio.createBuffer(2, frames, rate), l = b.getChannelData(0), r = b.getChannelData(1), at = stereo >> 2;
+    for (let i = 0; i < frames; i++) { l[i] = HEAPF32[at + 2 * i]; r[i] = HEAPF32[at + 2 * i + 1]; }
+    const s = m.audio.createBufferSource();
+    s.buffer = b; s.connect(m.audio.destination); s.start(m.next);
+    m.next += frames / rate;
+});
+void pump() {
+    static float idle = 0;
+    if (!running) { idle = 0; return; }
+    int room = web_audio_room(RATE);
+    const bool mute = room < 0; // time goes on, so nothing piles up
+    if (mute) room = (int)(std::min(.1f, g->dt) * RATE);
+    if (room < 128 && !mute) return;
+    static std::vector<float> buf;
+    buf.resize((size_t)room * 2);
+    idle = mix_into(buf.data(), room, RATE) ? 0 : idle + (float)room / RATE;
+    if (!mute) web_audio_push(buf.data(), room, RATE);
+    if (idle > IDLE_SECONDS) { running = false; idle = 0; }
+}
 #else
 void silent(const char*, int, const char*, int, const char*, ...) {}
 End play_device() {
@@ -242,6 +279,10 @@ End play_device() {
 }
 #endif
 
+#if defined(__EMSCRIPTEN__)
+void start_device() { if (!quiet && !external) running = true; }
+void stop_device() { running = false; }
+#else
 void start_device() {
     if (quiet || external || failed || running) return;
     if (worker.joinable()) worker.join();
@@ -269,6 +310,7 @@ void stop_device() {
     if (worker.joinable()) worker.join();
     running = stopping = false;
 }
+#endif
 
 // ---- built-in effects --------------------------------------------------------------
 
@@ -407,7 +449,12 @@ int play(const char* name, float volume, float pitch, float pan, bool loop) {
 } // namespace
 
 void sound_quiet(bool on) { quiet = on; }
+float sound_ui() { return uiVolume; }
+void sound_ui_set(float v) { uiVolume = v; }
 void sound_frame() {
+#if defined(__EMSCRIPTEN__)
+    struct Pump { ~Pump() { pump(); } } after; // what starts in this frame is heard at once
+#endif
     static float lastHover = -1;
     const int e = g->cue;
     if (e < 0 || uiVolume <= 0) return;
@@ -509,7 +556,11 @@ void mg_sound_spectrum(float* bands, int count) {
     }
 }
 const char* mg_sound_event_name(int event) { return event >= 0 && event < MG_SOUND_EVENT_COUNT ? EVENT_NAMES[event] : ""; }
-void mg_ui_sounds(float volume) { uiVolume = sane(volume, 0, 4, 0); }
+void mg_ui_sounds(float volume) {
+    volume = sane(volume, 0, 4, 0);
+    if (g) g->look.sound0 = volume;
+    if (!g || std::isnan(g->look.v[Look::SOUND])) uiVolume = volume; // or else the person at the screen chose one
+}
 void mg_ui_sound(int event, const char* sound) { if (event >= 0 && event < MG_SOUND_EVENT_COUNT) { uiName[event] = sound ? sound : ""; uiSet[event] = sound != nullptr; } }
 int mg_ui_event(void) { return g ? g->lastCue : -1; }
 

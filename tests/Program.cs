@@ -1,13 +1,16 @@
 // Headless tests for the .NET layer. The core has its own suite on the cpp branch.
 using System.Numerics;
 using MeGUI;
+#if !NET8_0_OR_GREATER
+using DateOnly = System.DateTime;
+#endif
 
 int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.8.1", "version");
-Check(Ui.Themes.Count == 12 && Ui.Themes.Contains("violet"), "theme names");
+Check(Ui.Version == "1.9.0", "version");
+Check(Ui.Themes.Count == 32 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
 bool toggle = false; float slider = 5; string text = "h\u00e9llo \u20ac"; var color = new Vector4(1, 0, 0, 1); var pick = Fruit.Banana; int combo = 1, key = 0; uint mask = 3;
@@ -101,7 +104,7 @@ unsafe
     }
     Outside o = default;
     Check(Native.mg_outside_count() == 1 && Native.mg_outside_get(0, &o) == 1, "a separate window");
-    Check(o.X == 916 && o.PixelWidth == (int)o.Width && System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)o.Title) == "Side, More", "its place and title");
+    Check(o.X == 916 && o.PixelWidth == (int)o.Width && new string((sbyte*)o.Title) == "Side, More", "its place and title");
 }
 {
     var at = new System.Numerics.Vector2(5, 6); var points = new List<System.Numerics.Vector2> { new(0, 0), new(1, 1) }; var view = new CanvasView(); var day = new DateOnly(2026, 12, 31); var v3 = new System.Numerics.Vector3(1, 2, 3);
@@ -123,7 +126,8 @@ unsafe
             Ui.Canvas("v", 100, ref view, () => { Ui.CanvasItem(10, 10, 80); Ui.Text("x"); Ui.CanvasPoint(1, 1); Ui.CanvasMouse(); });
             Ui.Curve("Curve", points, 80); Ui.Timeline("tl", ref time, 10, 100, () => { Ui.Track("T"); Ui.Clip("C", ref a, ref b); Ui.TrackKey("k", ref k); });
             Ui.Vector("V", ref v3); Ui.SliderVertical("S", ref knob, 0, 1, 100); Ui.Date("D", ref day); Ui.InputSuggest("City", ref city, "", "Rome", "Oslo");
-            Check(Ui.Markdown("# Hi\n[a](b)") is null, "no link clicked"); Ui.ThemeEditor();
+            Check(Ui.Markdown("# Hi\n[a](b)") is null, "no link clicked"); Ui.ThemeEditor(); Ui.Look(); Ui.LookButton(LookParts.Theme | LookParts.Colors);
+            Check(Ui.LookApply("megui-look 1\ntheme nord") && Ui.LookText.Contains("theme nord"), "a look as text"); Ui.LookReset(); Check(Ui.LookText == "", "the look is back");
         }
         using (var p = Ui.Palette()) if (p) { if (Ui.Command("Alpha")) ran++; if (Ui.Command("Beta")) ran += 10; }
         Ui.Inspector(ref look);
@@ -140,7 +144,7 @@ unsafe
 }
 // styles, glass and sound
 {
-    string file = Path.Combine(Path.GetTempPath(), "megui-cs-theme.txt");
+    string file = Path.GetTempFileName();
     Native.mg_frame_begin(800, 600, 1, 1 / 60f);
     using (Ui.Window("Glass", 500, 500, WindowFlags.Glass))
     using (Ui.Content())
@@ -155,9 +159,9 @@ unsafe
         using (Ui.Glass("bar", 48)) Ui.Button("In glass");
         Ui.DrawGlass(10, 10, 80, 40, 20, 0xFFFFFF20); Ui.DrawGlassPair(new(10, 10, 40, 40), new(55, 10, 40, 40), 20, 16, 0); Ui.DrawRim(10, 10, 80, 40, 20, 1);
 
-        var samples = new float[4800]; Array.Fill(samples, .5f); var mix = new float[9600];
+        var samples = new float[4800]; for (int i = 0; i < samples.Length; i++) samples[i] = .5f; var mix = new float[9600];
         Ui.ExternalSound(true); Ui.UiSounds(1);
-        Check(Ui.Play("no such sound") == 0 && Ui.CreateSound("mine", samples) && Ui.CreateTone("beep", Wave.Triangle, 440, 880, .1f) && !Ui.LoadSound("bad", "not a sound"u8), "making sounds");
+        Check(Ui.Play("no such sound") == 0 && Ui.CreateSound("mine", samples) && Ui.CreateTone("beep", Wave.Triangle, 440, 880, .1f) && !Ui.LoadSound("bad", new byte[] { 1, 2, 3 }), "making sounds");
         int voice = Ui.PlayLoop("mine", pan: -1); Ui.SoundMix(mix, 48000);
         var spectrum = new float[16]; Ui.SoundSpectrum(spectrum);
         Check(voice > 0 && Ui.IsPlaying(voice) && mix[2000] > .1f && Math.Abs(mix[2001]) < .01f && Ui.SoundLevel.Left > Ui.SoundLevel.Right, "playing");
@@ -182,7 +186,7 @@ unsafe
     string message = ""; try { Form.Parse("bad", "nothing"); } catch (FormatException e) { message = e.Message; } Check(message.Contains("Line 1"), "a wrong form says why");
 }
 Native.mg_embed_shutdown();
-Console.WriteLine($"{checks} checks, {failed} failed");
+Console.WriteLine($"{checks} checks, {failed} failed on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");
 return failed == 0 ? 0 : 1;
 
 enum Fruit { Apple, Banana, Cherry }
