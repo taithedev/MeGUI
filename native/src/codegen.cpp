@@ -144,7 +144,7 @@ std::string form_code(Form& f, int lang, bool embed) {
         for (size_t p = 0; (p = q.find('"', p)) != q.npos; p += 2) q.insert(p, "\"");
         o = "using MeGUI;\nusing UnityEngine;\n\n// Put this on an object in the scene." + std::string(embed ? "" : " Drag " + file + " onto \"File\".") + "\npublic class " + pascal(name) + " : MeGUIBehaviour\n{\n";
         o += embed ? "    const string Source = @\"" + q + "\";\n" : "    public MeGUIForm file;\n";
-        o += "    Form form;\n\n    void Start() { form = Form.Parse(\"" + name + "\", " + (embed ? "Source" : "file.source") + "); }\n\n    protected override void OnUI()\n    {\n        form.Window();\n" + body + "    }\n}\n";
+        o += "    Form form;\n\n    void Start() { form = " + (embed ? "Form.Parse(\"" + name + "\", Source)" : "file.Open()") + "; }\n\n    protected override void OnUI()\n    {\n        form.Window();\n" + body + "    }\n}\n";
         break;
     }
     case MG_CODE_LUAU:

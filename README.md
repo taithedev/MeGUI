@@ -60,6 +60,39 @@ You need OpenGL 3.3.
 |---|---|
 | ![Mods page](docs/previews/mods.png) | ![Script editor](docs/previews/scripts.png) |
 
+## Draw the window in a designer
+
+MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
+
+![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+
+The Code tab writes the Lua program around your form:
+
+```lua
+local ui = require "megui"
+
+local form = ui.Form.load("sign_in.megui")
+form:run(function()
+  if form:event("user") then
+    -- Text box "Name" was changed
+    local text = form:text("user")
+  end
+  if form:event("remember") then
+    -- Switch "Remember me" was changed
+    local on = form:on("remember")
+  end
+  if form:event("ok") then
+    -- Button "Sign in" was clicked
+  end
+end)
+```
+
+- The form is a small text file, `sign_in.megui`. While your program runs, it shows changes as soon as you save them in the designer. The Code tab can also put the form inside the program, so there is no file to ship.
+- Anchors keep edges in place when the window is resized. Cards and tabs hold other controls.
+- Change a form while it runs with `form:set(name, value)`, `form:enable(name, on)`, `form:set_property(name, "text", "…")`.
+- `form:show()` draws the form inside a window you wrote yourself, next to other controls.
+- The same file opens in every language of MeGUI, in Unity and in Roblox.
+
 ## Common tasks
 
 **Navigation.** The value can be anything you can compare:
