@@ -565,6 +565,9 @@ static IconSys& icons() {
             {"zoom-in", "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"},
             {"zoom-out", "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M15.5 15.5L21 21M7.5 10.5h6"},
 #include "icons.inc"
+#ifdef MEGUI_PRO
+#include "../pro/icons.inc"
+#endif
         };
         for (auto& b : builtin) { r.byName[b[0]] = (int)r.defs.size(); r.defs.push_back({b[0], b[1], {}, false, 0}); }
         return r;
