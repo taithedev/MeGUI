@@ -180,6 +180,7 @@ print(MeGUI.icons())
 - Animations stop when the player turned on reduced motion.
 - `parent` puts the window in any GuiObject, for example a plugin's `DockWidgetPluginGui` frame.
 - `code` is an editor with colors. It does not run anything.
+- The forms and the 11 new controls of 1.8 were tested outside Roblox, with stand-ins for its objects, and not yet in Studio. If something looks wrong there, please open an issue.
 - To run the tests in Studio, open the showcase place and run `require(game.ReplicatedStorage.MeGUITests)()` in the command bar.
 
 For desktop Lua, use the [`lua` branch](https://github.com/taithedev/MeGUI/tree/lua).
