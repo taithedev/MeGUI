@@ -84,7 +84,7 @@ form.Run(fun () ->
 )
 ```
 
-It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). A preset works without it: `Form.Parse("account", (ui.presets |> Seq.find (fun p -> p.Name = "Create an account")).Text)`.
+It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). A preset works without it: `Form.Parse("account", (ui.presets |> Seq.find (fun p -> p.Name = "Create an account")).Text)`.
 
 ## Good to know
 
