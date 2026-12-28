@@ -10,9 +10,10 @@
   "documentationUrl": "https://github.com/taithedev/MeGUI/blob/unity/Documentation~/tutorial.md",
   "changelogUrl": "https://github.com/taithedev/MeGUI/tree/unity",
   "licensesUrl": "https://github.com/taithedev/MeGUI/blob/unity/LICENSE.md",
-  "dependencies": { "com.unity.modules.imgui": "1.0.0", "com.unity.modules.screencapture": "1.0.0" },
+  "dependencies": { "com.unity.modules.imgui": "1.0.0", "com.unity.modules.screencapture": "1.0.0", "com.unity.modules.audio": "1.0.0", "com.unity.modules.imageconversion": "1.0.0" },
   "samples": [
     { "displayName": "Showcase", "description": "Every part of MeGUI, and a form made with MeGUI Creator.", "path": "Samples~/Showcase" },
-    { "displayName": "Game menu", "description": "A main menu, a pause menu with Escape, and settings that work and are saved.", "path": "Samples~/GameMenu" }
+    { "displayName": "Game menu", "description": "A main menu, a pause menu with Escape, and settings that work and are saved.", "path": "Samples~/GameMenu" },
+    { "displayName": "Small game", "description": "A scene you can play, made of the prefabs: menu, HUD, bag, a conversation, console and music.", "path": "Samples~/SmallGame" }
   ]
 }

@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b17da7c906bdb54ba886fd08114cda5, type: 3}
+  m_Name: Thanks
+  m_EditorClassIdentifier: 
+  lines:
+  - name: 
+    speaker: Mara
+    text: Five crystals! You have no idea how much this helps.
+    answers: []
+    end: 0
+  - name: 
+    speaker: Mara
+    text: Take these apples. They are the best ones I have.
+    answers: []
+    end: 1

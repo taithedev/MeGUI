@@ -1,0 +1,114 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9ca9030d97299f49b2697e27b080d70, type: 3}
+  m_Name: eclipse
+  m_EditorClassIdentifier: 
+  colors:
+  - name: background
+    color: {r: 0.019607844, g: 0.023529412, b: 0.039215688, a: 1}
+  - name: background2
+    color: {r: 0.13725491, g: 0.15686275, b: 0.25882354, a: 1}
+  - name: window
+    color: {r: 0.02745098, g: 0.02745098, b: 0.03137255, a: 0.95686275}
+  - name: sidebar
+    color: {r: 0.019607844, g: 0.019607844, b: 0.023529412, a: 0}
+  - name: card
+    color: {r: 0.05882353, g: 0.05882353, b: 0.06666667, a: 0.72156864}
+  - name: field
+    color: {r: 0.09411765, g: 0.09411765, b: 0.105882354, a: 0.8784314}
+  - name: border
+    color: {r: 1, g: 1, b: 1, a: 0.078431375}
+  - name: text
+    color: {r: 0.9607843, g: 0.9607843, b: 0.9647059, a: 1}
+  - name: text_dim
+    color: {r: 0.6156863, g: 0.6156863, b: 0.6392157, a: 1}
+  - name: text_faint
+    color: {r: 0.36078432, g: 0.36078432, b: 0.3882353, a: 1}
+  - name: accent
+    color: {r: 0.95686275, g: 0.95686275, b: 0.9607843, a: 1}
+  - name: accent2
+    color: {r: 1, g: 1, b: 1, a: 1}
+  - name: on_accent
+    color: {r: 0.043137256, g: 0.043137256, b: 0.047058824, a: 1}
+  - name: danger
+    color: {r: 0.9411765, g: 0.3372549, b: 0.35686275, a: 1}
+  - name: success
+    color: {r: 0.24705882, g: 0.8117647, b: 0.5568628, a: 1}
+  - name: warning
+    color: {r: 0.9490196, g: 0.69803923, b: 0.29803923, a: 1}
+  - name: shadow
+    color: {r: 0, g: 0, b: 0, a: 0.5647059}
+  measures:
+  - name: window_radius
+    value: 14
+  - name: card_radius
+    value: 11
+  - name: field_radius
+    value: 8
+  - name: font_size
+    value: 13.5
+  - name: row_height
+    value: 30
+  - name: padding
+    value: 14
+  - name: gap
+    value: 12
+  - name: glass
+    value: 0
+  - name: glow
+    value: 0.4
+  - name: solid
+    value: 1
+  - name: smoothing
+    value: 0
+  - name: border_width
+    value: 1
+  - name: shadow
+    value: 1
+  - name: popup_radius
+    value: -1
+  - name: button_radius
+    value: -1
+  - name: switch_radius
+    value: -1
+  - name: check_radius
+    value: -1
+  - name: knob_radius
+    value: -1
+  - name: knob_size
+    value: 13
+  - name: track_height
+    value: 5
+  - name: scrollbar
+    value: 5
+  - name: header_height
+    value: 54
+  - name: icon_stroke
+    value: 1.8
+  - name: motion_speed
+    value: 1
+  - name: bounce
+    value: 0.25
+  - name: liquid
+    value: 0
+  - name: glass_blur
+    value: 0.5
+  - name: glass_refraction
+    value: 0.8
+  - name: glass_dispersion
+    value: 0.2
+  - name: glass_highlight
+    value: 0.75
+  - name: glass_depth
+    value: 18
+  - name: glass_light
+    value: 235

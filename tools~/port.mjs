@@ -73,6 +73,7 @@ u = must(u, "public static unsafe class Ui", "public static unsafe partial class
 u = must(u, "public float X, Y, Zoom; public CanvasView() => Zoom = 1; }", "public float X, Y, Zoom; public static CanvasView Start => new CanvasView { Zoom = 1 }; }");
 u = must(u, "Enum.GetValues<T>()", "(T[])Enum.GetValues(typeof(T))"); u = must(u, "Enum.GetNames<T>()", "Enum.GetNames(typeof(T))");
 u = must(u, "DateOnly", "DateTime");
+u = must(u, "Marshal.PtrToStringUTF8(Native.mg_preset_text(Name)) ?? \"\"", "Ui.Str(Native.mg_preset_text(Name))");
 u = must(u, "{ _kind = kind; Open = open; }", "{ _kind = kind; _count = 0; Open = open; }");
 u = must(u, "CollectionsMarshal.AsSpan(points)", "points.ToArray()");
 u = must(u, "&p.X, &p.Y", "&p.x, &p.y"); u = must(u, "&p->X, &p->Y", "&p->x, &p->y");

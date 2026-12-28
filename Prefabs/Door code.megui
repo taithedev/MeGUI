@@ -1,0 +1,6 @@
+megui form 1
+form title="Door code" size=420,250 theme=midnight
+label title at=0,0 size=420,0 text="Restricted area" style=gradient font=34 align=center anchor=left,top,right
+label text at=0,60 size=420,0 text="Type the code to open the door." style=dim align=center anchor=left,top,right
+pin code at=60,100 size=300,0 text=Code max=4 enter=open anchor=left,top,right
+button open at=60,196 size=300,44 text=Open icon=unlock style=accent sound=confirm anchor=left,top,right

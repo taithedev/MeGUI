@@ -29,6 +29,9 @@ namespace MeGUI
         /// <summary>Where the pointer is on <see cref="Target"/>, in its pixels from the top left. null = beside it.</summary>
         public static Func<Vector2?>? Pointer { get; set; }
 
+        /// <summary>How big the page is, in the units of MeGUI. For what you place yourself.</summary>
+        public static Vector2 Size { get; internal set; } = new(1280, 720);
+
         internal static bool Wanted => Visible && _ui != null;
         internal static void Call()
         {
@@ -82,6 +85,7 @@ namespace MeGUI
             float scale = MeGUIScreen.Scale > 0 ? MeGUIScreen.Scale : to != null ? 1 : Screen.dpi > 0 && !Application.isEditor ? Mathf.Clamp(Mathf.Round(Screen.dpi / 96f * 4) / 4, 1, 4) : 1;
             Vector2 mouse = MeGUIInput.Mouse;
             _input.Send(scale, to == null ? new Vector2(mouse.x, h - mouse.y) : MeGUIScreen.Pointer?.Invoke() ?? new Vector2(-10, -10));
+            MeGUIScreen.Size = new Vector2(w / scale, h / scale);
             Native.mg_frame_begin(w / scale, h / scale, scale, Time.unscaledDeltaTime);
             MeGUIScreen.Call();
             Native.mg_frame_end();

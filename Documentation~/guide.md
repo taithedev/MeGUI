@@ -43,7 +43,42 @@ A background you wrote as a normal Unity shader goes in with `Ui.RegisterEffect(
 
 ## Make your own theme
 
-Click the form in MeGUI Creator and choose your colors and sizes under Theme. They belong to the file.
+For one form: click the form in MeGUI Creator and choose your colors and sizes under Theme. They belong to the file.
+
+For the whole game: **Create > MeGUI > Theme**. Choose a built-in theme it starts from, press **Take its colors**, and change what you like. Drag it onto **Theme** of a **MeGUI > Look** in the scene, or call `theme.Use()`. While the game runs, you see each change at once.
+
+## Give the player items
+
+Make them with **Create > MeGUI > Item**, put **GameObject > MeGUI > Inventory** into the scene, and call it from your script:
+
+```csharp
+public MeGUIInventory bag;
+public MeGUIItem key;
+
+void OnTriggerEnter(Collider other)
+{
+    int left = bag.Add(key);              // 0: it fits
+    if (bag.Remove(key, 3)) OpenDoor();   // false, and nothing is taken, when there are fewer than 3
+}
+```
+
+**Used** in the Inspector says what happens when somebody uses one.
+
+## Let somebody talk
+
+**Create > MeGUI > Conversation** has the lines. A line can have answers, and an answer goes to the line with the name in **Next**. `dialogue.Play(conversation)` starts it. **Reached** tells the names of lines that were reached, and **Ended** that it is over.
+
+## Your own commands
+
+```csharp
+MeGUIConsole.Command("heal", "Full health", words => hud.SetHealth(100));
+```
+
+F1 opens the console. In a finished game it only opens when **Only Development** is off.
+
+## Use an icon, a picture or a sound with Unity's own UI
+
+**Window > MeGUI Assets**, choose it, **Add to project**. The icons are white sprites, so an Image can give them any color. The files are in `Assets/MeGUI Assets`.
 
 ## Music and sounds
 

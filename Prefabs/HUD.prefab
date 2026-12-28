@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4989946466439271975
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1137818027616516097}
+  - component: {fileID: 23924944404821151}
+  m_Layer: 0
+  m_Name: HUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1137818027616516097
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4989946466439271975}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &23924944404821151
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4989946466439271975}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a031b1a7836912f499c754cb2927da75, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  bars:
+  - name: Health
+    icon: heart
+    color: {r: 0.94, g: 0.34, b: 0.36, a: 1}
+    value: 100
+    most: 100
+  - name: Energy
+    icon: zap
+    color: {r: 0.25, g: 0.62, b: 1, a: 1}
+    value: 100
+    most: 100
+  pointsName: Points
+  points: 0
+  goal: 
+  slots:
+  - icon: sword
+    count: 0
+  - icon: heart
+    count: 3
+  - icon: key
+    count: 0
+  - icon: 
+    count: 0
+  - icon: 
+    count: 0
+  selected: 0
+  crosshair: 0
+  size: 1
+  hideWhenPaused: 1

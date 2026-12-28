@@ -79,10 +79,13 @@ jobs:
           node tools~/pack.mjs native-all out/package creator-all
           cd out && npm pack ./package && tar tzf *.tgz | grep -E "Plugins|Creator~"
           [ $(tar tzf *.tgz | grep -c "Creator~/.*megui_creator") = 3 ]
+          node ../tools~/unitypackage.mjs . package
       - uses: actions/upload-artifact@v4
         with:
           name: unity
-          path: out/*.tgz
+          path: |
+            out/*.tgz
+            out/*.unitypackage
       - name: Attach the package to the release of this version
         if: github.event_name == 'push'
         env:
@@ -91,4 +94,4 @@ jobs:
         run: |
           V=v$(node -p "require('./package.json').version")
           gh release view "$V" > /dev/null 2>&1 || gh release create "$V" --target cpp --title "MeGUI ${V#v}" --notes "Every language has its own branch." || true
-          gh release upload "$V" out/*.tgz --clobber
+          gh release upload "$V" out/*.tgz out/*.unitypackage --clobber

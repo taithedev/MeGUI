@@ -27,7 +27,7 @@ namespace MeGUI
         {
             get
             {
-                string? home = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(MeGUICreator).Assembly)?.resolvedPath;
+                string? home = MeGUIHome.Folder("Creator");
 #if UNITY_EDITOR_WIN
                 const string file = "win-x64/megui_creator.exe";
 #elif UNITY_EDITOR_OSX
@@ -35,7 +35,7 @@ namespace MeGUI
 #else
                 const string file = "linux-x64/megui_creator";
 #endif
-                string? path = home == null ? null : Path.GetFullPath(Path.Combine(home, "Creator~", file));
+                string? path = home == null ? null : Path.GetFullPath(Path.Combine(home, file));
                 return path != null && File.Exists(path) ? path : null;
             }
         }

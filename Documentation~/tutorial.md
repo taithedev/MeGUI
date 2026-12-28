@@ -60,6 +60,10 @@ void Volume(float value) => AudioListener.volume = value / 100;
 
 ## 5. A whole game menu
 
+The short way: **GameObject > MeGUI > Main menu**, and press Play. Title, music and the scene it loads are in the Inspector.
+
+To change the code too, take the sample instead:
+
 Import the sample **Game menu** in **Window > Package Manager > MeGUI > Samples**. Put `GameMenu` on an object, drag `Game menu.megui` onto **File**, and press Play.
 
 It has a main menu, a pause menu with Escape, and settings for sound, music, mouse, quality, resolution, full screen and V-Sync. They work, and stay after the game was closed. Load your scene in the function `Play`, and use `GameMenu.Open` and `GameMenu.MouseSpeed` in your camera script:

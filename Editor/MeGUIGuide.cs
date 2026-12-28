@@ -35,7 +35,7 @@ namespace MeGUI
         internal static void MakeForm(string path)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            if (!File.Exists(path)) File.WriteAllText(path, "megui form 1\nform title=Counter size=320,190 theme=nebula\nlabel count at=0,0 size=320,0 text=0 style=title anchor=left,top,right\nbutton add at=0,50 size=320,44 text=Add icon=plus style=accent sound=pop anchor=left,top,right\ntoggle fast at=0,110 size=320,0 text=\"Ten at a time\" anchor=left,top,right\n");
+            if (!File.Exists(path)) File.WriteAllText(path, "megui form 1\nform title=Counter size=320,190 theme=midnight\nlabel count at=0,0 size=320,0 text=0 style=title anchor=left,top,right\nbutton add at=0,50 size=320,44 text=Add icon=plus style=accent sound=pop anchor=left,top,right\ntoggle fast at=0,110 size=320,0 text=\"Ten at a time\" anchor=left,top,right\n");
             AssetDatabase.ImportAsset(path);
             Selection.activeObject = AssetDatabase.LoadMainAssetAtPath(path);
             EditorGUIUtility.PingObject(Selection.activeObject);
@@ -57,6 +57,7 @@ namespace MeGUI
         private static readonly Part[] Answers =
         {
             new Part { Title = "Stop the game while a menu is open", Text = "MeGUIScreen tells you when the mouse is on the interface or somebody types.", Code = "if (MeGUIScreen.WantsMouse || MeGUIScreen.WantsKeyboard) return; // no shooting, no walking" },
+            new Part { Title = "Finished parts for a game", Text = "GameObject > MeGUI has a main menu, a HUD, a bag, conversations, a console, a loading screen and a terminal. Set them up in the Inspector.\n\nWindow > MeGUI Assets has all forms, themes, backgrounds, icons, sounds and music, and makes assets of Unity out of them.", Button = "Open MeGUI Assets", Do = MeGUIAssets.Open },
             new Part { Title = "Show it on an object in the world", Text = "Make a Quad (3D Object > Quad), add MeGUI > Surface to it, and everything of MeGUI is drawn there: a terminal, a door panel, a television. The mouse works on it. While the cursor is locked, the middle of the screen is the pointer. There can be one at a time.", Button = "Add one to the scene", Do = () =>
             {
                 GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);

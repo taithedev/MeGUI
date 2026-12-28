@@ -51,6 +51,8 @@ namespace MeGUI
         private bool _checked;
         private string _page = "";
 
+        /// <summary>Somebody clicked or changed a control: the form, and the name of the control.</summary>
+        public event Action<Form, string>? Used;
         /// <summary>The form, to read and change its controls.</summary>
         public Form Form => _form ??= Ready(Load());
         private Form Ready(Form form) { if (page.Length > 0 && !form.Go(page)) Debug.LogWarning($"MeGUI: \"{form.Title}\" has no page \"{page}\".", this); return form; }
@@ -103,13 +105,16 @@ namespace MeGUI
             _events.Clear();
             _events.AddRange(form.Events);
             foreach (string control in _events)
+            {
+                if (Used != null) foreach (Delegate d in Used.GetInvocationList()) try { ((Action<Form, string>)d)(form, control); } catch (Exception e) { Debug.LogException(e, d.Target as UnityEngine.Object); }
                 foreach (Handler h in _handlers.ToArray()) // a function may add or remove scripts
                 {
                     if (!h.IsPage && Means(h.Control, control)) Call(form, control, h);
                 }
+            }
         }
         /// <summary>"play" is the control of any page, "menu/play" the one of the page menu.</summary>
-        private static bool Means(string wanted, string control) => wanted == control || (control.Length > wanted.Length && control[control.Length - wanted.Length - 1] == '/' && control.EndsWith(wanted, StringComparison.Ordinal));
+        internal static bool Means(string wanted, string control) => wanted == control || (control.Length > wanted.Length && control[control.Length - wanted.Length - 1] == '/' && control.EndsWith(wanted, StringComparison.Ordinal));
         private void Call(Form form, string control, Handler h)
         {
             if (h.Target is UnityEngine.Object o && o == null) return;

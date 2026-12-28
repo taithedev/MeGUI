@@ -43,9 +43,36 @@ You need Unity 2022.3 or newer.
 https://github.com/taithedev/MeGUI.git#unity
 ```
 
-Then import a sample from the package's page. **Showcase** has every part of MeGUI: put `MeGUIShowcase` on an object. **Game menu** is a main menu, a pause menu with Escape and settings that are saved: put `GameMenu` on an object and drag its form onto **File**.
+**As files in your Assets folder:** `node tools~/unitypackage.mjs <folder>` in a copy of this branch makes `MeGUI-1.13.0.unitypackage`. Drag it into the Project window. Use either this or the package, not both.
+
+Then import a sample from the package's page. **Showcase** has every part of MeGUI: put `MeGUIShowcase` on an object. **Game menu** is a main menu, a pause menu with Escape and settings that are saved: put `GameMenu` on an object and drag its form onto **File**. **Small game** is a scene you can play, made of the prefabs below.
 
 ![The game menu sample](docs~/menu.png)
+
+## Prefabs and assets
+
+**GameObject > MeGUI** puts finished parts into your scene. Each has its settings in the Inspector, and none needs code.
+
+| | |
+|---|---|
+| **Look** | Theme, background, sounds and music for the whole scene |
+| **Main menu** | Main menu, pause menu with Escape, and settings that are saved. The form is a file you can change in MeGUI Creator |
+| **HUD** | Health and energy, a goal, points, quick slots on 1 to 9 and a crosshair |
+| **Inventory** | A bag on I. The items are assets: **Create > MeGUI > Item** |
+| **Dialogue** | Conversations with answers. They are assets too: **Create > MeGUI > Conversation** |
+| **Console** | Opens with F1, shows the log and runs your commands: `MeGUIConsole.Command("heal", "Full health", w => ...)` |
+| **Loading screen** | `loading.Load("Level 2")` shows how far it is |
+| **Terminal** | A form on an object in the world |
+
+![The sample "Small game"](docs~/game.png)
+
+![The window MeGUI Assets](docs~/assets.png)
+
+**Window > MeGUI Assets** shows everything that is built in, with pictures and a search: 200 forms and blocks, 54 themes, 150 backgrounds, 913 icons, 61 sounds and 25 pieces of music. **Add to project** makes a normal asset of Unity out of it: a form, a theme, a sprite or an audio clip. You can use the sprites and clips with Unity's own UI as well.
+
+A theme is an asset: **Create > MeGUI > Theme**, or take one from `Themes` in the package. Change its colors in the Inspector, also while the game runs, and drag it onto **Look**.
+
+**MeGUI > Form Events** connects the controls of a form to your objects in the Inspector, like `On Click` of a Unity button.
 
 ## MeGUI Creator
 
@@ -152,6 +179,8 @@ Mouse, keyboard and text work with the old Input Manager and with the Input Syst
 ## What was tested
 
 - The package tests pass in Unity 2022.3 and Unity 6.3 on Windows.
+- The sample "Small game" was played by a script in the editor, from the menu to the last conversation: in Unity 6.3 from the package, and in Unity 2022.3 from the `.unitypackage` in an empty project. Nobody has played it by hand, and it was not tried in a built game yet.
+- The window MeGUI Assets was looked at in Unity 6.3. Files made from it are checked by the tests, but nobody has listened to all sounds.
 - The game menu, a background of its own and a Surface were looked at in a built game on Windows with Direct3D 11 and the built-in render pipeline. Clicking on a Surface was only checked by calculation, not by hand.
 - Version 1.11 was checked in built games on Windows with Direct3D 11, Direct3D 12, Vulkan and OpenGL, in Linear and Gamma color, with the built-in render pipeline.
 - Mouse, typing and keys were checked in a built game with the Input System package 1.7.
@@ -160,6 +189,7 @@ Mouse, keyboard and text work with the old Input Manager and with the Input Syst
 
 ## Good to know
 
+- The prefabs come from `tools~/Maker.cs`. An audio clip from the window is a WAV file; Unity compresses it when you build.
 - MeGUI copies the finished frame to draw glass, which costs a little GPU time at high resolutions.
 - The package has MeGUI Creator for Windows, Linux and macOS, from the git URL only for Windows. Where it is missing, a designer without the timeline opens in a window of Unity and closes while the game plays.
 - `Runtime/*.g.cs` and the shaders of the shapes and backgrounds are written by `node tools~/port.mjs <cpp checkout> <csharp checkout>`.

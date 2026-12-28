@@ -64,7 +64,7 @@ public sealed unsafe partial class Form
     /// <summary>Where the control was drawn: x, y, width, height. False when it is not visible.</summary>
     public bool Rect(string control, out Vector4 rect) { fixed (Vector4* p = &rect) { *p = default; return Native.mg_form_rect(Name, control, (float*)p) != 0; } }
     /// <summary>The lines of a list, drop-down, table or chart. In a table the cells are separated by |, and the first line is the header.</summary>
-    public bool Items(string control, IEnumerable<string> lines) => SetProperty(control, "items", string.Join('\n', lines));
+    public bool Items(string control, IEnumerable<string> lines) => SetProperty(control, "items", string.Join("\n", lines));
     /// <summary>Text from outside as one line or cell: without line breaks, | and ##, which mean something there.</summary>
     public static string Line(string text) => text.Replace("\r\n", " ").Replace('\n', ' ').Replace('\r', ' ').Replace('|', '/').Replace("##", "# #");
 
@@ -74,6 +74,18 @@ public sealed unsafe partial class Form
     /// <summary>Controls with the property goes do this by themselves.</summary>
     public bool Go(string page) => Native.mg_project_go(Name, page) != 0;
     public bool Back() => Native.mg_project_back(Name) != 0;
+
+    /// <summary>Puts the controls of another form or of a preset into this one, inside of the card or tabs <paramref name="into"/>, "" for the form itself. Returns how many.</summary>
+    public int Insert(string source, string into = "", float x = 0, float y = 0) => Native.mg_form_insert(Name, source, into, x, y);
+    /// <summary>The names of the animations made in the Creator.</summary>
+    public IEnumerable<string> Animations { get { for (int i = 0; Str(Native.mg_form_animation(Name, i)) is { Length: > 0 } name; i++) yield return name; } }
+    /// <summary>Plays an animation from its start, or backwards from where it is. False when there is none with this name.</summary>
+    public bool Play(string animation, bool back = false) => (back ? Native.mg_form_play_back(Name, animation) : Native.mg_form_play(Name, animation)) != 0;
+    /// <summary>Everything goes back to how it was. "" stops all.</summary>
+    public bool Stop(string animation = "") => Native.mg_form_stop(Name, animation) != 0;
+    /// <summary>The animation stands still at that time.</summary>
+    public bool Seek(string animation, float seconds) => Native.mg_form_seek(Name, animation, seconds) != 0;
+    public bool Playing(string animation = "") => Native.mg_form_playing(Name, animation) != 0;
 
     public bool Save(string path) => Native.mg_form_save(Name, path) != 0;
     /// <summary>The text of the file.</summary>
