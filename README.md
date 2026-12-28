@@ -67,9 +67,9 @@ Without a canvas, the UI fills the page. If your bundler does not find `megui.wa
 
 ## Draw the window in the MeGUI Creator
 
-In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
+In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
 
-![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/creator.png)
+![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
 
 **Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
@@ -284,7 +284,7 @@ item = ui.slots("Bag", ["sword", "", "heart"], item, { counts: [1, 0, 5] });
 ui.radar("Skills", { Speed: 3, Power: 5, Luck: 2 });
 ```
 
-![New controls](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/more.png)
+![New controls](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/more.png)
 
 Also `ui.bubble`, `ui.clock`, `ui.calendar`, `ui.joystick`, `ui.countdown`, `ui.ticker`, `ui.activity`, `ui.faq`, `ui.equalizer` and `ui.levels`.
 
