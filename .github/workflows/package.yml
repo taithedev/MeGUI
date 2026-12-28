@@ -13,7 +13,7 @@ jobs:
           - { rid: win-x64, os: windows-2022, options: -A x64 }
           - { rid: win-x86, os: windows-2022, options: -A Win32 }
           - { rid: linux-x64, os: ubuntu-22.04 }
-          - { rid: osx, os: macos-latest, options: '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' } # one library for both kinds of Mac
+          - { rid: osx, os: macos-15-intel, options: '"-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"' } # one library for both kinds of Mac. GitHub often has no free Mac with an Apple chip
     runs-on: ${{ matrix.os }}
     defaults:
       run:
