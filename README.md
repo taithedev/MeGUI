@@ -47,23 +47,25 @@ cargo run --release --example workspace
 | ![Docking workspace](docs/previews/workspace.png) `--example workspace` | ![World page](docs/previews/world.png) `--example showcase` |
 | ![Build page](docs/previews/build.png) | ![Code editor](docs/previews/editor.png) |
 
-## Draw the window in a designer
+## Draw the window in the MeGUI Creator
 
-MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
+In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
 
-![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/creator.png)
+
+**Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 150.
 
-**Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
+**Work on it together.** Press Share, and up to 2 others can join, or 4 with MeGUI Pro, with the invitation you send them. You see each other's mouse and selection and what everybody is doing. The Creator can also do it from anywhere, over your router or a relay. Everything is encrypted with the code in the invitation, so send it only to people you trust. Your own program can share a form too:
 
 ```rust
 let form = Form::load("window.megui")?;
-let invitation = form.host("Ada", 0, false)?;        // send this text to up to 3 others
+let invitation = form.host("Ada", 0, false)?;        // send this text to up to 2 others
 // on the other computers: form.join(&invitation, "Grace")?;
 for (name, doing) in form.members() { ui.person(&name, &doing, Presence::Online); }
 ```
@@ -132,7 +134,7 @@ ui.theme("violet");        // ocean violet rose frost crimson eclipse lunar emer
                            // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                            // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui.accent(0x22C55EFF);     // 0xRRGGBBAA
-ui.background("aurora");   // every frame. 120 to choose from: galaxy ocean matrix plasma ... see ui.backgrounds()
+ui.background("aurora");   // every frame. 150 to choose from: galaxy ocean matrix plasma ... see ui.backgrounds()
 ```
 
 **Let people change the look themselves**
@@ -171,7 +173,7 @@ ui.button("Leaf");
 ui.save_theme("mine.txt");                               // and load_theme reads it back
 
 ui.ui_sounds(0.5);                                       // the controls make sounds
-ui.play("success");                                      // 20 are built in
+ui.play("success");                                      // 61 are built in
 ui.create_tone("beep", Wave::Triangle, 440.0, 880.0, 0.1, 0.5);
 let hum = ui.play_with("beep", Play { pan: -1.0, repeat: true, ..Play::default() });
 if let Some(hum) = hum { ui.stop_sound(hum, 0.3); }
@@ -237,6 +239,47 @@ let scale = ui.spring("scale", if hovered { 1.1 } else { 1.0 }, 200.0, 18.0);
 ```
 
 `ui.register_effect` turns your own shader into a background. [`examples/workspace.rs`](examples/workspace.rs) shows that together with docking, drag and drop and a list with a million rows.
+
+**Codes, prices, chats and games**
+
+```rust
+ui.segmented("View", &mut view, &["Day", "Week", "Month"]);
+ui.pin("Code", &mut code, 6);
+ui.password("New password", &mut secret, "");               // with an eye, and how good it is
+let plan = megui::Plan { price: "$20", per: "a month", badge: "", items: &["5 people", "More icons"], button: "Take it" };
+if ui.price("Pro", plan) {
+    buy();
+}
+ui.qr("Scan me", "https://example.com", 0.0);
+ui.slots("Bag", &[("sword", 1), ("", 0), ("heart", 5)], 0, &mut item);
+ui.radar("Skills", &[("Speed", 3.0), ("Power", 5.0), ("Luck", 2.0)], 0.0, 0.0);
+```
+
+![New controls](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/more.png)
+
+Also `hold`, `bubble`, `clock`, `calendar`, `joystick`, `countdown`, `ticker`, `activity`, `faq`, `health`, `equalizer` and `levels`.
+
+**Music and sounds without files**
+
+```rust
+ui.soundtrack("lofi", 0.4);      // 25 of them, see ui.soundtracks(). "" is silence
+ui.sound_pack("glass");          // other sounds for all controls
+ui.play("coin");                 // 61 are built in, see ui.sounds()
+```
+
+**Presets, animations and pages**
+
+```rust
+let preset = megui::presets().into_iter().find(|p| p.name == "Create an account").unwrap();
+let form = megui::Form::parse("account", &preset.source())?;
+
+form.play("bye");                       // an animation you made in the Creator
+if form.event("home/start") {           // a project: the control "start" on the page "home"
+    begin();
+}
+```
+
+There are 54 themes, 150 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
 
 **Charts, nodes, commands and undo**
 

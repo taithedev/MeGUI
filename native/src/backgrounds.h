@@ -1,4 +1,4 @@
-// 106 backgrounds in eight packs. A pack is a small shader of its own, made when one of its backgrounds is shown for the first time,
+// 136 backgrounds in ten packs. A pack is a small shader of its own, made when one of its backgrounds is shown for the first time,
 // so programs that use none of them start as fast as before. Same shared part of GLSL and HLSL as shader.h: floats with a dot,
 // no vec2(x) from one number, MOD and ATAN2 instead of mod and atan.
 #pragma once
@@ -22,8 +22,10 @@ inline constexpr MgBackground MG_BACKGROUNDS[] = {
     {"skyline", "World", 5}, {"highway", "World", 5}, {"forest", "World", 5}, {"volcano", "World", 5}, {"waterfall", "World", 5}, {"blizzard", "World", 5}, {"fireworks", "World", 5}, {"lanterns", "World", 5}, {"rainbow", "World", 5}, {"island", "World", 5}, {"tornado", "World", 5}, {"jellyfish", "World", 5},
     {"portal", "Energy", 6}, {"shield", "Energy", 6}, {"crystals", "Energy", 6}, {"runes", "Energy", 6}, {"dna", "Energy", 6}, {"atom", "Energy", 6}, {"reactor", "Energy", 6}, {"pixels", "Energy", 6}, {"vortex", "Energy", 6}, {"sparks", "Energy", 6}, {"magma", "Energy", 6}, {"frost", "Energy", 6},
     {"caustics", "Abstract", 7}, {"liquid", "Abstract", 7}, {"origami", "Abstract", 7}, {"paper", "Abstract", 7}, {"moire", "Abstract", 7}, {"zebra", "Abstract", 7}, {"waveform", "Abstract", 7}, {"orbs", "Abstract", 7}, {"beams", "Abstract", 7}, {"scales", "Abstract", 7}, {"terrazzo", "Abstract", 7}, {"satin", "Abstract", 7},
+    {"raindrops", "Calm", 8}, {"candles", "Calm", 8}, {"sunrays", "Calm", 8}, {"dandelion", "Calm", 8}, {"meadow", "Calm", 8}, {"pond", "Calm", 8}, {"moonlake", "Calm", 8}, {"dawn", "Calm", 8}, {"beach", "Calm", 8}, {"candyfloss", "Calm", 8}, {"embers", "Calm", 8}, {"hills", "Calm", 8}, {"balloons", "Calm", 8}, {"bamboo", "Calm", 8}, {"zen", "Calm", 8},
+    {"bricks", "Games", 9}, {"dungeon", "Games", 9}, {"invaders", "Games", 9}, {"blocks", "Games", 9}, {"pong", "Games", 9}, {"hearts", "Games", 9}, {"coins", "Games", 9}, {"cards", "Games", 9}, {"target", "Games", 9}, {"comic", "Games", 9}, {"ledwall", "Games", 9}, {"vinyl", "Games", 9}, {"finish", "Games", 9}, {"dice", "Games", 9}, {"platforms", "Games", 9},
 };
-inline constexpr int MG_BACKGROUND_COUNT = (int)(sizeof MG_BACKGROUNDS / sizeof *MG_BACKGROUNDS), MG_PACK_COUNT = 8;
+inline constexpr int MG_BACKGROUND_COUNT = (int)(sizeof MG_BACKGROUNDS / sizeof *MG_BACKGROUNDS), MG_PACK_COUNT = 10;
 
 // With MG_PACK defined, shade() of shader.h can draw nothing but the background.
 inline constexpr char MG_PACK_HELPERS[] = R"(#define MG_PACK
@@ -1221,6 +1223,449 @@ vec3 fx_satin(vec2 u, float a, float t) {
     vec3 c = mix(dim(BACK, .75), mix(BACK2, ACCENT, .55), .5 + .5 * s);
     c = dim(c, 1. - .4 * pow(max(0., -k), 3.));
     return ink(c, mix(ACCENT, vec3(1., 1., 1.), .55), pow(max(0., s * k), 2.) * .8);
+}
+)",
+R"(
+vec3 fx_raindrops(vec2 u, float a, float t) {
+    vec2 far = u * 3. + vec2(0., t * .02);
+    vec3 c = ink(base(u), mix(ACCENT, TWIN, vnoise(far)), fbm(far) * .55);
+    for (int i = 0; i < 3; i++) {
+        float f = float(i), n = 8. + f * 6.;
+        vec2 g = u * vec2(n, n * .5);
+        float h = corner(vec2(floor(g.x), f + 40.));
+        g.y += h * 9. - t * (.1 + .2 * h);
+        float k = corner(vec2(floor(g.x) + 300. * f, floor(g.y) + 5000.)), on = step(.4, k), s = .1 + .15 * k;
+        vec2 q = vec2(fract(g.x) - .5 - (k - .7) * .5, (fract(g.y) - .7) * 2.);
+        float r = length(q), drop = smoothstep(s, s * .8, r) * on;
+        c = ink(c, ACCENT, smoothstep(s * .5, 0., abs(q.x)) * smoothstep(-1.3, 0., q.y) * step(q.y, 0.) * on * .22);
+        c = mix(c, dim(c, .55), drop * smoothstep(.4, -1., (q.x + q.y) / s));
+        c = ink(c, mix(ACCENT, vec3(1., 1., 1.), .7), drop * (smoothstep(0., 1.3, (q.x + q.y) / s) * .5 + exp(-dot(q / s + .35, q / s + .35) * 14.) * .8));
+    }
+    return c;
+}
+vec3 fx_candles(vec2 u, float a, float t) {
+    vec3 c = dim(base(u), .85);
+    for (int i = 0; i < 9; i++) {
+        float f = float(i), h = corner(vec2(f, 3.)), w = .018 + .012 * corner(vec2(f, 9.)), flick = .9 + .1 * sin(t * 9. + f * 5.) * sin(t * 5.3 + f * 2.);
+        vec2 q = u - vec2((.055 + .111 * f + .02 * (h - .5)) * a, .6 + .3 * h);
+        c = ink(c, vec3(1., .55, .2), exp(-length(q + vec2(0., .04)) * 7.) * .42 * flick);
+        c = mix(c, mix(mix(BACK2, ACCENT, .45), vec3(1., .72, .42), exp(-max(q.y, 0.) * 9.) * .75), cover(max(abs(q.x) - w, -q.y)) * (1. - .35 * smoothstep(0., w, q.x)));
+        vec2 p = vec2(q.x + .006 * sin(t * 3. + f * 2.) * clamp(-q.y * 18., 0., 1.), q.y + .036);
+        float e = length(vec2(p.x / (.013 * clamp(.55 + p.y * 14., .15, 1.)), p.y / (.034 * flick)));
+        c = mix(c, mix(vec3(1., .5, .1), vec3(1., .95, .7), smoothstep(1., .2, e)), smoothstep(1.05, .8, e));
+    }
+    return c;
+}
+vec3 fx_sunrays(vec2 u, float a, float t) {
+    vec2 q = u - vec2(.12 * a, -.18);
+    float g = ATAN2(q.y, q.x), r = length(q), ray = vnoise(vec2(g * 9. + t * .06, 4. + t * .08)) * .6 + vnoise(vec2(g * 24. - t * .09, 30.)) * .4;
+    vec3 c = ink(base(u), mix(ACCENT, vec3(1., .9, .6), .45), smoothstep(.3, .85, ray) * exp(-r * .85) * 1.1 + exp(-r * 4.) * .7);
+    return ink(c, vec3(1., .95, .8), sky(u + vec2(t * .012, 9. - t * .007), 20., t) * (.2 + ray) * .8);
+}
+vec3 fx_dandelion(vec2 u, float a, float t) {
+    vec3 c = ink(base(u), mix(ACCENT, vec3(1., .9, .6), .3), exp(-distance(u, vec2(.8 * a, .2)) * 2.6) * .4);
+    for (int i = 0; i < 20; i++) {
+        float f = float(i), h = corner(vec2(f, 2.)), s = .028 + .05 * h * h;
+        vec2 at = vec2(fract(corner(vec2(f, 5.)) + t * (.006 + .012 * h)) * 1.2 * a - .1 * a, fract(corner(vec2(f, 11.)) - t * .011) * 1.3 - .15 + .03 * sin(t * .5 + f * 2.)), q = turn(u - at, .35 * sin(t * .4 + f)) / s;
+        float r = length(q), g = ATAN2(q.y, q.x);
+        float fan = pow(.5 + .5 * cos(g * 16.), 5.) * smoothstep(1., .85, r) * smoothstep(.12, .3, r) * smoothstep(.1, -.1, q.y);
+        float stem = smoothstep(.06, .02, abs(q.x)) * step(0., q.y) * step(q.y, 1.);
+        c = ink(c, mix(ACCENT, vec3(1., 1., 1.), .7 * (1. - smoothstep(.4, .6, dot(BACK, vec3(.299, .587, .114))))), (fan * .9 + exp(-r * r * 5.) * .22 + stem * .55 + exp(-sq(q.x * 9.) - sq((q.y - 1.05) * 5.))) * (.4 + .6 * h));
+    }
+    return c;
+}
+vec3 fx_meadow(vec2 u, float a, float t) {
+    vec3 c = mix(base(u), mix(BACK2, ACCENT, .4), smoothstep(.1, .9, u.y));
+    c = ink(c, mix(ACCENT, vec3(1., .9, .6), .5), exp(-distance(u, vec2(.72 * a, .34)) * 4.) * .5);
+    for (int i = 0; i < 4; i++) {
+        float f = float(i), x = u.x * (30. - f * 5.) + f * 3.7;
+        for (int k = 0; k < 5; k++) {
+            float id = floor(x) + float(k) - 2., h = corner(vec2(id + 60., f)), up = (1.02 - u.y) / (.5 - f * .085 + .13 * (h - .5));
+            float lean = up * up * (.75 * sin(t * .8 + id * .3 + f) + 1.3 * (h - .5)), w = .36 * (1. - up);
+            float blade = smoothstep(w, w - .14, abs(x - id - .5 - lean)) * step(up, 1.);
+            c = mix(c, mix(mix(ACCENT, vec3(.25, .75, .4), .45), dim(BACK, .6), .25 + f * .18 - up * .2), blade);
+        }
+    }
+    for (int w2 = 0; w2 < 9; w2++) {
+        float f = float(w2), h = corner(vec2(f, 21.));
+        vec2 q = u - vec2(fract(h + .03 * sin(t * .3 + f)) * a, .45 + .4 * corner(vec2(f, 8.)) + .03 * sin(t * .7 + f * 2.));
+        c = ink(c, vec3(1., .95, .55), exp(-dot(q, q) * 9000.) * (.5 + .5 * sin(t * 1.4 + f * 4.)));
+    }
+    return c;
+}
+vec3 fx_pond(vec2 u, float a, float t) {
+    vec3 c = mix(base(u), mix(BACK2, ACCENT, .35), fbm(u * 3. + t * .04) * .9);
+    for (int i = 0; i < 5; i++) {
+        float f = float(i), life = t * .11 + f * .2, age = fract(life), r = distance(u, spot(vec2(f, floor(life) + 3.)) * vec2(a, 1.));
+        c = ink(c, ACCENT, (smoothstep(.012, 0., abs(r - age * .42)) + .5 * smoothstep(.012, 0., abs(r - age * .3))) * sq(1. - age) * .6);
+    }
+    for (int w2 = 0; w2 < 11; w2++) {
+        float f = float(w2), h = corner(vec2(f, 4.)), s = .055 + .075 * h;
+        vec2 at = vec2(fract(f * .381 + .07) * a, fract(f * .618 + .1)) + .006 * vec2(sin(t * .4 + f), cos(t * .33 + f * 2.)), q = turn(u - at, h * 6.3 + .06 * sin(t * .3 + f)) / s;
+        float r = length(q), g = ATAN2(q.y, q.x), leaf = smoothstep(1., .95, r) * smoothstep(.2, .27, abs(g));
+        c = dim(c, 1. - .35 * smoothstep(1.25, .8, length(u - at - vec2(.012, .016)) / s));
+        c = mix(c, mix(mix(ACCENT, vec3(.2, .65, .35), .6), BACK, .3 + .25 * h) * (.82 + .18 * abs(cos(g * 5.))) * (.85 + .2 * r), leaf);
+        float petal = .5 * (.62 + .38 * abs(cos(g * 4.)));
+        c = mix(c, mix(vec3(1., .96, .98), TWIN, clamp(r * 1.4, 0., .7)), smoothstep(petal, petal - .05, r) * step(.62, h));
+        c = mix(c, vec3(1., .85, .35), smoothstep(.13, .09, r) * step(.62, h));
+    }
+    return c;
+}
+vec3 fx_moonlake(vec2 u, float a, float t) {
+    float shore = .6, m = distance(u, vec2(.62 * a, .26));
+    vec3 c = mix(dim(BACK, .85), mix(BACK2, ACCENT, .3), smoothstep(0., shore, u.y)), pale = mix(ACCENT, vec3(1., 1., .95), .75);
+    c = ink(c, vec3(1., 1., 1.), sky(u, 32., t) * .7);
+    c = ink(c, pale, cover(m - .085) * (.95 - .25 * vnoise(u * 22.)) + exp(-m * 6.) * .35);
+    c = mix(c, mix(dim(BACK, .7), ACCENT, .12), cover(shore - .05 - .16 * fbm(vec2(u.x * 2.4, 2.)) - u.y));
+    c = mix(c, dim(BACK, .55), cover(shore + .03 - .1 * fbm(vec2(u.x * 5., 9.)) - u.y));
+    float d = max(u.y - shore, 0.), lines = vnoise(vec2(u.x * 7. / (.25 + d), 26. * log(d + .06) - t * .7));
+    vec3 lake = mix(mix(BACK2, ACCENT, .3), dim(BACK, .8), smoothstep(0., .4, d));
+    lake = ink(lake, ACCENT, smoothstep(.6, .9, lines) * .18);
+    lake = ink(lake, pale, smoothstep(.45, .8, lines) * exp(-sq((u.x - .62 * a) / (.05 + d * .35))) * .9);
+    return mix(c, lake, cover(shore - u.y));
+}
+vec3 fx_dawn(vec2 u, float a, float t) {
+    vec3 c = mix(mix(BACK, ACCENT, .12), mix(ACCENT, vec3(1., .7, .45), .6), smoothstep(.05, 1.05, u.y) * .75);
+    float r = distance(u, vec2(.5 * a, .8 - .02 * sin(t * .1)));
+    c = ink(c, vec3(1., .85, .6), cover(r - .13) * .75 + exp(-r * 3.) * .5);
+    c = mix(c, mix(mix(BACK2, TWIN, .35), vec3(1., .8, .7), .25), smoothstep(.45, .8, fbm(vec2(u.x * 1.5 + t * .012, u.y * 9.))) * .5);
+    for (int i = 0; i < 8; i++) {
+        float f = float(i), h = corner(vec2(f, 6.)), s = .012 + .012 * h, side = sin(t * (3. + h * 2.) + f * 2.);
+        vec2 q = (u - vec2(fract(.15 + f * .05 + h * .12 + t * .008) * 1.2 * a - .1 * a, .24 + .16 * h + .03 * sin(f * 3.) + .01 * sin(t * .4 + f))) / s;
+        float x = abs(q.x), wing = -x * (.7 + .5 * side) + x * x * (.6 + .25 * side);
+        c = mix(c, dim(BACK, .4), smoothstep(.2, .08, abs(q.y - wing)) * step(x, 1.) * .85);
+    }
+    return c;
+}
+vec3 fx_beach(vec2 u, float a, float t) {
+    float edge = .52 + .06 * sin(t * .45) + .07 * vnoise(vec2(u.x * 2.6, 3. + t * .15)) + .012 * sin(u.x * 11. + t * .8), d = edge - u.y;
+    vec3 sand = mix(BACK2, vec3(.93, .77, .53), .5) * (.94 + .1 * corner(floor(u * 300.))) * (.92 + .14 * fbm(u * 5.));
+    vec3 c = dim(sand, 1. - .32 * smoothstep(-.17, 0., d));
+    c = mix(c, mix(mix(BACK, ACCENT, .75), vec3(.35, .85, .85), .3 * exp(-max(d, 0.) * 7.)) * (.8 + .35 * fbm(u * vec2(5., 9.) + vec2(t * .08, -t * .1))), smoothstep(0., .02, d) * (.75 + .25 * smoothstep(0., .2, d)));
+    float foam = smoothstep(.03, 0., abs(d - .006) - .012 * vnoise(u * 30.)) + smoothstep(.52, .7, fbm(u * 13. + vec2(0., t * .12))) * exp(-max(d, 0.) * 8.) * step(0., d);
+    float back = smoothstep(.02, 0., abs(d - .2 - .05 * vnoise(vec2(u.x * 4., t * .2)))) * smoothstep(.35, .7, vnoise(vec2(u.x * 9., t * .3)));
+    return mix(c, vec3(1., 1., 1.), clamp(foam * .85 + back * .5, 0., 1.) * .85);
+}
+vec3 fx_candyfloss(vec2 u, float a, float t) {
+    vec3 c = mix(mix(BACK, ACCENT, .3), mix(BACK, TWIN, .4), u.y);
+    c = ink(c, vec3(1., 1., 1.), sky(u, 18., t) * .5);
+    for (int i = 0; i < 5; i++) {
+        float f = float(i), n = 6. - f * .7, x = u.x * n + f * 2.3 + t * .03 * (1. + f * .5), top = 0.;
+        for (int k = 0; k < 3; k++) {
+            float g = x * (1. + float(k) * .37) + float(k) * 4.1, h = corner(vec2(floor(g) + 20., f * 5. + float(k)));
+            top = max(top, sqrt(max(0., .25 - sq(fract(g) - .5))) * (.85 + .45 * h));
+        }
+        float d = .34 + .16 * f - top / n * 1.15 - u.y;
+        vec3 puff = mix(mix(ACCENT, TWIN, MOD(f, 2.) * .8), vec3(1., .95, 1.), .4);
+        c = mix(c, mix(puff, mix(BACK2, puff, .45), clamp(-d * 4.5, 0., 1.)), cover(d));
+    }
+    return c;
+}
+vec3 fx_embers(vec2 u, float a, float t) {
+    float heat = fbm(vec2(u.x * 4., u.y * 3. + t * .25));
+    vec3 c = ink(dim(base(u), .75), vec3(1., .36, .1), pow(clamp(u.y, 0., 1.), 3.) * (.4 + heat) * .95), hot = mix(vec3(1., .55, .15), ACCENT, .2);
+    c = mix(c, dim(c, .5), smoothstep(.5, .8, fbm(u * vec2(2., 3.) + vec2(t * .03, t * .12))) * .5);
+    for (int i = 0; i < 34; i++) {
+        float f = float(i), h = corner(vec2(f, 3.)), life = fract(corner(vec2(f, 19.)) + t * (.04 + .07 * h)), s = .0025 + .005 * h * h;
+        vec2 q = u - vec2(fract(corner(vec2(f, 7.)) + .05 * sin(t * (.4 + h) + f) * life) * a, 1.05 - life * 1.1);
+        c = ink(c, hot, (exp(-dot(q, q) / (s * s)) * 1.4 + exp(-length(q) / (s * 4.)) * .4) * (1. - life) * (.65 + .35 * sin(t * 7. * h + f * 9.)));
+    }
+    return c;
+}
+vec3 fx_hills(vec2 u, float a, float t) {
+    vec3 c = mix(base(u), mix(BACK2, ACCENT, .35), smoothstep(0., .7, u.y));
+    c = mix(c, mix(BACK2, vec3(1., 1., 1.), .35), smoothstep(.5, .8, fbm(vec2(u.x * 2. + t * .02, u.y * 6.))) * smoothstep(.55, .1, u.y) * .6);
+    for (int i = 0; i < 4; i++) {
+        float f = float(i), x = u.x * (1.5 - f * .12) + f * 5. + t * .004 * (f + 1.), n = 9. - f * 1.6, id = floor(x * n), h = corner(vec2(id + 70., f));
+        float y = .5 + f * .13 + .05 * sin(x * 2.1) + .03 * sin(x * 4.7 + f), mid = (id + .5 + .4 * (h - .5)) / n, ground = .5 + f * .13 + .05 * sin(mid * 2.1) + .03 * sin(mid * 4.7 + f);
+        vec3 k = mix(mix(ACCENT, vec3(.3, .75, .4), .5), BACK, .62 - f * .14);
+        vec2 q = vec2((x - mid) / (1.5 - f * .12), u.y - ground);
+        float s = (.012 + .016 * h) * (1. + f * .5), tree = min(length(q + vec2(.004 * sin(t + id), s * 1.9)) - s, max(abs(q.x) - s * .16, abs(q.y + s * .6) - s * 1.1));
+        c = mix(c, mix(k, dim(BACK, .6), .35), cover(tree) * step(.35, h));
+        c = mix(c, mix(k * 1.12, k * .8, clamp((u.y - y) * 3.5, 0., 1.)), cover(y - u.y));
+        c = mix(c, mix(BACK2, ACCENT, .3), exp(-max(u.y - y, 0.) * 16.) * step(y, u.y) * (.32 - f * .06));
+    }
+    return c;
+}
+vec3 fx_balloons(vec2 u, float a, float t) {
+    vec3 c = mix(base(u), mix(BACK2, ACCENT, .45), smoothstep(0., 1.1, u.y));
+    c = mix(c, mix(BACK2, vec3(1., 1., 1.), .4), smoothstep(.48, .8, fbm(vec2(u.x * 1.7 + t * .015, u.y * 4.))) * .5);
+    for (int i = 0; i < 9; i++) {
+        float f = float(i), h = corner(vec2(f, 5.)), s = .03 + .055 * h * h + .005 * f;
+        vec2 at = vec2((.07 + .86 * fract(f * .381 + .2)) * a + .02 * sin(t * .2 + f), 1.3 - fract(corner(vec2(f, 12.)) + t * (.008 + .008 * h)) * 1.7), q = (u - at) / s;
+        float r = length(vec2(q.x, q.y * (q.y > 0. ? .8 : 1.))), narrow = q.y > 0. ? 1. - .45 * q.y * q.y : 1., gore = q.x / max(.05, sqrt(max(0., 1. - q.y * q.y * .7)));
+        float skin = smoothstep(1., .96, length(vec2(q.x / max(narrow, .2), q.y * (q.y > 0. ? .82 : 1.)))), stripe = step(0., sin(gore * 7.5 + 1.57));
+        vec3 k = mix(mix(ACCENT, rainbow(h + .1), .6), vec3(1., .97, .9), stripe * .8);
+        c = mix(c, k * (.72 + .4 * smoothstep(.9, -.9, q.x + q.y * .5)), skin);
+        c = mix(c, dim(BACK, .5), smoothstep(.05, .01, abs(abs(q.x) - .26 + (q.y - 1.2) * .2)) * step(1.1, q.y) * step(q.y, 1.6) * .8);
+        c = mix(c, vec3(.55, .36, .2), smoothstep(.05, 0., max(abs(q.x) - .2, abs(q.y - 1.72) - .15)));
+        c = ink(c, vec3(1., .7, .3), exp(-dot(q - vec2(0., 1.25), q - vec2(0., 1.25)) * 14.) * (.35 + .35 * sin(t * 2. + f * 5.)));
+    }
+    return c;
+}
+vec3 fx_bamboo(vec2 u, float a, float t) {
+    vec3 c = ink(base(u), mix(ACCENT, vec3(.6, 1., .6), .4), exp(-distance(u, vec2(.55 * a, .3)) * 2.4) * .5);
+    for (int i = 0; i < 13; i++) {
+        float f = float(i), near = f / 13., h = corner(vec2(f, 8.)), w = .008 + .02 * near, seg = .13 + .08 * h;
+        float x = u.x - fract(f * .618 + .05) * a - .02 * (1. - u.y) * sin(t * .5 + f * 1.7), y = u.y / seg + h * 5., knot = abs(fract(y) - .5) * 2.;
+        vec3 k = mix(mix(BACK2, ACCENT, .35), mix(ACCENT, vec3(.4, .8, .35), .55), near);
+        float round = clamp(1. - sq(x / w), 0., 1.);
+        c = mix(c, k * (.45 + .65 * sqrt(round)) * (1. - .45 * smoothstep(.9, .97, knot) * smoothstep(1.01, .98, knot)), cover(abs(x) - w - w * .18 * smoothstep(.9, 1., knot)) * (.35 + .65 * near));
+        for (int j = 0; j < 3; j++) {
+            float g = float(j), side = MOD(g + f, 2.) * 2. - 1.;
+            vec2 q = turn(vec2(x - side * w, u.y - .18 - .27 * g - .1 * h), -side * (.5 + .12 * sin(t * .9 + f + g)) + (side < 0. ? 3.14159 : 0.));
+            float l = .07 + .07 * near, p = q.x / l;
+            c = mix(c, k * (.75 + .3 * step(0., q.y)), cover(abs(q.y) - .16 * l * p * (1. - p) * 3. * step(0., p) * step(p, 1.)) * step(.01, p) * step(p, 1.) * (.3 + .7 * near));
+        }
+    }
+    return c;
+}
+vec3 fx_zen(vec2 u, float a, float t) {
+    float flow = u.y * 34. + .8 * sin(u.x * 2. + t * .05), ring = 0., k = 0.;
+    vec3 c = mix(BACK2, mix(BACK, vec3(.9, .82, .7), .4), .7);
+    for (int i = 0; i < 4; i++) {
+        float f = float(i), s = .06 + .05 * corner(vec2(f, 2.));
+        float r = length((u - vec2((.16 + .24 * f) * a, .3 + .42 * fract(f * .618 + .3))) * vec2(1., 1.15)), near = smoothstep(s + .115, s + .105, r);
+        flow = mix(flow, r * 34. / .8, near);
+    }
+    float rake = .5 + .5 * sin(flow * 6.28318);
+    c = mix(dim(c, .8), c * 1.12, rake) * (.97 + .06 * corner(floor(u * 280.)));
+    c = ink(c, ACCENT, .1 + .1 * sin(u.x * 1.5 + t * .15));
+    for (int w2 = 0; w2 < 4; w2++) {
+        float f = float(w2), s = .06 + .05 * corner(vec2(f, 2.));
+        vec2 q = (u - vec2((.16 + .24 * f) * a, .3 + .42 * fract(f * .618 + .3))) * vec2(1., 1.15);
+        float r = length(q) + .012 * vnoise(q * 14. + f * 9.);
+        c = dim(c, 1. - .45 * smoothstep(s * 1.35, s * .8, length(q - vec2(.014, .02))));
+        c = mix(c, mix(mix(BACK2, ACCENT, .2), vec3(.5, .5, .52), .45) * (.7 + .55 * smoothstep(s, -s, q.x + q.y)) * (.9 + .2 * fbm(q * 30. + f)), cover(r - s));
+    }
+    return c;
+}
+)",
+R"(
+// 1 inside of a box with its middle at 0, soft by one pixel. n = how many units are on the height of the shape.
+float slab(vec2 q, vec2 s, float n) { vec2 d = abs(q) - s; return clamp(.5 - max(d.x, d.y) * vRect.w / n, 0., 1.); }
+// The signs of playing cards: 0 heart, 1 diamond, 2 spade, 3 club. Below 0 is inside.
+float suit(vec2 q, float k) {
+    if (k > .5 && k < 1.5) return abs(q.x) * 1.35 + abs(q.y) - .95;
+    if (k > 2.5) {
+        float d = min(length(q - vec2(0., -.42)) - .4, length(vec2(abs(q.x), q.y) - vec2(.45, .15)) - .4);
+        return min(d, max(abs(q.x) - .07 - .22 * sq(max(q.y, 0.)), abs(q.y - .4) - .5));
+    }
+    vec2 p = k < .5 ? vec2(abs(q.x), -q.y) : vec2(abs(q.x), q.y + .12);
+    float d = p.y + p.x > .75 ? length(p - vec2(.42, .33)) - .5 : max(p.x * .75 - p.y * .62 - .52, p.y - .75);
+    return k < .5 ? d : min(d, max(abs(q.x) - .06 - .2 * sq(max(q.y, 0.)), abs(q.y - .45) - .47));
+}
+vec3 fx_bricks(vec2 u, float a, float t) {
+    vec2 g = u * vec2(6., 13.);
+    g.x += .5 * MOD(floor(g.y), 2.);
+    vec2 id = floor(g), q = fract(g) - .5;
+    float h = corner(id), gap = min((.5 - abs(q.x)) / 6., (.5 - abs(q.y)) / 13.), face = smoothstep(.003, .008, gap);
+    vec3 k = mix(mix(BACK2, ACCENT, .28 + .25 * h), vec3(.7, .35, .25), .25) * (.8 + .3 * fbm(g * 3.));
+    vec3 c = mix(dim(BACK, .7), k * (1. + .25 * (q.y < 0. ? 1. : -1.) * smoothstep(.02, .006, gap)), face);
+    float light = exp(-distance(u, vec2((.5 + .35 * sin(t * .25)) * a, .4 + .2 * sin(t * .33))) * 2.2);
+    return ink(dim(c, .55 + .45 * light), ACCENT, light * .16 * face);
+}
+vec3 fx_dungeon(vec2 u, float a, float t) {
+    vec2 g = u * vec2(5., 8.);
+    g.x += corner(vec2(floor(g.y), 3.));
+    vec2 id = floor(g), q = fract(g) - .5;
+    float gap = min((.5 - abs(q.x)) / 5., (.5 - abs(q.y)) / 8.) + .008 * (vnoise(g * 5.) - .5), face = smoothstep(.004, .02, gap);
+    vec3 c = mix(dim(BACK, .45), mix(BACK2, vec3(.5, .5, .55), .22 + .2 * corner(id)) * (.6 + .7 * fbm(g * 2.5)), face), fire = vec3(1., .52, .18);
+    float lit = .25;
+    for (int i = 0; i < 3; i++) {
+        float f = float(i), r = distance(u, vec2((.16 + .34 * f) * a, .38));
+        lit += exp(-r * 3.4) * (1. + .12 * sin(t * 8. + f * 4.) * sin(t * 5.1 + f));
+    }
+    c = ink(dim(c, clamp(lit, 0., 1.)), fire, clamp(lit - .25, 0., 1.) * .3);
+    for (int w2 = 0; w2 < 3; w2++) {
+        float f = float(w2);
+        vec2 p = u - vec2((.16 + .34 * f) * a, .38);
+        c = mix(c, vec3(.3, .2, .13), cover(max(abs(p.x) - .008 + .03 * max(p.y - .02, 0.), abs(p.y - .08) - .06)));
+        p += vec2(.01 * sin(t * 6. + f * 3. + p.y * 30.) * clamp(-p.y * 14., 0., 1.), .02);
+        float e = length(vec2(p.x / (.024 * clamp(.7 + p.y * 9., .1, 1.)), p.y / (.052 + .006 * sin(t * 11. + f))));
+        c = mix(c, mix(fire, vec3(1., .93, .6), smoothstep(.9, .2, e)), smoothstep(1.05, .7, e));
+    }
+    return c;
+}
+vec3 fx_invaders(vec2 u, float a, float t) {
+    vec3 c = ink(dim(base(u), .8), vec3(1., 1., 1.), sky(u, 30., t) * .4);
+    float beat = floor(t * 1.5), march = abs(MOD(beat, 16.) - 8.);
+    vec2 g = (u - vec2((march - 4.) * .012, .06)) * 8., id = floor(g), q = (fract(g) - .5) * 11.;
+    if (id.y >= 0. && id.y < 5. && u.x > .06 && u.x < a - .06) {
+        vec2 p = vec2(floor(abs(q.x)), floor(q.y + 4.)), body = vec2(p.x, p.y);
+        float on = step(p.x, 4.) * step(0., p.y) * step(p.y, 7.), kind = id.y, wave = MOD(beat, 2.);
+        float cell = step(.42 + .07 * abs(p.y - 3.5) + .05 * p.x, corner(body + vec2(kind * 17. + 3., 90. + (p.y > 5. ? wave * 7. : 0.))));
+        cell = max(cell, step(p.x, 2.) * step(1., p.y) * step(p.y, 4.));
+        if (p.y > 1.5 && p.y < 2.5 && p.x > .5 && p.x < 1.5) cell = 0.;
+        c = ink(c, mix(ACCENT, TWIN, id.y / 4.), on * cell * step(.12, corner(id + vec2(1., floor(t / 40.) * 9.))) * .9);
+    }
+    float x = (.5 + .36 * sin(t * .5)) * a, shot = fract(t * .7), from = (.5 + .36 * sin((t - shot / .7) * .5)) * a;
+    c = ink(c, mix(ACCENT, vec3(1., 1., 1.), .5), max(slab(u - vec2(x, .93), vec2(.045, .012), 1.), slab(u - vec2(x, .912), vec2(.01, .018), 1.)));
+    return ink(c, vec3(1., 1., 1.), slab(u - vec2(from, .9 - shot * .9), vec2(.0025, .014), 1.));
+}
+vec3 fx_blocks(vec2 u, float a, float t) {
+    float n = 18.;
+    vec2 g = u * n, id = floor(g), q = fract(g) - .5;
+    vec3 c = ink(base(u), ACCENT, (1. - slab(q, vec2(.47, .47), n)) * .08);
+    float pile = floor(corner(vec2(id.x, 6.)) * 3.5 + 1.5 * corner(vec2(floor(id.x / 3.), 2.))), on = step(n - pile, id.y), hue = corner(vec2(floor(id.x / 2.), floor(id.y / 2.) + 7.));
+    for (int i = 0; i < 9; i++) {
+        float f = float(i), life = t * (.05 + .03 * corner(vec2(f, 1.))) + corner(vec2(f, 4.)), turnNr = floor(life), kind = floor(corner(vec2(f, turnNr + 10.)) * 5.);
+        vec2 p = id - vec2(floor(corner(vec2(f + 50., turnNr)) * (n * a - 3.)), floor(fract(life) * (n + 6.)) - 4.);
+        float x = p.x, y = p.y, hit = 0.;
+        if (kind < .5) hit = step(0., x) * step(x, 1.) * step(0., y) * step(y, 1.);
+        else if (kind < 1.5) hit = step(0., y) * step(y, 3.) * step(abs(x), .1);
+        else if (kind < 2.5) hit = max(step(0., x) * step(x, 2.) * step(abs(y), .1), step(abs(x - 1.), .1) * step(abs(y - 1.), .1));
+        else if (kind < 3.5) hit = max(step(1., x) * step(x, 2.) * step(abs(y), .1), step(0., x) * step(x, 1.) * step(abs(y - 1.), .1));
+        else hit = max(step(0., y) * step(y, 2.) * step(abs(x), .1), step(abs(x - 1.), .1) * step(abs(y - 2.), .1));
+        if (hit > .5) { on = 1.; hue = kind / 5.; }
+    }
+    vec3 k = mix(ACCENT, rainbow(hue), .5);
+    float edge = max(abs(q.x), abs(q.y)), high = step(.36, edge) * (q.x + q.y < 0. ? 1. : -1.);
+    return mix(c, mix(k, high > 0. ? vec3(1., 1., 1.) : BACK, abs(high) * .35), on * slab(q, vec2(.47, .47), n) * .9);
+}
+vec3 fx_pong(vec2 u, float a, float t) {
+    vec3 c = base(u), k = mix(ACCENT, vec3(1., 1., 1.), .35 * (1. - smoothstep(.4, .6, dot(BACK, vec3(.299, .587, .114)))));
+    c = ink(c, ACCENT, slab(vec2(u.x - .5 * a, fract(u.y * 14.) / 14. - .035), vec2(.003, .018), 1.) * .5);
+    for (int i = 11; i >= 0; i--) {
+        float s = t - float(i) * .035, x = abs(fract(s * .21) * 2. - 1.), y = abs(fract(s * .137 + .3) * 2. - 1.);
+        vec2 at = vec2(.07 * a + x * .86 * a, .08 + y * .84);
+        if (i == 0) {
+            float hold = abs(fract((floor(t * .42 + 1.) / .42) * .137 + .3) * 2. - 1.), way = smoothstep(.5, .95, fract(t * .42));
+            c = ink(c, k, slab(u - vec2(.045 * a, .5 + (y - .5) * .84 * (1. - .75 * x)), vec2(.009, .085), 1.));
+            c = ink(c, k, slab(u - vec2(a - .045 * a, .5 + (y - .5) * .84 * (.25 + .75 * x)), vec2(.009, .085), 1.));
+            c = ink(c, k, exp(-distance(u, at) * 16.) * .4);
+        }
+        c = ink(c, i == 0 ? k : ACCENT, slab(u - at, vec2(.016, .016), 1.) * (i == 0 ? 1. : .22 * (1. - float(i) / 12.)));
+    }
+    return c;
+}
+vec3 fx_hearts(vec2 u, float a, float t) {
+    vec3 c = ink(base(u), mix(ACCENT, vec3(1., .3, .5), .5), exp(-sq(u.y - 1.1) * 2.5) * .35);
+    for (int i = 0; i < 26; i++) {
+        float f = float(i), h = corner(vec2(f, 3.)), s = .014 + .05 * h * h, life = fract(corner(vec2(f, 9.)) + t * (.02 + .03 * (1. - h)));
+        vec2 q = turn(u - vec2(corner(vec2(f, 14.)) * a + .03 * sin(t * .6 + f), 1.1 - life * 1.25), .3 * sin(t * .7 + f * 2.)) / (s * (1. + .08 * sin(t * 3. + f)));
+        float d = suit(q, 0.);
+        vec3 k = mix(mix(ACCENT, vec3(1., .25, .45), .55), TWIN, .4 * corner(vec2(f, 22.)));
+        c = ink(c, k, exp(-max(d, 0.) * 3.) * .18);
+        c = mix(c, mix(k, vec3(1., .9, .95), smoothstep(.5, 0., distance(q, vec2(-.4, -.4))) * .7), smoothstep(.04, -.04, d) * (.45 + .5 * h) * smoothstep(1., .75, life));
+    }
+    return c;
+}
+vec3 fx_coins(vec2 u, float a, float t) {
+    vec3 c = ink(base(u), mix(ACCENT, vec3(1., .8, .3), .6), exp(-distance(u, vec2(.5 * a, 1.1)) * 1.8) * .4), gold = mix(vec3(1., .76, .22), ACCENT, .15);
+    for (int i = 0; i < 24; i++) {
+        float f = float(i), h = corner(vec2(f, 6.)), s = .02 + .032 * h, w = cos(t * (1.6 + h) + f * 2.4);
+        vec2 q = (u - vec2(corner(vec2(f, 2.)) * a, fract(corner(vec2(f, 10.)) + t * (.05 + .06 * h)) * 1.2 - .1)) / s;
+        float wide = max(abs(w), .08), r = length(vec2(q.x / wide, q.y)), rim = length(vec2((q.x - .12 * (w > 0. ? 1. : -1.) * (1. - wide)) / wide, q.y));
+        c = mix(c, gold * .5, smoothstep(1.03, .97, rim));
+        c = mix(c, gold * (.8 + .35 * smoothstep(-.6, .6, w * q.x / wide - q.y * .5)), smoothstep(1.03, .97, r));
+        c = mix(c, gold * .62, smoothstep(.05, .02, abs(r - .76)) + smoothstep(.05, .0, max(abs(q.x / wide) - .1, abs(q.y) - .42)));
+        c = ink(c, vec3(1., 1., .85), smoothstep(1., .9, r) * pow(max(0., cos(t * (1.6 + h) + f * 2.4 + .3)), 40.) * .8);
+    }
+    return c;
+}
+vec3 fx_cards(vec2 u, float a, float t) {
+    vec2 g = turn(u - vec2(.5 * a, .5), .785) * 5. + vec2(t * .06, t * .06), id = floor(g), q = turn(fract(g) - .5, -.785);
+    float k = MOD(id.x + 2. * MOD(id.y, 2.) + 400., 4.), h = corner(id + 300.), d = suit(q / .27, k), light = .5 + .5 * sin(t * .8 + h * 6.3);
+    vec3 c = mix(base(u), mix(BACK2, ACCENT, .14), MOD(id.x + id.y, 2.));
+    c = ink(c, ACCENT, smoothstep(.018, .0, .5 - max(abs(fract(g.x) - .5), abs(fract(g.y) - .5))) * .25);
+    vec3 red = mix(ACCENT, vec3(1., .3, .4), .55);
+    return mix(ink(c, red, exp(-max(d, 0.) * 5.) * .2 * light), k < 1.5 ? red : mix(ACCENT, vec3(.85, .9, 1.), .5), smoothstep(.05, -.05, d) * (.4 + .5 * light));
+}
+vec3 fx_target(vec2 u, float a, float t) {
+    vec3 c = ink(base(u), ACCENT, exp(-distance(u, vec2(.5 * a, .5)) * 2.) * .25);
+    for (int i = 0; i < 7; i++) {
+        float f = float(i), life = t * .16 + f * .143 + corner(vec2(f, 1.)) * .1, nr = floor(life), p = fract(life), h = corner(vec2(f, nr + 3.));
+        float s = (.07 + .08 * h) * smoothstep(0., .08, p) * smoothstep(1., .93, p) + .0001;
+        vec2 at = vec2((.1 + .8 * fract(f * .381 + nr * .27)) * a, .16 + .68 * corner(vec2(nr + 9., f))), q = (u - at) / s;
+        float r = length(q), ring = MOD(floor(r * 5.), 2.);
+        c = dim(c, 1. - .3 * smoothstep(1.2, .9, length(q - vec2(.08, .1))));
+        c = mix(c, mix(vec3(.97, .97, .95), mix(ACCENT, vec3(1., .2, .2), .45), 1. - ring) * (.9 + .15 * smoothstep(1., -1., q.x + q.y)), smoothstep(1.02, .98, r));
+        vec2 hit = vec2(.22 * sin(f * 9.), .18 * cos(f * 5.));
+        c = mix(c, dim(BACK, .3), smoothstep(.09, .06, distance(q, hit)) * step(.45, p));
+        c = ink(c, vec3(1., .9, .6), exp(-sq(length(q - hit) - (p - .45) * 6.) * 30.) * step(.45, p) * exp(-(p - .45) * 22.));
+    }
+    return c;
+}
+vec3 fx_comic(vec2 u, float a, float t) {
+    vec2 q = u - vec2(.5 * a, .5);
+    float r = length(q), g = ATAN2(q.y, q.x), nr = floor(t * 6.), ray = floor((g + 3.14159) * 14.), h = corner(vec2(ray, nr));
+    vec3 c = mix(mix(BACK2, ACCENT, .45), mix(BACK, ACCENT, .15), smoothstep(.1, .8, r));
+    vec2 dots = turn(u, .5) * 48.;
+    c = mix(c, mix(ACCENT, vec3(1., 1., 1.), .25), smoothstep(.06, -.06, length(fract(dots) - .5) - .52 * smoothstep(.15, .95, r)) * .55);
+    float thin = abs(fract((g + 3.14159) * 14.) - .5), from = .36 + .35 * h;
+    c = mix(c, dim(BACK, .35), smoothstep(.02, 0., thin - .34 * smoothstep(from, from + .6, r)) * step(.25, h) * step(from, r));
+    float star = .2 + .055 * abs(fract(g * 1.9099 + t * .05) - .5) * 4. + .008 * sin(nr * 3.);
+    c = mix(c, dim(BACK, .35), cover(r - star - .016));
+    c = mix(c, mix(vec3(1., .9, .3), ACCENT, .25), cover(r - star));
+    return mix(c, vec3(1., 1., .92), cover(r - star * .72));
+}
+vec3 fx_ledwall(vec2 u, float a, float t) {
+    float n = 34.;
+    vec2 id = floor(u * n), q = fract(u * n) - .5, p = (id + .5) / n;
+    float wave = .5 + .22 * sin(p.x * 4. + t * 1.1) + .12 * sin(p.x * 9. - t * 1.7), v = smoothstep(.0, .5, p.y - wave) + smoothstep(.05, .0, abs(p.y - wave)) + .6 * smoothstep(.72, .85, vnoise(p * 5. + vec2(t * .3, -t * .2)));
+    v = floor(clamp(v, 0., 1.) * 5.) / 5.;
+    float dotty = smoothstep(.4, .3, length(q));
+    vec3 k = mix(ACCENT, TWIN, clamp(p.y * 1.2 - .1 + .2 * sin(t * .4), 0., 1.));
+    return ink(ink(dim(base(u), .7), k, dotty * (.07 + v)), k, exp(-dot(q, q) * 3.) * v * .25);
+}
+vec3 fx_vinyl(vec2 u, float a, float t) {
+    vec2 q = u - vec2(.5 * a, .5);
+    float r = length(q), g = ATAN2(q.y, q.x), groove = .5 + .5 * sin(r * 520. + .4 * sin(g * 3.));
+    vec3 c = ink(base(u), ACCENT, exp(-max(r - .43, 0.) * 7.) * .3);
+    c = dim(c, 1. - .5 * smoothstep(.5, .43, length(q - vec2(.012, .02))));
+    float shine = pow(abs(cos(g - .8)), 26.) + .6 * pow(abs(cos(g + .7 + .1 * sin(t))), 40.);
+    vec3 disk = vec3(.045, .045, .055) * (.7 + .6 * groove) + mix(ACCENT, vec3(1., 1., 1.), .4) * shine * (.1 + .12 * groove) * (1. - smoothstep(.008, .0, abs(MOD(r, .075) - .037)) * .6);
+    c = mix(c, disk, cover(r - .43));
+    vec2 p = turn(q, -t * 1.6);
+    float g2 = ATAN2(p.y, p.x);
+    vec3 label = mix(ACCENT, TWIN, step(0., p.y) * .7) * (.85 + .15 * step(.02, abs(r - .11)));
+    label = mix(label, vec3(1., 1., 1.), slab(p - vec2(0., -.07), vec2(.055, .006), 1.) * .85 + slab(p - vec2(0., .075), vec2(.035, .004), 1.) * .7 + smoothstep(.004, 0., abs(r - .135)) * step(0., cos(g2 * 20.)) * .5);
+    c = mix(c, label, cover(r - .15));
+    return mix(c, BACK, cover(r - .012));
+}
+vec3 fx_finish(vec2 u, float a, float t) {
+    float w = sin(u.x * 4. - t * 1.6 + u.y * 1.2), w2 = sin(u.x * 7.3 - t * 2.3 - u.y * 2.);
+    vec2 g = (u + vec2(.02 * w2, .035 * w + .015 * w2)) * 8.;
+    float odd = MOD(floor(g.x) + floor(g.y), 2.), slope = cos(u.x * 4. - t * 1.6 + u.y * 1.2) * .7 + cos(u.x * 7.3 - t * 2.3 - u.y * 2.) * .3;
+    vec3 c = mix(mix(dim(BACK, .7), ACCENT, .06), mix(ACCENT, vec3(1., 1., 1.), .35), odd);
+    c = dim(c, .72 + .28 * smoothstep(-1., .3, slope));
+    return ink(c, vec3(1., 1., 1.), pow(max(0., slope), 6.) * .25);
+}
+vec3 fx_dice(vec2 u, float a, float t) {
+    vec2 g = u * 5. + vec2(t * .05, 0.), id = floor(g), q = (fract(g) - .5) * 2.;
+    float h = corner(id + 90.), turns = t * (.12 + .1 * h) + h * 7., nr = floor(turns), roll = smoothstep(.0, .12, fract(turns));
+    q = turn(q, (1. - roll) * 1.57 + .12 * (h - .5)) * (1. + .25 * sin(roll * 3.14159));
+    float n = floor(corner(vec2(id.x + 40. * id.y, nr + 5.)) * 6.) + 1.;
+    vec2 b = max(abs(q) - vec2(.46, .46), 0.);
+    float d = length(b) - .2;
+    vec3 c = ink(base(u), ACCENT, exp(-max(d, 0.) * 5.) * .1), k = h > .6 ? mix(ACCENT, TWIN, corner(id + 7.)) : mix(BACK2, vec3(1., 1., 1.), .82);
+    c = dim(c, 1. - .4 * smoothstep(.2, -.05, length(max(abs(q - vec2(.07, .1)) - vec2(.46, .46), 0.)) - .2));
+    c = mix(c, k * (.86 + .2 * smoothstep(.7, -.7, q.x + q.y)), smoothstep(.02, -.02, d));
+    float pips = MOD(n, 2.) > .5 ? length(q) : 9.;
+    if (n > 1.5) pips = min(pips, min(distance(q, vec2(-.34, -.34)), distance(q, vec2(.34, .34))));
+    if (n > 3.5) pips = min(pips, min(distance(q, vec2(.34, -.34)), distance(q, vec2(-.34, .34))));
+    if (n > 5.5) pips = min(pips, min(distance(q, vec2(-.34, 0.)), distance(q, vec2(.34, 0.))));
+    return mix(c, h > .6 ? vec3(1., 1., 1.) : vec3(.1, .1, .14), smoothstep(.125, .095, pips));
+}
+vec3 fx_platforms(vec2 u, float a, float t) {
+    float n = 96.;
+    vec2 p = (floor(u * n) + .5) / n;
+    vec3 c = mix(mix(BACK, ACCENT, .22), mix(BACK2, TWIN, .35), smoothstep(0., 1., p.y));
+    c = mix(c, mix(BACK2, vec3(1., 1., 1.), .55), step(.57, vnoise(vec2(p.x * 4. + t * .08, floor(p.y * 14.) * .9))) * step(.08, p.y) * step(p.y, .34) * .6);
+    for (int i = 0; i < 2; i++) {
+        float f = float(i), x = p.x * (2. + f) + t * (.05 + .05 * f) + f * 9.;
+        c = mix(c, mix(mix(BACK2, ACCENT, .4), BACK, .2 + .25 * f), step(.62 + .1 * f - .2 * abs(fract(x * .5) - .5) - .16 * abs(fract(x * .83 + .3) - .5), p.y));
+    }
+    float x = p.x + floor(t * .12 * n) / n;
+    vec2 g = vec2(x, p.y) * 12., id = floor(g), q = fract(g);
+    float hole = step(.88, corner(vec2(floor(id.x / 2.), 4.))), part = floor(id.x / 4.), high = 5. + floor(corner(vec2(part, 8.)) * 4.), there = step(.45, corner(vec2(part, 15.))) * step(MOD(id.x, 4.), 2.);
+    float ground = step(10., id.y) * (1. - hole), shelf = there * step(abs(id.y - high), .1);
+    vec3 earth = mix(vec3(.62, .4, .25), BACK2, .3) * (.8 + .3 * step(.5, corner(floor(g * 8.)))), grass = mix(ACCENT, vec3(.35, .85, .4), .5);
+    c = mix(c, id.y < 10.5 && q.y < .3 + .12 * step(.5, corner(vec2(floor(g.x * 8.), 3.))) ? grass : earth, ground);
+    c = mix(c, (q.x < .12 || q.y < .12 ? mix(ACCENT, vec3(1., 1., 1.), .5) : q.x > .88 || q.y > .88 ? dim(ACCENT, .5) : mix(ACCENT, vec3(1., .7, .3), .35)), shelf);
+    float spin = max(.15, abs(cos(t * 2.5 + id.x))), coin = length(vec2((q.x - .5) / spin, q.y - .55));
+    return mix(c, coin > .2 ? vec3(.95, .65, .15) : vec3(1., .88, .4), there * step(abs(id.y - high + 1.), .1) * step(coin, .32));
 }
 )"};
 

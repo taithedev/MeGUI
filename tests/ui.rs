@@ -177,7 +177,7 @@ fn separate_windows() {
 fn names() {
     let (_turn, mut e) = start();
     frame(&mut e, &mut |ui| {
-        assert_eq!(ui.themes().len(), 32);
+        assert_eq!(ui.themes().len(), 54);
         assert!(ui.icons().len() >= 200 && ui.icons().iter().any(|i| i == "home"));
         assert!(ui.theme("violet") && !ui.theme("nope"));
         assert_eq!(ui.key_name(70), "F");
@@ -349,7 +349,7 @@ fn parts_of_pages() {
     assert!(fold && inside > 0 && open && step == 1 && page == 3 && opacity == 0.5 && back == "galaxy");
     frame(&mut e, &mut |ui| {
         let all = ui.backgrounds();
-        assert!(all.len() == 120 && all.iter().any(|b| b == "plasma") && ui.background_group("ocean") == "Nature" && ui.background_group("nope").is_empty());
+        assert!(all.len() == 150 && all.iter().any(|b| b == "plasma") && ui.background_group("ocean") == "Nature" && ui.background_group("nope").is_empty());
         ui.window_opacity(0.5);
         ui.background("matrix");
     });
@@ -369,4 +369,52 @@ fn shared_forms() {
     assert!(b.set_property("a", "text", "Changed") && until(&|| a.property("a", "text") == "Changed"));
     a.leave();
     assert!(until(&|| b.sharing() == Sharing::Off) && b.title() == "T");
+}
+
+#[test]
+fn new_controls() {
+    let (_turn, mut e) = start();
+    let (mut seg, mut pin, mut pass, mut hour, mut minute) = (1, String::from("12"), String::from("abc"), 9, 30);
+    let (mut day, mut stick, mut open, mut slot, mut bands) = (megui::Date { year: 2026, month: 12, day: 24 }, [0.0; 2], None, Some(1), [3.0, 0.0]);
+    let mut changes = 0;
+    let mut build = |ui: &Ui| {
+        for changed in [
+            ui.segmented("Size", &mut seg, &["S", "M", "L"]), ui.pin("Code", &mut pin, 4), ui.password("Password", &mut pass, ""), ui.clock("Time", &mut hour, &mut minute),
+            ui.calendar("Day", &mut day), ui.joystick("Move", &mut stick, 0.0), ui.hold("Delete", "trash", 1.0), ui.hold_accent("Send", "", 1.0),
+            ui.price("Plus", megui::Plan { price: "$4", per: "a month", badge: "Popular", items: &["All themes", "-Support"], button: "Choose" }),
+            ui.faq("Help", &[("How?", "Like this"), ("Why?", "Because")], &mut open), ui.slots("Bag", &[("sword", 1), ("", 0), ("heart", 5)], 0, &mut slot),
+            ui.equalizer("Sound", &["60", "1k"], &mut bands, -12.0..=12.0, 0.0),
+        ] { changes += changed as i32; }
+        ui.bubble("Hello", "Nova", "10:02", true);
+        ui.countdown("Starts", 3700.0);
+        ui.ticker("news", "Hello", 50.0);
+        ui.activity("log", &["Built | all | now"], Some(0));
+        ui.qr("Link", "https://example.com", 0.0);
+        ui.health("Life", "heart", 20.0, 100.0, megui::Health::Parts);
+        ui.radar("Skills", &[("Speed", 3.0), ("Power", 5.0), ("Luck", 2.0)], 0.0, 0.0);
+        ui.levels("Level", Some(&[0.2, 0.9]), 0.0, megui::Levels::Dots);
+        ui.levels("Now", None, 0.0, megui::Levels::Bars);
+    };
+    for _ in 0..30 { frame(&mut e, &mut build); }
+    assert!(changes == 0 && seg == 1 && pin == "12" && pass == "abc" && (hour, minute) == (9, 30) && day.day == 24 && open.is_none() && slot == Some(1) && bands == [3.0, 0.0]);
+    assert!(megui::password_strength("") == 0 && megui::password_strength("abc") < megui::password_strength("Correct-horse-7-battery"));
+}
+
+#[test]
+fn presets_sounds_and_pages() {
+    let (_turn, mut e) = start();
+    frame(&mut e, &mut |ui| {
+        assert!(ui.sound_packs().iter().any(|s| s == "arcade") && ui.sound_pack("arcade") && ui.sound_pack("usual") && !ui.sound_pack("nope"));
+        assert!(ui.soundtracks().len() == 25 && ui.sounds().iter().any(|s| s.0 == "success") && ui.soundtrack(&ui.soundtracks()[0].name, 0.2) && ui.soundtrack("", 0.0));
+        assert!(!ui.open_link("file:///nope") && ui.parse_theme("mine", &ui.theme_text()) && ui.themes().iter().any(|t| t == "mine"));
+    });
+    let all = megui::presets();
+    assert_eq!((all.len(), all.iter().filter(|p| p.whole).count()), (200, 119));
+    let form = megui::Form::parse("preset", &all.iter().find(|p| p.whole).unwrap().source()).unwrap();
+    let before = form.controls().len();
+    let added = form.insert(&all.iter().find(|p| !p.whole).unwrap().source(), "", 10.0, 10.0);
+    assert!(added > 0 && form.controls().len() == before + added as usize && form.animations().is_empty() && !form.is_playing("") && !form.play("nope"));
+    let shop = megui::Form::parse("shop", "megui project 1\nproject title=Shop start=home\n==== home\nmegui form 1\nform title=Home size=300,200\nlist l at=0,0 size=100,90 items=a\n==== cart\nmegui form 1\nform title=Cart size=300,200\n").unwrap();
+    assert!(shop.pages() == ["home", "cart"] && shop.items("home/l", &["one", &megui::Form::line("a|b\nc##d")]) && shop.property("home/l", "items") == "one\na/b c# #d");
+    assert!(shop.go("cart") && shop.page() == "cart" && shop.back() && shop.page() == "home" && !shop.go("nope"));
 }

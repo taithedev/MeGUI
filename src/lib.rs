@@ -125,6 +125,21 @@ impl Default for View { fn default() -> Self { Self { x: 0.0, y: 0.0, zoom: 1.0 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Date { pub year: i32, pub month: i32, pub day: i32 }
 
+/// How [`Ui::health`] looks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Health { #[default] Auto, Accent, Accent2, Parts }
+/// How [`Ui::levels`] looks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Levels { #[default] Bars, Mirror, Line, Dots }
+/// A plan for [`Ui::price`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Plan<'a> { pub price: &'a str, pub per: &'a str, /// Not empty: it stands out.
+    pub badge: &'a str, /// An item that begins with `-` is not in it.
+    pub items: &'a [&'a str], pub button: &'a str }
+/// Music or the sound of a place, see [`Ui::soundtracks`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Soundtrack { pub name: String, pub group: String, pub about: String }
+
 /// An image made with [`Ui::create_texture`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Texture(u32);
@@ -178,6 +193,12 @@ fn index(current: &mut usize, f: impl FnOnce(*mut c_int) -> c_int) -> bool {
     let mut v = before;
     let changed = f(&mut v) != 0;
     if v != before { *current = v.max(0) as usize; }
+    changed
+}
+fn maybe(current: &mut Option<usize>, f: impl FnOnce(*mut c_int) -> c_int) -> bool {
+    let mut v = current.map_or(-1, |i| i as c_int);
+    let changed = f(&mut v) != 0;
+    *current = usize::try_from(v).ok();
     changed
 }
 fn edit(value: &mut String, room: usize, f: impl FnOnce(*mut c_char, c_int) -> c_int) -> bool {
@@ -1100,6 +1121,112 @@ impl Ui {
     pub fn draw_icon(&self, x: f32, y: f32, size: f32, rgba: u32, icon: &str) { unsafe { sys::mg_draw_icon(x, y, size, rgba, c(icon).as_ptr()) } }
 }
 
+/// Controls of version 1.13.
+impl Ui {
+    /// One of a few choices, side by side, up to 12.
+    pub fn segmented(&self, label: &str, current: &mut usize, items: &[&str]) -> bool { list(items, |p, n| index(current, |v| unsafe { sys::mg_segmented(c(label).as_ptr(), p, n, v) })) }
+    /// A code of digits, one box for each. It is never saved.
+    pub fn pin(&self, label: &str, code: &mut String, digits: i32) -> bool { self.pin_with(label, code, digits, TextOptions::default()) }
+    pub fn pin_with(&self, label: &str, code: &mut String, digits: i32, options: TextOptions) -> bool { edit(code, 64, |p, n| unsafe { sys::mg_pin(c(label).as_ptr(), p, n, digits, options.bits()) }) }
+    /// A password with a button that shows it, and how good it is. It is never saved.
+    pub fn password(&self, label: &str, value: &mut String, hint: &str) -> bool { edit(value, 512, |p, n| unsafe { sys::mg_password(c(label).as_ptr(), p, n, c(hint).as_ptr()) }) }
+    /// A time, with hours from 0 to 23.
+    pub fn clock(&self, label: &str, hour: &mut i32, minute: &mut i32) -> bool { unsafe { sys::mg_clock(c(label).as_ptr(), hour, minute) != 0 } }
+    /// Like [`date`](Self::date), but the month is always open.
+    pub fn calendar(&self, label: &str, date: &mut Date) -> bool { unsafe { sys::mg_calendar(c(label).as_ptr(), &mut date.year, &mut date.month, &mut date.day) != 0 } }
+    /// `[x, y]` from -1 to 1, up is 1. It goes back to 0 when it is let go. Size 0 is the usual one.
+    pub fn joystick(&self, label: &str, at: &mut [f32; 2], size: f32) -> bool {
+        let [x, y] = at;
+        unsafe { sys::mg_joystick(c(label).as_ptr(), x, y, size) != 0 }
+    }
+    /// A button that has to be held, for what cannot be undone. True when it was held long enough.
+    pub fn hold(&self, label: &str, icon: &str, seconds: f32) -> bool { unsafe { sys::mg_hold(c(label).as_ptr(), c(icon).as_ptr(), seconds, 0) != 0 } }
+    /// The same in the accent color.
+    pub fn hold_accent(&self, label: &str, icon: &str, seconds: f32) -> bool { unsafe { sys::mg_hold(c(label).as_ptr(), c(icon).as_ptr(), seconds, 1) != 0 } }
+    /// A message in a chat.
+    pub fn bubble(&self, text: &str, name: &str, time: &str, mine: bool) { unsafe { sys::mg_bubble(c(text).as_ptr(), c(name).as_ptr(), c(time).as_ptr(), mine as c_int) } }
+    /// Days, hours, minutes and seconds that are left.
+    pub fn countdown(&self, label: &str, seconds: f32) { unsafe { sys::mg_countdown(c(label).as_ptr(), seconds) } }
+    /// A line that runs through, in pixels a second. It waits while the mouse is on it.
+    pub fn ticker(&self, id: &str, text: &str, speed: f32) { unsafe { sys::mg_ticker(c(id).as_ptr(), c(text).as_ptr(), speed) } }
+    /// What happened, one below the other: `"Title | detail | time"`. `current` is the one that is going on.
+    pub fn activity(&self, id: &str, items: &[&str], current: Option<usize>) { list(items, |p, n| unsafe { sys::mg_activity(c(id).as_ptr(), p, n, current.map_or(-1, |i| i as c_int)) }) }
+    /// A plan to choose. True when its button was clicked.
+    pub fn price(&self, label: &str, plan: Plan) -> bool {
+        list(plan.items, |p, n| unsafe { sys::mg_price(c(label).as_ptr(), c(plan.price).as_ptr(), c(plan.per).as_ptr(), c(plan.badge).as_ptr(), p, n, c(plan.button).as_ptr()) != 0 })
+    }
+    /// A QR code for up to 666 bytes. Size 0 is the usual one.
+    pub fn qr(&self, label: &str, text: &str, size: f32) { unsafe { sys::mg_qr(c(label).as_ptr(), c(text).as_ptr(), size) } }
+    /// Questions that open, with their answers.
+    pub fn faq(&self, label: &str, questions: &[(&str, &str)], open: &mut Option<usize>) -> bool {
+        let (asked, answers): (Vec<&str>, Vec<&str>) = questions.iter().copied().unzip();
+        list(&asked, |q, n| list(&answers, |a, _| maybe(open, |v| unsafe { sys::mg_faq(c(label).as_ptr(), q, a, n, v) })))
+    }
+    /// A bar that shows what was lost, and beats when little is left.
+    pub fn health(&self, label: &str, icon: &str, value: f32, most: f32, style: Health) { unsafe { sys::mg_health(c(label).as_ptr(), c(icon).as_ptr(), value, most, style as c_int) } }
+    /// An inventory: icons and how many there are. An empty icon is an empty place. Columns 0 is the usual number.
+    pub fn slots(&self, label: &str, items: &[(&str, i32)], columns: i32, selected: &mut Option<usize>) -> bool {
+        let (icons, counts): (Vec<&str>, Vec<c_int>) = items.iter().copied().unzip();
+        list(&icons, |p, n| maybe(selected, |v| unsafe { sys::mg_slots(c(label).as_ptr(), p, counts.as_ptr(), n, columns, v) }))
+    }
+    /// Several qualities of one thing. `most` 0 is the largest one.
+    pub fn radar(&self, label: &str, parts: &[(&str, f32)], most: f32, height: f32) {
+        let (names, values): (Vec<&str>, Vec<f32>) = parts.iter().copied().unzip();
+        list(&names, |p, n| unsafe { sys::mg_radar(c(label).as_ptr(), p, values.as_ptr(), n, most, height) })
+    }
+    /// Vertical sliders side by side. A double click goes to the middle.
+    pub fn equalizer(&self, label: &str, names: &[&str], values: &mut [f32], range: RangeInclusive<f32>, height: f32) -> bool {
+        let count = names.len().min(values.len());
+        list(&names[..count], |p, n| unsafe { sys::mg_equalizer(c(label).as_ptr(), values.as_mut_ptr(), p, n, *range.start(), *range.end(), height) != 0 })
+    }
+    /// Moving bars for levels from 0 to 1. `None` shows what MeGUI plays right now.
+    pub fn levels(&self, label: &str, levels: Option<&[f32]>, height: f32, style: Levels) {
+        let (p, n) = levels.map_or((std::ptr::null(), 0), |v| (v.as_ptr(), v.len() as c_int));
+        unsafe { sys::mg_levels(c(label).as_ptr(), p, n, height, style as c_int) }
+    }
+
+    /// The text in the clipboard.
+    pub fn clipboard(&self) -> String { text(unsafe { sys::mg_clipboard_get() }) }
+    pub fn set_clipboard(&self, value: &str) { unsafe { sys::mg_clipboard_set(c(value).as_ptr()) } }
+    /// In the browser. Only `https://` and `http://`.
+    pub fn open_link(&self, address: &str) -> bool { unsafe { sys::mg_open_link(c(address).as_ptr()) != 0 } }
+    /// Other sounds for all controls at once, see [`sound_packs`](Self::sound_packs).
+    pub fn sound_pack(&self, name: &str) -> bool { unsafe { sys::mg_ui_sound_pack(c(name).as_ptr()) != 0 } }
+    pub fn sound_packs(&self) -> Vec<String> { (0..).map(|i| text(unsafe { sys::mg_ui_sound_pack_name(i) })).take_while(|s| !s.is_empty()).collect() }
+    /// The sounds that are there without a file, each with its group.
+    pub fn sounds(&self) -> Vec<(String, String)> { unsafe { (0..sys::mg_sound_preset_count()).map(|i| (text(sys::mg_sound_preset(i)), text(sys::mg_sound_preset_group(i)))).collect() } }
+    /// Music or the sound of a place, over and over. An empty name is silence. The same name again only changes the volume.
+    pub fn soundtrack(&self, name: &str, volume: f32) -> bool { unsafe { sys::mg_soundtrack(c(name).as_ptr(), volume) != 0 } }
+    pub fn soundtracks(&self) -> Vec<Soundtrack> {
+        unsafe { (0..sys::mg_soundtrack_count()).map(|i| Soundtrack { name: text(sys::mg_soundtrack_name(i)), group: text(sys::mg_soundtrack_group(i)), about: text(sys::mg_soundtrack_about(i)) }).collect() }
+    }
+    /// The theme that is used now, as the text of a theme file.
+    pub fn theme_text(&self) -> String { text(unsafe { sys::mg_theme_text() }) }
+    /// Adds the text of a theme file to the themes.
+    pub fn parse_theme(&self, name: &str, source: &str) -> bool { unsafe { sys::mg_theme_parse(c(name).as_ptr(), c(source).as_ptr()) != 0 } }
+}
+
+/// How good a password is: 0 is empty, 1 is easy to guess, 4 is very good.
+pub fn password_strength(password: &str) -> i32 { unsafe { sys::mg_password_strength(c(password).as_ptr()) } }
+
+/// The forms and blocks that are built in.
+pub fn presets() -> Vec<Preset> {
+    unsafe {
+        (0..sys::mg_preset_count()).map(|i| {
+            let name = sys::mg_preset_name(i);
+            Preset { name: text(name), group: text(sys::mg_preset_group(name)), about: text(sys::mg_preset_about(name)), whole: sys::mg_preset_whole(name) != 0 }
+        }).collect()
+    }
+}
+/// A form or block that is built in, see [`presets`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Preset { pub name: String, pub group: String, pub about: String, /// A whole form, or a block to put into one.
+    pub whole: bool }
+impl Preset {
+    /// Its form, for [`Form::parse`] or [`Form::insert`].
+    pub fn source(&self) -> String { text(unsafe { sys::mg_preset_text(c(&self.name).as_ptr()) }) }
+}
+
 /// A user interface from a file. Draw it in the designer, then ask for its controls by name.
 ///
 /// ```no_run
@@ -1184,12 +1311,36 @@ impl Form {
         let mut r = [0.0; 4];
         (unsafe { sys::mg_form_rect(self.id().as_ptr(), c(control).as_ptr(), r.as_mut_ptr()) } != 0).then_some(r)
     }
+    /// The lines of a list, drop-down, table or chart. In a table the cells are separated by `|`, and the first line is the header.
+    pub fn items(&self, control: &str, lines: &[&str]) -> bool { self.set_property(control, "items", &lines.join("\n")) }
+    /// Text from outside as one line or cell: without line breaks, `|` and `##`, which mean something there.
+    pub fn line(text: &str) -> String { text.replace("\r\n", " ").replace(['\n', '\r'], " ").replace('|', "/").replace("##", "# #") }
+    /// Puts the controls of another form or of a preset into this one, inside of the card or tabs `into`, `""` for the form itself. Returns how many.
+    pub fn insert(&self, source: &str, into: &str, x: f32, y: f32) -> i32 { unsafe { sys::mg_form_insert(self.id().as_ptr(), c(source).as_ptr(), c(into).as_ptr(), x, y) } }
+    /// The names of the animations made in the Creator.
+    pub fn animations(&self) -> Vec<String> { (0..).map(|i| text(unsafe { sys::mg_form_animation(self.id().as_ptr(), i) })).take_while(|s| !s.is_empty()).collect() }
+    /// Plays an animation from its start. False when there is none with this name.
+    pub fn play(&self, animation: &str) -> bool { unsafe { sys::mg_form_play(self.id().as_ptr(), c(animation).as_ptr()) != 0 } }
+    /// Plays it backwards, from where it is.
+    pub fn play_back(&self, animation: &str) -> bool { unsafe { sys::mg_form_play_back(self.id().as_ptr(), c(animation).as_ptr()) != 0 } }
+    /// Everything goes back to how it was. `""` stops all.
+    pub fn stop(&self, animation: &str) -> bool { unsafe { sys::mg_form_stop(self.id().as_ptr(), c(animation).as_ptr()) != 0 } }
+    /// The animation stands still at that time.
+    pub fn seek(&self, animation: &str, seconds: f32) -> bool { unsafe { sys::mg_form_seek(self.id().as_ptr(), c(animation).as_ptr(), seconds) != 0 } }
+    /// `""` asks for any.
+    pub fn is_playing(&self, animation: &str) -> bool { unsafe { sys::mg_form_playing(self.id().as_ptr(), c(animation).as_ptr()) != 0 } }
+    /// The page that is shown, when the file is a project with pages. A control of a page is called `page/control`.
+    pub fn page(&self) -> String { text(unsafe { sys::mg_project_now(self.id().as_ptr()) }) }
+    pub fn pages(&self) -> Vec<String> { unsafe { (0..sys::mg_project_page_count(self.id().as_ptr())).map(|i| text(sys::mg_project_page(self.id().as_ptr(), i))).collect() } }
+    /// Shows a page. Controls with the property `goes` do this by themselves.
+    pub fn go(&self, page: &str) -> bool { unsafe { sys::mg_project_go(self.id().as_ptr(), c(page).as_ptr()) != 0 } }
+    pub fn back(&self) -> bool { unsafe { sys::mg_project_back(self.id().as_ptr()) != 0 } }
     pub fn save(&self, file: impl AsRef<Path>) -> bool { unsafe { sys::mg_form_save(self.id().as_ptr(), path(file.as_ref()).as_ptr()) != 0 } }
     /// The text of the file.
     pub fn source(&self) -> String { text(unsafe { sys::mg_form_source(self.id().as_ptr()) }) }
     /// How much one sees of the whole form, from 0 to 1. Controls have the property `opacity`, from 0 to 100.
     pub fn set_opacity(&self, opacity: f32) -> bool { self.set_property("", "opacity", &format!("{:.0}", opacity * 100.0)) }
-    /// Lets up to 3 others work on this form. Returns the invitation for them. What is sent is not encrypted: use it in networks you trust.
+    /// Lets up to 3 others (4 with MeGUI Pro) work on this form. Returns the invitation for them. What is sent is not encrypted: use it in networks you trust.
     /// Port 0 is automatic. `this_computer`: only programs on this computer can join.
     pub fn host(&self, your_name: &str, port: u16, this_computer: bool) -> Result<String, Error> {
         let flags = if this_computer { sys::MG_COLLAB_THIS_COMPUTER as u32 } else { 0 };
