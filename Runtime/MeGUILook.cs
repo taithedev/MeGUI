@@ -31,7 +31,7 @@ namespace MeGUI
                 Ui.UiSounds(controls);
                 if (soundPack.Length > 0) Ui.SoundPack(soundPack);
                 Ui.Soundtrack(music, musicVolume);
-                if (scale > 0) MeGUIScreen.Scale = Mathf.Max(.5f, scale);
+                if (scale > 0) { if (MeGUISurface.Current is { } on) on.scale = Mathf.Max(.5f, scale); else MeGUIScreen.Scale = Mathf.Max(.5f, scale); }
             }
             if (background.Length > 0) Ui.Background(background);
         }

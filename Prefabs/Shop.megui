@@ -1,0 +1,7 @@
+megui form 1
+form title="Shop" size=360,264 theme=midnight
+label title at=0,0 size=250,0 text="Mara's shop" style=heading anchor=left,top
+label text at=0,34 size=360,0 text="Fresh from the forest." style=dim anchor=left,top,right
+combo what at=0,64 size=360,0 text=What items="Apple\nLantern\nRope" value=0 anchor=left,top,right
+slider count at=0,128 size=360,0 text="How many" min=1 max=10 value=1 anchor=left,top,right
+button buy at=0,206 size=360,44 text=Buy icon=shopping-cart style=accent sound=coin anchor=left,top,right

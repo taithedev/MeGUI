@@ -31,7 +31,7 @@ namespace MeGUI
 
         [Test] public void PrefabsAreWhole()
         {
-            string[] want = { "Console", "Dialogue", "HUD", "Inventory", "Loading screen", "Look", "Main menu", "Terminal" };
+            string[] want = { "3D curved panel", "3D name tag", "3D panel", "3D window in the air", "Console", "Dialogue", "HUD", "Inventory", "Loading screen", "Look", "Main menu", "Terminal" };
             foreach (string name in want)
             {
                 var p = AssetDatabase.LoadAssetAtPath<GameObject>($"{MeGUIHome.Path}/Prefabs/{name}.prefab");

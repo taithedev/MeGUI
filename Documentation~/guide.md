@@ -8,14 +8,56 @@ Short answers. New here? Start with the [tutorial](tutorial.md).
 if (MeGUIScreen.WantsMouse || MeGUIScreen.WantsKeyboard) return; // no shooting, no walking
 ```
 
-## Show the interface on an object in the world
+## Show the interface in the world
 
-Make a Quad (**3D Object > Quad**) and add **MeGUI > Surface** to it. Everything of MeGUI is drawn there, and a form covers all of it. The mouse works on it. While the cursor is locked, the middle of the screen is the pointer.
+**GameObject > MeGUI > 3D panel** puts a panel into the scene. Drag your form onto **File**. There is also a curved one, a window that floats in the air, and a name tag. You can have any number of them, next to the interface on the screen.
 
-- There can be one Surface at a time.
-- `width` and `height` should have the proportions of the quad.
-- It brings an unlit material. With **Keep Material** your own material gets the picture as its main texture.
-- For a laser or a hand in VR, give it your own ray: `MeGUIScreen.Pointer = () => surface.Hit(ray);`
+A panel has two parts in the Inspector:
+
+| Panel in the world | |
+|---|---|
+| **Size** | In meters |
+| **Pixels Per Meter** | How sharp it is. Fewer pixels make everything on it bigger |
+| **Bend** | In degrees. Above 0 the sides come towards you |
+| **Facing** | It stays as it is, turns to the camera, or turns but stays upright |
+| **Hidden Beyond**, **Grows Beyond** | In meters. It disappears far away, or stays readable |
+
+| Surface | |
+|---|---|
+| **Scale** | Size of everything on it |
+| **Reach** | In meters. From farther away it does not react |
+| **Transparent** | Only the windows are seen, and the world behind them |
+| **Always In Front** | It is seen through walls |
+| **Blocked By** | Layers that stop the pointer, such as walls. They need colliders |
+| **Times Per Second** | How often it is drawn while nobody uses it. Less work when there are many |
+| **Keep Material** | Your own material gets the picture as its main texture |
+
+**On an object you have:** add **MeGUI > Surface** to it and a form next to it. A Quad works, and so does any other mesh: the picture is where its texture would be. For the pointer, a model needs **Read/Write** in its import settings.
+
+**Which one shows what:** a form is shown on the Surface or Panel of its own object, or of one above it. Without one it is on the screen. **Show On** of the form chooses another one.
+
+**A Surface without anything of its own** shows what would be on the screen, as in earlier versions.
+
+**What is not in sight does nothing.** It is not drawn, and `OnUI` is not called. **Always** changes that.
+
+## Use it with hands in VR
+
+Put **MeGUI > Pointer** on each hand. It points along the blue arrow.
+
+- **Line**: a `LineRenderer` that becomes the laser.
+- **Press**: the trigger, with the Input System package. Without it, set `pointer.Pressed` from your own script.
+- **Touch** above 0 makes a fingertip out of it: it presses what it touches. 0.01 is one centimeter.
+
+While a hand points at a panel, it is used there instead of the mouse. `pointer.On` is the panel, for example to let the controller vibrate.
+
+## Names over heads
+
+Make **GameObject > MeGUI > 3D name tag** a child of the player or the enemy.
+
+```csharp
+tag.title = "Mara";
+tag.Set(health);      // the bar
+```
 
 ## Fill a list or a table
 

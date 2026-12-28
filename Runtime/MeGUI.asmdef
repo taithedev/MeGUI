@@ -5,5 +5,5 @@
     "includePlatforms": ["Editor", "LinuxStandalone64", "macOSStandalone", "WindowsStandalone32", "WindowsStandalone64"],
     "allowUnsafeCode": true,
     "autoReferenced": true,
-    "versionDefines": [{ "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "MEGUI_INPUT_SYSTEM" }]
+    "versionDefines": [{ "name": "com.unity.inputsystem", "expression": "1.0.0", "define": "MEGUI_INPUT_SYSTEM" }, { "name": "com.unity.modules.physics", "expression": "1.0.0", "define": "MEGUI_PHYSICS" }]
 }

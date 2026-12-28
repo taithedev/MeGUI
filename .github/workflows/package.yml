@@ -71,7 +71,7 @@ jobs:
           path: creator-all
       - name: Every function the C# side calls must be in every library
         run: |
-          grep -o 'extern [^(]*(' Runtime/Native.g.cs | sed 's/_*($//; s/.* //' | sort -u > want.txt # mg_tabs_ calls mg_tabs
+          cat Runtime/Native.g.cs Runtime/NativeSurfaces.cs | grep -o 'extern [^(]*(' | sed 's/_*($//; s/.* //' | sort -u > want.txt # mg_tabs_ calls mg_tabs
           [ $(wc -l < want.txt) -gt 300 ]
           for f in native-all/*/*; do for n in $(cat want.txt); do grep -aq "$n" "$f" || { echo "::error::$f has no $n"; exit 1; }; done; done
       # npm pack makes the kind of archive the Package Manager installs.

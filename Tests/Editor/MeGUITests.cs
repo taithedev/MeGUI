@@ -302,6 +302,102 @@ namespace MeGUI
             }
             finally { UnityEngine.Object.DestroyImmediate(o); }
         }
+        [Test] public void PanelInTheWorld([Values(0f, 90f, 250f, -90f, -250f)] float bend)
+        {
+            // The mesh that is seen and the place that is calculated are the same.
+            var o = new GameObject("panel");
+            try
+            {
+                var p = o.AddComponent<MeGUIPanel>(); p.size = new Vector2(2, 1); p.bend = bend; p.pixelsPerMeter = 500;
+                var s = o.GetComponent<MeGUISurface>(); p.Give(s); Assert.AreEqual(1000, s.width); Assert.AreEqual(500, s.height);
+                o.transform.position = new Vector3(3, 2, 10); o.transform.rotation = Quaternion.Euler(10, 70, 0);
+                var mesh = new Mesh(); MeGUIShape.Build(mesh, p.size, bend * Mathf.Deg2Rad);
+                Vector3[] at = mesh.vertices, normal = mesh.normals; Vector2[] uv = mesh.uv; int[] corner = mesh.triangles; int seen = 0;
+                for (int i = 0; i < corner.Length; i += 3)
+                {
+                    Vector3 middle = (at[corner[i]] + at[corner[i + 1]] + at[corner[i + 2]]) / 3, front = (normal[corner[i]] + normal[corner[i + 1]] + normal[corner[i + 2]]).normalized;
+                    Assert.Greater(Vector3.Dot(Vector3.Cross(at[corner[i + 1]] - at[corner[i]], at[corner[i + 2]] - at[corner[i]]).normalized, front), .99f, "it is seen from the front");
+                    Vector2 want = (uv[corner[i]] + uv[corner[i + 1]] + uv[corner[i + 2]]) / 3;
+                    Vector3 from = o.transform.TransformPoint(middle + front * .15f), way = o.transform.TransformDirection(-front);
+                    Vector2? hit = s.Hit(new Ray(from, way), out float far);
+                    Assert.IsTrue(hit.HasValue, "triangle " + i / 3); Assert.AreEqual(want.x * 1000, hit!.Value.x, 1.5f); Assert.AreEqual((1 - want.y) * 500, hit.Value.y, 1f); Assert.AreEqual(.15f, far, .004f);
+                    Vector2? same = MeGUIShape.Triangles(mesh, middle + front * .15f, -front, out _); Assert.IsTrue(same.HasValue); Assert.AreEqual(want.x, same!.Value.x, .002f); Assert.AreEqual(want.y, same.Value.y, .002f);
+                    Assert.IsTrue(MeGUIShape.Triangles(mesh, middle - front * .01f, front, out float d) == null || d > .2f, "from behind"); // a bent one can be hit on its other side
+                    Assert.IsTrue(s.Hit(new Ray(o.transform.TransformPoint(middle - front * .05f), -way), out d) == null || d > .2f, "from behind"); seen++;
+                }
+                Assert.GreaterOrEqual(seen, 2);
+                Assert.IsNull(s.Hit(new Ray(o.transform.TransformPoint(new Vector3(0, .7f, -.2f)), o.transform.forward)), "above it");
+                Vector2? held = s.Meet(new Ray(o.transform.TransformPoint(new Vector3(0, .7f, -.2f)), o.transform.forward), true, 1, out _); Assert.AreEqual(0, held!.Value.y, .01f); Assert.AreEqual(500, held.Value.x, 1);
+                UnityEngine.Object.DestroyImmediate(mesh);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(o); }
+        }
+        [Test] public void PanelTurnsToThePlayer()
+        {
+            GameObject o = new("panel"), eye = new("eye");
+            try
+            {
+                var p = o.AddComponent<MeGUIPanel>(); p.growsBeyond = 5; p.hiddenBeyond = 20; eye.transform.position = new Vector3(0, 6, -8); eye.transform.LookAt(o.transform);
+                p.facing = MeGUIPanel.Facing.Fixed; p.Face(eye.transform); Assert.AreEqual(Quaternion.identity, o.transform.rotation); Assert.AreEqual(2, o.transform.localScale.x, .001f); Assert.IsTrue(o.GetComponent<Renderer>().enabled);
+                p.facing = MeGUIPanel.Facing.Camera; p.Face(eye.transform); Assert.Less(Vector3.Angle(o.transform.forward, eye.transform.forward), .1f);
+                p.facing = MeGUIPanel.Facing.Upright; eye.transform.position = new Vector3(3, 6, 0); p.Face(eye.transform); Assert.Less(Vector3.Angle(o.transform.forward, Vector3.left), .1f); Assert.Less(Vector3.Angle(o.transform.up, Vector3.up), .1f);
+                eye.transform.position = new Vector3(0, 0, 21); p.Face(eye.transform); Assert.IsFalse(o.GetComponent<Renderer>().enabled); eye.transform.position = new Vector3(0, 0, 18.5f); p.Face(eye.transform); Assert.AreEqual(.5f, o.GetComponent<MeGUISurface>().Opacity, .01f);
+                eye.transform.position = Vector3.back; p.Face(eye.transform); Assert.AreEqual(1, o.transform.localScale.x, .001f); Assert.AreEqual(1, o.GetComponent<MeGUISurface>().Opacity);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(o); UnityEngine.Object.DestroyImmediate(eye); }
+        }
+        private static Color32 Pixel(RenderTexture of, int x, int y)
+        {
+            RenderTexture before = RenderTexture.active; var t = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            try { RenderTexture.active = of; t.ReadPixels(new UnityEngine.Rect(x, y, 1, 1), 0, 0); return t.GetPixels32()[0]; }
+            finally { RenderTexture.active = before; UnityEngine.Object.DestroyImmediate(t); }
+        }
+        [Test] public void SeveralSurfaces()
+        {
+            // Two with the same names, which share the letters. Each one is another picture and has its own clicks.
+            using var letters = new MeGUILetters(); MeGUIRenderer a = new(letters), b = new(letters); int[] clicks = new int[3];
+            Color32 Frame(int id, MeGUIRenderer r, string theme)
+            {
+                Assert.AreEqual(1, NativeSurfaces.mg_surface(id));
+                Ui.Theme(theme); Native.mg_frame_begin(200, 100, 1, 1 / 60f); Assert.AreEqual(0, NativeSurfaces.mg_surface(id + 1), "in the middle of a frame");
+                using (Ui.Window("Same", 0, 0, WindowFlags.Fill | WindowFlags.NoControls)) if (Ui.Button("Go")) clicks[id]++;
+                Native.mg_frame_end(); Assert.IsTrue(r.Render(null, false, Color.clear)); Assert.AreEqual(200, r.Canvas!.width); return Pixel(r.Canvas, 190, 90);
+            }
+            try
+            {
+                Color32 dark = default, light = default;
+                for (int i = 0; i < 20; i++) { dark = Frame(1, a, "midnight"); light = Frame(2, b, "light"); }
+                Assert.Greater(light.g, dark.g + 100);
+                NativeSurfaces.mg_surface(2); Native.mg_input_mouse(100, 30); Frame(1, a, "midnight"); Frame(2, b, "light"); NativeSurfaces.mg_surface(2); Native.mg_input_button(0, 1); Frame(1, a, "midnight"); Frame(2, b, "light"); NativeSurfaces.mg_surface(2); Native.mg_input_button(0, 0); Frame(1, a, "midnight"); Frame(2, b, "light");
+                Assert.AreEqual(0, clicks[1]); Assert.AreEqual(1, clicks[2]);
+            }
+            finally { NativeSurfaces.mg_surface_free(1); NativeSurfaces.mg_surface_free(2); Assert.AreEqual(0, NativeSurfaces.mg_surface_now()); a.Dispose(); b.Dispose(); }
+        }
+        [Test] public void SeeThroughSurface()
+        {
+            var to = new RenderTexture(64, 64, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); to.Create();
+            try
+            {
+                Native.mg_frame_begin(64, 64, 1, 1 / 60f); Native.mg_draw_rect(0, 0, 32, 64, 0, 0xFF0000FF); Native.mg_draw_rect(32, 0, 16, 64, 0, 0xFFFFFF80); Native.mg_frame_end();
+                Assert.IsTrue(_renderer!.Render(null, false, Color.clear)); _renderer.Present(to, true);
+                Color32 full = Pixel(to, 10, 32), half = Pixel(to, 40, 32), none = Pixel(to, 60, 32);
+                Assert.Greater(full.a, 250); Assert.Greater(full.r, 250); Assert.AreEqual(128, half.a, 3); Assert.Greater(half.r, 100); Assert.AreEqual(0, none.a); Assert.AreEqual(0, none.r);
+                _renderer.Render(null, false, Color.black); _renderer.Present(to); Assert.AreEqual(255, Pixel(to, 60, 32).a);
+            }
+            finally { to.Release(); UnityEngine.Object.DestroyImmediate(to); }
+        }
+        [Test] public void PanelInTheSceneWindow()
+        {
+            MeGUIContext.Release(this); _renderer?.Dispose(); _renderer = null; // it needs one of its own
+            var o = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(MeGUIHome.Path + "/Prefabs/3D panel.prefab"));
+            try
+            {
+                var s = o.GetComponent<MeGUISurface>(); o.GetComponent<MeGUIPanel>().Give(s);
+                Texture? t = MeGUIPanelPicture.Of(s); Assert.IsNotNull(t); Assert.AreSame(t, MeGUIPanelPicture.Of(s)); Assert.AreEqual(s.width, t!.width);
+                Color32[] p = ((Texture2D)t).GetPixels32(); int bright = 0; foreach (Color32 c in p) if (c.b > 150) bright++; Assert.Greater(bright, p.Length / 50, "the form is on it");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(o); }
+        }
         [Test] public void GuideAndAI()
         {
             MeGUIGuide w = MeGUIGuide.Open(0);
@@ -327,7 +423,7 @@ namespace MeGUI
         [Test] public void Keys() { Assert.AreEqual(65, MeGUIInput.KeyOf(KeyCode.A)); Assert.AreEqual(48, MeGUIInput.KeyOf(KeyCode.Alpha0)); Assert.AreEqual(257, MeGUIInput.KeyOf(KeyCode.Return)); Assert.AreEqual(0, MeGUIInput.KeyOf(KeyCode.None)); }
         [Test] public void EveryFunctionIsInTheLibrary()
         {
-            foreach (var m in typeof(Native).GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+            foreach (Type t in new[] { typeof(Native), typeof(NativeSurfaces) }) foreach (var m in t.GetMethods(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
                 if ((m.Attributes & System.Reflection.MethodAttributes.PinvokeImpl) != 0) Assert.DoesNotThrow(() => System.Runtime.InteropServices.Marshal.Prelink(m), m.Name);
         }
     }

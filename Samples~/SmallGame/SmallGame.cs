@@ -46,7 +46,12 @@ public class SmallGame : MonoBehaviour
         GameObject o = GameObject.CreatePrimitive(kind);
         o.name = name; o.transform.position = at; o.transform.localScale = size;
         Renderer r = o.GetComponent<Renderer>();
-        if (GraphicsSettings.currentRenderPipeline != null) r.sharedMaterial = GraphicsSettings.currentRenderPipeline.defaultMaterial;
+        if (GraphicsSettings.currentRenderPipeline != null)
+        {
+            Material usual = GraphicsSettings.currentRenderPipeline.defaultMaterial; // a built game has none
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            r.sharedMaterial = usual != null ? usual : new Material(lit != null ? lit : Shader.Find("Sprites/Default"));
+        }
         r.material.color = color;
         return o;
     }

@@ -1,10 +1,10 @@
 {
   "name": "com.taithedev.megui",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "displayName": "MeGUI",
-  "description": "A modern GUI for Unity. Draw windows with several pages in MeGUI Creator, or write them in code: finished themes, liquid glass, 150 backgrounds, sounds, music, charts, node editor and docking.",
+  "description": "A modern GUI for Unity. Draw windows with several pages in MeGUI Creator, or write them in code: panels in the 3D world, finished themes, liquid glass, 150 backgrounds, sounds, music, charts, node editor and docking.",
   "unity": "2022.3",
-  "keywords": ["gui", "ui", "imgui", "immediate mode", "designer", "creator", "tools", "debug"],
+  "keywords": ["gui", "ui", "imgui", "immediate mode", "designer", "creator", "tools", "debug", "3d", "world space", "vr"],
   "author": { "name": "taithedev", "url": "https://github.com/taithedev" },
   "license": "MIT",
   "documentationUrl": "https://github.com/taithedev/MeGUI/blob/unity/Documentation~/tutorial.md",
@@ -14,6 +14,7 @@
   "samples": [
     { "displayName": "Showcase", "description": "Every part of MeGUI, and a form made with MeGUI Creator.", "path": "Samples~/Showcase" },
     { "displayName": "Game menu", "description": "A main menu, a pause menu with Escape, and settings that work and are saved.", "path": "Samples~/GameMenu" },
-    { "displayName": "Small game", "description": "A scene you can play, made of the prefabs: menu, HUD, bag, a conversation, console and music.", "path": "Samples~/SmallGame" }
+    { "displayName": "Small game", "description": "A scene you can play, made of the prefabs: menu, HUD, bag, a conversation, console and music.", "path": "Samples~/SmallGame" },
+    { "displayName": "World", "description": "Interfaces in 3D: a bent desk made in code, a door with a code, a shop in the air, names over heads, and a clock on a cube.", "path": "Samples~/World" }
   ]
 }

@@ -17,7 +17,7 @@ namespace MeGUI
             if (asset == null) { Debug.LogError($"MeGUI: the prefab \"{prefab}\" is missing. Install MeGUI again."); return null; }
             var o = (GameObject)PrefabUtility.InstantiatePrefab(asset);
             GameObjectUtility.SetParentAndAlign(o, parent);
-            if (o.GetComponent<MeGUISurface>() != null && SceneView.lastActiveSceneView != null) o.transform.position = SceneView.lastActiveSceneView.pivot;
+            if (parent == null && o.GetComponent<MeGUISurface>() != null && SceneView.lastActiveSceneView != null) o.transform.position = SceneView.lastActiveSceneView.pivot;
             Undo.RegisterCreatedObjectUndo(o, "MeGUI " + prefab);
             Selection.activeObject = o;
             return o;
@@ -30,6 +30,10 @@ namespace MeGUI
         [MenuItem("GameObject/MeGUI/Console", false, 15)] private static void Console(MenuCommand c) => Put("Console", c.context as GameObject);
         [MenuItem("GameObject/MeGUI/Loading screen", false, 16)] private static void Loading(MenuCommand c) => Put("Loading screen", c.context as GameObject);
         [MenuItem("GameObject/MeGUI/Terminal", false, 17)] private static void Terminal(MenuCommand c) => Put("Terminal", c.context as GameObject);
+        [MenuItem("GameObject/MeGUI/3D panel", false, 30)] private static void Panel(MenuCommand c) => Put("3D panel", c.context as GameObject);
+        [MenuItem("GameObject/MeGUI/3D curved panel", false, 31)] private static void Curved(MenuCommand c) => Put("3D curved panel", c.context as GameObject);
+        [MenuItem("GameObject/MeGUI/3D window in the air", false, 32)] private static void Air(MenuCommand c) => Put("3D window in the air", c.context as GameObject);
+        [MenuItem("GameObject/MeGUI/3D name tag", false, 33)] private static void Tag(MenuCommand c) => Put("3D name tag", c.context as GameObject);
     }
 
     /// <summary>A text field with a list of the names that MeGUI knows.</summary>

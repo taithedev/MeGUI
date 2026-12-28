@@ -9,18 +9,38 @@ using UnityEngine.Rendering;
 
 namespace MeGUI
 {
+    /// <summary>The letters and icons that were drawn already. Everybody who draws has the same ones.</summary>
+    internal sealed unsafe class MeGUILetters : IDisposable
+    {
+        internal Texture2D? Texture;
+        public void Dispose() { if (Texture != null) MeGUIRenderer.Kill(Texture); Texture = null; }
+        internal void Take(DrawList* list)
+        {
+            if (Texture == null) { Texture = new Texture2D(list->AtlasSize, list->AtlasSize, GraphicsFormat.R8_UNorm, TextureCreationFlags.None) { name = "MeGUI text", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; Copy(list, 0, list->AtlasSize); }
+            else if (list->AtlasRows > 0) Copy(list, list->AtlasFirstRow, list->AtlasRows);
+        }
+        private void Copy(DrawList* list, int first, int rows)
+        {
+            byte* to = (byte*)Texture!.GetRawTextureData<byte>().GetUnsafePtr();
+            long at = (long)first * list->AtlasSize;
+            UnsafeUtility.MemCpy(to + at, list->Atlas + at, (long)rows * list->AtlasSize);
+            Texture.Apply(false);
+        }
+    }
+
     internal sealed unsafe class MeGUIRenderer : IDisposable
     {
         private const int Shapes = 0, Post = 1, Add = 2, Light = 3, Copy = 4, Screen = 5, Bloom = 6, FirstPack = 1000;
         private static readonly int Instances = Shader.PropertyToID("_MeGUIInstances"), First = Shader.PropertyToID("_MeGUIFirst"), View = Shader.PropertyToID("uView"), Time = Shader.PropertyToID("uTime"),
             Emit = Shader.PropertyToID("uEmit"), Atlas = Shader.PropertyToID("uAtlas"), Tex = Shader.PropertyToID("uTex"), Blur = Shader.PropertyToID("uBlur"), Sharp = Shader.PropertyToID("uSharp"),
-            Src = Shader.PropertyToID("uSrc"), Lit = Shader.PropertyToID("uLit"), Size = Shader.PropertyToID("uSize"), How = Shader.PropertyToID("uHow"), Linear = Shader.PropertyToID("_MeGUILinear");
+            Src = Shader.PropertyToID("uSrc"), Lit = Shader.PropertyToID("uLit"), Size = Shader.PropertyToID("uSize"), How = Shader.PropertyToID("uHow"), Linear = Shader.PropertyToID("_MeGUILinear"), Clear = Shader.PropertyToID("_MeGUIClear");
 
         private readonly Material _material;
         private readonly Material?[] _packs = new Material?[16]; // most of the backgrounds, loaded when one of them is shown
         private readonly MaterialPropertyBlock _block = new();
         private readonly CommandBuffer _commands = new() { name = "MeGUI" };
-        private Texture2D? _atlas;
+        private readonly MeGUILetters _letters;
+        private readonly bool _mine;
         private ComputeBuffer? _instances;
         private RenderTexture? _canvas, _sharp, _soft, _soft2;
         private readonly RenderTexture?[] _bloom = new RenderTexture?[Bloom];
@@ -31,8 +51,9 @@ namespace MeGUI
         public static string? Problem => SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null ? "there is no graphics device"
             : SystemInfo.graphicsShaderLevel < 45 || !SystemInfo.supportsComputeShaders ? $"it needs Direct3D 11, Vulkan, Metal or OpenGL 4.5, and this is {SystemInfo.graphicsDeviceType}" : null;
 
-        public MeGUIRenderer()
+        public MeGUIRenderer(MeGUILetters? letters = null)
         {
+            _mine = letters == null; _letters = letters ?? new MeGUILetters();
             Shader shader = Resources.Load<Shader>("MeGUI");
             if (shader == null || !shader.isSupported) throw new InvalidOperationException("MeGUI: the shader is missing or does not run here");
             _material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
@@ -40,14 +61,13 @@ namespace MeGUI
         public void Dispose()
         {
             Kill(_material); foreach (Material? pack in _packs) if (pack != null) Kill(pack);
-            if (_atlas != null) Kill(_atlas);
-            _atlas = null;
+            if (_mine) _letters.Dispose();
             _instances?.Release(); _instances = null;
             _commands.Release();
             Free(ref _canvas); Free(ref _sharp); Free(ref _soft); Free(ref _soft2);
             for (int i = 0; i < Bloom; i++) Free(ref _bloom[i]);
         }
-        private static void Kill(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
+        internal static void Kill(UnityEngine.Object o) { if (Application.isPlaying) UnityEngine.Object.Destroy(o); else UnityEngine.Object.DestroyImmediate(o); }
         private static void Free(ref RenderTexture? t) { if (t != null) { t.Release(); Kill(t); } t = null; }
         private static RenderTexture Ensure(ref RenderTexture? t, int w, int h, RenderTextureFormat format = RenderTextureFormat.ARGB32)
         {
@@ -79,10 +99,10 @@ namespace MeGUI
             return true;
         }
         /// <summary>Puts the picture onto a texture, or onto the screen.</summary>
-        public void Present(RenderTexture? target)
+        public void Present(RenderTexture? target, bool transparent = false)
         {
             bool linear = QualitySettings.activeColorSpace == ColorSpace.Linear && (target == null || target.sRGB);
-            _material.SetInt(Linear, linear ? 1 : 0);
+            _material.SetInt(Linear, linear ? 1 : 0); _material.SetInt(Clear, transparent ? 1 : 0);
             RenderTexture? before = RenderTexture.active;
             Graphics.Blit(_canvas, target, _material, Screen);
             if (target != null) RenderTexture.active = before; // the game goes on drawing where it did
@@ -90,8 +110,7 @@ namespace MeGUI
 
         private void Upload(DrawList* list)
         {
-            if (_atlas == null) { _atlas = new Texture2D(list->AtlasSize, list->AtlasSize, GraphicsFormat.R8_UNorm, TextureCreationFlags.None) { name = "MeGUI text", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp }; Copy_(list, 0, list->AtlasSize); }
-            else if (list->AtlasRows > 0) Copy_(list, list->AtlasFirstRow, list->AtlasRows);
+            _letters.Take(list);
             if (list->InstanceCount == 0) return;
             if (list->InstanceSize != 80) throw new InvalidOperationException("MeGUI: the native library is another version than the package");
             if (_instances == null || _instances.count < list->InstanceCount) { _instances?.Release(); _instances = new ComputeBuffer(list->InstanceCount + 2048, 80, ComputeBufferType.Structured); }
@@ -102,13 +121,6 @@ namespace MeGUI
             _instances.SetData(data);
         }
         private struct Instance { public fixed float Data[20]; }
-        private void Copy_(DrawList* list, int first, int rows)
-        {
-            byte* to = (byte*)_atlas!.GetRawTextureData<byte>().GetUnsafePtr();
-            long at = (long)first * list->AtlasSize;
-            UnsafeUtility.MemCpy(to + at, list->Atlas + at, (long)rows * list->AtlasSize);
-            _atlas.Apply(false);
-        }
 
         private Material? Pack(int index)
         {
@@ -130,7 +142,7 @@ namespace MeGUI
                 _block.SetBuffer(Instances, _instances);
                 _block.SetInteger(First, d->First);
                 _block.SetVector(View, new Vector4(w, h)); _block.SetFloat(Time, list->Time); _block.SetFloat(Emit, glow ? 1 : 0);
-                _block.SetTexture(Atlas, _atlas); _block.SetTexture(Tex, texture != null ? texture : Texture2D.whiteTexture);
+                _block.SetTexture(Atlas, _letters.Texture); _block.SetTexture(Tex, texture != null ? texture : Texture2D.whiteTexture);
                 _block.SetTexture(Blur, behind); _block.SetTexture(Sharp, sharp);
                 c.DrawProcedural(Matrix4x4.identity, own != null ? own : _material, Shapes, MeshTopology.Triangles, 6, d->Count, _block);
             }

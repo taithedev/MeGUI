@@ -20,11 +20,16 @@ namespace MeGUI
             Native.mg_input_key(key, down ? 1 : 0, mods);
             if (down) _down.Add(key); else _down.Remove(key);
         }
-        /// <summary>The program lost the focus, so nobody will tell when a key goes up.</summary>
-        public void Lost()
+        /// <summary>Somebody else has the keyboard now.</summary>
+        public void LostKeys()
         {
             foreach (int key in _down) Native.mg_input_key(key, 0, 0);
             _down.Clear();
+        }
+        /// <summary>The program lost the focus, so nobody will tell when a key goes up.</summary>
+        public void Lost()
+        {
+            LostKeys();
             for (int i = 0; i < 3; i++) Native.mg_input_button(i, 0);
         }
         public static int ModsOf(Event e) => (e.shift ? 1 : 0) | (e.control ? 2 : 0) | (e.alt ? 4 : 0) | (e.command ? 8 : 0);
@@ -52,30 +57,34 @@ namespace MeGUI
         }
         /// <summary>In pixels of the screen, from the bottom left as everywhere in Unity.</summary>
         internal static Vector2 Mouse => Input.mousePosition;
-        public void Send(float scale, Vector2 at)
+        /// <summary>The left button: it went down in this frame, or it is down.</summary>
+        internal static bool Down(bool now) => now ? Input.GetMouseButtonDown(0) : Input.GetMouseButton(0);
+        public void Send(float scale, Vector2 at, bool mouse = true, bool keys = true)
         {
             Native.mg_input_mouse(at.x / scale, at.y / scale);
-            for (int i = 0; i < 3; i++) { if (Input.GetMouseButtonDown(i)) Native.mg_input_button(i, 1); if (Input.GetMouseButtonUp(i)) Native.mg_input_button(i, 0); }
+            for (int i = 0; i < 3; i++) { if (mouse && Input.GetMouseButtonDown(i)) Native.mg_input_button(i, 1); if (Input.GetMouseButtonUp(i)) Native.mg_input_button(i, 0); }
         }
 #elif MEGUI_INPUT_SYSTEM
         private Keyboard? _keyboard;
         private int _repeat;
         private float _next;
         public void OnGUI(Event e) { }
-        private static void Typed(char c) { if (c >= 32 && c != 127) Native.mg_input_char(c); }
+        private readonly System.Text.StringBuilder _typed = new(); // it comes at any time, also while something else is being drawn
+        private void Typed(char c) { if (c >= 32 && c != 127) _typed.Append(c); }
+        internal static bool Down(bool now) => UnityEngine.InputSystem.Mouse.current?.leftButton is { } b && (now ? b.wasPressedThisFrame : b.isPressed);
         internal static Vector2 Mouse => UnityEngine.InputSystem.Mouse.current?.position.ReadValue() ?? new Vector2(-10, -10);
-        public void Send(float scale, Vector2 at)
+        public void Send(float scale, Vector2 at, bool mine = true, bool keys = true)
         {
             UnityEngine.InputSystem.Mouse? mouse = UnityEngine.InputSystem.Mouse.current;
             if (mouse != null)
             {
-                Vector2 wheel = mouse.scroll.ReadValue();
+                Vector2 wheel = mine ? mouse.scroll.ReadValue() : Vector2.zero;
                 Native.mg_input_mouse(at.x / scale, at.y / scale);
-                Button(mouse.leftButton, 0); Button(mouse.rightButton, 1); Button(mouse.middleButton, 2);
+                Button(mouse.leftButton, 0, mine); Button(mouse.rightButton, 1, mine); Button(mouse.middleButton, 2, mine);
                 if (wheel != Vector2.zero) { float n = Mathf.Max(Mathf.Abs(wheel.x), Mathf.Abs(wheel.y)) >= 60 ? 120 : 1; Native.mg_input_scroll(wheel.x / n, wheel.y / n); }
             }
             Gamepad? pad = Gamepad.current;
-            if (pad != null)
+            if (pad != null && keys)
             {
                 uint b = 0;
                 void Bit(ButtonControl c, int bit) { if (c.isPressed) b |= (uint)bit; }
@@ -86,7 +95,11 @@ namespace MeGUI
             }
             Keyboard? k = Keyboard.current;
             if (k != _keyboard) { if (_keyboard != null) _keyboard.onTextInput -= Typed; if (k != null) k.onTextInput += Typed; _keyboard = k; }
-            if (k == null) return;
+            if (k == null || !keys) { _typed.Clear(); _repeat = 0; if (_down.Count > 0) LostKeys(); return; }
+            for (int i = 0; i < _typed.Length; i++)
+                if (char.IsHighSurrogate(_typed[i]) && i + 1 < _typed.Length) { Native.mg_input_char((uint)char.ConvertToUtf32(_typed[i], _typed[i + 1])); i++; }
+                else Native.mg_input_char(_typed[i]);
+            _typed.Clear();
             _mods = (k.shiftKey.isPressed ? 1 : 0) | (k.ctrlKey.isPressed ? 2 : 0) | (k.altKey.isPressed ? 4 : 0) | (k.leftMetaKey.isPressed || k.rightMetaKey.isPressed ? 8 : 0);
             foreach (KeyControl c in k.allKeys)
             {
@@ -98,7 +111,7 @@ namespace MeGUI
             }
             if (_repeat != 0 && Time.unscaledTime >= _next) { Native.mg_input_key(_repeat, 1, _mods); _next = Time.unscaledTime + .035f; }
         }
-        private static void Button(ButtonControl c, int i) { if (c.wasPressedThisFrame) Native.mg_input_button(i, 1); if (c.wasReleasedThisFrame) Native.mg_input_button(i, 0); }
+        private static void Button(ButtonControl c, int i, bool mine) { if (mine && c.wasPressedThisFrame) Native.mg_input_button(i, 1); if (c.wasReleasedThisFrame) Native.mg_input_button(i, 0); }
         private static int KeyOf(Key k)
         {
             if (k >= Key.A && k <= Key.Z) return 65 + (k - Key.A);
@@ -117,7 +130,8 @@ namespace MeGUI
 #else
         public void OnGUI(Event e) { }
         internal static Vector2 Mouse => new Vector2(-10, -10);
-        public void Send(float scale, Vector2 at) { }
+        internal static bool Down(bool now) => false;
+        public void Send(float scale, Vector2 at, bool mouse = true, bool keys = true) { }
 #endif
 
         /// <summary>The key codes of GLFW, which MeGUI uses everywhere.</summary>

@@ -58,14 +58,15 @@ Shader "Hidden/MeGUI"
             #pragma target 4.5
             #include "UnityCG.cginc"
             sampler2D _MainTex;
-            int _MeGUILinear;
+            int _MeGUILinear, _MeGUIClear;
             struct V2P { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
             V2P vert(appdata_img i) { V2P o; o.pos = UnityObjectToClipPos(i.vertex); o.uv = i.texcoord; return o; }
             float4 frag(V2P i) : SV_Target
             {
                 float4 c = tex2D(_MainTex, i.uv);
+                if (_MeGUIClear && c.a > 0) c.rgb /= c.a; // the colors are multiplied with it, and that has to be so in the space of the target
                 if (_MeGUILinear) c.rgb = float3(GammaToLinearSpaceExact(c.r), GammaToLinearSpaceExact(c.g), GammaToLinearSpaceExact(c.b));
-                return float4(c.rgb, 1);
+                return _MeGUIClear ? float4(c.rgb * c.a, c.a) : float4(c.rgb, 1);
             }
             ENDHLSL
         }

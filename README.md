@@ -35,7 +35,7 @@ Put the script on any object and press Play. There is no canvas, prefab or camer
 
 You need Unity 2022.3 or newer.
 
-**For Windows, Linux and macOS:** download `com.taithedev.megui-1.13.0.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
+**For Windows, Linux and macOS:** download `com.taithedev.megui-1.13.1.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
 
 **For 64-bit Windows only:** press **+**, choose **Install package from git URL** and enter
 
@@ -43,9 +43,9 @@ You need Unity 2022.3 or newer.
 https://github.com/taithedev/MeGUI.git#unity
 ```
 
-**As files in your Assets folder:** `node tools~/unitypackage.mjs <folder>` in a copy of this branch makes `MeGUI-1.13.0.unitypackage`. Drag it into the Project window. Use either this or the package, not both.
+**As files in your Assets folder:** `node tools~/unitypackage.mjs <folder>` in a copy of this branch makes `MeGUI-1.13.1.unitypackage`. Drag it into the Project window. Use either this or the package, not both.
 
-Then import a sample from the package's page. **Showcase** has every part of MeGUI: put `MeGUIShowcase` on an object. **Game menu** is a main menu, a pause menu with Escape and settings that are saved: put `GameMenu` on an object and drag its form onto **File**. **Small game** is a scene you can play, made of the prefabs below.
+Then import a sample from the package's page. **Showcase** has every part of MeGUI: put `MeGUIShowcase` on an object. **Game menu** is a main menu, a pause menu with Escape and settings that are saved: put `GameMenu` on an object and drag its form onto **File**. **Small game** is a scene you can play, made of the prefabs below. **World** is a room with interfaces in 3D: a bent desk, a door with a code, a shop in the air and names over heads.
 
 ![The game menu sample](docs~/menu.png)
 
@@ -63,6 +63,9 @@ Then import a sample from the package's page. **Showcase** has every part of MeG
 | **Console** | Opens with F1, shows the log and runs your commands: `MeGUIConsole.Command("heal", "Full health", w => ...)` |
 | **Loading screen** | `loading.Load("Level 2")` shows how far it is |
 | **Terminal** | A form on an object in the world |
+| **3D panel**, **3D curved panel** | A form in the world, with a size in meters |
+| **3D window in the air** | Only the window is seen, and it turns to the player |
+| **3D name tag** | A name with an icon and a bar over a head |
 
 ![The sample "Small game"](docs~/game.png)
 
@@ -147,11 +150,37 @@ void SettingsOpened() => Form.Set("settings/volume", AudioListener.volume * 100)
 
 `Form.Go("settings")`, `Form.Back()` and `Form.Page` do the same from code.
 
-## On an object in the world
+## In the world, in 3D
 
-Add **MeGUI > Surface** to a Quad, and the interface is on it instead of on the screen: a terminal, a door panel, a television. The mouse works on it, also when the game holds the cursor in the middle.
+![The sample "World"](docs~/world.png)
 
-![A form on an object](docs~/surface.png)
+Any number of interfaces can be in the world at once, next to the one on the screen. Each has its own form, mouse, keyboard and theme.
+
+- **GameObject > MeGUI > 3D panel** puts one into your scene. Drag your form onto **File**. In the Scene window you see it before you press Play.
+- **Size** is in meters, and **Bend** makes it round like a cockpit, up to almost a full circle.
+- **Facing** turns it to the camera. It can fade far away, or grow so that it stays readable.
+- **Transparent** shows only the windows, so they float in the air.
+- **MeGUI > Surface** does the same for an object you already have: a Quad, a monitor, any mesh. The picture is where its texture would be.
+
+The mouse works on all of them. While the game holds the cursor in the middle, what you look at is where it points. For VR, put **MeGUI > Pointer** on a hand: a laser, or a fingertip that presses what it touches.
+
+In code it is one component more. Everything of MeGUI works on it:
+
+```csharp
+public class Desk : MeGUIBehaviour            // on the same object as MeGUI > Panel in the world
+{
+    public Light lamp;
+    float _power = 3;
+    protected override void OnUI()
+    {
+        using var window = Ui.Window("Light", 0, 0, WindowFlags.Fill | WindowFlags.NoControls);
+        Ui.Slider("Power", ref _power, 0, 8);
+        lamp.intensity = _power;
+    }
+}
+```
+
+More about it is in the [guide](Documentation~/guide.md#show-the-interface-in-the-world).
 
 ## With Claude, ChatGPT, Gemini or Copilot
 
@@ -163,7 +192,7 @@ Add **MeGUI > Surface** to a Quad, and the interface is on it instead of on the 
 |---|---|
 | `MeGUIBehaviour` | Base class with `OnUI()`. If you use `OnEnable` or `OnDisable`, override them and call the base |
 | `MeGUIScreen.OnUI += ...` | The same without a component |
-| `MeGUIScreen.WantsMouse`, `WantsKeyboard` | True while the pointer is on the interface or someone types. Skip your game's input then |
+| `MeGUIScreen.WantsMouse`, `WantsKeyboard` | True while the pointer is on an interface or someone types, on the screen or in the world. Skip your game's input then |
 | `MeGUIScreen.Scale`, `Visible` | Size of everything, and hiding it |
 | `Ui.Image(texture, width, height)` | Shows any Unity texture, also a `RenderTexture` |
 | `Ui.RegisterEffect(name, material)` | A background effect with your own shader. One that was written in MeGUI Creator becomes a Unity shader by itself |
@@ -179,12 +208,13 @@ Mouse, keyboard and text work with the old Input Manager and with the Input Syst
 ## What was tested
 
 - The package tests pass in Unity 2022.3 and Unity 6.3 on Windows.
+- The sample "World" was played by a script in the editor: with a laser in Unity 2022.3 and the built-in pipeline, and with a simulated mouse and keyboard in Unity 6.3 with the Universal pipeline, Linear color and the Input System package. It was also started as a built game on Windows, with Direct3D 11, Direct3D 12 and Vulkan. Nobody has tried it by hand or with a VR headset yet.
 - The sample "Small game" was played by a script in the editor, from the menu to the last conversation: in Unity 6.3 from the package, and in Unity 2022.3 from the `.unitypackage` in an empty project. Nobody has played it by hand, and it was not tried in a built game yet.
 - The window MeGUI Assets was looked at in Unity 6.3. Files made from it are checked by the tests, but nobody has listened to all sounds.
-- The game menu, a background of its own and a Surface were looked at in a built game on Windows with Direct3D 11 and the built-in render pipeline. Clicking on a Surface was only checked by calculation, not by hand.
+- The game menu, a background of its own and a Surface were looked at in a built game on Windows with Direct3D 11 and the built-in render pipeline.
 - Version 1.11 was checked in built games on Windows with Direct3D 11, Direct3D 12, Vulkan and OpenGL, in Linear and Gamma color, with the built-in render pipeline.
 - Mouse, typing and keys were checked in a built game with the Input System package 1.7.
-- Not tried yet: the Universal and High Definition pipelines, and Linux and macOS, also MeGUI Creator there. MeGUI draws after the camera is done, so it does not depend on the pipeline. Please open an issue if something looks wrong.
+- Not tried yet: the High Definition pipeline (use **Keep Material** there for what is in the world), the interface on the screen with the Universal pipeline, and Linux and macOS, also MeGUI Creator there. MeGUI draws after the camera is done, so it does not depend on the pipeline. Please open an issue if something looks wrong.
 - Not supported: phones, consoles, the web and Windows on ARM. The library is native code for desktops.
 
 ## Good to know

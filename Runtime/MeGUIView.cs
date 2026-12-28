@@ -97,7 +97,7 @@ namespace MeGUI
                 foreach (Handler h in _handlers.ToArray()) if (h.IsPage && h.Control == now) Call(form, "", h);
             }
             OnFrame();
-            form.Window(MeGUIScreen.Target != null ? WindowFlags.Fill | WindowFlags.NoControls : WindowFlags.None); // on an object it covers all of it
+            form.Window(!MeGUIScreen.OnObject ? WindowFlags.None : MeGUISurface.Current is { transparent: true } ? WindowFlags.NoControls | WindowFlags.NoMove | WindowFlags.NoResize : WindowFlags.Fill | WindowFlags.NoControls); // on an object it covers all of it
             Send(form);
         }
         internal void Send(Form form)

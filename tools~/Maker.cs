@@ -67,6 +67,36 @@ public static class Maker
         AssetDatabase.SaveAssets();
         Debug.Log("MAKER DONE");
     }
+    // The prefabs for the world, and the scene of the sample "World" (Samples~/World copied to Assets/World): -executeMethod Maker.MakeWorld
+    public static void MakeWorld()
+    {
+        MeGUIForm Form(string name) => AssetDatabase.LoadAssetAtPath<MeGUIForm>(Home + "Prefabs/" + name + ".megui");
+        void Panel(string name, Vector2 size, float pixels, System.Action<GameObject, MeGUIPanel, MeGUISurface> more) => Prefab(name, o =>
+        {
+            var p = o.AddComponent<MeGUIPanel>(); p.size = size; p.pixelsPerMeter = pixels;
+            more(o, p, o.GetComponent<MeGUISurface>());
+        });
+        void Show(GameObject o, string form) { o.AddComponent<MeGUIView>().file = Form(form); o.AddComponent<MeGUIEvents>(); }
+        Panel("3D panel", new Vector2(1.2f, .8f), 420, (o, p, s) => Show(o, "Door code"));
+        Panel("3D curved panel", new Vector2(1.8f, .9f), 400, (o, p, s) => { p.bend = 70; Show(o, "Shop"); });
+        Panel("3D window in the air", new Vector2(1.2f, 1), 440, (o, p, s) => { s.transparent = true; p.facing = MeGUIPanel.Facing.Upright; p.hiddenBeyond = 12; Show(o, "Shop"); });
+        Panel("3D name tag", new Vector2(1.6f, .5f), 240, (o, p, s) => { s.transparent = true; s.reach = 0; s.timesPerSecond = 30; p.facing = MeGUIPanel.Facing.Camera; p.hiddenBeyond = 25; p.growsBeyond = 7; o.AddComponent<MeGUITag>(); });
+        AssetDatabase.Refresh();
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        Camera.main.transform.position = new Vector3(0, 1.6f, -1.5f); Camera.main.transform.rotation = Quaternion.Euler(4, 0, 0);
+        Object.FindObjectOfType<Light>().intensity = .5f;
+        Put("Look").GetComponent<MeGUILook>().builtInTheme = "midnight";
+        var hud = Put("HUD").GetComponent<MeGUIHud>(); hud.slots.Clear(); hud.goal = "Open the door"; hud.pointsName = ""; hud.crosshair = true;
+        GameObject door = Put("3D panel"), shop = Put("3D window in the air");
+        door.transform.position = new Vector3(2.1f, 1.6f, 5.88f); shop.transform.position = new Vector3(-2.2f, 1.6f, 1.6f);
+        var world = new GameObject("World").AddComponent<World>();
+        world.door = door.GetComponent<MeGUIView>(); world.shop = shop.GetComponent<MeGUIView>();
+        world.nameTag = AssetDatabase.LoadAssetAtPath<GameObject>(Home + "Prefabs/3D name tag.prefab").GetComponent<MeGUITag>();
+        EditorSceneManager.SaveScene(scene, "Assets/World/World.unity");
+        AssetDatabase.SaveAssets();
+        Debug.Log("MAKER DONE");
+    }
     static MeGUIConversation.Line Line(string name, string who, string text, bool end = false) => new MeGUIConversation.Line { name = name, speaker = who, text = text, end = end };
     static GameObject Put(string prefab) => (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(Home + "Prefabs/" + prefab + ".prefab"));
     static T Asset<T>(string name, System.Action<T> fill) where T : ScriptableObject { var a = ScriptableObject.CreateInstance<T>(); fill(a); AssetDatabase.CreateAsset(a, Game + name + ".asset"); return a; }
