@@ -49,9 +49,9 @@ cargo run --release --example workspace
 
 ## Draw the window in the MeGUI Creator
 
-In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
+In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
 
-![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/creator.png)
+![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
 
 **Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
@@ -255,7 +255,7 @@ ui.slots("Bag", &[("sword", 1), ("", 0), ("heart", 5)], 0, &mut item);
 ui.radar("Skills", &[("Speed", 3.0), ("Power", 5.0), ("Luck", 2.0)], 0.0, 0.0);
 ```
 
-![New controls](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/more.png)
+![New controls](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/more.png)
 
 Also `hold`, `bubble`, `clock`, `calendar`, `joystick`, `countdown`, `ticker`, `activity`, `faq`, `health`, `equalizer` and `levels`.
 
