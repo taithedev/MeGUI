@@ -1,6 +1,6 @@
 # MeGUI
 
-A modern GUI library for tools, games and dashboards. It looks finished from the first line: 32 themes, liquid glass, 913 icons, sound, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in. Write the interface in code, or draw it in a visual designer.
+A modern GUI library for tools, games and dashboards. It looks finished from the first line: 54 themes, 150 backgrounds, liquid glass, 913 icons, 200 finished forms and blocks, sound, music, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in. Write the interface in code, or draw it in MeGUI Creator.
 
 ![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
 
@@ -13,12 +13,15 @@ A modern GUI library for tools, games and dashboards. It looks finished from the
 | ⭐ **Rust** | [`rust`](https://github.com/taithedev/MeGUI/tree/rust) | Cargo git dependency |
 | ⭐ **C++17** and C | [`cpp`](https://github.com/taithedev/MeGUI/tree/cpp) | CMake `FetchContent`, or NuGet for Visual Studio. Also runs in web pages |
 | C#: .NET Core 3 to .NET 10, .NET Framework 4.7.2+ | [`csharp`](https://github.com/taithedev/MeGUI/tree/csharp) | NuGet, or add the project to your solution |
+| F#: .NET 8+ | [`fsharp`](https://github.com/taithedev/MeGUI/tree/fsharp) | Clone it and add the project |
+| Visual Basic: .NET Core 3+, .NET Framework 4.7.2+ | [`visual-basic`](https://github.com/taithedev/MeGUI/tree/visual-basic) | NuGet package in the branch |
+| PowerShell 7.4+ and Windows PowerShell 5.1 | [`powershell`](https://github.com/taithedev/MeGUI/tree/powershell) | Copy one folder beside your script |
 | Python 3.10+ | [`python`](https://github.com/taithedev/MeGUI/tree/python) | `pip install` from GitHub |
 | JavaScript and TypeScript, Node.js 18+ and web pages | [`javascript`](https://github.com/taithedev/MeGUI/tree/javascript) | `npm install` from GitHub |
 | Java 22+ | [`java`](https://github.com/taithedev/MeGUI/tree/java) | Maven |
 | Lua 5.1 to 5.4, LuaJIT | [`lua`](https://github.com/taithedev/MeGUI/tree/lua) | `bin/megui.exe your.lua` |
-| **Unity** 2022.3+ | [`unity`](https://github.com/taithedev/MeGUI/tree/unity) | Package Manager: tarball or git URL |
-| **Roblox** (Luau) | [`luau`](https://github.com/taithedev/MeGUI/tree/luau) | Insert `MeGUI.rbxm` in Studio, or Rojo |
+| **Unity** 2022.3+ | [`unity`](https://github.com/taithedev/MeGUI/tree/unity) | Package Manager: tarball or git URL. With prefabs, themes and a sample game |
+| **Roblox** (Luau) | [`luau`](https://github.com/taithedev/MeGUI/tree/luau) | Insert `MeGUI.rbxm` in Studio, or Rojo. With a game kit, 200 presets and a Studio plugin |
 
 Each branch has a guide, examples and tests. All but Roblox share one core, so they look the same and have the same controls and effects. Roblox runs no outside code, so that version is written in Luau: it has the same themes except the glass ones, the same icons and form files, but fewer controls and no bending glass.
 
@@ -26,19 +29,25 @@ Each branch has a guide, examples and tests. All but Roblox share one core, so t
 
 Using another language? Any language that can call C can use the functions in [`megui.h`](https://github.com/taithedev/MeGUI/blob/cpp/include/megui.h).
 
-## Draw it in the designer
+## Draw it in MeGUI Creator
 
-`megui_designer.exe`, in the [releases](https://github.com/taithedev/MeGUI/releases), works like the designer of WinForms: drag controls onto a form, set their properties, anchor them to the edges, group them in cards and tabs, and try the result on the Preview tab.
+Download `megui_creator.exe` from the [releases](https://github.com/taithedev/MeGUI/releases). Drag controls onto a form, set how they look, animate them on a timeline, and join several pages into one project. Start from 119 finished forms and 81 blocks. Up to 3 people can work on one form at the same time.
 
-![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+![MeGUI Creator](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
+
+- **Marketplace:** use forms other people shared, and share your own.
+- **AI:** `megui_mcp` lets Claude, ChatGPT, Gemini and GitHub Copilot work on your forms.
+- **Your own look:** make themes and backgrounds with sliders or code.
+
+[The guide](https://github.com/taithedev/MeGUI/tree/cpp#megui-creator-1) explains all of it. MeGUI and the Creator are free. MeGUI Pro has 62 more icons, 32 more sounds, 5 people in one form and 500 forms online.
 
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The app and the extension are the same designer.
+**Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The designer opens the same files as MeGUI Creator.
 
-The Code tab writes the finished program in C++, C, C#, Rust, Lua, Python, JavaScript, Java, Unity or Roblox Luau. The form itself is a small text file that every version of MeGUI opens. In Unity the designer is a window inside the editor.
+The Code tab writes the finished program in C++, C, C#, Rust, Lua, Python, JavaScript, TypeScript, Java, F#, Visual Basic, PowerShell, Unity or Roblox Luau. The form itself is a small text file that every version of MeGUI opens. For C# there is also a [Visual Studio template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) with ten finished programs.
 
 ![The Code tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-code.png)
 
@@ -59,12 +68,21 @@ One call, `ui::look()`, gives the people who use your program controls for theme
 | Rust | `ui.slider("Volume", &mut volume, 0.0..=1.0);` |
 | C++ | `ui::slider("Volume", volume, 0, 1);` |
 | C# | `Ui.Slider("Volume", ref volume, 0, 1);` |
+| F# | `volume <- ui.slider("Volume", volume, 0f, 1f)` |
+| Visual Basic | `Ui.Slider("Volume", volume, 0F, 1F)` |
+| PowerShell | `$volume = ui.slider 'Volume' $volume 0 1` |
 | Python | `volume = ui.slider("Volume", volume, 0, 1)` |
 | JavaScript | `volume = ui.slider("Volume", volume, 0, 1);` |
 | Java | `volume = slider("Volume", volume, 0, 1);` |
 | Lua | `volume = ui.slider("Volume", volume, 0, 1)` |
 | Unity | `Ui.Slider("Volume", ref volume, 0, 1);` |
 | Roblox | `card:slider("Volume", { max = 1, value = 0.6 })` |
+
+## A game in Unity
+
+![The sample game](https://raw.githubusercontent.com/taithedev/MeGUI/unity/docs~/game.png)
+
+Menu, HUD, bag, conversations, console and loading screen are finished prefabs in the [Unity version](https://github.com/taithedev/MeGUI/tree/unity).
 
 ## Previews
 
