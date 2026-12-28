@@ -259,7 +259,7 @@ test("parts of pages", () => {
   draw(build, 30);
   assert.ok(more && inside > 0);
   assert.deepEqual([shown, step, page, see, back], [true, 1, 3, 0.5, "galaxy"]);
-  assert.ok(ui.backgrounds().length === 120 && ui.backgrounds().includes("plasma") && ui.backgroundGroup("ocean") === "Nature" && ui.backgroundGroup("nope") === "");
+  assert.ok(ui.backgrounds().length === 150 && ui.backgrounds().includes("plasma") && ui.backgroundGroup("ocean") === "Nature" && ui.backgroundGroup("nope") === "");
 });
 
 test("working together", async () => {
@@ -278,8 +278,44 @@ test("working together", async () => {
   assert.ok(await until(() => b.sharing === "off") && b.title === "T");
 });
 
+test("the controls of 1.13", () => {
+  const start = { seg: 1, pin: "12", pass: "abc", time: "09:30", day: "2026-12-24", stick: { x: 0, y: 0 }, faq: -1, slot: 1, bands: { 60: 3, "1k": 0.1 } }, s = { ...start };
+  draw(() => {
+    s.seg = ui.segmented("Size", s.seg, ["S", "M", "L"]);
+    s.pin = ui.pin("Code", s.pin, 4);
+    s.pass = ui.password("Password", s.pass);
+    s.time = ui.clock("Time", s.time);
+    s.day = ui.calendar("Day", s.day);
+    s.stick = ui.joystick("Move", s.stick);
+    s.faq = ui.faq("Help", { "How?": "Like this", "Why?": "Because" }, s.faq);
+    s.slot = ui.slots("Bag", ["sword", "", "heart"], s.slot, { counts: [1, 0, 5] });
+    s.bands = ui.equalizer("Sound", s.bands);
+    assert.ok(!ui.hold("Delete", "trash") && !ui.price("Plus", "$4", ["All themes", "-Support"], { per: "a month", badge: "Popular" }));
+    ui.bubble("Hello", true, { name: "Nova", time: "10:02" }); ui.countdown("Starts", 3700); ui.ticker("news", "Hello"); ui.activity("log", ["Built | all | now"], 0);
+    ui.qr("Link", "https://example.com"); ui.health("Life", 20); ui.radar("Skills", { Speed: 3, Power: 5, Luck: 2 }); ui.levels("Level", [0.2, 0.9], { style: "dots" }); ui.levels("Now");
+  }, 30);
+  assert.deepEqual(s, start);
+  assert.ok(ui.passwordStrength("") === 0 && ui.passwordStrength("abc") < ui.passwordStrength("Correct-horse-7-battery"));
+  assert.throws(() => ui.clock("Time", "nine"), TypeError);
+  assert.throws(() => ui.slots("Bag", ["a", "b"], 0, { counts: [1] }), RangeError);
+});
+
+test("presets, soundtracks and pages", () => {
+  assert.ok(ui.soundPacks().includes("arcade") && ui.soundPack("arcade") && ui.soundPack("usual") && !ui.soundPack("nope"));
+  assert.ok(ui.soundtracks().length === 25 && ui.sounds().some((s) => s.name === "success") && ui.soundtrack(ui.soundtracks()[0].name, 0.2) && ui.soundtrack(""));
+  assert.ok(!ui.openLink("file:///nope") && ui.parseTheme("mine", ui.themeText()) && ui.themes().includes("mine"));
+  const all = ui.presets();
+  assert.deepEqual([all.length, all.filter((p) => p.whole).length], [200, 119]);
+  const form = ui.Form.parse("preset", all.find((p) => p.whole).text), before = form.controls().length, added = form.insert(all.find((p) => !p.whole).text, { x: 10, y: 10 });
+  assert.ok(added > 0 && form.controls().length === before + added && !form.animations.length && !form.playing() && !form.play("nope"));
+  const shop = ui.Form.parse("shop", "megui project 1\nproject title=Shop start=home\n==== home\nmegui form 1\nform title=Home size=300,200\nlist l at=0,0 size=100,90 items=a\n==== cart\nmegui form 1\nform title=Cart size=300,200\n");
+  assert.deepEqual(shop.pages, ["home", "cart"]);
+  assert.ok(shop.items("home/l", ["one", ui.Form.line("a|b\nc##d")]) && shop.property("home/l", "items") === "one\na/b c# #d");
+  assert.ok(shop.go("cart") && shop.page === "cart" && shop.back() && shop.page === "home" && !shop.go("nope"));
+});
+
 test("names and types", () => {
-  assert.equal(ui.themes().length, 32);
+  assert.equal(ui.themes().length, 54);
   assert.ok(ui.icons().length >= 200 && ui.icons().includes("home"));
   assert.ok(ui.theme("violet") && !ui.theme("nope"));
   assert.equal(ui.keyName(70), "F");

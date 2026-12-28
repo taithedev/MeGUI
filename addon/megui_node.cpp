@@ -90,6 +90,7 @@ template <class T, int TYPE> struct Data {
     T* get() { return (T*)v; }
 };
 template <> struct Arg<int*> : Data<int, ARRAY_INT32> {};
+template <> struct Arg<const int*> : Data<const int, ARRAY_INT32> {};
 template <> struct Arg<unsigned*> : Data<unsigned, ARRAY_UINT32> {};
 template <> struct Arg<float*> : Data<float, ARRAY_FLOAT32> {};
 template <> struct Arg<const float*> : Data<const float, ARRAY_FLOAT32> {};

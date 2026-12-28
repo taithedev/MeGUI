@@ -19,6 +19,8 @@ const SERIES = { line: 0, area: 1, bars: 2, scatter: 3 };
 const METRICS = { windowRadius: 0, cardRadius: 1, fieldRadius: 2, fontSize: 3, rowHeight: 4, padding: 5, gap: 6, glass: 7, glow: 8, solid: 9, smoothing: 10, borderWidth: 11, shadow: 12, popupRadius: 13, buttonRadius: 14, switchRadius: 15, checkRadius: 16, knobRadius: 17, knobSize: 18, trackHeight: 19, scrollbar: 20, headerHeight: 21, iconStroke: 22, motionSpeed: 23, bounce: 24, liquid: 25, glassBlur: 26, glassRefraction: 27, glassDispersion: 28, glassHighlight: 29, glassDepth: 30, glassLight: 31 };
 const COLORS = { background: 0, background2: 1, window: 2, sidebar: 3, card: 4, field: 5, border: 6, text: 7, textDim: 8, textFaint: 9, accent: 10, accent2: 11, onAccent: 12, danger: 13, success: 14, warning: 15, shadow: 16 };
 const EVENTS = { hover: 0, type: 1, slide: 2, click: 3, tab: 4, on: 5, off: 6, open: 7, close: 8, info: 9, success: 10, warning: 11, error: 12 };
+const HEALTH = { auto: 0, accent: 1, accent2: 2, parts: 3 };
+const BARS = { bars: 0, mirror: 1, line: 2, dots: 3 };
 const WAVES = { sine: 0, triangle: 1, square: 2, saw: 3, noise: 4 };
 const pick = (options, name) => {
   if (!Object.hasOwn(options, name)) throw new TypeError(`"${name}" is not one of ${Object.keys(options).join(", ")}`);
@@ -354,17 +356,79 @@ export function vector(label, values, step = 0.1, format = "%.2f") {
 export function knob(label, value, min, max, format = "%.2f") { return float(value, (v) => native.mg_knob(label, v, min, max, format)); }
 export function sliderVertical(label, value, min, max, height = 160, format = "%.2f") { return float(value, (v) => native.mg_slider_vertical(label, v, min, max, height, format)); }
 /** A date such as "2026-12-31". */
-export function date(label, value) {
+export function date(label, value) { return day(value, (y, m, d) => native.mg_date(label, y, m, d)); }
+function day(value, call) {
   const found = /^(\d{4})-(\d\d)-(\d\d)$/.exec(value);
   if (!found) throw new TypeError(`"${value}" is not a date like "2026-12-31"`);
   const y = Int32Array.of(found[1]), m = Int32Array.of(found[2]), d = Int32Array.of(found[3]);
-  if (!did(native.mg_date(label, y, m, d))) return value;
+  if (!did(call(y, m, d))) return value;
   return `${String(y[0]).padStart(4, "0")}-${String(m[0]).padStart(2, "0")}-${String(d[0]).padStart(2, "0")}`;
 }
 /** A field that opens all icons, with a search. */
 export function iconPicker(label, icon) { return edit(icon, 64, (b) => native.mg_icon_picker(label, b, b.length)); }
 /** A text field that offers matching items while people type. */
 export function inputSuggest(label, text, items, hint = "") { return edit(text, 4096, (b) => native.mg_input_suggest(label, b, b.length, hint, items, items.length)); }
+
+// ---- more controls ---------------------------------------------------------
+
+/** One of a few choices, side by side, up to 12. */
+export function segmented(label, index, items) { i32[0] = index; did(native.mg_segmented(label, items, items.length, i32)); return i32[0]; }
+/** A code of digits, one box for each. It is never saved. */
+export function pin(label, code, digits = 6, options) { return edit(code, 64, (b) => native.mg_pin(label, b, b.length, digits, textFlags(options))); }
+/** A password with a button that shows it, and how good it is. It is never saved. */
+export function password(label, text, hint = "") { return edit(text, 512, (b) => native.mg_password(label, b, b.length, hint)); }
+export function passwordStrength(password) { return native.mg_password_strength(password); }
+/** A time such as "09:30". */
+export function clock(label, value) {
+  const found = /^(\d\d):(\d\d)$/.exec(value);
+  if (!found) throw new TypeError(`"${value}" is not a time like "09:30"`);
+  const h = Int32Array.of(found[1]), m = Int32Array.of(found[2]);
+  return did(native.mg_clock(label, h, m)) ? `${String(h[0]).padStart(2, "0")}:${String(m[0]).padStart(2, "0")}` : value;
+}
+/** Like date, but the month is always open. */
+export function calendar(label, value) { return day(value, (y, m, d) => native.mg_calendar(label, y, m, d)); }
+export function joystick(label, at = { x: 0, y: 0 }, size = 0) { f32[0] = at.x; f32b[0] = at.y; return did(native.mg_joystick(label, f32, f32b, size)) ? { x: f32[0], y: f32b[0] } : at; }
+export function hold(label, icon = "", seconds = 1, accent = false) { return native.mg_hold(label, icon, seconds, accent ? 1 : 0) !== 0; }
+export function bubble(text, mine = false, { name = "", time = "" } = {}) { native.mg_bubble(text, name, time, mine ? 1 : 0); }
+export function countdown(label, seconds) { native.mg_countdown(label, seconds); }
+export function ticker(id, text, speed = 50) { native.mg_ticker(id, text, speed); }
+export function activity(id, items, current = -1) { native.mg_activity(id, items, items.length, current); }
+export function price(label, price, items, { per = "", badge = "", button = "Choose" } = {}) { return native.mg_price(label, price, per, badge, items, items.length, button) !== 0; }
+export function qr(label, text, size = 0) { native.mg_qr(label, text, size); }
+export function faq(label, questions, open = -1) { const asked = Object.keys(questions); i32[0] = open; did(native.mg_faq(label, asked, Object.values(questions), asked.length, i32)); return i32[0]; }
+export function health(label, value, most = 100, { icon = "heart", style = "auto" } = {}) { native.mg_health(label, icon, value, most, pick(HEALTH, style)); }
+export function slots(label, icons, selected = -1, { counts, columns = 0 } = {}) {
+  if (counts && counts.length < icons.length) throw new RangeError("one count for each icon");
+  i32[0] = selected;
+  did(native.mg_slots(label, icons, counts ? Int32Array.from(counts) : null, icons.length, columns, i32));
+  return i32[0];
+}
+export function radar(label, parts, { most = 0, height = 0 } = {}) { const names = Object.keys(parts); native.mg_radar(label, names, Float32Array.from(Object.values(parts)), names.length, most, height); }
+export function equalizer(label, bands, { min = -12, max = 12, height = 0 } = {}) {
+  const names = Object.keys(bands), before = Float32Array.from(Object.values(bands)), v = before.slice();
+  return did(native.mg_equalizer(label, v, names, names.length, min, max, height)) ? Object.fromEntries(names.map((n, i) => [n, v[i] === before[i] ? bands[n] : v[i]])) : bands;
+}
+export function levels(label, values, { height = 0, style = "bars" } = {}) { const v = values ? Float32Array.from(values) : null; native.mg_levels(label, v, v?.length ?? 0, height, pick(BARS, style)); }
+
+// ---- clipboard, links, sounds and presets ----------------------------------
+
+const all = (next) => { const found = []; for (let name; (name = next(found.length)); ) found.push(name); return found; };
+export function clipboard() { return native.mg_clipboard_get(); }
+export function setClipboard(text) { native.mg_clipboard_set(text); }
+export function openLink(address) { return native.mg_open_link(address) !== 0; }
+export function soundPack(name) { return native.mg_ui_sound_pack(name) !== 0; }
+export function soundPacks() { return all((i) => native.mg_ui_sound_pack_name(i)); }
+export function sounds() { return Array.from({ length: native.mg_sound_preset_count() }, (_, i) => ({ name: native.mg_sound_preset(i), group: native.mg_sound_preset_group(i) })); }
+export function soundtrack(name, volume = 0.5) { return native.mg_soundtrack(name, volume) !== 0; }
+export function soundtracks() { return Array.from({ length: native.mg_soundtrack_count() }, (_, i) => ({ name: native.mg_soundtrack_name(i), group: native.mg_soundtrack_group(i), about: native.mg_soundtrack_about(i) })); }
+export function presets() {
+  return Array.from({ length: native.mg_preset_count() }, (_, i) => {
+    const name = native.mg_preset_name(i);
+    return { name, group: native.mg_preset_group(name), about: native.mg_preset_about(name), whole: native.mg_preset_whole(name) !== 0, get text() { return native.mg_preset_text(name); } };
+  });
+}
+export function themeText() { return native.mg_theme_text(); }
+export function parseTheme(name, text) { return native.mg_theme_parse(name, text) !== 0; }
 
 // ---- parts of pages --------------------------------------------------------
 
@@ -720,6 +784,18 @@ export class Form {
   enable(control, on = true) { return this.setProperty(control, "enabled", on); }
   visible(control, on = true) { return this.setProperty(control, "visible", on); }
   rect(control) { return native.mg_form_rect(this.name, control, f32) ? { x: f32[0], y: f32[1], width: f32[2], height: f32[3] } : null; }
+  items(control, lines) { return this.setProperty(control, "items", Array.from(lines, String).join("\n")); }
+  static line(text) { return String(text).replace(/\r\n|[\r\n]/g, " ").replaceAll("|", "/").replaceAll("##", "# #"); }
+  insert(source, { into = "", x = 0, y = 0 } = {}) { return native.mg_form_insert(this.name, source, into, x, y); }
+  get animations() { return all((i) => native.mg_form_animation(this.name, i)); }
+  play(animation, { back = false } = {}) { return (back ? native.mg_form_play_back : native.mg_form_play)(this.name, animation) !== 0; }
+  stop(animation = "") { return native.mg_form_stop(this.name, animation) !== 0; }
+  seek(animation, seconds) { return native.mg_form_seek(this.name, animation, seconds) !== 0; }
+  playing(animation = "") { return native.mg_form_playing(this.name, animation) !== 0; }
+  get page() { return native.mg_project_now(this.name); }
+  get pages() { return Array.from({ length: native.mg_project_page_count(this.name) }, (_, i) => native.mg_project_page(this.name, i)); }
+  go(page) { return native.mg_project_go(this.name, page) !== 0; }
+  back() { return native.mg_project_back(this.name) !== 0; }
   save(path) { return native.mg_form_save(this.name, path) !== 0; }
   get source() { return native.mg_form_source(this.name); }
   setOpacity(opacity) { return this.setProperty("", "opacity", Math.round(opacity * 100)); }

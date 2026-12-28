@@ -464,6 +464,68 @@ export function soundSpectrum(bands?: number): Float32Array;
 /** Bars that move with the sound. */
 export function visualizer(id: string, bands?: number, height?: number): void;
 
+/** One of a few choices, side by side, up to 12. */
+export function segmented(label: string, index: number, items: readonly string[]): number;
+/** A code of digits, one box for each. It is never saved. */
+export function pin(label: string, code: string, digits?: number, options?: { password?: boolean; readOnly?: boolean }): string;
+/** A password with a button that shows it, and how good it is. It is never saved. */
+export function password(label: string, text: string, hint?: string): string;
+/** 0 is empty, 1 is easy to guess, 4 is very good. */
+export function passwordStrength(password: string): number;
+/** A time such as `"09:30"`. */
+export function clock(label: string, value: string): string;
+/** Like `date`, but the month is always open. */
+export function calendar(label: string, value: string): string;
+/** From -1 to 1, up is 1. It goes back to 0 when it is let go: `at = ui.joystick("Move", at)` */
+export function joystick(label: string, at?: { x: number; y: number }, size?: number): { x: number; y: number };
+/** A button that has to be held, for what cannot be undone. True when it was held long enough. */
+export function hold(label: string, icon?: string, seconds?: number, accent?: boolean): boolean;
+/** A message in a chat. */
+export function bubble(text: string, mine?: boolean, options?: { name?: string; time?: string }): void;
+/** Days, hours, minutes and seconds that are left. */
+export function countdown(label: string, seconds: number): void;
+/** A line that runs through, in pixels a second. It waits while the mouse is on it. */
+export function ticker(id: string, text: string, speed?: number): void;
+/** What happened, one below the other: `"Title | detail | time"`. current is the one that is going on, -1 for none. */
+export function activity(id: string, items: readonly string[], current?: number): void;
+/** A plan to choose. With a badge it stands out, and an item that begins with - is not in it. True when its button was clicked. */
+export function price(label: string, price: string, items: readonly string[], options?: { per?: string; badge?: string; button?: string }): boolean;
+/** A QR code for up to 666 bytes. */
+export function qr(label: string, text: string, size?: number): void;
+/** Questions that open: `open = ui.faq("Help", { "How?": "Like this" }, open)`. -1 for none. */
+export function faq(label: string, questions: Record<string, string>, open?: number): number;
+/** A bar that shows what was lost, and beats when little is left. */
+export function health(label: string, value: number, most?: number, options?: { icon?: string; style?: "auto" | "accent" | "accent2" | "parts" }): void;
+/** An inventory. An empty icon is an empty place. Returns which one is selected, -1 for none. */
+export function slots(label: string, icons: readonly string[], selected?: number, options?: { counts?: readonly number[]; columns?: number }): number;
+/** Several qualities of one thing. most 0 is the largest one. */
+export function radar(label: string, parts: Record<string, number>, options?: { most?: number; height?: number }): void;
+/** Vertical sliders side by side. A double click goes to the middle. Returns the new values. */
+export function equalizer<T extends Record<string, number>>(label: string, bands: T, options?: { min?: number; max?: number; height?: number }): T;
+/** Moving bars for levels from 0 to 1. Without values they show what MeGUI plays right now. */
+export function levels(label: string, values?: Iterable<number> | null, options?: { height?: number; style?: "bars" | "mirror" | "line" | "dots" }): void;
+
+/** The text in the clipboard, or "" when there is none. */
+export function clipboard(): string;
+export function setClipboard(text: string): void;
+/** In the browser. Only https:// and http:// */
+export function openLink(address: string): boolean;
+/** Other sounds for all controls at once, see `soundPacks()`. False when there is none with this name. */
+export function soundPack(name: string): boolean;
+export function soundPacks(): string[];
+/** The sounds that are there without a file. */
+export function sounds(): { name: string; group: string }[];
+/** Music or the sound of a place, over and over. "" is silence. The same name again only changes the volume. */
+export function soundtrack(name: string, volume?: number): boolean;
+export function soundtracks(): { name: string; group: string; about: string }[];
+/** A form or block that is built in. whole is a whole form, everything else is a block to put into one. */
+export interface Preset { readonly name: string; readonly group: string; readonly about: string; readonly whole: boolean; /** Its form, for `Form.parse` or `form.insert`. */ readonly text: string }
+export function presets(): Preset[];
+/** The theme that is used now, as the text of a theme file. */
+export function themeText(): string;
+/** Adds the text of a theme file to the themes. */
+export function parseTheme(name: string, text: string): boolean;
+
 /** A user interface from a file. Draw it in the designer, then ask for its controls by name. */
 export class Form {
   private constructor();
@@ -506,12 +568,33 @@ export class Form {
   visible(control: string, on?: boolean): boolean;
   /** Where the control was drawn. null when it is not visible. */
   rect(control: string): { x: number; y: number; width: number; height: number } | null;
+  /** The lines of a list, drop-down, table or chart. In a table the cells are separated by |, and the first line is the header. */
+  items(control: string, lines: Iterable<string | number>): boolean;
+  /** Text from outside as one line or cell: without line breaks, | and ##, which mean something there. */
+  static line(text: string): string;
+  /** Puts the controls of another form or of a preset into this one, inside of the card or tabs `into`. Returns how many. */
+  insert(source: string, options?: { into?: string; x?: number; y?: number }): number;
+  /** The names of the animations made in the Creator. */
+  readonly animations: string[];
+  /** Plays an animation from its start, or backwards from where it is. False when there is none with this name. */
+  play(animation: string, options?: { back?: boolean }): boolean;
+  /** Everything goes back to how it was. "" stops all. */
+  stop(animation?: string): boolean;
+  /** The animation stands still at that time. */
+  seek(animation: string, seconds: number): boolean;
+  playing(animation?: string): boolean;
+  /** The page that is shown, when the file is a project with pages. A control of a page is called "page/control". */
+  readonly page: string;
+  readonly pages: string[];
+  /** Shows a page. Controls with the property `goes` do this by themselves. */
+  go(page: string): boolean;
+  back(): boolean;
   save(path: string): boolean;
   /** The text of the file. */
   readonly source: string;
   /** How much one sees of the whole form, from 0 to 1. Controls have the property `opacity`, from 0 to 100. */
   setOpacity(opacity: number): boolean;
-  /** Lets up to 3 others work on this form. Returns the invitation for them, or throws. Not on web pages.
+  /** Lets up to 3 others (4 with MeGUI Pro) work on this form. Returns the invitation for them, or throws. Not on web pages.
    * What is sent is not encrypted: use it in networks you trust. */
   host(yourName: string, options?: { port?: number; /** Only programs on this computer can join. */ thisComputer?: boolean }): string;
   /** Replaces this form by the one of the host as soon as it is connected, see `sharing`. False when that is no invitation. */

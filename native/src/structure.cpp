@@ -172,7 +172,7 @@ void mg_window_end(void) {
 int mg_window_controls(void) {
     if (!g || !g->win) return 0;
     bool fill = (g->win->flags & MG_WINDOW_FILL) != 0, closed = false;
-    if (fill && g->page) return 0;
+    if ((fill && g->page) || g->win->flags & MG_WINDOW_NO_CONTROLS) return 0;
     if (fill && mg_icon_button("##minimize", "minus", nullptr)) g->wantMinimize = true;
     if (mg_icon_button("##close", "x", nullptr)) { closed = true; if (fill) g->wantClose = true; }
     return closed;
