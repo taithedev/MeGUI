@@ -179,6 +179,9 @@ static void rgb_hsv(float r, float gg, float b, float& h, float& s, float& v) {
     h = mx == r ? fmodf((gg - b) / d + 6, 6.f) : mx == gg ? (b - r) / d + 2 : (r - gg) / d + 4;
     h /= 6;
 }
+static void hsv_rgb(float h, float s, float v, float& r, float& gg, float& b);
+Col from_hsv(float h, float s, float v) { Col c{0, 0, 0, 1}; hsv_rgb(h, s, v, c.r, c.g, c.b); return c; }
+void to_hsv(const Col& c, float& h, float& s, float& v) { rgb_hsv(c.r, c.g, c.b, h, s, v); }
 static void hsv_rgb(float h, float s, float v, float& r, float& gg, float& b) {
     auto f = [&](float n) { float k = fmodf(n + h * 6, 6.f); return v - v * s * clampf(std::min(k, 4 - k), 0, 1); };
     r = f(5); gg = f(3); b = f(1);
@@ -682,7 +685,7 @@ static void paragraph(const char* s, float size, int bold, Col c) {
     float w = l.flow == Flow::Cells ? (l.w - l.gap * (l.cols - 1)) / l.cols : l.w, lh = floorf(size * 1.45f);
     auto lines = wrap(s, w, size, bold);
     Rect r = alloc(0, lines.size() * lh);
-    for (size_t i = 0; i < lines.size(); i++) text(r.x, r.y + (i + .5f) * lh, size, bold, c, lines[i].first, lines[i].second);
+    for (size_t i = 0; i < lines.size(); i++) text(r.x + (g->align > 0 ? std::max(0.f, w - text_w(lines[i].first, lines[i].second, size, bold)) * g->align : 0), r.y + (i + .5f) * lh, size, bold, c, lines[i].first, lines[i].second);
 }
 void mg_text(const char* s) { if (g) paragraph(s, fsz(), 0, T(MG_COL_TEXT)); }
 void mg_text_muted(const char* s) { if (g) paragraph(s, fsz() - .5f, 0, T(MG_COL_TEXT_DIM)); }

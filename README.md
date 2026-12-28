@@ -43,7 +43,7 @@ To use it in your own Maven project, run `mvn install` here, then add:
 <dependency>
   <groupId>io.github.taithedev</groupId>
   <artifactId>megui</artifactId>
-  <version>1.11.0</version>
+  <version>1.13.0</version>
 </dependency>
 ```
 
@@ -53,23 +53,25 @@ To use it in your own Maven project, run `mvn install` here, then add:
 |---|---|
 | ![Warehouse with docking](docs/previews/warehouse.png) | ![Product page](docs/previews/product.png) |
 
-## Draw the window in a designer
+## Draw the window in the MeGUI Creator
 
-MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
+In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
 
-![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/creator.png)
+
+**Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 150.
 
-**Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
+**Work on it together.** Press Share, and up to 2 others can join, or 4 with MeGUI Pro, with the invitation you send them. You see each other's mouse and selection and what everybody is doing. The Creator can also do it from anywhere, over your router or a relay. Everything is encrypted with the code in the invitation, so send it only to people you trust. Your own program can share a form too:
 
 ```java
 Form form = Form.load("window.megui");
-String invitation = form.host("Ada");                // send this text to up to 3 others
+String invitation = form.host("Ada");                // send this text to up to 2 others
 // on the other computers: form.join(invitation, "Grace");
 for (var m : form.members()) person(m.name(), m.doing(), Presence.ONLINE);
 ```
@@ -169,7 +171,7 @@ theme("violet");        // ocean violet rose frost crimson eclipse lunar emerald
                         // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                         // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 accent(0x22C55EFF);     // 0xRRGGBBAA
-background("aurora");   // every frame. 120 to choose from: galaxy ocean matrix plasma ... see backgrounds()
+background("aurora");   // every frame. 150 to choose from: galaxy ocean matrix plasma ... see backgrounds()
 ```
 
 **Let people change the look themselves**
@@ -206,7 +208,7 @@ button("Leaf");
 saveTheme(Path.of("mine.txt"));                   // and loadTheme reads it back
 
 uiSounds(0.5);                                    // the controls make sounds
-play("success");                                  // 20 are built in
+play("success");                                  // 61 are built in
 createTone("beep", Wave.TRIANGLE, 440, 880, 0.1, 1);
 int hum = playLoop("beep", 0.8, 1, -1);           // volume, pitch, left
 stopSound(hum, 0.3);
@@ -246,6 +248,44 @@ page = tabBar("bar", page, List.of("Home", "Music"), List.of("home", "music")); 
 ```
 
 The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
+
+**Codes, prices, chats and games**
+
+```java
+view = segmented("View", view, List.of("Day", "Week", "Month"));
+code = pin("Code", code, 6);
+if (hold("Hold to delete", "trash", 1)) erase();
+if (price("Pro", "$20", "a month", "", List.of("5 people", "More icons"), "Take it")) buy();
+bubble("Are you coming?", false, "Ada", "10:24");            // true: a bubble of yours
+qr("Scan me", "https://example.com");
+health("Health", 72, 100);
+item = slots("Bag", List.of(new Slot("sword", 1), new Slot("", 0), new Slot("heart", 5)), 0, item);
+radar("Skills", Map.of("Speed", 3, "Power", 5, "Luck", 2), 0, 0);
+```
+
+![New controls](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/more.png)
+
+Also `password`, `clock`, `calendar`, `joystick`, `countdown`, `ticker`, `activity`, `faq`, `equalizer` and `levels`.
+
+**Music and sounds without files**
+
+```java
+soundtrack("lofi", 0.4);         // 25 of them, see soundtracks(). "" is silence
+soundPack("glass");              // other sounds for all controls
+play("coin");                    // 61 are built in, see sounds()
+```
+
+**Presets, animations and pages**
+
+```java
+Preset preset = presets().stream().filter(p -> p.name().equals("Create an account")).findFirst().get();
+Form form = Form.parse("account", preset.text());
+
+form.play("bye");                          // an animation you made in the Creator
+if (form.event("home/start")) begin();     // a project: the control "start" on the page "home"
+```
+
+There are 54 themes, 150 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
 
 **Charts, nodes, commands and undo**
 

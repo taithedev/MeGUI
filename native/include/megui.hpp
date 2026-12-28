@@ -143,6 +143,23 @@ inline bool toggle(const char* label, bool& v) { int i = v; bool c = mg_toggle(l
 inline bool checkbox(const char* label, bool& v) { int i = v; bool c = mg_checkbox(label, &i) != 0; v = i != 0; return c; }
 inline bool tile(const char* label, const char* icon, bool& v, const char* detail = "") { int i = v; bool c = mg_tile(label, detail, icon, &i) != 0; v = i != 0; return c; }
 inline bool chips(const char* label, unsigned& mask, const Items& items) { return mg_chips(label, items.data(), items.size(), &mask) != 0; }
+inline bool segmented(const char* label, int& index, const Items& items) { return mg_segmented(label, items.data(), items.size(), &index) != 0; }
+template <size_t N> bool pin(const char* label, char (&buffer)[N], int digits = 0, unsigned flags = 0) { return mg_pin(label, buffer, (int)N, digits, flags) != 0; }
+template <size_t N> bool password(const char* label, char (&buffer)[N], const char* hint = "") { return mg_password(label, buffer, (int)N, hint) != 0; }
+inline bool clock(const char* label, int& hour, int& minute) { return mg_clock(label, &hour, &minute) != 0; }
+inline bool calendar(const char* label, int& year, int& month, int& day) { return mg_calendar(label, &year, &month, &day) != 0; }
+inline bool joystick(const char* label, float& x, float& y, float size = 0) { return mg_joystick(label, &x, &y, size) != 0; }
+inline bool hold(const char* label, const char* icon = "", float seconds = 1, int style = 0) { return mg_hold(label, icon, seconds, style) != 0; }
+inline void bubble(const char* text, bool mine, const char* name = "", const char* time = "") { mg_bubble(text, name, time, mine); }
+inline void countdown(const char* label, float seconds) { mg_countdown(label, seconds); }
+inline void ticker(const char* id, const char* text, float speed = 50) { mg_ticker(id, text, speed); }
+inline void activity(const char* id, const Items& items, int current = -1) { mg_activity(id, items.data(), items.size(), current); }
+inline bool price(const char* label, const char* price, const char* per, const Items& items, const char* button, const char* badge = "") { return mg_price(label, price, per, badge, items.data(), items.size(), button) != 0; }
+inline void qr(const char* label, const char* text, float size = 0) { mg_qr(label, text, size); }
+inline bool faq(const char* label, const Items& questions, const Items& answers, int& open) { return mg_faq(label, questions.data(), answers.data(), questions.size() < answers.size() ? questions.size() : answers.size(), &open) != 0; }
+inline void health(const char* label, float value, float most = 100, const char* icon = "heart", int style = MG_HEALTH_AUTO) { mg_health(label, icon, value, most, style); }
+inline bool slots(const char* label, const Items& icons, int& selected, int columns = 0, const int* counts = nullptr) { return mg_slots(label, icons.data(), counts, icons.size(), columns, &selected) != 0; }
+inline void levels(const char* label, float height = 0, int style = MG_LEVELS_BARS) { mg_levels(label, nullptr, 0, height, style); }
 inline bool rating(const char* label, int& stars, int most = 5) { return mg_rating(label, &stars, most) != 0; }
 inline bool radio(const char* label, int& current, int value) { return mg_radio(label, &current, value) != 0; }
 inline bool slider(const char* label, float& v, float lo, float hi, const char* format = "%.2f") { return mg_slider_float(label, &v, lo, hi, format) != 0; }
@@ -383,7 +400,7 @@ inline bool theme_editor() { return mg_theme_editor() != 0; }
 
 // ---- forms -------------------------------------------------------------------------------
 
-// A user interface from a file. Draw it in the designer (the megui_designer program), then ask for its controls by name:
+// A user interface from a file. Draw it in MeGUI Creator, then ask for its controls by name:
 //   ui::Form form("login.megui");
 //   return form.run([&] { if (form.event("ok")) sign_in(form.text("user")); });
 class Form {
@@ -410,6 +427,18 @@ public:
     }
     int window(unsigned flags = MG_WINDOW_FILL) { return mg_form_window(id(), flags); }
     int show() { return mg_form_show(id()); } // inside the current window
+
+    // A project with several pages. A control of a page is "page/control"
+    bool go(const char* page) { return mg_project_go(id(), page) != 0; }
+    bool back() { return mg_project_back(id()) != 0; }
+    std::string page() const { return mg_project_now(id()); }
+
+    // Animations made in MeGUI Creator
+    bool play(const char* animation) { return mg_form_play(id(), animation) != 0; }
+    bool play_back(const char* animation) { return mg_form_play_back(id(), animation) != 0; }
+    bool stop(const char* animation = "") { return mg_form_stop(id(), animation) != 0; }
+    bool seek(const char* animation, float seconds) { return mg_form_seek(id(), animation, seconds) != 0; }
+    bool playing(const char* animation = "") const { return mg_form_playing(id(), animation) != 0; }
 
     bool event(const char* control) const { return mg_form_event(id(), control) != 0; } // clicked, or changed by the user, in this frame
     bool on(const char* control) const { return mg_form_number(id(), control, 0) != 0; }

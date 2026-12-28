@@ -8,6 +8,7 @@ import java.lang.foreign.MemorySegment;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -525,6 +526,134 @@ public final class UI {
     }
     /** A text field that offers matching items while people type. */
     public static String inputSuggest(String label, String text, String hint, List<String> items) { return edit(text, 4096, n -> mg_input_suggest(c(label), editor, n, c(hint), c(items), items.size())); }
+
+    // ---- more controls --------------------------------------------------------------------------------------
+
+    /** How {@link #health} looks. */
+    public enum Health { AUTO, ACCENT, ACCENT2, PARTS }
+    /** How {@link #levels} looks. */
+    public enum Levels { BARS, MIRROR, LINE, DOTS }
+    /** An icon and how many there are, for {@link #slots}. */
+    public record Slot(String icon, int count) {}
+    /** Music or the sound of a place. */
+    public record Soundtrack(String name, String group, String about) {}
+    /** A form or block that is built in. {@code whole} is a whole form, everything else is a block to put into one. */
+    public record Preset(String name, String group, String about, boolean whole) {
+        /** Its form, for {@link Form#parse} or {@link Form#insert}. */
+        public String text() { return UI.text(mg_preset_text(c(name))); }
+    }
+
+    /** One of a few choices, side by side, up to 12. */
+    public static int segmented(String label, int index, List<String> items) { return whole(index, v -> mg_segmented(c(label), c(items), items.size(), v)); }
+    /** A code of digits, one box for each. It is never saved. */
+    public static String pin(String label, String code, int digits) { return edit(code, 64, n -> mg_pin(c(label), editor, n, digits, 0)); }
+    /** A password with a button that shows it, and how good it is. It is never saved. */
+    public static String newPassword(String label, String password, String hint) { return edit(password, 512, n -> mg_password(c(label), editor, n, c(hint))); }
+    /** 0 is empty, 1 is easy to guess, 4 is very good. */
+    public static int passwordStrength(String password) { return mg_password_strength(c(password)); }
+    public static LocalTime clock(String label, LocalTime value) {
+        MemorySegment h = room(4), m = room(4);
+        h.set(JAVA_INT, 0, value.getHour());
+        m.set(JAVA_INT, 0, value.getMinute());
+        return did(mg_clock(c(label), h, m)) ? value.withHour(h.get(JAVA_INT, 0)).withMinute(m.get(JAVA_INT, 0)) : value;
+    }
+    /** Like {@link #date}, but the month is always open. */
+    public static LocalDate calendar(String label, LocalDate value) {
+        MemorySegment y = room(4), m = room(4), d = room(4);
+        y.set(JAVA_INT, 0, value.getYear());
+        m.set(JAVA_INT, 0, value.getMonthValue());
+        d.set(JAVA_INT, 0, value.getDayOfMonth());
+        return did(mg_calendar(c(label), y, m, d)) ? LocalDate.of(y.get(JAVA_INT, 0), m.get(JAVA_INT, 0), d.get(JAVA_INT, 0)) : value;
+    }
+    /** From -1 to 1, up is 1. It goes back to 0 when it is let go: {@code at = joystick("Move", at);} */
+    public static Point joystick(String label, Point at) {
+        MemorySegment x = room(4), y = room(4);
+        x.set(JAVA_FLOAT, 0, f(at.x()));
+        y.set(JAVA_FLOAT, 0, f(at.y()));
+        return did(mg_joystick(c(label), x, y, 0)) ? new Point(x.get(JAVA_FLOAT, 0), y.get(JAVA_FLOAT, 0)) : at;
+    }
+    /** A button that has to be held, for what cannot be undone. True when it was held long enough. */
+    public static boolean hold(String label, String icon, double seconds) { return hold(label, icon, seconds, false); }
+    public static boolean hold(String label, String icon, double seconds, boolean accent) { return mg_hold(c(label), c(icon), f(seconds), i(accent)) != 0; }
+    /** A message in a chat. */
+    public static void bubble(Object text, boolean mine) { bubble(text, mine, "", ""); }
+    public static void bubble(Object text, boolean mine, String name, String time) { mg_bubble(c(text), c(name), c(time), i(mine)); }
+    /** Days, hours, minutes and seconds that are left. */
+    public static void countdown(String label, double seconds) { mg_countdown(c(label), f(seconds)); }
+    /** A line that runs through, in pixels a second. It waits while the mouse is on it. */
+    public static void ticker(String id, Object text, double speed) { mg_ticker(c(id), c(text), f(speed)); }
+    /** What happened, one below the other: {@code "Title | detail | time"}. {@code current} is the one that is going on, -1 for none. */
+    public static void activity(String id, List<String> items, int current) { mg_activity(c(id), c(items), items.size(), current); }
+    /** A plan to choose. With a badge it stands out, and an item that begins with - is not in it. True when its button was clicked. */
+    public static boolean price(String label, String price, String per, String badge, List<String> items, String button) { return mg_price(c(label), c(price), c(per), c(badge), c(items), items.size(), c(button)) != 0; }
+    /** A QR code for up to 666 bytes. */
+    public static void qr(String label, String text) { qr(label, text, 0); }
+    public static void qr(String label, String text, double size) { mg_qr(c(label), c(text), f(size)); }
+    /** Questions that open, with their answers. {@code open} is which one, -1 for none. */
+    public static int faq(String label, Map<String, String> questions, int open) {
+        List<String> asked = List.copyOf(questions.keySet()), answers = asked.stream().map(questions::get).toList();
+        return whole(open, v -> mg_faq(c(label), c(asked), c(answers), asked.size(), v));
+    }
+    /** A bar that shows what was lost, and beats when little is left. */
+    public static void health(String label, double value, double most) { health(label, "heart", value, most, Health.AUTO); }
+    public static void health(String label, String icon, double value, double most, Health style) { mg_health(c(label), c(icon), f(value), f(most), style.ordinal()); }
+    /** An inventory. An empty icon is an empty place. Columns 0 is the usual number, and {@code selected} -1 is none. */
+    public static int slots(String label, List<Slot> items, int columns, int selected) {
+        MemorySegment counts = room(items.size() * 4L);
+        for (int k = 0; k < items.size(); k++) counts.set(JAVA_INT, k * 4L, items.get(k).count());
+        List<String> icons = items.stream().map(Slot::icon).toList();
+        return whole(selected, v -> mg_slots(c(label), c(icons), counts, icons.size(), columns, v));
+    }
+    /** Several qualities of one thing. {@code most} 0 is the largest one. */
+    public static void radar(String label, Map<String, ? extends Number> parts, double most, double height) {
+        List<String> names = List.copyOf(parts.keySet());
+        mg_radar(c(label), c(names), c(names.stream().mapToDouble(k -> parts.get(k).doubleValue()).toArray()), names.size(), f(most), f(height));
+    }
+    /** Vertical sliders side by side, which change {@code values}. A double click goes to the middle. */
+    public static boolean equalizer(String label, List<String> names, double[] values, double min, double max, double height) {
+        int count = Math.min(names.size(), values.length);
+        MemorySegment now = c(values);
+        if (!did(mg_equalizer(c(label), now, c(names), count, f(min), f(max), f(height)))) return false;
+        for (int k = 0; k < count; k++) if (now.get(JAVA_FLOAT, k * 4L) != f(values[k])) values[k] = now.get(JAVA_FLOAT, k * 4L);
+        return true;
+    }
+    /** Moving bars for what MeGUI plays right now. */
+    public static void levels(String label, double height, Levels style) { mg_levels(c(label), MemorySegment.NULL, 0, f(height), style.ordinal()); }
+    /** Moving bars for levels of your own, from 0 to 1. */
+    public static void levels(String label, double[] values, double height, Levels style) { mg_levels(c(label), c(values), values.length, f(height), style.ordinal()); }
+
+    // ---- clipboard, links, sounds and presets ---------------------------------------------------------------
+
+    /** The text in the clipboard, or "" when there is none. */
+    public static String clipboard() { return text(mg_clipboard_get()); }
+    public static void clipboard(String text) { mg_clipboard_set(c(text)); }
+    /** In the browser. Only https:// and http:// */
+    public static boolean openLink(String address) { return mg_open_link(c(address)) != 0; }
+    /** Other sounds for all controls at once, see {@link #soundPacks}. */
+    public static boolean soundPack(String name) { return mg_ui_sound_pack(c(name)) != 0; }
+    public static List<String> soundPacks() {
+        List<String> all = new ArrayList<>();
+        for (String s; !(s = text(mg_ui_sound_pack_name(all.size()))).isEmpty();) all.add(s);
+        return all;
+    }
+    /** The sounds that are there without a file. */
+    public static List<String> sounds() { return java.util.stream.IntStream.range(0, mg_sound_preset_count()).mapToObj(k -> text(mg_sound_preset(k))).toList(); }
+    /** Music or the sound of a place, over and over. "" is silence. The same name again only changes the volume. */
+    public static boolean soundtrack(String name, double volume) { return mg_soundtrack(c(name), f(volume)) != 0; }
+    public static List<Soundtrack> soundtracks() {
+        return java.util.stream.IntStream.range(0, mg_soundtrack_count()).mapToObj(k -> new Soundtrack(text(mg_soundtrack_name(k)), text(mg_soundtrack_group(k)), text(mg_soundtrack_about(k)))).toList();
+    }
+    /** The forms and blocks that are built in. */
+    public static List<Preset> presets() {
+        return java.util.stream.IntStream.range(0, mg_preset_count()).mapToObj(k -> {
+            String name = text(mg_preset_name(k));
+            return new Preset(name, text(mg_preset_group(c(name))), text(mg_preset_about(c(name))), mg_preset_whole(c(name)) != 0);
+        }).toList();
+    }
+    /** The theme that is used now, as the text of a theme file. */
+    public static String themeText() { return text(mg_theme_text()); }
+    /** Adds the text of a theme file to the themes. */
+    public static boolean parseTheme(String name, String text) { return mg_theme_parse(c(name), c(text)) != 0; }
 
     // ---- parts of pages -------------------------------------------------------------------------------------
 

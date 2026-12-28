@@ -298,7 +298,7 @@ public class UiTest {
         draw(30, build);
         check(unfolded && inside > 0, "fold opens");
         check(noticed && stage == 1 && leafed == 3 && see == .5 && back.equals("galaxy"), "parts change nothing by themselves");
-        check(backgrounds().size() == 120 && backgrounds().contains("plasma") && backgroundGroup("ocean").equals("Nature") && backgroundGroup("nope").isEmpty(), "backgrounds");
+        check(backgrounds().size() == 150 && backgrounds().contains("plasma") && backgroundGroup("ocean").equals("Nature") && backgroundGroup("nope").isEmpty(), "backgrounds");
     }
     static boolean until(java.util.function.BooleanSupplier ok) {
         for (int k = 0; k < 4000; k++) { draw(1, () -> {}); if (ok.getAsBoolean()) return true; try { Thread.sleep(1); } catch (InterruptedException e) { return false; } }
@@ -313,16 +313,53 @@ public class UiTest {
         check(b.setProperty("a", "text", "Changed") && until(() -> a.property("a", "text").equals("Changed")), "a change arrives");
         a.leave(); check(until(() -> b.sharing() == megui.Form.Sharing.OFF) && b.title().equals("T"), "leaving");
     }
+    static int segment = 1, asked = -1, slot = 1;
+    static String pin = "12", secret = "abc";
+    static java.time.LocalTime clock = java.time.LocalTime.of(9, 30);
+    static LocalDate day = LocalDate.of(2026, 12, 24);
+    static Point stick = new Point(0, 0);
+    static void newControls() {
+        double[] bands = {3, 0};
+        draw(30, () -> {
+            segment = segmented("Size", segment, List.of("S", "M", "L"));
+            pin = pin("Code", pin, 4);
+            secret = newPassword("Password", secret, "");
+            clock = clock("Time", clock);
+            day = calendar("Day", day);
+            stick = joystick("Move", stick);
+            asked = faq("Help", Map.of("How?", "Like this", "Why?", "Because"), asked);
+            slot = slots("Bag", List.of(new Slot("sword", 1), new Slot("", 0), new Slot("heart", 5)), 0, slot);
+            check(!equalizer("Sound", List.of("60", "1k"), bands, -12, 12, 0) && !hold("Delete", "trash", 1) && !price("Plus", "$4", "a month", "Popular", List.of("All themes", "-Support"), "Choose"), "nothing was clicked");
+            bubble("Hello", true, "Nova", "10:02"); countdown("Starts", 3700); ticker("news", "Hello", 50); activity("log", List.of("Built | all | now"), 0);
+            qr("Link", "https://example.com"); health("Life", 20, 100); health("Parts", "star", 3, 5, Health.PARTS); radar("Skills", Map.of("Speed", 3, "Power", 5, "Luck", 2), 0, 0);
+            levels("Level", new double[] {.2, .9}, 0, Levels.DOTS); levels("Now", 0, Levels.BARS);
+        });
+        check(segment == 1 && pin.equals("12") && secret.equals("abc") && clock.getMinute() == 30 && day.getDayOfMonth() == 24 && stick.x() == 0 && asked == -1 && slot == 1 && bands[0] == 3, "the new controls change nothing by themselves");
+        check(passwordStrength("") == 0 && passwordStrength("abc") < passwordStrength("Correct-horse-7-battery"), "password strength");
+    }
+    static void presetsAndPages() {
+        check(soundPacks().contains("arcade") && soundPack("arcade") && soundPack("usual") && !soundPack("nope"), "sound packs");
+        check(soundtracks().size() == 25 && megui.UI.sounds().contains("success") && soundtrack(soundtracks().get(0).name(), .2) && soundtrack("", 0), "soundtracks");
+        check(!openLink("file:///nope") && parseTheme("mine", themeText()) && themes().contains("mine"), "links and themes");
+        List<Preset> all = presets();
+        check(all.size() == 200 && all.stream().filter(Preset::whole).count() == 119, "presets");
+        megui.Form form = megui.Form.parse("preset", all.stream().filter(Preset::whole).findFirst().get().text());
+        int before = form.controls().size(), added = form.insert(all.stream().filter(p -> !p.whole()).findFirst().get().text(), "", 10, 10);
+        check(added > 0 && form.controls().size() == before + added && form.animations().isEmpty() && !form.playing("") && !form.play("nope"), "insert");
+        megui.Form shop = megui.Form.parse("shop", "megui project 1\nproject title=Shop start=home\n==== home\nmegui form 1\nform title=Home size=300,200\nlist l at=0,0 size=100,90 items=a\n==== cart\nmegui form 1\nform title=Cart size=300,200\n");
+        check(shop.pages().equals(List.of("home", "cart")) && shop.items("home/l", List.of("one", megui.Form.line("a|b\nc##d"))) && shop.property("home/l", "items").equals("one\na/b c# #d"), "pages and items");
+        check(shop.go("cart") && shop.page().equals("cart") && shop.back() && shop.page().equals("home") && !shop.go("nope"), "going from page to page");
+    }
     static void names() {
-        same(themes().size(), 32, "themes");
+        same(themes().size(), 54, "themes");
         check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.11.0", "version");
+        same(version(), "1.13.0", "version");
     }
 
     public static void main(String[] args) {
-        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::stylesAndGlass, UiTest::sounds, UiTest::forms, UiTest::parts, UiTest::together, UiTest::names)) with(test);
+        for (Runnable test : List.<Runnable>of(UiTest::writeBack, UiTest::nothingChanges, UiTest::docking, UiTest::separateWindows, UiTest::state, UiTest::tools, UiTest::mistakes, UiTest::stylesAndGlass, UiTest::sounds, UiTest::forms, UiTest::parts, UiTest::together, UiTest::newControls, UiTest::presetsAndPages, UiTest::names)) with(test);
         System.out.println(checks + " checks, " + failed + " failed");
         if (failed > 0) System.exit(1);
     }

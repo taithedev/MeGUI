@@ -32,42 +32,51 @@ static Tween* tween(const char* id, const char* kind) {
     return &t;
 }
 
-// Moves, scales and fades everything drawn since `from`. Input still uses the final positions.
-void transform(DrawList& d, size_t from, float px, float py, float dx, float dy, float s, float a, const Rect& outer) {
-    a = clampf(a, 0, 1);
-    s = std::max(0.f, s);
-    if (from >= d.v.size() || (dx == 0 && dy == 0 && s == 1 && a == 1)) return;
-    float k = g->scale;
+// Moves, stretches, turns and fades everything drawn since `from`. Input still uses the final positions.
+void transform(DrawList& d, size_t from, float px, float py, const Turn& t, const Rect& outer) {
+    const float a = clampf(t.alpha, 0, 1), sx = std::max(0.f, fabsf(t.sx)), sy = std::max(0.f, fabsf(t.sy)), s = std::min(sx, sy);
+    const float round = t.angle / 360 - floorf(t.angle / 360);
+    const u32 by = (u32)lroundf(round * 4096) & 4095;
+    if (from >= d.v.size() || (t.dx == 0 && t.dy == 0 && sx == 1 && sy == 1 && a == 1 && !by)) return;
+    const float k = g->scale, co = cosf((float)by * PI / 2048), si = sinf((float)by * PI / 2048);
     px *= k; py *= k;
-    dx = floorf(dx * k + .5f); dy = floorf(dy * k + .5f); // whole pixels keep text sharp
+    const float dx = floorf(t.dx * k + .5f), dy = floorf(t.dy * k + .5f); // whole pixels keep text sharp
     const float oc[4] = {outer.x * k, outer.y * k, outer.r() * k, outer.b() * k};
-    auto X = [&](float x) { return px + (x - px) * s + dx; };
-    auto Y = [&](float y) { return py + (y - py) * s + dy; };
     auto fadeCol = [&](u32& c) { c = (c & 0xFFFFFF) | ((u32)((c >> 24) * a + .5f) << 24); };
     for (size_t i = from; i < d.v.size(); i++) {
         Inst& q = d.v[i];
-        int kind = (int)(q.kind + .5f);
-        q.rect[0] = X(q.rect[0]); q.rect[1] = Y(q.rect[1]); q.rect[2] *= s; q.rect[3] *= s;
-        // Clips made inside the group move with it; the group never leaves the area it sits in.
-        for (int c = 0; c < 4; c++) {
-            bool lo = c < 2;
-            float v = q.clip[c] == oc[c] ? oc[c] : c & 1 ? Y(q.clip[c]) : X(q.clip[c]);
-            q.clip[c] = lo ? std::max(v, oc[c]) : std::min(v, oc[c]);
+        const int kind = (int)(q.kind + .5f);
+        const u32 had = (q.corners >> 4 & 15) | (q.corners >> 20 & 4080);
+        const float kx = had ? sqrtf(sx * sy) : sx, ky = had ? kx : sy; // what is turned already cannot be stretched to one side
+        const float mx = q.rect[0] + q.rect[2] * .5f, my = q.rect[1] + q.rect[3] * .5f, rx = (mx - px) * sx, ry = (my - py) * sy; // its middle goes around the pivot, the rest is relative to the middle
+        const float cx = px + rx * co - ry * si + dx, cy = py + rx * si + ry * co + dy;
+        auto X = [&](float x) { return cx + (x - mx) * kx; };
+        auto Y = [&](float y) { return cy + (y - my) * ky; };
+        q.rect[0] = X(q.rect[0]); q.rect[1] = Y(q.rect[1]); q.rect[2] *= kx; q.rect[3] *= ky;
+        if (!by && !had) { // Clips made inside the group move with it; the group never leaves the area it sits in.
+            for (int c = 0; c < 4; c++) {
+                const float v = q.clip[c] == oc[c] ? oc[c] : c & 1 ? Y(q.clip[c]) : X(q.clip[c]);
+                q.clip[c] = c < 2 ? std::max(v, oc[c]) : std::min(v, oc[c]);
+            }
+        } else if (q.clip[0] > q.clip[2]) for (int c = 0; c < 4; c++) q.clip[c] = c & 1 ? Y(q.clip[c]) : X(q.clip[c]); // turned before
+        else if (memcmp(q.clip, oc, sizeof oc) && !had) { // a clip of its own turns with it. The ends that are those of the surroundings go far away
+            const float c0[4] = {q.clip[0] == oc[0] ? -1e6f : X(q.clip[0]), q.clip[1] == oc[1] ? -1e6f : Y(q.clip[1]), q.clip[2] == oc[2] ? 1e6f : X(q.clip[2]), q.clip[3] == oc[3] ? 1e6f : Y(q.clip[3])};
+            q.clip[0] = c0[2]; q.clip[1] = c0[3]; q.clip[2] = c0[0]; q.clip[3] = c0[1];
         }
         if (kind == K_LINE) { q.uv[0] = X(q.uv[0]); q.uv[1] = Y(q.uv[1]); q.uv[2] = X(q.uv[2]); q.uv[3] = Y(q.uv[3]); }
         else if (kind == K_AREA) for (float& v : q.uv) v = Y(v);
-        else if (kind == K_SHINE) q.uv[0] *= s;
-        else if (kind == K_GLASS && q.uv[2] > 0) { q.uv[0] = X(q.uv[0]); q.uv[1] = Y(q.uv[1]); q.uv[2] *= s; q.uv[3] *= s; q.border *= s; }
-        q.radius *= s;
-        if (kind == K_SHADOW || kind == K_SHINE || kind == K_CHECKER) q.soft *= s;
-        if (kind == K_ARC || kind == K_EDGE) q.border *= s;
-        if (a < 1) {
-            fadeCol(q.c0); fadeCol(q.c1); fadeCol(q.c2);
-        }
+        else if (kind == K_SHINE) q.uv[0] *= kx;
+        else if (kind == K_GLASS && q.uv[2] > 0) { q.uv[0] = X(q.uv[0]); q.uv[1] = Y(q.uv[1]); q.uv[2] *= kx; q.uv[3] *= ky; q.border *= s; }
+        q.radius *= had ? kx : s;
+        if (kind == K_SHADOW || kind == K_SHINE || kind == K_CHECKER || kind == K_FIGURE) q.soft *= s;
+        if (kind == K_ARC || kind == K_EDGE || kind == K_FIGURE) q.border *= s;
+        if (by) { const u32 to = (had + by) & 4095; q.corners = (q.corners & ~(15u << 4 | 255u << 24)) | (to & 15) << 4 | (to >> 4) << 24; }
+        if (a < 1) { fadeCol(q.c0); fadeCol(q.c1); fadeCol(q.c2); }
     }
 }
+void transform(DrawList& d, size_t from, float px, float py, float dx, float dy, float s, float a, const Rect& outer) { Turn t; t.dx = dx; t.dy = dy; t.sx = t.sy = s; t.alpha = a; transform(d, from, px, py, t, outer); }
 
-static void bounds(const DrawList& d, size_t from, float& cx, float& cy) {
+static void bounds(const DrawList& d, size_t from, float& cx, float& cy, Rect* all = nullptr) {
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
     for (size_t i = from; i < d.v.size(); i++) {
         const Inst& q = d.v[i];
@@ -77,6 +86,7 @@ static void bounds(const DrawList& d, size_t from, float& cx, float& cy) {
     }
     cx = x1 > x0 ? (x0 + x1) * .5f / g->scale : 0;
     cy = y1 > y0 ? (y0 + y1) * .5f / g->scale : 0;
+    if (all && x1 > x0) { const float s = g->scale; *all = {x0 / s, y0 / s, (x1 - x0) / s, (y1 - y0) / s}; }
 }
 
 // Applies an entrance at progress t (0 = hidden, 1 = in place).
@@ -372,6 +382,15 @@ void mg_group_begin(float x, float y, float scale, float opacity) {
     if (!g || !g->dl) return;
     g->groups.push_back({g->dl, g->dl->v.size(), x, y, scale, opacity, -1, 0, g->clips.back()});
 }
+void mg_group_begin_ex(float x, float y, float sx, float sy, float degrees, float opacity, float px, float py) {
+    Opening scope(Sc::Group);
+    if (!g || !g->dl) return;
+    Group q{g->dl, g->dl->v.size(), 0, 0, 1, 1, -1, 0, g->clips.back()};
+    auto ok = [](float v, float other) { return std::isfinite(v) ? clampf(v, -1e5f, 1e5f) : other; };
+    q.turns = true; q.turn.dx = ok(x, 0); q.turn.dy = ok(y, 0); q.turn.sx = ok(sx, 1); q.turn.sy = ok(sy, 1); q.turn.angle = ok(degrees, 0); q.turn.alpha = ok(opacity, 1);
+    q.px = ok(px, .5f); q.py = ok(py, .5f);
+    g->groups.push_back(q);
+}
 void mg_motion_begin(const char* id, int kind, float seconds, float delay) {
     Opening scope(Sc::Group);
     if (!g || !g->dl) return;
@@ -388,8 +407,10 @@ void mg_group_end(void) {
     g->groups.pop_back();
     if (q.motion >= 0) { motion(*q.dl, q.from, q.motion, q.t, q.clip); return; }
     float cx, cy;
-    bounds(*q.dl, q.from, cx, cy);
-    transform(*q.dl, q.from, cx, cy, q.x, q.y, q.s, q.a, q.clip);
+    Rect box = q.box;
+    bounds(*q.dl, q.from, cx, cy, q.turns && box.w <= 0 ? &box : nullptr);
+    if (q.turns) transform(*q.dl, q.from, box.x + box.w * q.px, box.y + box.h * q.py, q.turn, q.clip);
+    else transform(*q.dl, q.from, cx, cy, q.x, q.y, q.s, q.a, q.clip);
 }
 void mg_motion_end(void) { mg_group_end(); }
 void mg_motion_replay(const char* id) { if (g) g->tweens[hash(hash_id(id ? id : ""), "motion")].used = -1; }
@@ -413,6 +434,7 @@ void mg_text_effect(const char* s, const char* effect, float size) {
     if (size <= 0) size = M(MG_METRIC_FONT_SIZE);
     float w = text_w(s, nullptr, size, 1), t = g->animOn ? g->time : 0;
     Rect r = alloc(top().flow == Flow::H ? w : 0.f, size * 1.55f);
+    r.x += std::max(0.f, r.w - w) * g->align;
     int kind = !strcmp(effect, "shimmer") ? 0 : !strcmp(effect, "wave") ? 1 : !strcmp(effect, "rainbow") ? 2 : !strcmp(effect, "type") ? 3 : !strcmp(effect, "gradient") ? 4 : -1;
     Col a = T(MG_COL_ACCENT), b = T(MG_COL_ACCENT2), base = T(MG_COL_TEXT);
     float x = r.x, em = g->emit;
@@ -440,6 +462,7 @@ void mg_text_effect(const char* s, const char* effect, float size) {
     }
     g->emit = em;
 }
+const char* mg_effect_name(int effect) { return g && effect > 0 && effect <= (int)g->customFx.size() ? g->customFx[(size_t)effect - 1].c_str() : ""; }
 int mg_effect_register(const char* name, const char* code) {
     if (!g || !name || !*name || !code) return 0;
     int at = -1;

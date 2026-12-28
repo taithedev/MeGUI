@@ -2,11 +2,13 @@
 #define _CRT_SECURE_NO_WARNINGS // sscanf
 #endif
 #include "internal.h"
+#include "form.h"
 
 namespace mg {
 
 const char* const THEME_NAMES[] = {"ocean", "violet", "rose", "frost", "crimson", "eclipse", "lunar", "emerald", "graphite", "light", "liquid", "liquid light",
-    "nord", "dracula", "gruvbox", "solarized", "solarized light", "catppuccin", "tokyo", "midnight", "sunset", "forest", "coffee", "sakura", "mint", "paper", "lavender", "cyber", "terminal", "contrast", "contrast light", "liquid rose"};
+    "nord", "dracula", "gruvbox", "solarized", "solarized light", "catppuccin", "tokyo", "midnight", "sunset", "forest", "coffee", "sakura", "mint", "paper", "lavender", "cyber", "terminal", "contrast", "contrast light", "liquid rose",
+    "arctic", "aurora", "neon", "vapor", "ember", "cherry", "honey", "olive", "teal", "denim", "peach", "sky", "sand", "grape", "pine", "atom", "retro", "ink", "gold", "candy", "liquid mint", "liquid gold"};
 const char* const COLOR_NAMES[] = {"background", "background2", "window", "sidebar", "card", "field", "border", "text", "text_dim", "text_faint", "accent", "accent2", "on_accent", "danger", "success", "warning", "shadow"};
 const char* const METRIC_NAMES[] = {"window_radius", "card_radius", "field_radius", "font_size", "row_height", "padding", "gap", "glass", "glow", "solid", "smoothing", "border_width", "shadow", "popup_radius", "button_radius",
     "switch_radius", "check_radius", "knob_radius", "knob_size", "track_height", "scrollbar", "header_height", "icon_stroke", "motion_speed", "bounce", "liquid", "glass_blur", "glass_refraction", "glass_dispersion", "glass_highlight", "glass_depth", "glass_light"};
@@ -65,10 +67,72 @@ Theme theme_make(int i) {
     case 29: set(0x000000FF, 0x000000FF, 0x000000FF, 0x000000FF, 0x000000FF, 0x141414FF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xD0D0D0FF, 0xFFE100FF, 0xFFF27AFF, 0x000000FF); state(0xFF7B7BFF, 0x5CFF8FFF, 0xFFC23DFF); t.m[MG_METRIC_GLOW] = 0; t.m[MG_METRIC_SOLID] = 1; t.m[MG_METRIC_BORDER_WIDTH] = 1.5f; break;
     case 30: set(0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xF1F1F1FF, 0x000000FF, 0x000000FF, 0x000000FF, 0x3A3A3AFF, 0x0036C2FF, 0x0036C2FF, 0xFFFFFFFF); state(0xB00012FF, 0x006B2DFF, 0x8A4B00FF); day(); t.m[MG_METRIC_GLOW] = 0; t.m[MG_METRIC_SOLID] = 1; t.m[MG_METRIC_BORDER_WIDTH] = 1.5f; break;
     case 31: set(0x2A0A24FF, 0xFF7A8AFF, 0x3A1A2E66, 0x3A1A2E66, 0xFFFFFF16, 0xFFD9E43C, 0xFFFFFF26, 0xFFFFFFFF, 0xFBE6EDD0, 0xFBE6ED94, 0xFF4F81FF, 0xFF8FAFFF, 0xFFFFFFFF); liquid(); state(0xFF5A4FFF, 0x3FD98AFF, 0xFFB340FF); break;
+    case 32: set(0xDCEBF3FF, 0x9CC6DCFF, 0xF8FCFEFA, 0xEAF4F9FF, 0xFFFFFFFF, 0xE4F0F6FF, 0x0F3A521A, 0x12303FFF, 0x4A6878FF, 0x7D98A6FF, 0x0F7FA8FF, 0x35A9D1FF, 0xFFFFFFFF); day(); t.m[MG_METRIC_CARD_RADIUS] = 14; break;
+    case 33: set(0x061018FF, 0x1F8A70FF, 0x0B1720F5, 0x08121AF0, 0x10202BFF, 0x172C39FF, 0xCFFFF014, 0xE8F8F4FF, 0x9AB8B8FF, 0x5F7D80FF, 0x22B58AFF, 0x7BE0FFFF, 0x04140FFF); t.m[MG_METRIC_GLOW] = .7f; break;
+    case 34: set(0x07060DFF, 0x3D0F8FFF, 0x0C0A16F5, 0x090711F0, 0x13101FFF, 0x1C182DFF, 0xB9FF3D22, 0xF4FBE8FF, 0xAEB6A0FF, 0x6F7566FF, 0xB6FF2EFF, 0x4DFFC3FF, 0x101502FF); state(0xFF4D6DFF, 0x4DFFC3FF, 0xFFD84DFF); t.m[MG_METRIC_GLOW] = 1; t.square = 1; break;
+    case 35: set(0x1C1038FF, 0xF266B3FF, 0x21143FF0, 0x1A1034F0, 0x2B1B50FF, 0x382465FF, 0xFFD6F81C, 0xFFF0FBFF, 0xC9AEDDFF, 0x8E76A8FF, 0xFF71CEFF, 0x01CDFEFF, 0x2A0B2CFF); state(0xFF5C7AFF, 0x05FFA1FF, 0xFFFB96FF); t.m[MG_METRIC_GLOW] = .9f; break;
+    case 36: set(0x140A08FF, 0xA8330FFF, 0x1A100DF7, 0x140B09F2, 0x241713FF, 0x32201AFF, 0xFFDCC814, 0xFBEDE6FF, 0xC2A497FF, 0x87695DFF, 0xE8501EFF, 0xFFA048FF, 0xFFFFFFFF); state(0xFF5A5AFF, 0x7CC66AFF, 0xFFC04DFF); t.m[MG_METRIC_GLOW] = .7f; break;
+    case 37: set(0x17070CFF, 0x8E1735FF, 0x1C0C12F7, 0x16080DF2, 0x27131AFF, 0x351C25FF, 0xFFD9E214, 0xFCEBEFFF, 0xC4A0AAFF, 0x88646FFF, 0xD42B52FF, 0xFF7D9BFF, 0xFFFFFFFF); break;
+    case 38: set(0xF4E3B8FF, 0xE8B54AFF, 0xFFFBF0FA, 0xFBF2DAFF, 0xFFFFFFFF, 0xF6EBCDFF, 0x4A33001C, 0x3A2A08FF, 0x6E5A2CFF, 0x9A8557FF, 0xA86400FF, 0xE09A1FFF, 0xFFFFFFFF); day(); state(0xC6362FFF, 0x4B7A1AFF, 0xA86400FF); break;
+    case 39: set(0x14150CFF, 0x5F6327FF, 0x1B1C12FA, 0x15160DF5, 0x25271AFF, 0x323524FF, 0xF2F2D814, 0xF1F1E2FF, 0xB3B498FF, 0x7A7B61FF, 0x8F9A2FFF, 0xD0DB6AFF, 0x14150AFF); t.m[MG_METRIC_GLOW] = .3f; break;
+    case 40: set(0x05161AFF, 0x0F6B75FF, 0x0A1C20F7, 0x071619F2, 0x10272CFF, 0x18353BFF, 0xD5FBFF14, 0xE6F6F7FF, 0x95B5B8FF, 0x5C7C80FF, 0x12A5A8FF, 0x5CE0D8FF, 0xFFFFFFFF); t.c[MG_COL_ACCENT] = hex(0x0E8C92FF); break;
+    case 41: set(0x101A2EFF, 0x4E6E9EFF, 0x15203AFA, 0x111A30F5, 0x1C2947FF, 0x263657FF, 0xE4EDFF16, 0xEAF0FAFF, 0xA6B4CFFF, 0x6C7B99FF, 0x4B78C2FF, 0xE0A458FF, 0xFFFFFFFF); t.m[MG_METRIC_GLOW] = .25f; t.m[MG_METRIC_WINDOW_RADIUS] = 9; t.m[MG_METRIC_CARD_RADIUS] = 7; break;
+    case 42: set(0xFFE3D3FF, 0xFFB59CFF, 0xFFF9F5FA, 0xFFF0E8FF, 0xFFFFFFFF, 0xFCE9DFFF, 0x5A24101A, 0x46251AFF, 0x7E584AFF, 0xAB8879FF, 0xCB4B2AFF, 0xFF8E6BFF, 0xFFFFFFFF); day(); t.m[MG_METRIC_WINDOW_RADIUS] = 20; t.m[MG_METRIC_CARD_RADIUS] = 15; t.m[MG_METRIC_FIELD_RADIUS] = 11; break;
+    case 43: set(0xCFE6FBFF, 0x8FC0F2FF, 0xF7FBFFFA, 0xE9F3FDFF, 0xFFFFFFFF, 0xE3EFFBFF, 0x0E2F551A, 0x142A44FF, 0x4B647FFF, 0x7E95AEFF, 0x1A6FD0FF, 0x54A2F0FF, 0xFFFFFFFF); day(); t.m[MG_METRIC_WINDOW_RADIUS] = 18; break;
+    case 44: set(0xE9DCC3FF, 0xD0B07EFF, 0xFCF8F0FF, 0xF4ECDDFF, 0xFFFDF8FF, 0xF1E7D5FF, 0x3A2A101C, 0x33291AFF, 0x6A5B43FF, 0x978769FF, 0x8A5F1BFF, 0xC08C3AFF, 0xFFFFFFFF); day(); state(0xB93A2AFF, 0x5B7A2CFF, 0x9A6A00FF); break;
+    case 45: set(0x12081CFF, 0x5E2390FF, 0x180E25F7, 0x120A1DF2, 0x221533FF, 0x2F1E45FF, 0xF0DCFF14, 0xF4EBFBFF, 0xB6A2C9FF, 0x7B6790FF, 0x8E3FD1FF, 0xD48CFFFF, 0xFFFFFFFF); break;
+    case 46: set(0x191724FF, 0x524F67FF, 0x1F1D2EFF, 0x191724FF, 0x26233AFF, 0x312E49FF, 0xE0DEF416, 0xE9E7F8FF, 0xAAA6C5FF, 0x74708FFF, 0xC4A7E7FF, 0xEBBCBAFF, 0x191724FF); state(0xEB6F92FF, 0x9CCFD8FF, 0xF6C177FF); t.m[MG_METRIC_GLOW] = .3f; break;
+    case 47: set(0x1B1E24FF, 0x3D5A80FF, 0x23272EFF, 0x1E2127FF, 0x2C313AFF, 0x393F4AFF, 0xD7DAE014, 0xDFE3EAFF, 0xA4ABB8FF, 0x707887FF, 0x4078C0FF, 0x61AFEFFF, 0xFFFFFFFF); state(0xE06C75FF, 0x98C379FF, 0xE5C07BFF); t.m[MG_METRIC_GLOW] = .2f; break;
+    case 48: set(0x008080FF, 0x005F5FFF, 0xD4D0C8FF, 0xC8C4BCFF, 0xE0DDD6FF, 0xFFFFFFFF, 0x40404080, 0x000000FF, 0x3C3C3CFF, 0x5E5E5EFF, 0x00007AFF, 0x1550B0FF, 0xFFFFFFFF); day(); state(0xA00000FF, 0x006400FF, 0x7A5200FF); t.m[MG_METRIC_GLOW] = 0;
+        for (int k : {MG_METRIC_WINDOW_RADIUS, MG_METRIC_CARD_RADIUS, MG_METRIC_FIELD_RADIUS}) t.m[k] = 0;
+        t.m[MG_METRIC_SOLID] = 1; t.square = 1; break;
+    case 49: set(0xEDEDEBFF, 0xCFCFCBFF, 0xFCFCFAFF, 0xF3F3F0FF, 0xFFFFFFFF, 0xEDEDE9FF, 0x11111122, 0x161616FF, 0x565654FF, 0x878783FF, 0x1C1C1CFF, 0x4A4A48FF, 0xFFFFFFFF); day(); t.m[MG_METRIC_GLOW] = 0; t.m[MG_METRIC_WINDOW_RADIUS] = 6; t.m[MG_METRIC_CARD_RADIUS] = 4; t.m[MG_METRIC_FIELD_RADIUS] = 3; break;
+    case 50: set(0x0C0A07FF, 0x5E4818FF, 0x12100CFF, 0x0D0B08FF, 0x1B1813FF, 0x28231BFF, 0xF3DFA61C, 0xF7F0DFFF, 0xB9AD92FF, 0x7E745CFF, 0xC9A03FFF, 0xF0D07AFF, 0x171104FF); t.m[MG_METRIC_GLOW] = .45f; t.m[MG_METRIC_WINDOW_RADIUS] = 8; t.m[MG_METRIC_CARD_RADIUS] = 6; break;
+    case 51: set(0xFFD9F0FF, 0xA7D8FFFF, 0xFFF9FDFA, 0xFDEEF8FF, 0xFFFFFFFF, 0xF9E6F4FF, 0x4A10401A, 0x42173AFF, 0x7C4F73FF, 0xAA82A2FF, 0xC22C9AFF, 0x3FA9F5FF, 0xFFFFFFFF); day(); t.m[MG_METRIC_WINDOW_RADIUS] = 24; t.m[MG_METRIC_CARD_RADIUS] = 18; t.m[MG_METRIC_FIELD_RADIUS] = 14; t.m[MG_METRIC_BOUNCE] = .6f; break;
+    case 52: set(0x06231CFF, 0x4FE0B0FF, 0x0F332A66, 0x0F332A66, 0xFFFFFF16, 0xC8FFEC3A, 0xFFFFFF26, 0xFFFFFFFF, 0xE6FBF4D0, 0xE6FBF494, 0x12A87CFF, 0x6FF0C8FF, 0xFFFFFFFF); liquid(); state(0xFF5F57FF, 0x4FE08AFF, 0xFFC24DFF); break;
+    case 53: set(0x201505FF, 0xE8B44CFF, 0x33260F66, 0x33260F66, 0xFFFFFF16, 0xFFEFC83A, 0xFFFFFF26, 0xFFFFFFFF, 0xFBF3E2D0, 0xFBF3E294, 0xC98A1BFF, 0xFFD27AFF, 0xFFFFFFFF); liquid(); state(0xFF6A5AFF, 0x6FD98AFF, 0xFFD24DFF); break;
     }
     return t;
 }
 
+static float metric_ok(int slot, float v) {
+    if (!std::isfinite(v)) v = 0;
+    if (slot == MG_METRIC_FONT_SIZE) return clampf(v, 6, 72);
+    if (slot == MG_METRIC_MOTION_SPEED) return clampf(v, .05f, 20);
+    if (slot == MG_METRIC_GLASS_LIGHT || (slot >= MG_METRIC_POPUP_RADIUS && slot <= MG_METRIC_KNOB_RADIUS)) return clampf(v, -1, 1000);
+    return clampf(v, 0, 1000);
+}
+std::string theme_text(const Theme& t) {
+    std::string o = "megui-theme 1\n";
+    char b[96];
+    for (int i = 0; i < MG_COL_COUNT; i++) { snprintf(b, sizeof b, "color %s #%08X\n", COLOR_NAMES[i], (unsigned)unhex(t.c[i])); o += b; }
+    for (int i = 0; i < MG_METRIC_COUNT; i++) { snprintf(b, sizeof b, "metric %s %g\n", METRIC_NAMES[i], (double)t.m[i]); o += b; }
+    return o;
+}
+bool theme_read(Theme& t, const std::string& s) {
+    if (s.compare(0, 13, "megui-theme 1") != 0) return false;
+    for (auto& line : form_lines(s)) {
+        char kind[16], name[64], value[64], *e;
+        if (line.size() > 250 || sscanf(line.c_str(), "%15s %63s %63s", kind, name, value) != 3) continue;
+        if (!strcmp(kind, "color")) {
+            const char* h = value + (*value == '#');
+            const size_t n = strlen(h);
+            const unsigned long c = strtoul(h, &e, 16);
+            if (*e || (n != 6 && n != 8)) continue;
+            for (int i = 0; i < MG_COL_COUNT; i++) if (!strcmp(name, COLOR_NAMES[i])) t.c[i] = hex(n == 6 ? (u32)(c << 8 | 255) : (u32)c);
+        } else if (!strcmp(kind, "metric")) {
+            const float v = strtof(value, &e);
+            if (e != value && std::isfinite(v)) for (int i = 0; i < MG_METRIC_COUNT; i++) if (!strcmp(name, METRIC_NAMES[i])) t.m[i] = metric_ok(i, v);
+        }
+    }
+    return true;
+}
+float readable(const Col& a, const Col& b) {
+    auto lin = [](float v) { return v <= .04045f ? v / 12.92f : powf((v + .055f) / 1.055f, 2.4f); };
+    auto lum = [&](const Col& c) { return .2126f * lin(c.r) + .7152f * lin(c.g) + .0722f * lin(c.b); };
+    const float x = lum(a) + .05f, y = lum(b) + .05f;
+    return x > y ? x / y : y / x;
+}
 Theme theme_at(int i) { return i < theme_count() ? theme_make(i) : g->themes[(size_t)(i - theme_count())].second; }
 void on_accent(Theme& t) {
     const Col c = t.c[MG_COL_ACCENT];
@@ -83,13 +147,6 @@ static Theme& own() { return g->look.any() ? g->look.base : g->thTo; }
 static void settle() {
     if (g->look.any()) g->thTo = look_over(g->look.base);
     if (g->frame == 0) g->th = g->thTo;
-}
-static float metric_ok(int slot, float v) {
-    if (!std::isfinite(v)) v = 0;
-    if (slot == MG_METRIC_FONT_SIZE) return clampf(v, 6, 72);
-    if (slot == MG_METRIC_MOTION_SPEED) return clampf(v, .05f, 20);
-    if (slot == MG_METRIC_GLASS_LIGHT || (slot >= MG_METRIC_POPUP_RADIUS && slot <= MG_METRIC_KNOB_RADIUS)) return clampf(v, -1, 1000);
-    return clampf(v, 0, 1000);
 }
 extern "C" {
 int mg_theme_count(void) { return theme_count() + (g ? (int)g->themes.size() : 0); }
@@ -136,41 +193,28 @@ void mg_theme_metric(int slot, float v) {
 float mg_theme_metric_get(int slot) { return g && slot >= 0 && slot < MG_METRIC_COUNT ? in_use(slot, true).m[slot] : 0; }
 
 int mg_theme_save(const char* path) {
-    if (!g) return 0;
-    FILE* f = open_file(path, "wb");
-    if (!f) return 0;
-    fputs("megui-theme 1\n", f);
-    for (int i = 0; i < MG_COL_COUNT; i++) fprintf(f, "color %s #%08X\n", COLOR_NAMES[i], (unsigned)unhex(g->thTo.c[i]));
-    for (int i = 0; i < MG_METRIC_COUNT; i++) fprintf(f, "metric %s %g\n", METRIC_NAMES[i], (double)g->thTo.m[i]);
-    bool ok = !ferror(f);
-    ok = fclose(f) == 0 && ok;
-    if (ok) keep_file(path);
-    return ok;
+    if (!g || !form_write(path, theme_text(g->thTo))) return 0;
+    keep_file(path);
+    return 1;
 }
 int mg_theme_load(const char* path) {
-    if (!g) return 0;
-    FILE* f = open_file(path, "rb");
-    if (!f) return 0;
-    char line[256], kind[16], name[64], value[64];
-    bool ok = fgets(line, sizeof line, f) && !strncmp(line, "megui-theme 1", 13);
-    while (ok && fgets(line, sizeof line, f)) {
-        if (sscanf(line, "%15s %63s %63s", kind, name, value) != 3) continue;
-        if (!strcmp(kind, "color")) {
-            const char* h = value + (*value == '#');
-            size_t n = strlen(h);
-            char* e;
-            unsigned long c = strtoul(h, &e, 16);
-            if (*e || (n != 6 && n != 8)) continue;
-            for (int i = 0; i < MG_COL_COUNT; i++) if (!strcmp(name, COLOR_NAMES[i])) own().c[i] = hex(n == 6 ? (u32)(c << 8 | 255) : (u32)c);
-        } else if (!strcmp(kind, "metric")) {
-            char* e;
-            float v = strtof(value, &e);
-            if (e != value) for (int i = 0; i < MG_METRIC_COUNT; i++) if (!strcmp(name, METRIC_NAMES[i])) own().m[i] = metric_ok(i, v);
-        }
-    }
-    fclose(f);
+    std::string s;
+    if (!g || !form_read(path, s)) return 0;
+    Theme t = g->thTo;
+    if (!theme_read(t, s)) return 0;
+    own() = t;
     settle();
-    return ok;
+    return 1;
+}
+const char* mg_theme_text(void) { static std::string s; s = g ? theme_text(g->thTo) : ""; return s.c_str(); }
+int mg_theme_parse(const char* name, const char* text) {
+    if (!g || !name || !*name || !text) return 0;
+    for (int i = 0; i < theme_count(); i++) if (!strcmp(name, THEME_NAMES[i])) return 0;
+    Theme t = theme_make(0);
+    if (!theme_read(t, text)) { g_error = "This is not a MeGUI theme"; return 0; }
+    for (auto& q : g->themes) if (q.first == name) { q.second = t; return 1; }
+    g->themes.push_back({name, t});
+    return 1;
 }
 
 void mg_style_color(int slot, mg_color_t c) {

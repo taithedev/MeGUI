@@ -104,12 +104,44 @@ public final class Form {
             return Optional.of(new Rect(r.get(JAVA_FLOAT, 0), r.get(JAVA_FLOAT, 4), r.get(JAVA_FLOAT, 8), r.get(JAVA_FLOAT, 12)));
         }
     }
+    /** The lines of a list, drop-down, table or chart. In a table the cells are separated by |, and the first line is the header. */
+    public boolean items(String control, List<?> lines) { return setProperty(control, "items", String.join("\n", lines.stream().map(String::valueOf).toList())); }
+    /** Text from outside as one line or cell: without line breaks, | and ##, which mean something there. */
+    public static String line(String text) { return text.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ').replace('|', '/').replace("##", "# #"); }
+    /** Puts the controls of another form or of a preset into this one, inside of the card or tabs {@code into}, "" for the form itself. Returns how many. */
+    public int insert(String text, String into, double x, double y) { return mg_form_insert(id, UI.c(text), UI.c(into), (float) x, (float) y); }
+    /** The names of the animations made in the Creator. */
+    public List<String> animations() {
+        List<String> all = new ArrayList<>();
+        for (String s; !(s = UI.text(mg_form_animation(id, all.size()))).isEmpty();) all.add(s);
+        return all;
+    }
+    /** Plays an animation from its start. False when there is none with this name. */
+    public boolean play(String animation) { return mg_form_play(id, UI.c(animation)) != 0; }
+    /** Plays it backwards, from where it is. */
+    public boolean playBack(String animation) { return mg_form_play_back(id, UI.c(animation)) != 0; }
+    /** Everything goes back to how it was. "" stops all. */
+    public boolean stop(String animation) { return mg_form_stop(id, UI.c(animation)) != 0; }
+    /** The animation stands still at that time. */
+    public boolean seek(String animation, double seconds) { return mg_form_seek(id, UI.c(animation), (float) seconds) != 0; }
+    /** "" asks for any. */
+    public boolean playing(String animation) { return mg_form_playing(id, UI.c(animation)) != 0; }
+    /** The page that is shown, when the file is a project with pages. A control of a page is called "page/control". */
+    public String page() { return UI.text(mg_project_now(id)); }
+    public List<String> pages() {
+        List<String> all = new ArrayList<>();
+        for (int i = 0, n = mg_project_page_count(id); i < n; i++) all.add(UI.text(mg_project_page(id, i)));
+        return all;
+    }
+    /** Shows a page. Controls with the property {@code goes} do this by themselves. */
+    public boolean go(String page) { return mg_project_go(id, UI.c(page)) != 0; }
+    public boolean back() { return mg_project_back(id) != 0; }
     public boolean save(String path) { return mg_form_save(id, UI.c(path)) != 0; }
     /** The text of the file. */
     public String source() { return UI.text(mg_form_source(id)); }
     /** How much one sees of the whole form, from 0 to 1. Controls have the property {@code opacity}, from 0 to 100. */
     public boolean opacity(double opacity) { return setProperty("", "opacity", Math.round(opacity * 100)); }
-    /** Lets up to 3 others work on this form. Returns the invitation for them. What is sent is not encrypted: use it in networks you trust. */
+    /** Lets up to 3 others (4 with MeGUI Pro) work on this form. Returns the invitation for them. What is sent is not encrypted: use it in networks you trust. */
     public String host(String yourName) { return host(yourName, 0, false); }
     /** Port 0 is automatic. {@code thisComputer}: only programs on this computer can join. */
     public String host(String yourName, int port, boolean thisComputer) {
