@@ -142,8 +142,8 @@ button start at=120,176 size=200,40 text="Get started" icon=arrow-right style=ac
 button tour at=120,226 size=200,34 text="Show me around" style=glass anchor=top radius=17 motion=up delay=0.1
 )"},
 };
-const char* const LANGUAGES[] = {"C++", "C", "C#", "Rust", "Lua", "Python", "JavaScript", "Java", "Unity (C#)", "Roblox (Luau)", "TypeScript"};
-const char* const ENDINGS[] = {"cpp", "c", "cs", "rs", "lua", "py", "mjs", "java", "cs", "luau", "ts"};
+const char* const LANGUAGES[] = {"C++", "C", "C#", "Rust", "Lua", "Python", "JavaScript", "Java", "Unity (C#)", "Roblox (Luau)", "TypeScript", "F#", "Visual Basic", "PowerShell"};
+const char* const ENDINGS[] = {"cpp", "c", "cs", "rs", "lua", "py", "mjs", "java", "cs", "luau", "ts", "fs", "vb", "ps1"};
 
 enum Drag { D_NONE, D_MOVE, D_SIZE, D_BOX, D_FORM, D_TURN };
 struct Start { int id; Rect r; };

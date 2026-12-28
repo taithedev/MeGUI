@@ -618,6 +618,10 @@ std::string embedded(const std::string& s, size_t p) {
     auto until = [&](const std::string& e, size_t from) { size_t q = s.find(e, from); return s.substr(from, q == s.npos ? s.npos : q - from); };
     if (before("\"\"\"")) return unescape(until("\"\"\"", p)); // Python and Java; both let a line be indented
     if (before("(")) { o = until(")megui\"", p); for (size_t q = p + o.size(); s.compare(q, 8, ")megui\"\n") == 0 && s.compare(q + 8, 8, "R\"megui(") == 0;) { std::string m = until(")megui\"", q + 16); o += m; q += 16 + m.size(); } return o; }
+    for (const char q : {'\'', '"'}) if (b >= 2 && s[b - 1] == q && (q == '\'' ? s[b - 2] == ' ' : s[b - 2] == ' ' && s.find("End Module", p) != s.npos)) { // PowerShell and Visual Basic: a quote is written twice
+        for (size_t k = p; k < s.size(); k++) { if (s[k] == q) { if (k + 1 < s.size() && s[k + 1] == q) k++; else break; } o += s[k]; }
+        return o;
+    }
     if (before("@\"")) { for (size_t q = p; q < s.size(); q++) { if (s[q] == '"') { if (q + 1 < s.size() && s[q + 1] == '"') q++; else break; } o += s[q]; } return o; }
     if (before("[")) { size_t a = b - 1; while (a && s[a - 1] == '=') a--; return until("]" + std::string(b - 1 - a, '=') + "]", p); }
     if (before("`")) { size_t q = p; while (q < s.size() && s[q] != '`') q += s[q] == '\\' ? 2 : 1; return unescape(s.substr(p, std::min(q, s.size()) - p)); }

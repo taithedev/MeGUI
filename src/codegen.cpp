@@ -46,7 +46,12 @@ const Speech SPEECH[] = {
     {"//", "if (form.Event(\"$n\"))\n{", "}", "bool on = form.On(\"$n\");", "float value = form.Number(\"$n\");", "float low = form.Number(\"$n\", 0), high = form.Number(\"$n\", 1);", "int index = (int)form.Number(\"$n\"); string choice = form.Text(\"$n\");", "string text = form.Text(\"$n\");", "", 8},
     {"--", "form:on(\"$n\", function(value)", "end)", "print(\"$n is\", value)", "print(\"$n is\", value)", "print(\"$n goes from\", value[1], \"to\", value[2])", "print(\"$n is choice\", value)", "print(\"$n is\", value)", "", 0},
     {"//", "if (form.event(\"$n\")) {", "}", "const on = form.on(\"$n\");", "const value = form.number(\"$n\");", "const low = form.number(\"$n\", 0), high = form.number(\"$n\", 1);", "const index = form.number(\"$n\"), choice = form.text(\"$n\");", "const text = form.text(\"$n\");", "", 2},
+    {"//", "if form.Event(\"$n\") then", "", "let on = form.On(\"$n\")\nprintfn \"%b\" on", "let value = form.Number(\"$n\")\nprintfn \"%g\" value", "let low, high = form.Number(\"$n\", 0), form.Number(\"$n\", 1)\nprintfn \"%g to %g\" low high", "let index, choice = int (form.Number(\"$n\")), form.Text(\"$n\")\nprintfn \"%d %s\" index choice", "let text = form.Text(\"$n\")\nprintfn \"%s\" text", "()", 4},
+    {"'", "If form.Event(\"$n\") Then", "End If", "Dim isOn = form.On(\"$n\")", "Dim value = form.Number(\"$n\")", "Dim low = form.Number(\"$n\", 0), high = form.Number(\"$n\", 1)", "Dim index = CInt(form.Number(\"$n\")), choice = form.Text(\"$n\")", "Dim text = form.Text(\"$n\")", "", 12},
+    {"#", "if ($form.Event('$n')) {", "}", "$on = $form.On('$n')", "$value = $form.Number('$n')", "$low = $form.Number('$n', 0); $high = $form.Number('$n', 1)", "$index = [int]$form.Number('$n'); $choice = $form.Text('$n')", "$text = $form.Text('$n')", "", 4},
 };
+static_assert(sizeof SPEECH / sizeof *SPEECH == MG_CODE_COUNT, "a language without its words");
+std::string doubled(std::string s, char q) { for (size_t p = 0; (p = s.find(q, p)) != s.npos; p += 2) s.insert(p, 1, q); return s; } // quotes inside a text of C#, F#, Visual Basic and PowerShell
 
 void put(std::string& o, int indent, const std::string& text) { // each line of text, indented
     for (auto& l : form_lines(text)) o += (l.empty() ? "" : std::string((size_t)indent, ' ') + l) + "\n";
@@ -76,7 +81,7 @@ std::string handlers(const Form& f, int lang) {
         const std::string& one = f.clips[0].name;
         put(o, s.indent, "// Animations: " + all + ". To start one: " + (lang == MG_CODE_CPP ? "form.play(\"" + one + "\")" : lang == MG_CODE_C ? "mg_form_play(form, \"" + one + "\")" : "play(\"" + one + "\")"));
     }
-    if (o.empty() && lang == MG_CODE_PYTHON) put(o, s.indent, "pass");
+    if (o.empty() && (lang == MG_CODE_PYTHON || lang == MG_CODE_FSHARP)) put(o, s.indent, lang == MG_CODE_PYTHON ? "pass" : "()");
     return o;
 }
 std::string unity_functions(const Form& f) { // a function for each control. MeGUIView finds them by the attribute
@@ -126,18 +131,19 @@ const char* form_gives(const FormItem& i) {
     }
 }
 
-static std::string code_of(Form& f, const std::string& src, int lang, bool embed);
+static std::string code_of(Form& f, const std::string& src, int lang, bool embed, bool project = false);
 std::string form_code(Form& f, int lang, bool embed) { return code_of(f, form_text(f), lang, embed); }
 std::string project_code(const Project& p, int lang, bool embed) { // one form with the controls of all pages, by their long names
     Form all;
     std::string err;
     all.name = p.name; all.path = p.path; all.title = p.title;
     for (auto& q : p.pages) { Form f; if (!form_parse(f, q.text.c_str(), err)) continue; for (auto& i : f.items) { if (!i.goes.empty() && i.kind == F_BUTTON) continue; all.items.push_back(i); all.items.back().name = q.name + "/" + i.name; } }
-    return code_of(all, project_text(p), lang, embed);
+    return code_of(all, project_text(p), lang, embed, true);
 }
-static std::string code_of(Form& f, const std::string& src, int lang, bool embed) {
-    if (lang < 0 || lang >= (int)(sizeof SPEECH / sizeof *SPEECH)) return "";
-    const std::string name = stem(f), file = name + ".megui", body = handlers(f, lang);
+static std::string code_of(Form& f, const std::string& src, int lang, bool embed, bool project) {
+    if (lang < 0 || lang >= MG_CODE_COUNT) return "";
+    const std::string name = stem(f), file = name + ".megui";
+    std::string body = handlers(f, lang);
     std::string o;
     switch (lang) {
     case MG_CODE_CPP:
@@ -206,7 +212,22 @@ static std::string code_of(Form& f, const std::string& src, int lang, bool embed
         break;
     }
     case MG_CODE_LUAU:
-        o = "-- A LocalScript. MeGUI is the ModuleScript in ReplicatedStorage.\nlocal MeGUI = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"MeGUI\"))\n\nlocal form = MeGUI.form(" + raw_equals(src, "[", "]") + ")\n\n" + body;
+        if (project) { // several pages are an app, and form would be only one of them
+            const std::string call = "form:on(\"";
+            for (size_t p = 0; (p = body.find(call, p)) != body.npos; p += call.size()) if (!p || body[p - 1] == '\n') body.replace(p, 4, "app");
+        }
+        o = "-- A LocalScript. MeGUI is the ModuleScript in ReplicatedStorage.\nlocal MeGUI = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"MeGUI\"))\n\nlocal " + std::string(project ? "app = MeGUI.project(" : "form = MeGUI.form(") + raw_equals(src, "[", "]") + ")\n\n" + body;
+        break;
+    case MG_CODE_FSHARP:
+        o = "open MeGUI\n\nlet form = Form." + (embed ? "Parse(\"" + name + "\", @\"" + doubled(src, '"') + "\")" : "Load(\"" + file + "\")") + "\n\nform.Run(fun () ->\n" + body + ")\n";
+        break;
+    case MG_CODE_VISUAL_BASIC:
+        o = "Imports MeGUI\n\nModule Program\n";
+        if (embed) o += "    Const Source = \"" + doubled(src, '"') + "\"\n\n";
+        o += "    Sub Main()\n        Dim form = MeGUI.Form." + (embed ? "Parse(\"" + name + "\", Source)" : "Load(\"" + file + "\")") + "\n        form.Run(Sub()\n" + body + "        End Sub)\n    End Sub\nEnd Module\n";
+        break;
+    case MG_CODE_POWERSHELL:
+        o = "Import-Module MeGUI\n\n$form = [MeGUI.Form]::" + (embed ? "Parse('" + name + "', '" + doubled(src, '\'') + "')" : "Load(\"$PSScriptRoot/" + file + "\")") + "\n\nui.run.form $form {\n" + body + "}\n";
         break;
     default: break;
     }

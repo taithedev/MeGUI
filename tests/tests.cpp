@@ -1431,7 +1431,7 @@ int main(int argc, char** argv) {
         std::string s; CHECK(form_read("live.megui", s)); s.replace(s.find("text=Go"), 7, "text=New"); s += "button extra at=0,0 size=50,20\n"; CHECK(form_write("live.megui", s));
         f.looked = {}; CHECK(mg_form_live("f") == 1 && !strcmp(mg_form_get("f", "ok", "text"), "New") && !strcmp(mg_form_text("f", "name"), "Eve") && mg_form_number("f", "one", 0) == 0 && f.find("extra"));
         f.looked = {}; CHECK(mg_form_live("f") == 0); CHECK(form_write("live.megui", "half")); f.looked = {}; CHECK(mg_form_live("f") == 0 && f.find("extra")); remove("live.megui");
-        for (int l = 0; l < 11; l++) for (int e = 0; e < 2; e++) { const std::string c = mg_form_code("f", l, e); CHECK(c.find("\"ok\"") != c.npos && c.find("\"two\"") != c.npos && (l == MG_CODE_LUAU || e == 0 || c.find("megui form 1") != c.npos)); }
+        for (int l = 0; l < MG_CODE_COUNT; l++) for (int e = 0; e < 2; e++) { const std::string c = mg_form_code("f", l, e); auto has = [&](const std::string& n) { return c.find("\"" + n + "\"") != c.npos || c.find("'" + n + "'") != c.npos; }; CHECK(has("ok") && has("two") && (l == MG_CODE_LUAU || e == 0 || c.find("megui form 1") != c.npos)); }
         CHECK(!strcmp(mg_form_gives("f", "ok"), "click") && !*mg_form_gives("f", "nobody") && *mg_form_control("f", 0) && !*mg_form_control("f", 999) && !*mg_form_control("none", 0) && !*mg_designer_wish("f"));
         CHECK(std::string(mg_form_code("f", MG_CODE_UNITY, 0)).find("[UIEvent(\"ok\")]\n    void OkClicked()") != std::string::npos);
         CHECK(!*mg_form_code("f", 99, 0) && !*mg_form_code("none", 0, 0)); mg_form_free("f"); CHECK(!mg_form_show("f") && !mg_form_window("f", 0) && !mg_form_event("f", "ok") && !*mg_form_event_name("f", 0));
@@ -1472,7 +1472,7 @@ int main(int argc, char** argv) {
         for (auto s : {"", "  \n", "hello world", "x = 1", "print(\"a\")", "form.text(\"user\")", "void button(const char* x);", "// button(\"x\")", "range(10)", "\"button(1)\"", "megui form 2\n"}) { f = make(s, &left); CHECK(f.items.empty() && !left.empty()); }
         // what the designer writes, it reads again
         for (int k = 0; k < F_KIND_COUNT; k++) form_add(f, k, 0, 10.f * (float)k, 5); f.items[0].text = "a \"b\" \\ `c` ${d} ]=] \"# \xC3\xA9\nline"; f.title = "All"; const std::string t = form_text(f);
-        for (int lang = 0; lang < 11; lang++) { Form b; std::string e, n; CHECK(form_from_code(b, form_code(f, lang, true), e, n)); const bool same = form_text(b) == t; CHECK(same); if (!same) printf("  language %d: %s\n", lang, e.c_str()); }
+        for (int lang = 0; lang < MG_CODE_COUNT; lang++) { Form b; std::string e, n; CHECK(form_from_code(b, form_code(f, lang, true), e, n)); const bool same = form_text(b) == t; CHECK(same); if (!same) printf("  language %d: %s\n", lang, e.c_str()); }
         // broken programs: any result, but no crash, and one that can be saved
         std::mt19937 rng(5); const char* const BITS[] = {"card(\"a\")", "(", ")", "{", "}", "[", "]", "\"", "'", "row(2)", "button(\"x\")", "using ", "with ", ":", ";", "\n", "  ", ",", "=", "slider(\"v\", 1, 2)", "columns(3)", "next_column()", "same_line()", "_end()", "card_begin(\"b\")", "card_end()", "[[", "]]", "R\"(", "--", "/*", "*/", "0x", "1e9", "-.5", "..=", "tabs(\"t\", [\"a\", \"b\"])", "page(\"p\")", "combo(\"c\", {", "date(\"d\")", "table(\"t\", {\"A\"})", "table_row()", "table_cell(\"q\")", "radio(\"r\", &q, 1)", "\\", "\xC3", "megui form 1\n", "label l at=1,2 size=3,4\n", "tooltip(\"x\")", "color(\"c\", {1, 0, 0})", "x = "};
         for (int k = 0; k < 6000; k++) {
@@ -1564,7 +1564,7 @@ int main(int argc, char** argv) {
         push("next"); CHECK(!strcmp(mg_project_now("app"), "home") && !strcmp(mg_form_text("app", "home/who"), "Ada")); for (int k = 0; k < 40; k++) frame(ui);
         events.clear(); push("web"); CHECK(!strcmp(mg_project_now("app"), "home") && events.size() == 1); // a page that is not there
         CHECK(mg_project_go("app", "list") && !mg_project_go("app", "x") && mg_project_back("app") && !mg_project_back("app") && !mg_project_go("nothing", "x") && !mg_project_go("app", nullptr));
-        for (int l = 0; l < 11; l++) { const std::string c = mg_form_code("app", l, 1); CHECK(l == MG_CODE_LUAU || c.find("home/web") != c.npos || c.find("list/ok") != c.npos || l == MG_CODE_UNITY); }
+        for (int l = 0; l < MG_CODE_COUNT; l++) { const std::string c = mg_form_code("app", l, 1); CHECK((l != MG_CODE_LUAU || (c.find("local app = MeGUI.project([=[") != c.npos && c.find("\nform:on(") == c.npos && c.find("\napp:on(\"") != c.npos))); CHECK(l == MG_CODE_LUAU || c.find("home/web") != c.npos || c.find("list/ok") != c.npos || l == MG_CODE_UNITY); }
         // files, and changes of them while the program runs
         const std::string path = std::string("megui_test_app.megui"); CHECK(mg_form_save("app", path.c_str()) && mg_form_load("app", path.c_str())); mg_form_set_text("app", "home/who", "Bob"); mg_project_go("app", "list");
         std::string t = mg_form_source("app"); t.replace(t.find("Ok"), 2, "Fine"); std::this_thread::sleep_for(std::chrono::milliseconds(450)); CHECK(!mg_form_live("app")); CHECK(form_write(path.c_str(), t)); std::this_thread::sleep_for(std::chrono::milliseconds(450));

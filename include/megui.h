@@ -691,7 +691,7 @@ MG_API int  mg_pro_find(void);                                 /* uses the one t
 MG_API void mg_pro_forget(void);
 MG_API int  mg_pro_until(void);                                /* its last day, such as 20271231, 0 = it never ends */
 MG_API int  mg_pro_pack(void);                                 /* 1 = this library was built with the icons and sounds of Pro */
-enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU, MG_CODE_TYPESCRIPT };
+enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU, MG_CODE_TYPESCRIPT, MG_CODE_FSHARP, MG_CODE_VISUAL_BASIC, MG_CODE_POWERSHELL, MG_CODE_COUNT };
 MG_API const char* mg_form_code(const char* form, int language, int embed); /* a program for the form. embed: with the form inside instead of a file */
 MG_API int  mg_designer(const char* form, unsigned flags);     /* the designer, a window like mg_window_begin makes. 1 = the user saved */
 MG_API const char* mg_designer_wish(const char* form);         /* with MG_DESIGNER_SCRIPTS, after mg_designer: "scripts", or "function <control>" when the user wants to see its code. "" = nothing */
