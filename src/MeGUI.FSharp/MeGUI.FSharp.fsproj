@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;netstandard2.1</TargetFrameworks>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PathMap>$(MSBuildProjectDirectory)=/MeGUI.FSharp</PathMap>
+    <PackageId>MeGUI.FSharp</PackageId>
+    <Version>1.13.0</Version>
+    <Authors>taithedev</Authors>
+    <Title>MeGUI for F#</Title>
+    <Description>A modern immediate-mode GUI for F#. Parts of the page are blocks, and controls return their new value.</Description>
+    <PackageTags>gui ui imgui immediate-mode fsharp</PackageTags>
+    <PackageProjectUrl>https://github.com/taithedev/MeGUI</PackageProjectUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/taithedev/MeGUI</RepositoryUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Part.fs" />
+    <Compile Include="Ui.g.fs" />
+    <PackageReference Include="MeGUI.Net" Version="1.13.0" />
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
