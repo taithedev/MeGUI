@@ -13,6 +13,9 @@
 - **The Marketplace** in the Creator: look through forms other people shared, use one, share your own. With verified badges, picked forms, and a tab for the owner: people, codes, reports, a message to everybody, and numbers. You can also run your own.
 - **`megui_embed_forms`** puts forms into your program, so there is nothing of MeGUI beside it.
 - **For Visual Studio:** a C# template with ten finished programs, in the branch visual-studio-template.
+- **New languages:** [F#](https://github.com/taithedev/MeGUI/tree/fsharp), [Visual Basic](https://github.com/taithedev/MeGUI/tree/visual-basic) and [PowerShell](https://github.com/taithedev/MeGUI/tree/powershell). All other languages have everything of 1.13.0 too.
+- **Unity:** prefabs for a menu, HUD, bag, conversations, console, loading screen and terminal, themes as assets, a window with all forms, icons, backgrounds, sounds and music, and a sample game.
+- **Roblox:** a kit with finished game screens, 200 presets, a plugin for Studio, and projects for Rojo from the Creator.
 - **MeGUI Pro**, $20 a month: 5 people in one form, 62 more icons and 32 more sounds and 500 forms online. Everything else stays free.
 - **Also new:** Enter can press a button, `mg_clipboard_get` and `mg_clipboard_set`, `MG_WINDOW_NO_CONTROLS`, and `page/control` in all functions for forms.
 
@@ -24,4 +27,5 @@ Older versions do not open projects with several pages. While you share a projec
 | `MeGUI.Designer.vsix` | The designer for Visual Studio 2022 and 2026 |
 | `megui_mcp` | The server for AIs. Start it once with `--setup` |
 | `megui_designer` | The designer as a program of its own |
-| `megui_relay` | The meeting point for a server |
+| `com.taithedev.megui-1.13.0.tgz`, `MeGUI-1.13.0.unitypackage` | Unity: the package, or the same as files for your Assets folder |
+| `MeGUI.Cpp`, `MeGUI.Net` | NuGet packages for C++ and C# |
