@@ -15,8 +15,8 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.11.0", "version")
-check(#ui.themes() == 32 and #ui.icons() >= 200, "names")
+check(ui.version == "1.13.0", "version")
+check(#ui.themes() == 54 and #ui.icons() >= 200, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
 
@@ -226,7 +226,7 @@ end
 run(30, parts); click(p.at[1], p.at[2], parts); run(30, parts)
 check(p.fold and p.inside > 0, "fold opens")
 check(p.open and p.step == 1 and p.page == 3 and p.see == 0.5 and p.back == "galaxy" and not p.clicked, "parts change nothing by themselves")
-check(#ui.backgrounds() == 120 and ui.background_group("ocean") == "Nature" and ui.background_group("nope") == "", "backgrounds")
+check(#ui.backgrounds() == 150 and ui.background_group("ocean") == "Nature" and ui.background_group("nope") == "", "backgrounds")
 
 -- working together
 local a, b = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), ui.Form.parse("b", "megui form 1\nform title=Mine\n")
@@ -237,6 +237,31 @@ check(b:join(a:host("Ada", 0, true), "Grace") and wait_until(function() return b
 check(a:sharing() == "hosting" and b:members()[1].name == "Ada" and a:members()[2].name == "Grace", "members")
 check(b:set_property("a", "text", "Changed") and wait_until(function() return a:property("a", "text") == "Changed" end), "a change arrives")
 a:leave(); check(wait_until(function() return b:sharing() == "off" end) and b:title() == "T", "leaving")
+-- the controls of 1.13
+local n = { seg = 2, pin = "12", pass = "abc", h = 9, m = 30, y = 2026, mo = 12, d = 24, sx = 0, sy = 0, slot = 2, bands = { 3, 0 }, clicks = 0 }
+run(30, function()
+  n.seg = ui.segmented("Size", n.seg, { "S", "M", "L" }); n.pin = ui.pin("Code", n.pin, 4, { password = true }); n.pass = ui.password("Password", n.pass)
+  n.h, n.m = ui.clock("Time", n.h, n.m); n.y, n.mo, n.d = ui.calendar("Day", n.y, n.mo, n.d); n.sx, n.sy = ui.joystick("Move", n.sx, n.sy)
+  n.open = ui.faq("Help", { { "How?", "Like this" }, { "Why?", "Because" } }, n.open); n.slot = ui.slots("Bag", { "sword", "", "heart" }, n.slot, { 1, 0, 5 })
+  if ui.equalizer("Sound", { "60", "1k" }, n.bands) or ui.hold("Delete", "trash") or ui.price("Plus", "$4", { "All themes", "-Support" }, "a month", "Choose", "Popular") then n.clicks = n.clicks + 1 end
+  ui.bubble("Hello", true, "Nova", "10:02"); ui.countdown("Starts", 3700); ui.ticker("news", "Hello"); ui.activity("log", { "Built | all | now" }, 1); ui.qr("Link", "https://example.com")
+  ui.health("Life", 20); ui.health("Parts", 3, 5, "star", "parts"); ui.radar("Skills", { { "Speed", 3 }, { "Power", 5 }, { "Luck", 2 } }); ui.levels("Level", { 0.2, 0.9 }, 0, "dots"); ui.levels("Now")
+end)
+check(n.seg == 2 and n.pin == "12" and n.pass == "abc" and n.h == 9 and n.m == 30 and n.d == 24 and n.sx == 0 and n.open == nil and n.slot == 2 and n.bands[1] == 3 and n.clicks == 0, "the new controls change nothing by themselves")
+check(ui.password_strength("") == 0 and ui.password_strength("abc") < ui.password_strength("Correct-horse-7-battery"), "password strength")
+for _, bad in ipairs({ function() ui.faq("Help", { "no table" }) end, function() ui.faq("Help", { { "no answer" } }) end, function() ui.slots("Bag", { "a", "b" }, nil, { 1 }) end, function() ui.health("Life", 1, 2, "heart", "nope") end }) do check(not pcall(bad), "wrong arguments") end
+local function has(all, name) for _, v in ipairs(all) do if v == name or type(v) == "table" and v.name == name then return true end end return false end
+check(has(ui.sound_packs(), "arcade") and ui.sound_pack("arcade") and ui.sound_pack("usual") and not ui.sound_pack("nope"), "sound packs")
+check(#ui.soundtracks() == 25 and has(ui.sounds(), "success") and ui.soundtrack(ui.soundtracks()[1].name, 0.2) and ui.soundtrack(""), "soundtracks")
+check(not ui.open_link("file:///nope") and ui.theme_parse("mine", ui.theme_text()) and has(ui.themes(), "mine"), "links and themes")
+local whole, block, wholes = nil, nil, 0
+for _, p in ipairs(ui.presets()) do if p.whole then wholes = wholes + 1; whole = whole or p.name else block = block or p.name end end
+check(#ui.presets() == 200 and wholes == 119 and ui.preset("nope") == nil, "presets")
+local pf = ui.Form.parse("preset", ui.preset(whole)); local count = #pf:controls(); local added = pf:insert(ui.preset(block), "", 10, 10)
+check(added > 0 and #pf:controls() == count + added and #pf:animations() == 0 and not pf:playing() and not pf:play("nope"), "insert")
+local shop = ui.Form.parse("shop", "megui project 1\nproject title=Shop start=home\n==== home\nmegui form 1\nform title=Home size=300,200\nlist l at=0,0 size=100,90 items=a\n==== cart\nmegui form 1\nform title=Cart size=300,200\n")
+check(table.concat(shop:pages(), " ") == "home cart" and shop:items("home/l", { "one", ui.Form.line("a|b\nc##d") }) and shop:property("home/l", "items") == "one\na/b c# #d", "pages and items")
+check(shop:go("cart") and shop:page() == "cart" and shop:back() and shop:page() == "home" and not shop:go("nope"), "going from page to page")
 t.stop()
 
 -- the editor annotations match the module

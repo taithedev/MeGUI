@@ -85,6 +85,21 @@ namespace mg {
 void extra_clear() { pal = Palette(); }
 }
 
+namespace mg {
+const char* const COLOR_TITLES[] = {"Background", "Background 2", "Window", "Sidebar", "Card", "Field", "Border", "Text", "Text, dim", "Text, faint", "Accent", "Accent 2", "On accent", "Danger", "Success", "Warning", "Shadow"};
+const MetricInfo METRIC_INFO[] = {
+        {"Window corners", "MG_METRIC_WINDOW_RADIUS", 0, 40, "%.0f"}, {"Card corners", "MG_METRIC_CARD_RADIUS", 0, 30, "%.0f"}, {"Field corners", "MG_METRIC_FIELD_RADIUS", 0, 17, "%.0f"},
+        {"Font size", "MG_METRIC_FONT_SIZE", 10, 20, "%.1f"}, {"Row height", "MG_METRIC_ROW_HEIGHT", 20, 48, "%.0f"}, {"Padding", "MG_METRIC_PADDING", 4, 30, "%.0f"},
+        {"Gap", "MG_METRIC_GAP", 2, 26, "%.0f"}, {"Glass", "MG_METRIC_GLASS", 0, 1, "%.2f"}, {"Glow", "MG_METRIC_GLOW", 0, 1, "%.2f"}, {"Solid selection", "MG_METRIC_SOLID", 0, 1, "%.0f"},
+        {"Corner smoothing", "MG_METRIC_SMOOTHING", 0, 1, "%.2f"}, {"Border width", "MG_METRIC_BORDER_WIDTH", 0, 4, "%.1f"}, {"Shadow", "MG_METRIC_SHADOW", 0, 2, "%.2f"},
+        {"Menu corners", "MG_METRIC_POPUP_RADIUS", -1, 30, "%.0f"}, {"Button corners", "MG_METRIC_BUTTON_RADIUS", -1, 24, "%.0f"}, {"Switch corners", "MG_METRIC_SWITCH_RADIUS", -1, 10, "%.0f"},
+        {"Checkbox corners", "MG_METRIC_CHECK_RADIUS", -1, 10, "%.0f"}, {"Knob corners", "MG_METRIC_KNOB_RADIUS", -1, 10, "%.0f"}, {"Knob size", "MG_METRIC_KNOB_SIZE", 6, 19, "%.0f"},
+        {"Track height", "MG_METRIC_TRACK_HEIGHT", 1, 16, "%.0f"}, {"Scrollbar", "MG_METRIC_SCROLLBAR", 0, 12, "%.0f"}, {"Header height", "MG_METRIC_HEADER_HEIGHT", 36, 90, "%.0f"},
+        {"Icon lines", "MG_METRIC_ICON_STROKE", .8f, 3.5f, "%.1f"}, {"Motion speed", "MG_METRIC_MOTION_SPEED", .1f, 4, "%.2f"}, {"Bounce", "MG_METRIC_BOUNCE", 0, 1, "%.2f"}, {"Liquid glass", "MG_METRIC_LIQUID", 0, 1, "%.0f"},
+        {"Glass blur", "MG_METRIC_GLASS_BLUR", 0, 1, "%.2f"}, {"Glass refraction", "MG_METRIC_GLASS_REFRACTION", 0, 1, "%.2f"}, {"Glass color fringes", "MG_METRIC_GLASS_DISPERSION", 0, 1, "%.2f"},
+        {"Glass highlight", "MG_METRIC_GLASS_HIGHLIGHT", 0, 1, "%.2f"}, {"Glass edge width", "MG_METRIC_GLASS_DEPTH", 2, 60, "%.0f"}, {"Glass light angle", "MG_METRIC_GLASS_LIGHT", -1, 360, "%.0f"}};
+static_assert(sizeof COLOR_TITLES / sizeof *COLOR_TITLES == MG_COL_COUNT && sizeof METRIC_INFO / sizeof *METRIC_INFO == MG_METRIC_COUNT, "one line for each");
+}
 extern "C" {
 
 // ---- numbers -------------------------------------------------------------------------------
@@ -192,6 +207,59 @@ int mg_slider_vertical(const char* label, float* v, float lo, float hi, float he
 
 // ---- date -----------------------------------------------------------------------------------------
 
+// One month to choose a day from. s.a[0] and s.a[1]: the month on show.
+static bool month_page(u64 pid, State& s, int& y, int& m, int& d) {
+    bool ch = false;
+    int vy = std::max(1, std::min(9999, (int)s.a[0])), vm = std::max(1, std::min(12, (int)s.a[1]));
+    Rect hd = alloc(0, 32);
+    for (int i = 0; i < 2; i++) {
+        Rect b{i ? hd.r() - 30 : hd.x + 2, hd.y + 2, 28, 28};
+        Hit k = hit(hash(pid, i ? "next" : "prev"), b);
+        if (k.hover) rect(b, 6, fade(T(MG_COL_TEXT), .08f));
+        icon(i ? "chevron-right" : "chevron-left", b.cx(), b.cy(), 13, T(MG_COL_TEXT_DIM));
+        focus_ring(k, b, 6);
+        if (k.click) { vm += i ? 1 : -1; if (vm < 1) { vm = 12; vy--; } if (vm > 12) { vm = 1; vy++; } vy = std::max(1, std::min(9999, vy)); s.a[0] = (float)vy; s.a[1] = (float)vm; }
+    }
+    text_center(hd, fsz(), 1, T(MG_COL_TEXT), (std::string(MONTHS[vm - 1]) + " " + std::to_string(vy)).c_str());
+    Rect wk = alloc(0, 20);
+    float cw = wk.w / 7;
+    static const char* const names[] = {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
+    for (int i = 0; i < 7; i++) text_center({wk.x + cw * i, wk.y, cw, 20}, fsz() - 2, 0, T(MG_COL_TEXT_FAINT), names[i]);
+    int first = weekday(vy, vm, 1), n = days_in(vy, vm);
+    Rect grid = alloc(0, 6 * 32.f);
+    for (int i = 1; i <= n; i++) {
+        int at = first + i - 1;
+        Rect c{grid.x + cw * (at % 7) + 2, grid.y + 32.f * (at / 7) + 2, cw - 4, 28};
+        std::string num = std::to_string(i);
+        Hit k = hit(hash(pid, num.c_str()), c);
+        bool on = i == d && vm == m && vy == y;
+        if (on) gradient(c, 7, T(MG_COL_ACCENT2), T(MG_COL_ACCENT), true); else if (k.hover) rect(c, 7, fade(T(MG_COL_TEXT), .08f));
+        text_center(c, fsz() - .5f, on, on ? T(MG_COL_ON_ACCENT) : at % 7 > 4 ? T(MG_COL_TEXT_DIM) : T(MG_COL_TEXT), num.c_str());
+        focus_ring(k, c, 7);
+        if (k.click) { ch = true; y = vy; m = vm; d = i; }
+    }
+    return ch;
+}
+
+int mg_calendar(const char* label, int* year, int* month, int* day) {
+    if (!g || g->lay.empty() || !label || !year || !month || !day || filtered(label)) return 0;
+    const u64 id = widget_id(label);
+    float f[3] = {(float)*year, (float)*month, (float)*day};
+    int ch = persist(id, 'f', 3, f, nullptr);
+    int y = std::max(1, std::min(9999, (int)f[0])), m = std::max(1, std::min(12, (int)f[1])), d = std::max(1, std::min(days_in(y, m), (int)f[2]));
+    State& s = st(hash(id, "page")); // a[2], a[3]: what was chosen, so a new day from outside turns the page
+    if ((int)s.a[0] < 1 || (int)s.a[2] != y || (int)s.a[3] != m) { s.a[0] = s.a[2] = (float)y; s.a[1] = s.a[3] = (float)m; }
+    const Rect o = alloc(top().flow == Flow::H ? 252.f : 0.f, 272);
+    panel(o, M(MG_METRIC_CARD_RADIUS), mix(T(MG_COL_CARD), T(MG_COL_FIELD), .4f), T(MG_COL_BORDER));
+    lay_push(Flow::V, o.inset(8), 4);
+    if (month_page(id, s, y, m, d)) { ch = ch || y != (int)f[0] || m != (int)f[1] || d != (int)f[2]; s.a[2] = (float)y; s.a[3] = (float)m; }
+    lay_pop();
+    set_last(id, o, mouse_in(o));
+    f[0] = (float)y; f[1] = (float)m; f[2] = (float)d;
+    persist(id, 'f', 3, f, nullptr);
+    if (ch) { *year = y; *month = m; *day = d; }
+    return ch;
+}
 int mg_date(const char* label, int* year, int* month, int* day) {
     Row o;
     if (!year || !month || !day || !label || !row(label, 34, o)) return 0;
@@ -215,34 +283,8 @@ int mg_date(const char* label, int* year, int* month, int* day) {
     set_last(o.id, r, h.hover);
     Item keep = g->last;
     if (popup_begin(pid, {r.r() - 252, r.y, 252, r.h}, 252, 330)) {
-        int vy = std::max(1, std::min(9999, (int)s.a[0])), vm = std::max(1, std::min(12, (int)s.a[1]));
-        Rect hd = alloc(0, 32);
-        for (int i = 0; i < 2; i++) {
-            Rect b{i ? hd.r() - 30 : hd.x + 2, hd.y + 2, 28, 28};
-            Hit k = hit(hash(pid, i ? "next" : "prev"), b);
-            if (k.hover) rect(b, 6, fade(T(MG_COL_TEXT), .08f));
-            icon(i ? "chevron-right" : "chevron-left", b.cx(), b.cy(), 13, T(MG_COL_TEXT_DIM));
-            focus_ring(k, b, 6);
-            if (k.click) { vm += i ? 1 : -1; if (vm < 1) { vm = 12; vy--; } if (vm > 12) { vm = 1; vy++; } vy = std::max(1, std::min(9999, vy)); s.a[0] = (float)vy; s.a[1] = (float)vm; }
-        }
-        text_center(hd, fsz(), 1, T(MG_COL_TEXT), (std::string(MONTHS[vm - 1]) + " " + std::to_string(vy)).c_str());
-        Rect wk = alloc(0, 20);
-        float cw = wk.w / 7;
-        static const char* const names[] = {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
-        for (int i = 0; i < 7; i++) text_center({wk.x + cw * i, wk.y, cw, 20}, fsz() - 2, 0, T(MG_COL_TEXT_FAINT), names[i]);
-        int first = weekday(vy, vm, 1), n = days_in(vy, vm);
-        Rect grid = alloc(0, 6 * 32.f);
-        for (int i = 1; i <= n; i++) {
-            int at = first + i - 1;
-            Rect c{grid.x + cw * (at % 7) + 2, grid.y + 32.f * (at / 7) + 2, cw - 4, 28};
-            std::string num = std::to_string(i);
-            Hit k = hit(hash(pid, num.c_str()), c);
-            bool on = i == d && vm == m && vy == y;
-            if (on) gradient(c, 7, T(MG_COL_ACCENT2), T(MG_COL_ACCENT), true); else if (k.hover) rect(c, 7, fade(T(MG_COL_TEXT), .08f));
-            text_center(c, fsz() - .5f, on, on ? T(MG_COL_ON_ACCENT) : at % 7 > 4 ? T(MG_COL_TEXT_DIM) : T(MG_COL_TEXT), num.c_str());
-            focus_ring(k, c, 7);
-            if (k.click) { ch = ch || !on; y = vy; m = vm; d = i; mg_popup_close(); }
-        }
+        const int was[3] = {y, m, d};
+        if (month_page(pid, s, y, m, d)) { ch = ch || y != was[0] || m != was[1] || d != was[2]; mg_popup_close(); }
         popup_end();
     }
     g->last = keep;
@@ -642,20 +684,7 @@ void mg_inspector(int* open) {
 
 int mg_theme_editor(void) {
     if (!g || g->lay.empty()) return 0;
-    static const char* const slots[] = {"Background", "Background 2", "Window", "Sidebar", "Card", "Field", "Border", "Text", "Text, dim", "Text, faint", "Accent", "Accent 2", "On accent", "Danger", "Success", "Warning", "Shadow"};
     static const char* const names[] = {"MG_COL_BACKGROUND", "MG_COL_BACKGROUND2", "MG_COL_WINDOW", "MG_COL_SIDEBAR", "MG_COL_CARD", "MG_COL_FIELD", "MG_COL_BORDER", "MG_COL_TEXT", "MG_COL_TEXT_DIM", "MG_COL_TEXT_FAINT", "MG_COL_ACCENT", "MG_COL_ACCENT2", "MG_COL_ON_ACCENT", "MG_COL_DANGER", "MG_COL_SUCCESS", "MG_COL_WARNING", "MG_COL_SHADOW"};
-    static const struct { const char *label, *name; float lo, hi; const char* f; } metrics[] = {
-        {"Window corners", "MG_METRIC_WINDOW_RADIUS", 0, 40, "%.0f"}, {"Card corners", "MG_METRIC_CARD_RADIUS", 0, 30, "%.0f"}, {"Field corners", "MG_METRIC_FIELD_RADIUS", 0, 17, "%.0f"},
-        {"Font size", "MG_METRIC_FONT_SIZE", 10, 20, "%.1f"}, {"Row height", "MG_METRIC_ROW_HEIGHT", 20, 48, "%.0f"}, {"Padding", "MG_METRIC_PADDING", 4, 30, "%.0f"},
-        {"Gap", "MG_METRIC_GAP", 2, 26, "%.0f"}, {"Glass", "MG_METRIC_GLASS", 0, 1, "%.2f"}, {"Glow", "MG_METRIC_GLOW", 0, 1, "%.2f"}, {"Solid selection", "MG_METRIC_SOLID", 0, 1, "%.0f"},
-        {"Corner smoothing", "MG_METRIC_SMOOTHING", 0, 1, "%.2f"}, {"Border width", "MG_METRIC_BORDER_WIDTH", 0, 4, "%.1f"}, {"Shadow", "MG_METRIC_SHADOW", 0, 2, "%.2f"},
-        {"Menu corners", "MG_METRIC_POPUP_RADIUS", -1, 30, "%.0f"}, {"Button corners", "MG_METRIC_BUTTON_RADIUS", -1, 24, "%.0f"}, {"Switch corners", "MG_METRIC_SWITCH_RADIUS", -1, 10, "%.0f"},
-        {"Checkbox corners", "MG_METRIC_CHECK_RADIUS", -1, 10, "%.0f"}, {"Knob corners", "MG_METRIC_KNOB_RADIUS", -1, 10, "%.0f"}, {"Knob size", "MG_METRIC_KNOB_SIZE", 6, 19, "%.0f"},
-        {"Track height", "MG_METRIC_TRACK_HEIGHT", 1, 16, "%.0f"}, {"Scrollbar", "MG_METRIC_SCROLLBAR", 0, 12, "%.0f"}, {"Header height", "MG_METRIC_HEADER_HEIGHT", 36, 90, "%.0f"},
-        {"Icon lines", "MG_METRIC_ICON_STROKE", .8f, 3.5f, "%.1f"}, {"Motion speed", "MG_METRIC_MOTION_SPEED", .1f, 4, "%.2f"}, {"Bounce", "MG_METRIC_BOUNCE", 0, 1, "%.2f"}, {"Liquid glass", "MG_METRIC_LIQUID", 0, 1, "%.0f"},
-        {"Glass blur", "MG_METRIC_GLASS_BLUR", 0, 1, "%.2f"}, {"Glass refraction", "MG_METRIC_GLASS_REFRACTION", 0, 1, "%.2f"}, {"Glass color fringes", "MG_METRIC_GLASS_DISPERSION", 0, 1, "%.2f"},
-        {"Glass highlight", "MG_METRIC_GLASS_HIGHLIGHT", 0, 1, "%.2f"}, {"Glass edge width", "MG_METRIC_GLASS_DEPTH", 2, 60, "%.0f"}, {"Glass light angle", "MG_METRIC_GLASS_LIGHT", -1, 360, "%.0f"}};
-    static_assert(sizeof slots / sizeof *slots == MG_COL_COUNT && sizeof metrics / sizeof *metrics == MG_METRIC_COUNT, "one line for each");
     int ch = 0;
     id_push("theme");
     std::vector<const char*> list;
@@ -665,19 +694,19 @@ int mg_theme_editor(void) {
     for (int i = 0; i < MG_COL_COUNT; i++) {
         const Col c = g->thTo.c[i];
         float v[4] = {c.r, c.g, c.b, c.a};
-        if (mg_color(slots[i], v)) { mg_theme_color(i, unhex({v[0], v[1], v[2], v[3]})); g->th.c[i] = g->thTo.c[i]; ch = 1; }
+        if (mg_color(COLOR_TITLES[i], v)) { mg_theme_color(i, unhex({v[0], v[1], v[2], v[3]})); g->th.c[i] = g->thTo.c[i]; ch = 1; }
     }
     mg_separator();
     for (int i = 0; i < MG_METRIC_COUNT; i++) {
         float v = g->thTo.m[i];
-        if (mg_slider_float(metrics[i].label, &v, metrics[i].lo, metrics[i].hi, metrics[i].f)) { mg_theme_metric(i, v); ch = 1; }
+        if (mg_slider_float(METRIC_INFO[i].label, &v, METRIC_INFO[i].lo, METRIC_INFO[i].hi, METRIC_INFO[i].f)) { mg_theme_metric(i, v); ch = 1; }
     }
     if (mg_button_ex("Copy as code", "copy", MG_BUTTON_ACCENT)) {
         std::string o = std::string("mg_theme(\"") + mg_theme_name(g->themeIndex) + "\");\n";
         Theme base = theme_at(g->themeIndex);
         char b[128];
         for (int i = 0; i < MG_COL_COUNT; i++) if (unhex(g->thTo.c[i]) != unhex(base.c[i])) { snprintf(b, sizeof b, "mg_theme_color(%s, 0x%08X);\n", names[i], (unsigned)unhex(g->thTo.c[i])); o += b; }
-        for (int i = 0; i < MG_METRIC_COUNT; i++) if (g->thTo.m[i] != base.m[i]) { snprintf(b, sizeof b, "mg_theme_metric(%s, %gf);\n", metrics[i].name, (double)g->thTo.m[i]); o += b; }
+        for (int i = 0; i < MG_METRIC_COUNT; i++) if (g->thTo.m[i] != base.m[i]) { snprintf(b, sizeof b, "mg_theme_metric(%s, %gf);\n", METRIC_INFO[i].name, (double)g->thTo.m[i]); o += b; }
         clipboard_set(o);
         mg_notify(MG_SUCCESS, "Copied", "Paste it after your app opens", 3);
     }

@@ -1086,6 +1086,182 @@ function ui.sound_spectrum(bands) end
 ---@param height? number
 function ui.visualizer(id, bands, height) end
 
+---One of a few choices, side by side, up to 12.
+---@param label string
+---@param current integer Starts at 1.
+---@param items string[]
+---@return integer current
+---@return boolean changed
+function ui.segmented(label, current, items) end
+---A code of digits, one box for each. It is never saved.
+---@param label string
+---@param code string
+---@param digits? integer
+---@param options? { password: boolean, read_only: boolean }
+---@return string code
+---@return boolean changed
+function ui.pin(label, code, digits, options) end
+---A password with a button that shows it, and how good it is. It is never saved.
+---@param label string
+---@param text string
+---@param hint? string
+---@return string text
+---@return boolean changed
+function ui.password(label, text, hint) end
+---@param password string
+---@return integer strength 0 is empty, 1 is easy to guess, 4 is very good.
+function ui.password_strength(password) end
+---@param label string
+---@param hour integer 0 to 23
+---@param minute integer
+---@return integer hour
+---@return integer minute
+---@return boolean changed
+function ui.clock(label, hour, minute) end
+---Like ui.date, but the month is always open.
+---@param label string
+---@param year integer
+---@param month integer
+---@param day integer
+---@return integer year
+---@return integer month
+---@return integer day
+---@return boolean changed
+function ui.calendar(label, year, month, day) end
+---From -1 to 1, up is 1. It goes back to 0 when it is let go: x, y = ui.joystick("Move", x, y)
+---@param label string
+---@param x? number
+---@param y? number
+---@param size? number
+---@return number x
+---@return number y
+---@return boolean changed
+function ui.joystick(label, x, y, size) end
+---A button that has to be held, for what cannot be undone. True when it was held long enough.
+---@param label string
+---@param icon? string
+---@param seconds? number
+---@param accent? boolean
+---@return boolean
+function ui.hold(label, icon, seconds, accent) end
+---A message in a chat.
+---@param text string
+---@param mine? boolean
+---@param name? string
+---@param time? string
+function ui.bubble(text, mine, name, time) end
+---Days, hours, minutes and seconds that are left.
+---@param label string
+---@param seconds number
+function ui.countdown(label, seconds) end
+---A line that runs through, in pixels a second. It waits while the mouse is on it.
+---@param id string
+---@param text string
+---@param speed? number
+function ui.ticker(id, text, speed) end
+---What happened, one below the other: "Title | detail | time". current is the one that is going on.
+---@param id string
+---@param items string[]
+---@param current? integer
+function ui.activity(id, items, current) end
+---A plan to choose. With a badge it stands out, and an item that begins with - is not in it. True when its button was clicked.
+---@param label string
+---@param price string
+---@param items string[]
+---@param per? string
+---@param button? string
+---@param badge? string
+---@return boolean
+function ui.price(label, price, items, per, button, badge) end
+---A QR code for up to 666 bytes.
+---@param label string
+---@param text string
+---@param size? number
+function ui.qr(label, text, size) end
+---Questions that open: open = ui.faq("Help", { { "How?", "Like this" } }, open)
+---@param label string
+---@param questions string[][]
+---@param open? integer
+---@return integer? open
+---@return boolean changed
+function ui.faq(label, questions, open) end
+---A bar that shows what was lost, and beats when little is left.
+---@param label string
+---@param value number
+---@param most? number
+---@param icon? string
+---@param style? "auto"|"accent"|"accent2"|"parts"
+function ui.health(label, value, most, icon, style) end
+---An inventory. "" is an empty place.
+---@param label string
+---@param icons string[]
+---@param selected? integer
+---@param counts? integer[]
+---@param columns? integer
+---@return integer? selected
+---@return boolean changed
+function ui.slots(label, icons, selected, counts, columns) end
+---Several qualities of one thing: ui.radar("Skills", { { "Speed", 3 }, { "Power", 5 }, { "Luck", 2 } })
+---@param label string
+---@param parts table[]
+---@param height? number
+---@param most? number 0 is the largest one.
+function ui.radar(label, parts, height, most) end
+---Vertical sliders side by side, which change values. A double click goes to the middle.
+---@param label string
+---@param names string[]
+---@param values number[]
+---@param min? number
+---@param max? number
+---@param height? number
+---@return boolean changed
+function ui.equalizer(label, names, values, min, max, height) end
+---Moving bars for levels from 0 to 1. Without them it shows what MeGUI plays right now.
+---@param label string
+---@param levels? number[]
+---@param height? number
+---@param style? "bars"|"mirror"|"line"|"dots"
+function ui.levels(label, levels, height, style) end
+---@return string text "" when there is none.
+function ui.clipboard() end
+---@param text string
+function ui.set_clipboard(text) end
+---In the browser. Only https:// and http://
+---@param address string
+---@return boolean
+function ui.open_link(address) end
+---Other sounds for all controls at once, see ui.sound_packs.
+---@param name string
+---@return boolean
+function ui.sound_pack(name) end
+---@return string[]
+function ui.sound_packs() end
+---The sounds that are there without a file.
+---@return { name: string, group: string }[]
+function ui.sounds() end
+---Music or the sound of a place, over and over. "" is silence. The same name again only changes the volume.
+---@param name string
+---@param volume? number
+---@return boolean
+function ui.soundtrack(name, volume) end
+---@return { name: string, group: string, about: string }[]
+function ui.soundtracks() end
+---The forms and blocks that are built in. whole is a whole form, everything else is a block to put into one.
+---@return { name: string, group: string, about: string, whole: boolean }[]
+function ui.presets() end
+---The text of a preset, for ui.Form.parse or form:insert.
+---@param name string
+---@return string?
+function ui.preset(name) end
+---The theme that is used now, as the text of a theme file.
+---@return string
+function ui.theme_text() end
+---Adds the text of a theme file to the themes.
+---@param name string
+---@param text string
+---@return boolean
+function ui.theme_parse(name, text) end
+
 ---A user interface from a file. Draw it in the designer, then ask for its controls by name.
 ---@class megui.Form
 ---@field name string
@@ -1209,5 +1385,52 @@ function ui.Form:sharing() end
 ---Everybody in the form, you too, and what they are editing.
 ---@return { name: string, doing: string }[]
 function ui.Form:members() end
+---The lines of a list, drop-down, table or chart. In a table the cells are separated by |, and the first line is the header.
+---@param control string
+---@param lines string[]
+---@return boolean
+function ui.Form:items(control, lines) end
+---Text from outside as one line or cell: without line breaks, | and ##, which mean something there.
+---@param text string
+---@return string
+function ui.Form.line(text) end
+---Puts the controls of another form or of a preset into this one, inside of the card or tabs into. Returns how many.
+---@param text string
+---@param into? string
+---@param x? number
+---@param y? number
+---@return integer
+function ui.Form:insert(text, into, x, y) end
+---The names of the animations made in the Creator.
+---@return string[]
+function ui.Form:animations() end
+---Plays an animation from its start, or backwards from where it is. False when there is none with this name.
+---@param animation string
+---@param back? boolean
+---@return boolean
+function ui.Form:play(animation, back) end
+---Everything goes back to how it was. Without a name it stops all.
+---@param animation? string
+---@return boolean
+function ui.Form:stop(animation) end
+---The animation stands still at that time.
+---@param animation string
+---@param seconds number
+---@return boolean
+function ui.Form:seek(animation, seconds) end
+---@param animation? string
+---@return boolean
+function ui.Form:playing(animation) end
+---The page that is shown, when the file is a project with pages. A control of a page is called "page/control".
+---@return string
+function ui.Form:page() end
+---@return string[]
+function ui.Form:pages() end
+---Shows a page. Controls with the property goes do this by themselves.
+---@param page string
+---@return boolean
+function ui.Form:go(page) end
+---@return boolean
+function ui.Form:back() end
 
 return ui

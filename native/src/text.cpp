@@ -125,7 +125,7 @@ static bool keyboard(TextState& t, std::string& s, int cap, bool multi, unsigned
             t.reveal = true;
             break;
         case K_ENTER: case K_KPENTER:
-            if (!multi) { done = true; break; }
+            if (!multi) { done = g->entered = true; break; }
             if (ro) break;
             {
                 snapshot(t, s, 0);

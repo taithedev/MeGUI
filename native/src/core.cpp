@@ -973,7 +973,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.11.0"; }
+const char* mg_version(void) { return "1.13.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -1105,6 +1105,8 @@ void mg_disabled_end(void) {
 void mg_filter(const char* s) { if (g) g->filter = s ? s : ""; }
 int mg_item_hovered(void) { return g && g->last.hover; }
 int mg_item_right_clicked(void) { return g && g->last.right; }
+void mg_clipboard_set(const char* text) { if (g) clipboard_set(text ? text : ""); }
+const char* mg_clipboard_get(void) { static std::string s; s = g ? std::string(clipboard_get()) : std::string(); return s.c_str(); }
 int mg_shortcut(int key, int mods) { return g && take_key(key, mods); }
 float mg_time(void) { return g ? g->time : 0; }
 float mg_fps(void) { return g ? g->fps : 0; }
