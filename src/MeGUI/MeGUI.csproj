@@ -8,6 +8,8 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <IsAotCompatible Condition="'$(TargetFramework)' == 'net8.0'">true</IsAotCompatible>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- keeps the folder of whoever builds it out of the library -->
+    <PathMap>$(MSBuildProjectDirectory)=/MeGUI</PathMap>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <PackageId>MeGUI.Net</PackageId>
     <Version>1.13.0</Version>
