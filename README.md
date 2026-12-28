@@ -96,7 +96,7 @@ There are 54 themes, such as ocean, violet, rose, nord, dracula, gruvbox, catppu
 
 ## Forms and the MeGUI Creator
 
-You can draw a window instead of writing it. In the MeGUI Creator you drag controls onto a form, set their properties and save. It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). Draw your form, and choose **Luau** on its Code tab. It gives you a finished LocalScript:
+You can draw a window instead of writing it. In the MeGUI Creator you drag controls onto a form, set their properties and save. It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). Draw your form, and choose **Luau** on its Code tab. It gives you a finished LocalScript:
 
 ```lua
 local MeGUI = require(game:GetService("ReplicatedStorage"):WaitForChild("MeGUI"))
