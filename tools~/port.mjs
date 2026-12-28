@@ -99,7 +99,7 @@ const part = (name) => { const m = h.match(new RegExp(`char ${name}\\[\\] = (?:R
 out("Resources/MeGUIShapes.hlsl", "// Written by tools~/port.mjs from src/shader.h of the cpp branch.\n" + part("MG_HLSL_TYPES") + part("MG_SHADER_HELPERS") + '#if defined(MEGUI_PACK)\n#include "MeGUIPacks.hlsl"\n#elif !defined(MEGUI_EFFECT)\n' + part("MG_SHADER_NO_EFFECT") + "#else\nvec3 effect(vec2 uv, float aspect, float time);\n#endif\n" + part("MG_SHADER_EFFECTS") + part("MG_SHADER_SHADE"));
 out("Resources/MeGUIPost.hlsl", "// Written by tools~/port.mjs from src/shader.h of the cpp branch.\n" + part("MG_HLSL_TYPES") + part("MG_SHADER_POST"));
 // The other 70 backgrounds, in packs: a shader each, loaded when one of its backgrounds is shown. The same text as mg_pack_source in backgrounds.h.
-const b = read(cpp + "/src/backgrounds.h"), raw = (from) => { const at = b.indexOf('R"(', from), end = b.indexOf(')"', at); if (at < 0 || end < 0) throw new Error("no raw text"); return { text: b.slice(at + 3, end), end: end + 2 }; };
+const b = read(cpp + "/src/backgrounds.h"), raw = (from) => { const next = ')" R"(', at = b.indexOf('R"(', from); let end = b.indexOf(')"', at); while (end >= 0 && b.startsWith(next, end)) end = b.indexOf(')"', end + next.length); if (at < 0 || end < 0) throw new Error("no raw text"); return { text: b.slice(at + 3, end).split(next).join(""), end: end + 2 }; }; // a long text has several pieces
 const names = [...b.matchAll(/\{"(\w+)", "\w+", (-?\d)\}/g)].map(([, name, pack]) => ({ name, pack: Number(pack) }));
 let packs = "// Written by tools~/port.mjs from src/backgrounds.h of the cpp branch.\n" + raw(b.indexOf("MG_PACK_HELPERS[]")).text, at = b.indexOf("MG_PACKS[MG_PACK_COUNT] = {");
 const count = Number(b.match(/MG_PACK_COUNT = (\d+)/)[1]);
