@@ -619,7 +619,19 @@ std::string embedded(const std::string& s, size_t p) {
     if (before("\"\"\"")) return unescape(until("\"\"\"", p)); // Python and Java; both let a line be indented
     if (before("(")) { o = until(")megui\"", p); for (size_t q = p + o.size(); s.compare(q, 8, ")megui\"\n") == 0 && s.compare(q + 8, 8, "R\"megui(") == 0;) { std::string m = until(")megui\"", q + 16); o += m; q += 16 + m.size(); } return o; }
     for (const char q : {'\'', '"'}) if (b >= 2 && s[b - 1] == q && (q == '\'' ? s[b - 2] == ' ' : s[b - 2] == ' ' && s.find("End Module", p) != s.npos)) { // PowerShell and Visual Basic: a quote is written twice
-        for (size_t k = p; k < s.size(); k++) { if (s[k] == q) { if (k + 1 < s.size() && s[k + 1] == q) k++; else break; } o += s[k]; }
+        for (size_t k = p; k < s.size(); k++) {
+            if (q == '\'' && s.compare(k, 2, "\xE2\x80") == 0 && k + 2 < s.size() && (u8)s[k + 2] >= 0x98 && (u8)s[k + 2] <= 0x9B && s.compare(k, 3, s, k + 3, 3) == 0) { o.append(s, k, 3); k += 5; continue; }
+            if (s[k] == q) {
+                if (k + 1 < s.size() && s[k + 1] == q) k++;
+                else if (q == '"' && s.compare(k + 1, 8, " & ChrW(") == 0) { // a quote of a typesetter
+                    const int c = atoi(s.c_str() + k + 9);
+                    const size_t e = s.find(") & \"", k);
+                    if (e == s.npos || c < 0x2000 || c > 0x203F) break;
+                    o += "\xE2\x80"; o += (char)(0x80 + c - 0x2000); k = e + 4; continue;
+                } else break;
+            }
+            o += s[k];
+        }
         return o;
     }
     if (before("@\"")) { for (size_t q = p; q < s.size(); q++) { if (s[q] == '"') { if (q + 1 < s.size() && s[q + 1] == '"') q++; else break; } o += s[q]; } return o; }

@@ -51,7 +51,18 @@ const Speech SPEECH[] = {
     {"#", "if ($form.Event('$n')) {", "}", "$on = $form.On('$n')", "$value = $form.Number('$n')", "$low = $form.Number('$n', 0); $high = $form.Number('$n', 1)", "$index = [int]$form.Number('$n'); $choice = $form.Text('$n')", "$text = $form.Text('$n')", "", 4},
 };
 static_assert(sizeof SPEECH / sizeof *SPEECH == MG_CODE_COUNT, "a language without its words");
-std::string doubled(std::string s, char q) { for (size_t p = 0; (p = s.find(q, p)) != s.npos; p += 2) s.insert(p, 1, q); return s; } // quotes inside a text of C#, F#, Visual Basic and PowerShell
+std::string doubled(std::string s, char q) { for (size_t p = 0; (p = s.find(q, p)) != s.npos; p += 2) s.insert(p, 1, q); return s; } // quotes inside a text of C# and F#
+// Visual Basic and PowerShell also end a text at the quotes of a typesetter.
+std::string basic_text(const std::string& s) {
+    std::string o = doubled(s, '"');
+    for (int n : {0x9C, 0x9D}) { const std::string q = {'\xE2', '\x80', (char)n}, w = "\" & ChrW(" + std::to_string(0x2000 + (n - 0x80)) + ") & \""; for (size_t p = 0; (p = o.find(q, p)) != o.npos; p += w.size()) o.replace(p, 3, w); }
+    return o;
+}
+std::string shell_text(const std::string& s) {
+    std::string o = doubled(s, '\'');
+    for (int n = 0x98; n <= 0x9B; n++) { const std::string q = {'\xE2', '\x80', (char)n}; for (size_t p = 0; (p = o.find(q, p)) != o.npos; p += 6) o.insert(p, q); }
+    return o;
+}
 
 void put(std::string& o, int indent, const std::string& text) { // each line of text, indented
     for (auto& l : form_lines(text)) o += (l.empty() ? "" : std::string((size_t)indent, ' ') + l) + "\n";
@@ -223,11 +234,11 @@ static std::string code_of(Form& f, const std::string& src, int lang, bool embed
         break;
     case MG_CODE_VISUAL_BASIC:
         o = "Imports MeGUI\n\nModule Program\n";
-        if (embed) o += "    Const Source = \"" + doubled(src, '"') + "\"\n\n";
+        if (embed) o += "    Const Source = \"" + basic_text(src) + "\"\n\n";
         o += "    Sub Main()\n        Dim form = MeGUI.Form." + (embed ? "Parse(\"" + name + "\", Source)" : "Load(\"" + file + "\")") + "\n        form.Run(Sub()\n" + body + "        End Sub)\n    End Sub\nEnd Module\n";
         break;
     case MG_CODE_POWERSHELL:
-        o = "Import-Module MeGUI\n\n$form = [MeGUI.Form]::" + (embed ? "Parse('" + name + "', '" + doubled(src, '\'') + "')" : "Load(\"$PSScriptRoot/" + file + "\")") + "\n\nui.run.form $form {\n" + body + "}\n";
+        o = "Import-Module MeGUI\n\n$form = [MeGUI.Form]::" + (embed ? "Parse('" + name + "', '" + shell_text(src) + "')" : "Load(\"$PSScriptRoot/" + file + "\")") + "\n\nui.run.form $form {\n" + body + "}\n";
         break;
     default: break;
     }
