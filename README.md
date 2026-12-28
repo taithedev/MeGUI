@@ -20,7 +20,7 @@ A modern GUI library for tools, games and dashboards. It looks finished from the
 | JavaScript and TypeScript, Node.js 18+ and web pages | [`javascript`](https://github.com/taithedev/MeGUI/tree/javascript) | `npm install` from GitHub |
 | Java 22+ | [`java`](https://github.com/taithedev/MeGUI/tree/java) | Maven |
 | Lua 5.1 to 5.4, LuaJIT | [`lua`](https://github.com/taithedev/MeGUI/tree/lua) | `bin/megui.exe your.lua` |
-| **Unity** 2022.3+ | [`unity`](https://github.com/taithedev/MeGUI/tree/unity) | Package Manager: tarball or git URL. With prefabs, themes and a sample game |
+| **Unity** 2022.3+ | [`unity`](https://github.com/taithedev/MeGUI/tree/unity) | Package Manager: tarball or git URL. With prefabs, themes, interfaces in the 3D world and a sample game |
 | **Roblox** (Luau) | [`luau`](https://github.com/taithedev/MeGUI/tree/luau) | Insert `MeGUI.rbxm` in Studio, or Rojo. With a game kit, 200 presets and a Studio plugin |
 
 Each branch has a guide, examples and tests. All but Roblox share one core, so they look the same and have the same controls and effects. Roblox runs no outside code, so that version is written in Luau: it has the same themes except the glass ones, the same icons and form files, but fewer controls and no bending glass.
@@ -83,6 +83,10 @@ One call, `ui::look()`, gives the people who use your program controls for theme
 ![The sample game](https://raw.githubusercontent.com/taithedev/MeGUI/unity/docs~/game.png)
 
 Menu, HUD, bag, conversations, console and loading screen are finished prefabs in the [Unity version](https://github.com/taithedev/MeGUI/tree/unity).
+
+![Interfaces in the 3D world](https://raw.githubusercontent.com/taithedev/MeGUI/unity/docs~/world.png)
+
+Interfaces can be in the 3D world too, any number at once: flat or bent panels, windows in the air, names over heads, or your own models.
 
 ## Previews
 
