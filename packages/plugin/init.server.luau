@@ -14,7 +14,7 @@ local Screens = require(script.Screens)
 local toolbar = plugin:CreateToolbar("MeGUI")
 local button = toolbar:CreateButton("MeGUI", "Forms, presets and ready screens", "")
 button.ClickableWhenViewportHidden = true
-local widget = plugin:CreateDockWidgetPluginGui("MeGUI", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Float, false, false, 720, 560, 420, 320))
+local widget = plugin:CreateDockWidgetPluginGui("MeGUI", DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right, false, false, 480, 560, 420, 320))
 widget.Title = "MeGUI"
 widget.Name = "MeGUI"
 button.Click:Connect(function()

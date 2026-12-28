@@ -98,6 +98,37 @@ output:add("info", "Loaded 14 modules")
 output:add("success", "World ready")
 output:add("warning", "Two parts have no collision")
 
+-- New
+local fresh = window:page("New", "sparkles"):badge("1.13")
+local play = fresh:card("For games", "gamepad")
+local life = play:health("Health", { icon = "heart", value = 80 })
+play:slots("Backpack", { columns = 5, value = 1, items = { "heart", { icon = "gem", count = 12 }, "key", "", "crown", "zap", "", "", "", "" } })
+play:hold("Hold to take damage", {
+	seconds = 0.6,
+	icon = "zap",
+	activated = function()
+		life:set(life.value - 15)
+	end,
+})
+play:joystick("Move", { size = 110 })
+fresh:card("Skills", "chart"):radar("Skills", { max = 100, items = { { "Speed", 80 }, { "Power", 55 }, { "Luck", 35 }, { "Mind", 90 }, { "Craft", 65 } } })
+local pick = fresh:card("Choose", "check")
+pick:segmented("View", { items = { "Day", "Week", "Month" }, value = "Week" })
+pick:clock("Alarm", { value = "07:30" })
+pick:pin("Code", { digits = 4 })
+pick:equalizer("Tone", { items = { "Low", "Mid", "High", "Air" }, value = { 4, 0, -3, 6 } })
+local story = fresh:card("Tell", "chat")
+story:textEffect("New in 1.13", { effect = "rainbow" })
+story:bubble("Is the harbor open?", { name = "Rowan", time = "9:41" })
+story:bubble("It is, come over!", { mine = true })
+story:activity("Quest", { items = { { "Find the key", "In the old tower" }, { "Open the gate" }, { "Talk to Sage" } }, value = 2 })
+story:faq("Help", { items = { { "How do I save?", "It happens on its own." }, { "Can I trade?", "At the harbor, from level 5." } } })
+local offer = fresh:card("Offer", "gift")
+offer:countdown("Ends in", { value = 90000 })
+offer:price("Season pass", { price = "450", per = "coins", badge = "Popular", items = { "40 rewards", "A new hat each week", "- A pet" }, button = "Take it" })
+fresh:card("Scan", "grid"):qr("", { value = "https://www.roblox.com", size = 130 })
+fresh:card("Sparks", "sparkles"):particles({ amount = 60, height = 130, fall = 160, way = 270, spread = 70, color = Color3.fromRGB(255, 214, 90), color2 = Color3.fromRGB(255, 90, 60) })
+
 -- Look
 local look = window:page("Look", "palette")
 local theme = look:card("Theme", "palette")

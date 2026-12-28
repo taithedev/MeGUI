@@ -56,17 +56,27 @@ end
 function Server.start(options)
 	options = options or {}
 	local Players = game:GetService("Players")
-	local store = game:GetService("DataStoreService"):GetDataStore(options.store or "MeGUISettings")
+	local found, store: any = pcall(function()
+		return game:GetService("DataStoreService"):GetDataStore(options.store or "MeGUISettings")
+	end)
+	if not found then -- the place was never published: everything works, but only until the server closes
+		warn(`MeGUIKit: settings are not kept after this session. {store}`)
+		store = { GetAsync = function() return nil end, SetAsync = function() end }
+	end
 	local every = math.max(6, options.every or 30)
 	local remote = Instance.new("RemoteFunction")
 	remote.Name = "MeGUISettings"
 	local loaded, waiting = {}, {} -- by player: what is stored, and what still has to be
 
+	-- a fixed pattern, so that Roblox can delete the data of a player who asks for it: register User_{UserId} in the Creator Hub
+	local function key(player): string
+		return "User_" .. player.UserId
+	end
 	local function save(player)
 		local data = waiting[player]
 		if data then
 			waiting[player] = nil
-			local ok, problem = pcall(store.SetAsync, store, tostring(player.UserId), data)
+			local ok, problem = pcall(store.SetAsync, store, key(player), data, { player.UserId })
 			if not ok then
 				warn(`MeGUIKit: settings of {player.UserId} were not saved. {problem}`)
 				waiting[player] = waiting[player] or data
@@ -76,7 +86,7 @@ function Server.start(options)
 	remote.OnServerInvoke = function(player, data)
 		if data == nil then
 			if loaded[player] == nil then
-				local ok, stored = pcall(store.GetAsync, store, tostring(player.UserId))
+				local ok, stored = pcall(store.GetAsync, store, key(player))
 				if not ok then
 					return nil, false -- the client must not save over what it could not read
 				end

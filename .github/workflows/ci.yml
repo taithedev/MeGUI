@@ -15,6 +15,6 @@ jobs:
           unzip -q luau-ubuntu.zip -d luau-bin
           chmod +x luau-bin/*
       - name: Compile everything
-        run: for f in src/*.luau examples/*.luau tests/*.luau; do ./luau-bin/luau-compile --null "$f"; done
+        run: for f in src/*.luau examples/*.luau tests/*.luau packages/*/*.luau; do ./luau-bin/luau-compile --null "$f"; done
       - name: Test the parts that need no engine
         run: ./luau-bin/luau tests/pure.luau
