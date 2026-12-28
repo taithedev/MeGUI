@@ -416,10 +416,11 @@ void mg_motion_end(void) { mg_group_end(); }
 void mg_motion_replay(const char* id) { if (g) g->tweens[hash(hash_id(id ? id : ""), "motion")].used = -1; }
 void mg_page_motion(int kind, float seconds, float stagger) {
     if (!g) return;
+    g->follow &= ~FOLLOW_MOTION;
     g->pageMotion = seconds > 0 ? kind : -1; g->pageSeconds = seconds; g->pageStagger = std::max(0.f, stagger);
 }
 
-void mg_bloom(float strength, float radius) { if (g) { g->bloom = clampf(strength, 0, 4); g->bloomRadius = clampf(radius, 0, 1); } }
+void mg_bloom(float strength, float radius) { if (g) { g->follow &= ~FOLLOW_GLOW; g->bloom = clampf(strength, 0, 4); g->bloomRadius = clampf(radius, 0, 1); } }
 void mg_emission(float amount) { if (g) g->emit = amount < 0 ? -1 : std::min(amount, 1.f); }
 void mg_item_effect(const char* effect, float strength) { if (g && g->dl) item_effect(effect, strength); }
 void mg_burst(const char* kind, float x, float y) {

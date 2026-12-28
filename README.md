@@ -638,6 +638,17 @@ mg_frame_end();                                  // records into command_buffer
 
 The image needs the usages `COLOR_ATTACHMENT` and `TRANSFER_SRC`, and stays in the layout `COLOR_ATTACHMENT_OPTIMAL`. MeGUI needs no Vulkan SDK. Only effects of your own need the shaderc library, which is part of the SDK.
 
+**Several interfaces at once**, such as the screen of a game and panels in its world. Each surface has its own size, windows, mouse and keyboard, and the theme of surface 0 until it gets one of its own:
+
+```c
+mg_surface(1);                              /* everything after it belongs to surface 1 */
+mg_input_mouse(x, y);
+mg_frame_begin(640, 400, 1, dt);
+/* the controls of the panel */
+mg_frame_end();                             /* draws into the bound target, such as a texture */
+mg_surface(0);                              /* back to the one that is always there */
+```
+
 [`examples/vulkan.cpp`](examples/vulkan.cpp) uses GLFW. [`examples/direct3d11.cpp`](examples/direct3d11.cpp) and [`examples/direct3d12.cpp`](examples/direct3d12.cpp) are complete Win32 programs. For Metal or an engine, call `mg_embed_init(NULL)`, draw what `mg_draw_data()` returns, and start from the GLSL or HLSL in `mg_shader_source()`. `include/megui.h` describes the format.
 
 Panels can leave your program too. You create the desktop windows, MeGUI says where they go and draws them:

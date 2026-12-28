@@ -145,6 +145,7 @@ using namespace mg;
 // The theme of the program. What the person at the screen chose in mg_look lies on top of it and stays.
 static Theme& own() { return g->look.any() ? g->look.base : g->thTo; }
 static void settle() {
+    g->follow &= ~FOLLOW_THEME;
     if (g->look.any()) g->thTo = look_over(g->look.base);
     if (g->frame == 0) g->th = g->thTo;
 }

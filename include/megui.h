@@ -203,6 +203,13 @@ MG_API void mg_d3d12_target(void* list, void* resource, int format); /* DXGI_FOR
 MG_API int  mg_embed_init_vulkan(void* instance, void* physical_device, void* device, void* queue, void* get_instance_proc_addr, int frames);
 MG_API void mg_vulkan_target(void* command_buffer, unsigned long long image, unsigned long long view, int format, int width, int height, int samples); /* format = the VkFormat of the view */
 MG_API void mg_embed_shutdown(void);
+/* Several interfaces at once, such as the screen of a game and panels on objects in its world. Each surface has its own size, windows, mouse,
+ * keyboard, focus and undo; the text, icons, effects, sounds and forms are shared, and it has the theme of surface 0 until it gets one of its own.
+ * mg_surface makes surface id if it is new, and everything after it belongs to that one: input, mg_frame_begin to mg_frame_end, mg_wants_mouse.
+ * 0 is the one that is always there. Not in the middle of a frame. If you draw with mg_draw_data, draw one before the next one begins. */
+MG_API int  mg_surface(int id); /* 0 = not possible, see mg_error */
+MG_API int  mg_surface_now(void);
+MG_API void mg_surface_free(int id); /* not 0 */
 MG_API void mg_frame_begin(float width, float height, float scale, float dt);
 MG_API void mg_frame_end(void);
 MG_API void mg_input_mouse(float x, float y);

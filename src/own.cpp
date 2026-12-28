@@ -108,8 +108,8 @@ bool own_background(const std::string& name, const std::string& code, std::strin
     static std::map<std::string, Made> made;
     auto it = made.find(name);
     const bool there = std::find(g->customFx.begin(), g->customFx.end(), name) != g->customFx.end();
-    if (it != made.end() && it->second.in == g && it->second.code == code && (there || !it->second.ok)) { err = it->second.err; return it->second.ok; }
-    Made m{code, "", false, g, 0};
+    if (it != made.end() && it->second.in == &g->customFx && it->second.code == code && (there || !it->second.ok)) { err = it->second.err; return it->second.ok; }
+    Made m{code, "", false, &g->customFx, 0};
     if (built_in_background(name)) m.err = "There is a background with this name";
     else if (code.size() > 20000) m.err = "The code is too long";
     else { m.ok = mg_effect_register(name.c_str(), code.c_str()) != 0; if (!m.ok) m.err = g_error; }

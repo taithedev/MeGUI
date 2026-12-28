@@ -1718,6 +1718,38 @@ int main(int argc, char** argv) {
         CHECK(other); for (int k = 0; k < 3; k++) ui(); mg_input_key('Z', 1, 2); ui(); mg_input_key('Z', 0, 2); ui(); CHECK(start == mg_form_source("in"));
         mg_form_free("in");
     });
+    test("several surfaces at once", [] {
+        // The same names everywhere: a button, a text box and a slider. Each surface keeps its own.
+        int clicks[3] = {}; char text[3][32] = {}; float v[3] = {}; int size[3] = {500, 700, 300};
+        auto frame = [&](int s) {
+            CHECK(mg_surface(s) && mg_surface_now() == s); mg_frame_begin((float)size[s], 400, 1, 1.f / 60);
+            mg_window_begin("Panel", 0, 0, MG_WINDOW_FILL | MG_WINDOW_NO_CONTROLS);
+            clicks[s] += mg_button("Go"); mg_input_text("Name", text[s], 32, "", 0); mg_slider_float("Speed", &v[s], 0, 1, "%.2f");
+            CHECK(!mg_surface((s + 1) % 3)); // not in the middle of a frame
+            mg_window_end(); mg_frame_end();
+            const mg_draw_list* d = mg_draw_data(); CHECK(d && d->width == size[s] && d->instance_count > 5);
+        };
+        auto all = [&] { for (int s : {1, 2, 0}) frame(s); };
+        for (int k = 0; k < 40; k++) all();
+        auto at = [&](int s, const char* label) { mg_surface(s); mg_frame_begin((float)size[s], 400, 1, 1.f / 60); mg_window_begin("Panel", 0, 0, MG_WINDOW_FILL | MG_WINDOW_NO_CONTROLS); Rect r; mg_button("Go"); if (!strcmp(label, "Go")) r = g->last.r; mg_input_text("Name", text[s], 32, "", 0); if (!strcmp(label, "Name")) r = g->last.r; mg_slider_float("Speed", &v[s], 0, 1, "%.2f"); mg_window_end(); mg_frame_end(); return r; };
+        auto tap = [&](int s, const Rect& r) { mg_surface(s); mg_input_mouse(r.cx(), r.b() - 8); all(); mg_surface(s); CHECK(mg_wants_mouse()); mg_input_button(0, 1); all(); mg_surface(s); mg_input_button(0, 0); all(); };
+        tap(1, at(1, "Go")); CHECK(clicks[0] == 0 && clicks[1] == 1 && clicks[2] == 0);
+        mg_surface(0); CHECK(!mg_wants_mouse()); mg_surface(2); CHECK(!mg_wants_mouse());
+        tap(2, at(2, "Name")); tap(1, at(1, "Name")); // both are being edited
+        mg_surface(2); CHECK(mg_wants_keyboard()); mg_input_char('b'); mg_surface(1); CHECK(mg_wants_keyboard()); mg_input_char('a'); mg_surface(0); CHECK(!mg_wants_keyboard()); mg_input_char('c'); all();
+        CHECK(!strcmp(text[1], "a") && !strcmp(text[2], "b") && !*text[0]);
+        // the theme of the screen, until it has its own
+        mg_surface(0); CHECK(mg_theme("light")); all(); mg_surface(1); CHECK(mg_theme_color_get(MG_COL_WINDOW) == unhex(theme_at(g->themeIndex).c[MG_COL_WINDOW]) && !strcmp(mg_theme_name(g->themeIndex), "light"));
+        CHECK(mg_theme("nord")); mg_surface(0); CHECK(mg_theme("midnight")); all();
+        mg_surface(1); CHECK(!strcmp(mg_theme_name(g->themeIndex), "nord")); mg_surface(2); CHECK(!strcmp(mg_theme_name(g->themeIndex), "midnight"));
+        // what the program adds is there everywhere, and the letters are drawn once
+        mg_surface(2); CHECK(mg_theme_add("mine")); mg_surface(1); CHECK(mg_theme("mine")); const u8* px = g->atlas.px.data(); mg_surface(0); CHECK(px == g->atlas.px.data());
+        // full of letters: everybody gets them again
+        g->atlas.full = true; all(); for (int s : {1, 2, 0}) { frame(s); CHECK(mg_draw_data()->atlas_size == Atlas::SIZE); }
+        mg_surface(1); mg_surface_free(1); CHECK(mg_surface_now() == 0); mg_surface_free(0); CHECK(g); mg_surface_free(7); CHECK(!mg_surface(-1));
+        clicks[1] = 0; *text[1] = 0; frame(1); CHECK(!mg_wants_keyboard()); // a new one
+        mg_surface_free(1); mg_surface_free(2); CHECK(mg_surface(0));
+    });
     test("files that others change", [] {
         const std::string path = "megui_test_watch.megui", one = "megui form 1\nform title=\"T\" size=300,200\nbutton a at=0,0 size=100,38 text=One\nbutton b at=0,60 size=100,38 text=Two\n";
         CHECK(form_write(path.c_str(), one) && mg_form_load("w", path.c_str()));
@@ -1752,12 +1784,12 @@ int main(int argc, char** argv) {
         std::mt19937 rng(9); for (int k = 0; k < 1500; k++) { mg_input_mouse((float)(rng() % 1280), (float)(rng() % 800)); if (rng() % 3 == 0) mg_input_button(0, 1); frame(st); mg_input_button(0, 0); if (k % 200 == 199) own_studio_open((k / 200) % 2); } frame(st); CHECK(form_parse(g2, form_text(look).c_str(), err));
     });
     test("designer write", [] {
-        CHECK(mg_form_parse("w", "megui form 1\nform title=T size=400,300\n"));
-        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("w", MG_WINDOW_FILL); mg_frame_end(); };
+        CHECK(mg_form_parse("written", "megui form 1\nform title=T size=400,300\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("written", MG_WINDOW_FILL); mg_frame_end(); };
         auto run = [&](int n) { for (int k = 0; k < n; k++) ui(); };
         auto click = [&](float x, float y) { mg_input_mouse(x, y); ui(); ui(); mg_input_button(0, 1); ui(); mg_input_button(0, 0); run(30); };
         auto tap = [&](int k, int m) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); run(30); };
-        run(30); Form& f = *form_get("w"); click(480, 27); click(200, 400); tap('A', 2); tap(259, 0); CHECK(f.items.empty());
+        run(30); Form& f = *form_get("written"); click(480, 27); click(200, 400); tap('A', 2); tap(259, 0); CHECK(f.items.empty());
         for (const char* s = "card(\"Box\")\nbutton(\"Go\")"; *s; s++) { if (*s == '\n') { mg_input_key(257, 1, 0); ui(); mg_input_key(257, 0, 0); } else mg_input_char((unsigned)*s); ui(); }
         run(40); CHECK(f.items.size() == 2 && f.find("go") && f.find("box") && f.find("go")->parent == f.find("box")->id && f.title == "T");
         const Rect r = f.find("box") ? f.find("box")->shown : Rect{}; CHECK(r.x > 560 && r.w > 100); const float x = f.items[0].x; // drawn beside the text, and it can be moved there

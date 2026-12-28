@@ -757,10 +757,17 @@ void append_list(DrawList& out, const DrawList& d) {
     }
 }
 
+static std::map<int, std::unique_ptr<Ctx>>& surfaces() { static std::map<int, std::unique_ptr<Ctx>> s; return s; } // 0 is the one that is always there
 void frame_begin(float w, float h, float scale, float dt) {
     Ctx& c = *g;
     look_frame();
     collab_frame();
+    if (c.follow) {
+        const Ctx& m = *surfaces()[0];
+        if (c.follow & FOLLOW_THEME) { c.thTo = m.thTo; c.themeIndex = m.themeIndex; if (!c.frame) c.th = c.thTo; }
+        if (c.follow & FOLLOW_MOTION) { c.animOn = m.animOn; c.pageMotion = m.pageMotion; c.pageSeconds = m.pageSeconds; c.pageStagger = m.pageStagger; }
+        if (c.follow & FOLLOW_GLOW) { c.bloom = m.bloom; c.bloomRadius = m.bloomRadius; }
+    }
     c.zoom = clampf(c.zoom, .4f, 4);
     c.fbw = (int)(w * scale + .5f); c.fbh = (int)(h * scale + .5f);
     c.scale = c.scale0 = scale * c.zoom;
@@ -857,7 +864,7 @@ void frame_begin(float w, float h, float scale, float dt) {
     c.clips.assign(1, {0, 0, c.w, c.h});
     c.lay.clear();
     lay_push(Flow::V, {16, 16, c.w - 32, c.h - 32}, M(MG_METRIC_GAP));
-    c.ids.clear(); c.curPath.clear(); c.idHash = 14695981039346656037ull;
+    c.ids.clear(); c.curPath.clear(); c.idHash = c.seed;
     c.closedPopups.clear(); c.scopes.clear(); c.tablesAround.clear(); c.table.cols = 0; c.refused = 0; c.cards.clear(); c.columns.clear(); c.scrollStack.clear(); c.layers.clear(); c.disabled.clear(); c.splits.clear(); c.docks.clear(); c.lists.clear();
     c.win = nullptr;
     c.treeDepth = 0;
@@ -934,9 +941,12 @@ void frame_end() {
         for (auto it = c.states.begin(); it != c.states.end();) it = it->second.used < c.frame - 3600 ? c.states.erase(it) : std::next(it);
 }
 
+static std::unique_ptr<Shared> shared;
 bool create(mg_gl_loader loader, bool headless) {
     if (g) { g_error = "MeGUI is already running"; return false; }
-    g = new Ctx;
+    shared = std::make_unique<Shared>();
+    surfaces()[0] = std::make_unique<Ctx>(*shared);
+    g = surfaces()[0].get();
     if (!fonts_init()) { g_error = "The built-in font could not be read"; destroy(); return false; }
     g->th = g->thTo = theme_make(0);
     g->clips.assign(1, {0, 0, 0, 0});
@@ -955,6 +965,7 @@ void zoom_to(float f) {
 }
 void destroy() {
     if (!g) return;
+    g = surfaces()[0].get();
     look_close();
     collab_close();
     if (g->rd) g->rd->shutdown();
@@ -963,8 +974,9 @@ void destroy() {
     views_clear();
     charts_clear();
     extra_clear();
-    delete g;
     g = nullptr;
+    surfaces().clear();
+    shared.reset();
 }
 
 } // namespace mg
@@ -1061,6 +1073,32 @@ const char* mg_shader_source(int which) {
     }
 }
 void mg_embed_shutdown(void) { destroy(); }
+int mg_surface(int id) {
+    if (!g || id < 0) return 0;
+    if (id == g->surface) return 1;
+    if (g->inFrame) { g_error = "Choose the surface before mg_frame_begin, or after mg_frame_end"; return 0; }
+    auto& at = surfaces()[id];
+    if (!at) {
+        const Ctx& m = *surfaces()[0];
+        at = std::make_unique<Ctx>(*shared);
+        at->surface = id;
+        at->follow = FOLLOW_THEME | FOLLOW_MOTION | FOLLOW_GLOW;
+        at->seed = hash(ID_SEED ^ (u64)id, "surface");
+        at->rd = m.rd; at->clipGet = m.clipGet; at->clipSet = m.clipSet; at->clip = m.clip;
+        at->th = at->thTo = m.thTo;
+        at->clips.assign(1, {0, 0, 0, 0});
+    }
+    g = at.get();
+    return 1;
+}
+int mg_surface_now(void) { return g ? g->surface : 0; }
+void mg_surface_free(int id) {
+    if (!g || id <= 0) return;
+    auto it = surfaces().find(id);
+    if (it == surfaces().end()) return;
+    if (g == it->second.get()) { if (g->inFrame) return; g = surfaces()[0].get(); }
+    surfaces().erase(it);
+}
 void mg_frame_begin(float w, float h, float scale, float dt) { if (g) frame_begin(w, h, scale > 0 ? scale : 1, dt); }
 void mg_frame_end(void) { if (g) frame_end(); }
 
@@ -1117,7 +1155,7 @@ void mg_zoom(float f) {
     g->look.zoom0 = clampf(f, .4f, 4);
     zoom_to(g->look.zoom0 * (std::isnan(g->look.v[Look::SIZE]) ? 1 : g->look.v[Look::SIZE]));
 }
-void mg_animations(int e) { if (g) g->animOn = e != 0; }
+void mg_animations(int e) { if (g) { g->animOn = e != 0; g->follow &= ~FOLLOW_MOTION; } }
 void mg_mouse(float* x, float* y) { if (x) *x = g ? g->mx : 0; if (y) *y = g ? g->my : 0; }
 void mg_tooltip(const char* t) { if (g && t && g->last.hover && g->active == 0) { if (g->tipId != g->last.id) { g->tipId = g->last.id; g->tipTimer = 0; } g->tooltip = t; } }
 void mg_notify(int level, const char* title, const char* text, float secs) {

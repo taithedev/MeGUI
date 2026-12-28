@@ -1,4 +1,6 @@
-**New in 1.13.1: the designer in Visual Studio has everything MeGUI Creator has.**
+**New in 1.13.1: the designer in Visual Studio has everything MeGUI Creator has, and Unity has interfaces in the 3D world.**
+
+**Visual Studio**
 
 - **Animate tab** with the timeline, ready movements and particles, right inside Visual Studio.
 - **Draw** with the mouse, right on the form.
@@ -7,7 +9,20 @@
 
 **Update the designer:** close Visual Studio, download `MeGUI.Designer.vsix` below and double-click it. It replaces the old one, whichever version that is. Visual Studio does not do this by itself.
 
-The packages for Unity and C# did not change: they are in [release 1.13.0](https://github.com/taithedev/MeGUI/releases/tag/v1.13.0).
+**Unity, in 3D**
+
+- **Any number of interfaces in the world**, next to the one on the screen. Each has its own form, mouse, keyboard and theme.
+- **Panels with a size in meters**, flat or bent like a cockpit, that can turn to the player.
+- **Windows that float in the air**, and **names over heads** with an icon and a bar.
+- **On any mesh**: a monitor, a cube, your own model.
+- **For VR**: a laser or a fingertip on the hand.
+- **GameObject > MeGUI** has four new prefabs, and the new sample "World" shows all of it.
+
+**C++**
+
+- `mg_surface` runs several interfaces at once in one program, each with its own size, input and windows.
+
+The package for C# did not change: it is in [release 1.13.0](https://github.com/taithedev/MeGUI/releases/tag/v1.13.0).
 
 **Since 1.13.0: projects with pages, 200 presets, 19 new controls, accounts, a marketplace, AI, music, and MeGUI Pro.**
 

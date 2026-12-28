@@ -1245,7 +1245,7 @@ int mg_form_window(const char* form, unsigned flags) {
     for (auto& i : f->items) i.event = false;
     int n = 0;
     const std::string title = f->title + "##" + (f->window.empty() ? f->name : f->window);
-    if (!(flags & MG_WINDOW_FILL)) for (auto& q : g->windows) if (q->id == hash(hash(14695981039346656037ull, "window:"), title.c_str()) && q->frame >= 0) window_fit(*q, w, h);
+    if (!(flags & MG_WINDOW_FILL)) for (auto& q : g->windows) if (q->id == hash(hash(g->seed, "window:"), title.c_str()) && q->frame >= 0) window_fit(*q, w, h);
     if (mg_window_begin(title.c_str(), w, h, flags)) {
         if (!(flags & MG_WINDOW_FILL) && g->win->fitW <= 0) { g->win->fitW = w; g->win->fitH = h; }
         if (!f->background.empty() && !(flags & MG_WINDOW_FILL && liquid())) mg_window_effect(f->background.c_str(), f->backdrop / 100);

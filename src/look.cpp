@@ -49,6 +49,7 @@ Look& change() {
 void apply() {
     Look& k = g->look;
     if (!k.on) return;
+    g->follow &= ~FOLLOW_THEME;
     bool some = !k.theme.empty();
     for (bool h : k.has) some = some || h;
     for (float v : k.v) some = some || set(v);

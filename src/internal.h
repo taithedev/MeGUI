@@ -346,7 +346,21 @@ bool close_scope(Sc k);
 bool within(Sc k);
 void close_loose(); // what was left open outside of windows; names and groups can go around windows
 
+// What all surfaces have in common: the letters that are drawn already, and what the program has added.
+struct Shared {
+    Atlas atlas;
+    std::vector<std::pair<std::string, Theme>> themes; // added by the program
+    std::vector<std::string> customFx;
+    signed char packs[16] = {}; // of backgrounds.h: 0 not made yet, 1 ready, -1 the graphics card refused it
+};
+constexpr u64 ID_SEED = 14695981039346656037ull;
+enum { FOLLOW_THEME = 1, FOLLOW_MOTION = 2, FOLLOW_GLOW = 4 };
+
 struct Ctx {
+    explicit Ctx(Shared& s) : atlas(s.atlas), themes(s.themes), customFx(s.customFx), packs(s.packs) {}
+    int surface = 0;    // see mg_surface
+    unsigned follow = 0; // what it takes from surface 0 as long as it has nothing of its own
+    u64 seed = ID_SEED;  // so that equal names on two surfaces are two things
     std::vector<Sc> scopes;
     int refused = 0; // windows that were begun inside of a window
     // frame
@@ -374,7 +388,7 @@ struct Ctx {
     // identity
     struct IdSave { size_t len; u64 h; };
     std::vector<IdSave> ids;
-    u64 idHash = 14695981039346656037ull;
+    u64 idHash = ID_SEED;
     std::string lastLabel; int lastDup = 0; // a copy of the label: bindings pass temporary strings
     std::unordered_map<u64, State> states;
     std::unordered_map<u64, Scroll> scrolls;
@@ -455,11 +469,11 @@ struct Ctx {
     DrawList back, over, out;
     DrawList every, tip, tag; // shown on all windows; a tooltip or drag label outside the app
     DrawList* dl = nullptr;
-    Atlas atlas;
+    Atlas& atlas;
     Theme th, thTo;
     int themeIndex = 0;
     Look look;
-    std::vector<std::pair<std::string, Theme>> themes; // added by the program
+    std::vector<std::pair<std::string, Theme>>& themes;
     std::vector<Style> styles;
     Radii corners;           // for the next shape or control
     const Radii* shape = nullptr; // what is drawn now has these radii
@@ -468,8 +482,8 @@ struct Ctx {
     std::unordered_map<u64, Tween> tweens;
     std::vector<Group> groups;
     std::vector<Burst> bursts;
-    std::vector<std::string> customFx;
-    signed char packs[16] = {}; // of backgrounds.h: 0 not made yet, 1 ready, -1 the graphics card refused it
+    std::vector<std::string>& customFx;
+    signed char (&packs)[16];
     float bloom = 0, bloomRadius = .6f;
     float align = 0;      // where paragraphs begin: 0 left, .5 in the middle, 1 right
     float emit = -1;      // how much the next primitives glow; below 0 = accent colors glow by themselves
