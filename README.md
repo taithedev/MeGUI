@@ -225,7 +225,7 @@ Everything is encrypted with the code in the invitation (ChaCha20-Poly1305). A r
 
 ### Your program around it
 
-The Code tab writes the C++ program around your form:
+The Code tab writes the program around your form, in C++, C, Rust, C#, F#, Visual Basic, PowerShell, Python, JavaScript, TypeScript, Java, Lua, Luau for Roblox, or for Unity. In C++:
 
 ```cpp
 #include <megui.hpp>
