@@ -1685,8 +1685,17 @@ int main(int argc, char** argv) {
         CHECK(account_token("https://somebody.example").empty()); // only the server that gave it gets it
         CHECK(say("in", 200, "{\"token\":\"" + token + "\",\"name\":\"Ada\",\"owner\":true,\"pro\":99991231,\"license\":\"nonsense\"," + room + "}") && !mg_pro());
         CHECK(say("list", 200, "{\"forms\":[{\"id\":\"0123456789abcdef\",\"name\":\"One\",\"size\":2000,\"at\":1700000000000},{\"id\":\"../../evil\",\"name\":\"Two\"}],\"shared\":[{\"id\":\"fedcba9876543210\",\"name\":\"S\",\"likes\":3,\"hidden\":true}]}"));
-        CHECK(say("sums", 200, "{\"accounts\":2,\"pro\":1,\"codes\":0,\"forms\":4,\"reported\":[{\"id\":\"0123456789abcdef\",\"name\":\"R\",\"reports\":2}]}") && say("codes", 201, "{\"codes\":[\"MEPRO-1\",\"MEPRO-2\"]}"));
+        CHECK(say("sums", 200, "{\"accounts\":2,\"pro\":1,\"codes\":0,\"forms\":4,\"notice\":\"Hello\",\"reported\":[{\"id\":\"0123456789abcdef\",\"name\":\"R\",\"reports\":2,\"badge\":\"verified\"}]}") && say("codes", 201, "{\"codes\":[\"MEPRO-1\",\"MEPRO-2\"]}"));
         for (int t = ACCOUNT_FORMS; t <= ACCOUNT_OWNER; t++) { mg_popup_close(); account_open(t); look(12); }
+        // badges only as the server gives them, and the parts of the owner
+        CHECK(say("start", 200, "{\"name\":\"Ada\",\"owner\":true,\"badge\":\"owner\",\"pro\":99991231," + room + "}") && account_badge() == "owner"); look(3);
+        CHECK(say("start", 200, "{\"name\":\"Ada\",\"owner\":true,\"badge\":\"king\",\"pro\":0," + room + "}") && account_badge().empty());
+        CHECK(say("people", 200, "{\"people\":[{\"name\":\"Ada\",\"badge\":\"owner\",\"at\":1},{\"name\":\"Bob\",\"badge\":\"verified\",\"pro\":20270131,\"shared\":1},{\"name\":\"Cy\",\"blocked\":true,\"at\":1e30},{\"name\":5},{}]}"));
+        account_open(ACCOUNT_OWNER); look(3);
+        auto step = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("mk", MG_WINDOW_FILL | MG_DESIGNER_CREATOR); mg_frame_end(); };
+        for (int x = 360; x < 920; x += 80) for (int y = 230; y < 680; y += 30) { mg_input_mouse((float)x, (float)y); step(); mg_input_button(0, 1); step(); mg_input_button(0, 0); step(); if (g->popups.empty()) { account_open(ACCOUNT_OWNER); step(); } } // everywhere, with no server behind it
+        for (int k = 0; k < 4 && !g->popups.empty(); k++) { mg_popup_close(); step(); }
+        CHECK(say("withdraw", 200, "{\"ok\":true}") && say("notice", 200, "{\"ok\":true}") && say("person", 200, "{\"name\":\"Bob\"}") && say("people", 200, "{}")); mg_popup_close(); account_open(ACCOUNT_OWNER); look(3);
         CHECK(!say("keep", 409, "{\"error\":\"Your account is full\"}") && account_on()); look(3);
         CHECK(!say("list", 401, "{\"error\":\"Sign in first\"}") && !account_on()); look(3); // taken back by the server
         mg_popup_close(); account_forget(); market_forget();

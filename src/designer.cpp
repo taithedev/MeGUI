@@ -1919,7 +1919,7 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
             const Rect r = alloc(34, 30);
             const u64 id = hash_id("account");
             const Hit h = hit(id, r);
-            if (account_on()) face(account_name(), r.cx(), r.cy(), h.hover ? 29.f : 27.f, mg_pro() ? 1 : 0);
+            if (account_on()) face(account_name(), r.cx(), r.cy(), h.hover ? 29.f : 27.f, mg_pro() ? 1 : 0), badge(account_badge(), r.cx() + 5, r.cy() - 9, 13);
             else { if (h.hover) circle(r.cx(), r.cy(), 15, fade(T(MG_COL_TEXT), .1f)); icon("user-circle", r.cx(), r.cy(), 21, h.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_DIM)); }
             focus_ring(h, r, 15);
             set_last(id, r, h.hover);

@@ -10,7 +10,7 @@
 - **30 new backgrounds** in the groups Calm and Games, 150 in all, and **22 new themes**, 54 in all.
 - **40 new sounds**, 9 sets of sounds for the controls, and **25 soundtracks** that need no files.
 - **`megui_mcp`** lets Claude, ChatGPT, Gemini and GitHub Copilot work on your forms.
-- **The Marketplace** in the Creator: look through forms other people shared, use one, share your own. You can also run your own.
+- **The Marketplace** in the Creator: look through forms other people shared, use one, share your own. With verified badges, picked forms, and a tab for the owner: people, codes, reports, a message to everybody, and numbers. You can also run your own.
 - **`megui_embed_forms`** puts forms into your program, so there is nothing of MeGUI beside it.
 - **For Visual Studio:** a C# template with ten finished programs, in the branch visual-studio-template.
 - **MeGUI Pro**, $20 a month: 5 people in one form, 62 more icons and 32 more sounds and 500 forms online. Everything else stays free.

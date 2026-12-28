@@ -41,6 +41,7 @@ Everything about accounts is in the same database:
 | `accounts` | Names, passwords as scrypt hashes, and until when somebody has Pro. No email addresses |
 | `sessions`, `codes` | Hashes of the texts that keep people signed in, and of codes for Pro. The texts themselves are not kept |
 | `mine`, `forms`, `shared` | Forms people keep for themselves, forms in the marketplace, and which account shared them |
+| `badges`, `picks`, `settings` | Who is verified or blocked, which forms come first, and your message above the marketplace |
 | `secrets` | The key that signs licenses. The server makes it at the first start |
 
 **Make yourself the owner.** Make an account in the Creator like everybody else, then run this once in the SQL editor of your database, with your name in small letters:
@@ -49,7 +50,23 @@ Everything about accounts is in the same database:
 UPDATE accounts SET owner = 1 WHERE low = 'your-name';
 ```
 
-After that your account has a tab **Owner**: make codes for Pro to sell or give away, give Pro to a name, and hide or delete forms that were reported.
+After that your account has a gold badge, Pro that never ends, room for 2000 forms and 100 MB, no limit of forms a day, and a tab **Owner**:
+
+| Part | What you do there |
+|---|---|
+| People | Look through all accounts. Give or take the **verified badge**, give or end Pro, block somebody from sharing |
+| Codes | Make codes for Pro to sell or give away, and withdraw one nobody has used |
+| Forms | See what was reported. Hide it, show it again, or delete it |
+| Message | Up to 200 characters that everybody reads above the marketplace |
+| Numbers | Accounts, new ones this week, Pro, badges, forms, likes and how much room is used |
+
+In the marketplace itself you see a star on every form: **pick** it, and it comes first for everybody. Your flag hides a form at once.
+
+![The tab Owner](../docs/previews/owner.png)
+
+**The verified badge** is the blue mark after a name, in the Creator and in the browser. It comes from the account that shared the form, so nobody gets one by writing a name or a check mark. People with a badge can share 30 forms a day, and reports alone do not hide their forms: you see them and decide.
+
+**Blocking** takes everything of an account out of the marketplace and stops it from sharing. The person keeps their own forms and can still sign in, and when you undo it everything is back. Sharing without an account stays possible for everybody, with 10 forms a day.
 
 **The key.** Programs check licenses with its public half, which `/api/key` shows and `MG_PRO_PUBLIC_KEY` in `src/pro.h` holds. The private half never leaves the database, so **keep a backup of the table `secrets`**: without it, copies of MeGUI that people already have accept no new licenses.
 
@@ -61,7 +78,7 @@ Type the address into **Market > Address**, or put it into `src/pro.h` as `MG_MA
 
 - A form is text of at most 64 KB. Shader code people wrote themselves and links to web pages are refused, and the Creator checks this again before it shows a form.
 - 10 forms a day from one address. The address itself is not kept, only a hash of it.
-- A form that 3 people report is hidden until you look at it.
+- A form that 3 people report is hidden until you look at it, unless it is by somebody with a badge.
 - After 8 wrong passwords for a name from one address, it has to wait a quarter of an hour. 5 new accounts a day from one address.
 - Deleting an account deletes its forms, also those in the marketplace.
 - MeGUI sends the token of an account only to the server that gave it.

@@ -200,13 +200,14 @@ Press the round button at the top right. With an account
 
 - your **forms are online**, and you open them on any computer. Only you can see them. There is room for 30, and with Pro for 500,
 - what you share in the Marketplace **carries your name**, and nobody else can use it there,
-- **MeGUI Pro** turns itself on wherever you sign in.
+- **MeGUI Pro** turns itself on wherever you sign in,
+- you can get the **verified badge**: a blue mark after your name that nobody can copy. The owner of the marketplace gives it.
 
 It needs a name and a password, no email address. You get a recovery code once: keep it, it is the only way back when you forget the password. Everything works without an account too, and you can delete it with all that belongs to it at any time.
 
 ### The Marketplace
 
-Press **Market** to look through forms other people shared, open a copy, and share your own. Code and web links of others never come with a form. You can also [look at it in the browser](https://br-bitter-poetry-bn6mi2c8-market.compute.c-10.us-east-2.aws.neon.tech/). To run one of your own, for a team or a class, see [marketplace](marketplace/README.md) and type its address into the tab Address.
+Press **Market** to look through forms other people shared, open a copy, and share your own. Code and web links of others never come with a form. A blue mark means that the person is verified, a gold one that it is the owner, and picked forms come first. You can also [look at it in the browser](https://br-bitter-poetry-bn6mi2c8-market.compute.c-10.us-east-2.aws.neon.tech/). To run one of your own, for a team or a class, see [marketplace](marketplace/README.md) and type its address into the tab Address.
 
 ![The marketplace](docs/previews/marketplace.png)
 

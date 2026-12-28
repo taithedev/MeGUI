@@ -7,7 +7,7 @@
 namespace mg {
 namespace {
 
-struct Offer { std::string id, name, about, group, author, text; int likes = 0, used = 0; bool less = false, liked = false, flagged = false; Form look; bool many = false; };
+struct Offer { std::string id, name, about, group, author, text, badge; bool pick = false; int likes = 0, used = 0; bool less = false, liked = false, flagged = false; Form look; bool many = false; };
 struct Own { std::string id, key, name, at; }; // at: the marketplace it is in
 const char* const GROUPS[] = {"Everything", "Apps", "Sign in", "Settings", "Shop", "Games", "Data", "Messages", "Tools", "Media", "Other"};
 struct Market {
@@ -18,8 +18,9 @@ struct Market {
     float typed = -1; // when the search changed
     std::vector<Offer> offers;
     std::vector<Own> own;
-    std::string trouble;
-    std::future<std::vector<Offer>> list; std::shared_ptr<std::pair<std::string, bool>> listed;
+    std::string trouble, notice;
+    struct News { std::string trouble, notice; bool more = false; };
+    std::future<std::vector<Offer>> list; std::shared_ptr<News> listed;
     std::future<Reply> send; std::string sending; int drop = -1;
     std::vector<std::future<Reply>> small;
 };
@@ -58,6 +59,8 @@ std::string why(const Reply& r) { Json j; return !r.error.empty() ? r.error : js
 bool offer(const Json& j, Offer& o) {
     std::string err;
     o.id = j["id"].text(); o.name = plain(j["name"].text(), 40); o.about = plain(j["about"].text(), 100); o.group = plain(j["group"].text(), 30); o.author = plain(j["author"].text(), 30);
+    if (j["badge"].text() == "owner" || j["badge"].text() == "verified") o.badge = j["badge"].text();
+    o.pick = j["pick"].b;
     o.likes = (int)clampf((float)j["likes"].n, 0, 1e9f); o.used = (int)clampf((float)j["downloads"].n, 0, 1e9f);
     if (o.id.size() != 16 || o.id.find_first_not_of("0123456789abcdef") != o.id.npos) return false;
     o.text = market_clean(j["text"].text(), err, &o.less);
@@ -73,19 +76,19 @@ void ask_list() {
     m.asked = true;
     m.trouble.clear();
     const std::string url = m.address + "/api/forms?page=" + std::to_string(m.page) + "&sort=" + (m.sort == 1 ? "liked" : m.sort == 2 ? "used" : "new") + (m.group ? "&group=" + escape(GROUPS[m.group]) : "") + (*m.find ? "&q=" + escape(m.find) : "");
-    auto news = m.listed = std::make_shared<std::pair<std::string, bool>>();
+    auto news = m.listed = std::make_shared<Market::News>();
     m.list = std::async(std::launch::async, [url, news] {
         std::vector<Offer> o;
         const Reply r = http("GET", url);
         Json j;
-        if (r.status != 200 || !json_read(r.body, j) || j["forms"].kind != Json::Array) { news->first = r.status == 200 ? "There is no marketplace at this address" : why(r); return o; }
-        news->second = j["more"].b;
+        if (r.status != 200 || !json_read(r.body, j) || j["forms"].kind != Json::Array) { news->trouble = r.status == 200 ? "There is no marketplace at this address" : why(r); return o; }
+        news->more = j["more"].b; news->notice = plain(j["notice"].text(), 200);
         for (auto& f : j["forms"].a) { Offer q; if (o.size() < 50 && offer(f, q)) o.push_back(std::move(q)); }
         return o;
     });
 }
 template <class T> bool there(std::future<T>& f) { return f.valid() && f.wait_for(std::chrono::seconds(0)) == std::future_status::ready; }
-void tell(const std::string& id, const char* what) { Market& m = M_(); const std::string url = m.address + "/api/forms/" + id + "/" + what, me = strcmp(what, "report") ? "" : account_owner(m.address) ? account_token(m.address) : ""; m.small.push_back(std::async(std::launch::async, [url, me] { return http("POST", url, "{}", me); })); }
+void tell(const std::string& id, const char* what) { Market& m = M_(); const std::string url = m.address + "/api/forms/" + id + "/" + what, me = strcmp(what, "report") && !strstr(what, "pick") ? "" : account_owner(m.address) ? account_token(m.address) : ""; m.small.push_back(std::async(std::launch::async, [url, me] { return http("POST", url, "{}", me); })); }
 void again() { M_().page = 0; M_().asked = false; }
 
 void browse(std::string& chosen, bool& use) {
@@ -100,9 +103,11 @@ void browse(std::string& chosen, bool& use) {
     if (mg_combo("##market sort", &m.sort, SORTS, 3)) again();
     mg_row_end();
     if (m.typed >= 0 && (g->time - m.typed > .5f || g->time < m.typed)) { m.typed = -1; again(); }
-    if (there(m.list)) { m.offers = m.list.get(); m.trouble = m.listed->first; m.more = m.listed->second; }
+    if (there(m.list)) { m.offers = m.list.get(); m.trouble = m.listed->trouble; m.more = m.listed->more; if (!m.page) m.notice = m.listed->notice; }
     if (!m.asked) ask_list();
     m.small.erase(std::remove_if(m.small.begin(), m.small.end(), [](std::future<Reply>& f) { return there(f); }), m.small.end());
+    if (!m.notice.empty()) mg_alert("From the owner", m.notice.c_str(), MG_INFO, nullptr);
+    const bool boss = account_owner(m.address);
     mg_scroll_begin("##market all", 420);
     top().gap = 14;
     const int cols = std::max(1, (int)((top().w + 14) / 230));
@@ -128,9 +133,21 @@ void browse(std::string& chosen, bool& use) {
             form_mini(o.look, c.inset(10 - 3 * v), true);
             clip_pop();
             focus_ring(h, c, M(MG_METRIC_CARD_RADIUS));
-            text_fit(c.x + 2, c.b() + 13, w - 62, fsz(), 1, T(MG_COL_TEXT), o.name.c_str());
+            text_fit(c.x + 2, c.b() + 13, w - (boss ? 88 : 62), fsz(), 1, T(MG_COL_TEXT), o.name.c_str());
             text_fit(c.x + 2, c.b() + 30, w - 4, fsz() - 1.5f, 0, T(MG_COL_TEXT_DIM), (o.about.empty() ? o.group : o.about).c_str());
-            text_fit(c.x + 2, c.b() + 46, w - 4, fsz() - 2, 0, T(MG_COL_TEXT_FAINT), ("by " + o.author + (o.many ? ", with pages" : "") + (o.less ? ", without its code and links" : "")).c_str());
+            float x2 = c.x + 2 + text_fit(c.x + 2, c.b() + 46, w - 24, fsz() - 2, 0, T(MG_COL_TEXT_FAINT), ("by " + o.author).c_str());
+            if (!o.badge.empty()) x2 += 4 + badge(o.badge, x2 + 4, c.b() + 46, 13);
+            const std::string rest = std::string(o.many ? ", with pages" : "") + (o.less ? ", without its code and links" : "");
+            if (!rest.empty() && x2 < c.r() - 20) text_fit(x2, c.b() + 46, c.r() - x2, fsz() - 2, 0, T(MG_COL_TEXT_FAINT), rest.c_str());
+            if (o.pick) { const char* const PICKED = "Picked"; const float pw = pill_w(PICKED); rect({c.x + 8, c.y + 5, pw, 20}, 7, {T(MG_COL_WINDOW).r, T(MG_COL_WINDOW).g, T(MG_COL_WINDOW).b, 1}); pill(c.x + 8, c.y + 15, PICKED, MG_INFO); }
+            if (boss) { // puts it first for everybody
+                const Rect s{c.r() - 82, c.b() + 3, 20, 20};
+                const Hit hs = hit(hash_id("pick"), s);
+                icon("star", s.cx(), s.cy(), 13, o.pick ? T(MG_COL_WARNING) : hs.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_FAINT));
+                focus_ring(hs, s, 4);
+                if (hs.click) { o.pick = !o.pick; tell(o.id, o.pick ? "pick" : "unpick"); }
+                if (hs.hover) mg_tooltip(o.pick ? "No longer first" : "Pick it: it comes first for everybody");
+            }
             const Rect like{c.r() - 56, c.b() + 3, 32, 20}, flag{c.r() - 20, c.b() + 3, 20, 20};
             const Hit hl = hit(hash_id("like"), like), hf = hit(hash_id("flag"), flag);
             icon("heart", like.x + 8, like.cy(), 13, o.liked ? T(MG_COL_DANGER) : hl.hover ? T(MG_COL_TEXT) : T(MG_COL_TEXT_FAINT));
@@ -139,7 +156,7 @@ void browse(std::string& chosen, bool& use) {
             focus_ring(hl, like, 4); focus_ring(hf, flag, 4);
             if (hl.click && !o.liked) { o.liked = true; o.likes++; tell(o.id, "like"); }
             if (hf.click && !o.flagged) { o.flagged = true; tell(o.id, "report"); if (account_owner(m.address)) mg_notify(MG_SUCCESS, "Hidden", "You can show it again under Account, Owner.", 4); else mg_notify(MG_INFO, "Reported", "Thank you. Forms that several people report are taken out.", 4); }
-            if (hf.hover) mg_tooltip("Report it, for example when it is rude or not theirs");
+            if (hf.hover) mg_tooltip(boss ? "Hide it" : "Report it, for example when it is rude or not theirs");
             if (h.click) { chosen = o.text; use = true; tell(o.id, "used"); }
             id_pop();
         }
@@ -166,7 +183,7 @@ void share(const std::string& mine) {
     mg_input_text("Name", m.name, sizeof m.name, "What it is", 0);
     mg_input_text("In one line", m.about, sizeof m.about, "What it is good for", 0);
     const std::string me = account_token(m.address);
-    if (!me.empty()) { snprintf(m.author, sizeof m.author, "%s", account_name().c_str()); mg_person(m.author, "It is shared with the name of your account", MG_PERSON_ONLINE); }
+    if (!me.empty()) { snprintf(m.author, sizeof m.author, "%s", account_name().c_str()); account_card(); mg_text_muted("It is shared with the name of your account."); }
     else {
         mg_input_text("Your name", m.author, sizeof m.author, "Everybody sees it. It can be made up", 0);
         if (mg_button_ex("Or sign in, so it is yours on every computer", "user", MG_BUTTON_GHOST)) { mg_popup_close(); account_open(ACCOUNT_SHARED); }
@@ -257,7 +274,7 @@ bool market_dialog(const std::string& mine, std::string& chosen) {
             while (!a.empty() && (a.back() == '/' || a.back() == ' ')) a.pop_back();
             if (!a.empty() && a.find("://") == a.npos) a = "https://" + a;
             m.address = a.empty() ? MG_MARKET : a;
-            keep(); m.offers.clear(); again();
+            keep(); m.offers.clear(); m.notice.clear(); again();
             if (!m.address.empty()) m.tab = 0;
         }
         mg_text_muted("Forms are read from there, and go there when you share one. Nothing else is sent.");

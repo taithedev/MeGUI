@@ -10,10 +10,17 @@ export const TABLES = [
   "CREATE TABLE IF NOT EXISTS shared (form TEXT PRIMARY KEY, account TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS codes (hash TEXT PRIMARY KEY, months INTEGER NOT NULL, account TEXT, at BIGINT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS badges (account TEXT NOT NULL, kind TEXT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (account, kind))", // kind: verified, or blocked
+  "CREATE TABLE IF NOT EXISTS picks (form TEXT PRIMARY KEY, at BIGINT NOT NULL)", "CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
   "CREATE INDEX IF NOT EXISTS sessions_account ON sessions (account)", "CREATE INDEX IF NOT EXISTS shared_account ON shared (account)",
 ];
+// Pieces of SQL. The badge comes from the account that shared a form, never from the name that is written on it.
+const has = (kind) => `EXISTS (SELECT 1 FROM badges WHERE badges.account = accounts.id AND badges.kind = '${kind}')`;
+const BADGE = `CASE WHEN accounts.owner = 1 THEN 'owner' WHEN ${has("verified")} THEN 'verified' ELSE '' END`;
+export const ROW = `forms.*, COALESCE((SELECT ${BADGE} FROM shared JOIN accounts ON accounts.id = shared.account WHERE shared.form = forms.id), '') AS badge, (SELECT COUNT(*) FROM picks WHERE picks.form = forms.id) AS pick`;
+export const OPEN = "hidden = 0 AND NOT EXISTS (SELECT 1 FROM shared JOIN badges ON badges.account = shared.account WHERE shared.form = forms.id AND badges.kind = 'blocked')";
 const MINUTE = 60000, DAY = 86400000, NEVER = 99991231, LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // without the ones that look alike
-const FREE = { forms: 30, bytes: 2 << 20 }, PRO = { forms: 500, bytes: 40 << 20 }, FORM = 262144;
+const FREE = { forms: 30, bytes: 2 << 20 }, PRO = { forms: 500, bytes: 40 << 20 }, OWNER = { forms: 2000, bytes: 100 << 20 }, FORM = 262144;
 const hash = (s) => createHash("sha256").update(s).digest("hex");
 const code = (parts) => Array.from({ length: parts }, () => Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join("")).join("-");
 const bare = (s) => (typeof s === "string" ? s.toUpperCase().replace(/[^A-Z0-9]/g, "") : "");
@@ -32,6 +39,7 @@ const NOBODY = "00".repeat(16) + ":" + "00".repeat(32); // so an unknown name ta
 
 export function accounts({ db, salt, now, json, no, read, shown }) {
   let key;
+  const boss = (a) => Number(a.owner) === 1, until = (a) => (boss(a) ? NEVER : Number(a.pro)), space = (a) => (boss(a) ? OWNER : until(a) >= number(now()) ? PRO : FREE); // the owner has Pro without a code
   const signer = async () => {
     if (key) return key;
     const pem = generateKeyPairSync("ed25519").privateKey.export({ format: "pem", type: "pkcs8" });
@@ -39,7 +47,7 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
     return (key = createPrivateKey((await db.q("SELECT value FROM secrets WHERE name = 'license'"))[0].value));
   };
   const license = async (a) => { // short ones that are renewed by themselves: when Pro ends, it ends on every computer
-    const today = number(now()), pro = Number(a.pro);
+    const today = number(now()), pro = until(a);
     if (pro < today) return "";
     const text = Buffer.from(`pro ${a.id} ${Math.min(pro, number(now() + 40 * DAY))}`);
     return `MEGUI-${text.toString("base64url")}.${sign(null, text, await signer()).toString("base64url")}`;
@@ -55,8 +63,8 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
     return token;
   };
   const about = async (a) => {
-    const [m] = await db.q("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM mine WHERE account = ?", [a.id]), pro = Number(a.pro) >= number(now()), room = pro ? PRO : FREE;
-    return { name: a.name, owner: Number(a.owner) === 1, pro: pro ? Number(a.pro) : 0, license: await license(a), forms: Number(m.n), bytes: Number(m.size), room };
+    const [m] = await db.q(`SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS size, (SELECT ${BADGE} FROM accounts WHERE accounts.id = ?) AS badge FROM mine WHERE account = ?`, [a.id, a.id]), room = space(a);
+    return { name: a.name, owner: boss(a), badge: m.badge ?? "", pro: until(a) >= number(now()) ? until(a) : 0, license: await license(a), forms: Number(m.n), bytes: Number(m.size), room };
   };
   const secret = (p, name = "") => {
     if (typeof p !== "string" || [...p].length < 10) return "The password needs 10 characters or more";
@@ -67,11 +75,12 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
   const who = async (request) => { // the account that asks, or nothing
     const t = (request.headers.get("authorization") ?? "").replace(/^Bearer /, "");
     if (t.length !== 43) return null;
-    const [a] = await db.q("SELECT accounts.*, sessions.used AS used FROM sessions JOIN accounts ON accounts.id = sessions.account WHERE hash = ? AND used > ?", [hash(t), now() - 90 * DAY]);
+    const [a] = await db.q(`SELECT accounts.*, ${BADGE} AS badge, CASE WHEN ${has("blocked")} THEN 1 ELSE 0 END AS blocked, sessions.used AS used FROM sessions JOIN accounts ON accounts.id = sessions.account WHERE hash = ? AND used > ?`, [hash(t), now() - 90 * DAY]);
     if (a && Number(a.used) < now() - DAY) await db.q("UPDATE sessions SET used = ? WHERE hash = ?", [now(), hash(t)]);
     return a ? { ...a, session: hash(t) } : null;
   };
 
+  const notice = async () => (await db.q("SELECT value FROM settings WHERE name = 'notice'"))[0]?.value ?? "";
   const answer = async (request, path, computer) => { // a Response, or null when this is not about accounts
     const m = path.match(/^\/api\/(account|session|recover|mine|pro|owner|key)(?:\/([\w-]+))?$/), method = request.method;
     if (!m) return null;
@@ -130,8 +139,9 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
         await db.q("DELETE FROM sessions WHERE account = ? AND hash <> ?", [a.id, a.session]); // everywhere else
         return json({ ok: true });
       }
+      await db.q("DELETE FROM picks WHERE form IN (SELECT form FROM shared WHERE account = ?)", [a.id]);
       await db.q("DELETE FROM forms WHERE id IN (SELECT form FROM shared WHERE account = ?)", [a.id]);
-      for (const t of ["shared", "mine", "sessions"]) await db.q(`DELETE FROM ${t} WHERE account = ?`, [a.id]);
+      for (const t of ["shared", "mine", "sessions", "badges"]) await db.q(`DELETE FROM ${t} WHERE account = ?`, [a.id]);
       await db.q("DELETE FROM accounts WHERE id = ?", [a.id]);
       return json({ ok: true });
     }
@@ -142,7 +152,7 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
         if (!title) return no(400, "It needs a name");
         if (!size || !/^megui (form|project) 1\r?\n/.test(text) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text) || !text.isWellFormed()) return no(400, "This is no form of MeGUI");
         if (size > FORM) return no(413, "The form is too large, 256 KB is the most");
-        const room = Number(a.pro) >= number(now()) ? PRO : FREE, [m2] = await db.q("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM mine WHERE account = ? AND name <> ?", [a.id, title]);
+        const room = space(a), [m2] = await db.q("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM mine WHERE account = ? AND name <> ?", [a.id, title]);
         if (Number(m2.n) >= room.forms || Number(m2.size) + size > room.bytes) return no(409, `Your account is full: ${room.forms} forms and ${room.bytes >> 20} MB are the most${room === FREE ? ", and more with Pro" : ""}`);
         const [r] = await db.q("INSERT INTO mine (id, account, name, body, size, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (account, name) DO UPDATE SET body = excluded.body, size = excluded.size, at = excluded.at RETURNING id", [randomBytes(8).toString("hex"), a.id, title, text, size, now()]);
         return json({ id: r.id }, 201);
@@ -151,6 +161,7 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
       if (more && method === "DELETE") { await db.q("DELETE FROM mine WHERE id = ? AND account = ?", [more, a.id]); return json({ ok: true }); }
     }
     if (what === "pro" && !more && method === "POST") { // a code that was bought
+      if (boss(a)) return no(400, "You are the owner: your Pro never ends. Keep the code for somebody else");
       if (await many(computer, "try", 15 * MINUTE) >= 20) return no(429, "Too many tries. Wait a quarter of an hour");
       const [c] = await db.q("UPDATE codes SET account = ?, at = ? WHERE hash = ? AND account IS NULL RETURNING months", [a.id, now(), hash(bare(o.code))]);
       if (!c) { await count(computer, "try"); return no(403, "This code is wrong, or it was used already"); }
@@ -162,7 +173,7 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
       return no(409, "Try it again");
     }
     if (what === "owner") {
-      if (Number(a.owner) !== 1) return no(403, "Only the owner of MeGUI can do this");
+      if (!boss(a)) return no(403, "Only the owner of MeGUI can do this");
       if (more === "codes" && method === "POST") { // months 0: for ever. They are shown once
         const n = Math.trunc(Number(o.count)), months = Math.trunc(Number(o.months));
         if (!(n >= 1 && n <= 50) || !(months >= 0 && months <= 60)) return no(400, "1 to 50 codes, for 0 to 60 months");
@@ -176,13 +187,36 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
         const r = await db.q("UPDATE accounts SET pro = ? WHERE low = ? RETURNING name", [until, name.toLowerCase()]);
         return r.length ? json({ ok: true, name: r[0].name }) : no(404, "There is no account with that name");
       }
+      if ((more === "badge" || more === "block") && method === "POST") { // on: true gives it, false takes it back
+        if (typeof o.on !== "boolean") return no(400, "It needs on: true or false");
+        const [b] = await db.q("SELECT id, name, owner FROM accounts WHERE low = ?", [name.toLowerCase()]), kind = more === "badge" ? "verified" : "blocked";
+        if (!b) return no(404, "There is no account with that name");
+        if (boss(b)) return no(400, more === "badge" ? "The owner always has a badge" : "The owner cannot be blocked");
+        await db.q(...(o.on ? ["INSERT INTO badges (account, kind, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", [b.id, kind, now()]] : ["DELETE FROM badges WHERE account = ? AND kind = ?", [b.id, kind]]));
+        if (o.on && kind === "blocked") await db.q("DELETE FROM badges WHERE account = ? AND kind = 'verified'", [b.id]);
+        return json({ ok: true, name: b.name });
+      }
+      if (more === "people" && method === "GET") {
+        const q = (new URL(request.url).searchParams.get("q") ?? "").toLowerCase().slice(0, 20).replace(/[!%_]/g, "!$&");
+        return json({ people: (await db.q(`SELECT name, owner, pro, at, ${BADGE} AS badge, CASE WHEN ${has("blocked")} THEN 1 ELSE 0 END AS blocked, (SELECT COUNT(*) FROM shared WHERE shared.account = accounts.id) AS shared FROM accounts WHERE low LIKE ? ESCAPE '!' ORDER BY at DESC LIMIT 50`, ["%" + q + "%"])).map((r) => ({ name: r.name, badge: r.badge, blocked: Number(r.blocked) === 1, pro: until(r) >= number(now()) ? until(r) : 0, shared: Number(r.shared), at: Number(r.at) })) });
+      }
+      if (more === "withdraw" && method === "POST") { // a code nobody used yet
+        const r = await db.q("DELETE FROM codes WHERE hash = ? AND account IS NULL RETURNING months", [hash(bare(o.code))]);
+        return r.length ? json({ ok: true }) : no(404, "There is no such code, or somebody used it already");
+      }
+      if (more === "notice" && method === "POST") { // what everybody reads above the marketplace
+        const text = typeof o.text === "string" ? o.text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200) : "";
+        await db.q(...(text ? ["INSERT INTO settings (name, value) VALUES ('notice', ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value", [text]] : ["DELETE FROM settings WHERE name = 'notice'"]));
+        return json({ ok: true, notice: text });
+      }
       if (more === "all" && method === "GET") {
         const one = async (sql, v = []) => Number((await db.q(sql, v))[0].n), today = number(now());
         return json({ accounts: await one("SELECT COUNT(*) AS n FROM accounts"), pro: await one("SELECT COUNT(*) AS n FROM accounts WHERE pro >= ?", [today]), codes: await one("SELECT COUNT(*) AS n FROM codes WHERE account IS NULL"), forms: await one("SELECT COUNT(*) AS n FROM forms"),
-          reported: (await db.q("SELECT * FROM forms WHERE reports > 0 OR hidden = 1 ORDER BY hidden, reports DESC, at DESC LIMIT 50")).map((r) => ({ ...shown(r), text: undefined, reports: Number(r.reports), hidden: Number(r.hidden) === 1 })) });
+          verified: await one("SELECT COUNT(*) AS n FROM badges WHERE kind = 'verified'"), blocked: await one("SELECT COUNT(*) AS n FROM badges WHERE kind = 'blocked'"), week: await one("SELECT COUNT(*) AS n FROM accounts WHERE at > ?", [now() - 7 * DAY]), downloads: await one("SELECT COALESCE(SUM(downloads), 0) AS n FROM forms"), likes: await one("SELECT COALESCE(SUM(likes), 0) AS n FROM forms"), kept: await one("SELECT COUNT(*) AS n FROM mine"), bytes: await one("SELECT COALESCE(SUM(size), 0) AS n FROM mine"), notice: await notice(),
+          reported: (await db.q(`SELECT ${ROW} FROM forms WHERE reports > 0 OR hidden = 1 ORDER BY hidden, reports DESC, at DESC LIMIT 50`)).map((r) => ({ ...shown(r), text: undefined, reports: Number(r.reports), hidden: Number(r.hidden) === 1 })) });
       }
     }
     return no(405, "That does not work here");
   };
-  return { answer, who, taken: async (name) => (await db.q("SELECT id FROM accounts WHERE low = ?", [name.toLowerCase()]))[0]?.id };
+  return { answer, who, notice, taken: async (name) => (await db.q("SELECT id FROM accounts WHERE low = ?", [name.toLowerCase()]))[0]?.id };
 }

@@ -12,6 +12,9 @@ bool account_on();
 std::string account_name();
 std::string account_token(const std::string& address); // for this server, "" when nobody is signed in there
 bool account_owner(const std::string& address);
+const std::string& account_badge();                    // "owner", "verified" or ""
+float badge(const std::string& kind, float x, float cy, float size); // the mark after a name, only ever from the server. Returns its width
+void account_card();           // a line with the face, the name and the badge
 bool account_kept(const std::string& mine); // exactly this is in the account
 void account_forget();         // tests: signed out, and no file is read
 bool account_answer(const std::string& doing, const Reply& r); // what an answer changes. false: it says that something is wrong
