@@ -1,4 +1,4 @@
-// The MeGUI designer, for Visual Studio (visualstudio/). On its own, use MeGUI Creator: it has all of this and a timeline (creator.cpp, which includes this file).
+// The MeGUI designer. Inside Visual Studio (visualstudio/) it has everything MeGUI Creator has. On its own, use the Creator: it also has the timeline (creator.cpp, which includes this file).
 //   megui_designer [form.megui] [--project <file>]
 // With --project, an editor such as Unity runs beside it. It gets a line in that file for each thing it should do: "scripts <form>" or "function <control> <form>", with tabs between.
 #include <megui.hpp>
@@ -100,7 +100,7 @@ int inside(const char* where) {
             } else if (l.compare(0, 6, "theme ") == 0) mg_theme(plain(l.substr(6)).c_str());
         }
         if (shown) {
-            if (mg_designer(id.c_str(), MG_WINDOW_FILL | MG_DESIGNER_INSIDE | MORE)) say("save");
+            if (mg_designer(id.c_str(), MG_WINDOW_FILL | MG_DESIGNER_INSIDE | MG_DESIGNER_CREATOR)) say("save");
             const std::string now = mg_form_source(id.c_str());
             if (now != last) { last = now; say("text " + now); }
         }

@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.Shell.Interop;
 using IOleProvider = Microsoft.VisualStudio.OLE.Interop.IServiceProvider;
 
 [assembly: System.Reflection.AssemblyTitle("MeGUI Designer")]
-[assembly: System.Reflection.AssemblyVersion("1.13.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.13.1.0")]
 [assembly: ComVisible(false)]
 
 namespace MeGUI.VisualStudio

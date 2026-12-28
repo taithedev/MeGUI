@@ -333,6 +333,14 @@ void begin(Designer& d, Form& f, const std::string& all, const std::string& path
     d.disk.clear();
     d.placed = false; d.pw = 0;
 }
+void start_from(Designer& d, Form& f, const std::string& all) { // another form instead of this one. Inside an editor there is no question about saving, so undo brings the old one back
+    const bool back = d.inside && !d.many && !is_project(all);
+    const std::string was = form_text(f);
+    begin(d, f, all, "");
+    d.pen = 0;
+    if (back && form_text(f) != was) d.undo.push_back({was, d.log.size()});
+    d.saved = "";
+}
 bool open_path(Designer& d, Form& f, const std::string& path) {
     std::string t;
     if (!form_read(path.c_str(), t)) { mg_notify(MG_ERROR, "Cannot open the file", path.c_str(), 6); return false; }
@@ -366,7 +374,7 @@ void act(Designer& d, Form& f, const std::string& wish) {
     if (wish == "join") { join(d, f); mg_modal_open("designer share"); return; }
     if (wish != "close" && collab_state(f.name) != MG_COLLAB_OFF) { mg_notify(MG_INFO, "You are working together", "Leave first, or the others would lose this form.", 5); return; }
     if (wish == "new") mg_modal_open("designer new");
-    else if (wish == "take") { begin(d, f, d.incoming, ""); if (!d.mineNow) d.saved = ""; d.incoming.clear(); }
+    else if (wish == "take") { if (d.inside || !d.mineNow) start_from(d, f, d.incoming); else begin(d, f, d.incoming, ""); d.incoming.clear(); }
     else if (wish == "close") g->wantClose = true;
     else if (wish == "open") {
         if (!has_file_dialog()) { ask_path(d, f, false); return; }
@@ -1593,11 +1601,11 @@ void code(Designer& d, Form& f, const Rect& area) {
 }
 
 void dialogs(Designer& d, Form& f) {
-    if (mg_modal_begin("designer new", "New form", 860)) {
+    if (mg_modal_begin("designer new", d.inside ? "Start from a finished form" : "New form", 860)) {
         static int tab = 0; // the short list, or the gallery
         const char* const TABS[] = {"Quick start", "Gallery"};
         mg_tabs("new", TABS, 2, &tab);
-        if (tab == 1) if (const Preset* p = preset_gallery("forms", true, 460)) { begin(d, f, p->text, ""); d.saved = ""; mg_popup_close(); }
+        if (tab == 1) if (const Preset* p = preset_gallery("forms", true, 460)) { start_from(d, f, p->text); mg_popup_close(); }
         Rect pairOf;
         int n = 0;
         std::vector<Template> all;
@@ -1614,7 +1622,7 @@ void dialogs(Designer& d, Form& f) {
             text(r.x + 52, r.y + 17, fsz(), 1, T(MG_COL_TEXT), t.name);
             text_fit(r.x + 52, r.y + 34, r.w - 58, fsz() - 1.5f, 0, T(MG_COL_TEXT_DIM), t.about);
             focus_ring(h, r, M(MG_METRIC_FIELD_RADIUS));
-            if (h.click) { begin(d, f, t.text, ""); d.saved = ""; mg_popup_close(); }
+            if (h.click) { start_from(d, f, t.text); mg_popup_close(); }
         }
         mg_modal_end();
     }
@@ -1730,7 +1738,7 @@ void dialogs(Designer& d, Form& f) {
         const int state = collab_state(f.name);
         if (state == MG_COLLAB_OFF) {
             const char* const REACH[] = {"My network", "Everywhere", "This computer"};
-            mg_text_muted(("Up to " + std::string(mg_pro() ? "5" : d.creator || d.reach == 1 ? "3" : "4") + " people edit this form at the same time and see what the others do. Everything is encrypted.").c_str());
+            mg_text_muted(("Up to " + std::string(mg_pro() ? "5" : (d.creator && !d.inside) || d.reach == 1 ? "3" : "4") + " people edit this form at the same time and see what the others do. Everything is encrypted.").c_str());
             mg_input_text("Your name", d.nick.data(), (int)d.nick.size(), "What the others see", 0);
             mg_separator();
             mg_text("Who can join");
@@ -1740,7 +1748,7 @@ void dialogs(Designer& d, Form& f) {
                 if (d.byRelay) mg_input_text("Relay", d.relay.data(), (int)d.relay.size(), "relay.example.com", 0);
                 mg_text_muted(d.byRelay ? "For routers that let nobody in. Somebody runs the program megui_relay on a server. It passes everything on and cannot read it." : "Your router is asked to open one port to this computer while you share. Whoever connects still needs the invitation.");
             }
-            if (mg_button_ex("Share this form", "share", MG_BUTTON_ACCENT)) { d.feed.clear(); const unsigned up = d.creator ? MG_COLLAB_UP_TO_3 : 0; if (!(d.reach == 1 && d.byRelay ? mg_collab_host_relay(name, d.nick.data(), d.relay.data(), up) : mg_collab_host(name, d.nick.data(), 0, up | (d.reach == 1 ? MG_COLLAB_INTERNET : d.reach == 2 ? MG_COLLAB_THIS_COMPUTER : 0)))) mg_notify(MG_ERROR, "Cannot share", mg_error(), 6); }
+            if (mg_button_ex("Share this form", "share", MG_BUTTON_ACCENT)) { d.feed.clear(); const unsigned up = d.creator && !d.inside ? MG_COLLAB_UP_TO_3 : 0; if (!(d.reach == 1 && d.byRelay ? mg_collab_host_relay(name, d.nick.data(), d.relay.data(), up) : mg_collab_host(name, d.nick.data(), 0, up | (d.reach == 1 ? MG_COLLAB_INTERNET : d.reach == 2 ? MG_COLLAB_THIS_COMPUTER : 0)))) mg_notify(MG_ERROR, "Cannot share", mg_error(), 6); }
             mg_separator();
             mg_input_text("Invitation", d.invitation.data(), (int)d.invitation.size(), "What the host sent you", 0);
             mg_row_begin(2);
@@ -1832,6 +1840,7 @@ void everything(Designer& d, Form& f, bool inside) { // Ctrl+K
     if (!mg_palette_begin("Add a control, or find something to do")) return;
     const bool any = !d.sel.empty();
     if (!inside && mg_palette_item("New form", "file-plus", "Ctrl+N")) ask(d, f, "new");
+    if (inside && !d.many && mg_palette_item("Templates: start from a finished form", "file-plus", "")) act(d, f, "new");
     if (!inside && mg_palette_item("Open", "folder", "Ctrl+O")) ask(d, f, "open");
     if (!inside && mg_palette_item("Save", "save", "Ctrl+S")) save(d, f, false);
     if (mg_palette_item("Blocks: sign in, cards, charts and more", "layers", "Ctrl+B")) mg_modal_open("designer blocks");
@@ -1906,10 +1915,11 @@ extern "C" int mg_designer(const char* form, unsigned flags) {
     if (mg_window_begin("MeGUI Designer", 1180, 760, flags)) {
         const bool dirty = !inside && whole(d, f) != d.saved;
         mg_header_begin();
-        mg_title(d.creator ? "Creator" : "Designer", inside ? f.name.c_str() : (short_name(f) + (dirty ? "  \xE2\x80\xA2  changed" : "")).c_str());
+        mg_title(d.creator && !inside ? "Creator" : "Designer", inside ? (f.name + "  \xE2\x80\xA2  MeGUI " + mg_version()).c_str() : (short_name(f) + (dirty ? "  \xE2\x80\xA2  changed" : "")).c_str());
         if (!inside && mg_button_ex("New", "file-plus", MG_BUTTON_GHOST)) ask(d, f, "new");
         if (!inside && mg_button_ex("Open", "folder", MG_BUTTON_GHOST)) ask(d, f, "open");
         if (!inside && mg_button_ex("Save", "save", dirty ? MG_BUTTON_ACCENT : MG_BUTTON_GHOST)) save(d, f, false);
+        if (inside && !d.many) { const char* const TIP = "Templates: start from a finished form. Ctrl+Z brings yours back"; if (g->w < 960) { if (mg_icon_button("templates", "file-plus", TIP)) act(d, f, "new"); } else { if (mg_button_ex("Templates", "file-plus", MG_BUTTON_GHOST)) act(d, f, "new"); mg_tooltip(TIP); } }
         if (d.scripts) { if (mg_button_ex("Scripts", "code", MG_BUTTON_GHOST)) d.out = "scripts"; mg_tooltip("Creates or opens the scripts of this form"); }
         const char* const M4[] = {"Design", "Write", "Preview", "Code"}; const char* const M5[] = {"Design", "Animate", "Write", "Preview", "Code"}; const int AT[] = {0, ANIMATE, 1, 2, 3};
         if (d.creator) { int at = 0; for (int k = 0; k < 5; k++) if (AT[k] == d.mode) at = k; if (mg_tabs("mode", M5, 5, &at)) d.mode = AT[at]; } else mg_tabs("mode", M4, 4, &d.mode);

@@ -1,4 +1,15 @@
-**New in 1.13.0: projects with pages, 200 presets, 19 new controls, accounts, a marketplace, AI, music, and MeGUI Pro.**
+**New in 1.13.1: the designer in Visual Studio has everything MeGUI Creator has.**
+
+- **Animate tab** with the timeline, ready movements and particles, right inside Visual Studio.
+- **Draw** with the mouse, right on the form.
+- **Templates** at the top starts from a finished form or the gallery of 119. Ctrl+Z brings your own form back.
+- **The title says which version you have.**
+
+**Update the designer:** close Visual Studio, download `MeGUI.Designer.vsix` below and double-click it. It replaces the old one, whichever version that is. Visual Studio does not do this by itself.
+
+The packages for Unity and C# did not change: they are in [release 1.13.0](https://github.com/taithedev/MeGUI/releases/tag/v1.13.0).
+
+**Since 1.13.0: projects with pages, 200 presets, 19 new controls, accounts, a marketplace, AI, music, and MeGUI Pro.**
 
 **MeGUI Creator is the app to draw forms with now.** The designer stays for Visual Studio, and both open the same files.
 
@@ -27,5 +38,4 @@ Older versions do not open projects with several pages. While you share a projec
 | `MeGUI.Designer.vsix` | The designer for Visual Studio 2022 and 2026 |
 | `megui_mcp` | The server for AIs. Start it once with `--setup` |
 | `megui_designer` | The designer as a program of its own |
-| `com.taithedev.megui-1.13.0.tgz`, `MeGUI-1.13.0.unitypackage` | Unity: the package, or the same as files for your Assets folder |
-| `MeGUI.Cpp`, `MeGUI.Net` | NuGet packages for C++ and C# |
+| `MeGUI.Cpp` | NuGet package for C++ |

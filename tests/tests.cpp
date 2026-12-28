@@ -1706,6 +1706,18 @@ int main(int argc, char** argv) {
         CHECK(!say("list", 401, "{\"error\":\"Sign in first\"}") && !account_on()); look(3); // taken back by the server
         mg_popup_close(); account_forget(); market_forget();
     });
+    test("the designer inside of an editor has all of the Creator", [] {
+        const char* text = "megui form 1\nform title=\"T\" size=300,200\nbutton a at=0,0 size=100,38 text=One\n";
+        CHECK(mg_form_parse("in", text)); Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("in", MG_WINDOW_FILL | MG_DESIGNER_INSIDE | MG_DESIGNER_CREATOR); mg_frame_end(); };
+        const std::string start = mg_form_source("in"); auto tap = [&](float x, float y) { mg_input_mouse(x, y); ui(); mg_input_button(0, 1); ui(); mg_input_button(0, 0); ui(); };
+        for (int k = 0; k < 4; k++) ui();
+        std::set<size_t> looks; for (float x = 270; x < 700; x += 20) { tap(x, 30); if (!g->popups.empty()) mg_popup_close(); for (int k = 0; k < 30; k++) ui(); looks.insert(g->out.v.size()); CHECK(!g->out.v.empty()); }
+        CHECK(looks.size() >= 5 && start == mg_form_source("in")); // all five tabs were there, and looking changes nothing
+        // a finished form instead of this one, and back
+        bool other = false; for (float x = 60; x < 700 && !other; x += 20) { tap(x, 30); if (g->popups.empty()) continue; for (float y = 200; y < 700 && !other; y += 40) { if (g->popups.empty()) break; tap(400, y); other = start != mg_form_source("in"); } if (!g->popups.empty()) { mg_popup_close(); ui(); } }
+        CHECK(other); for (int k = 0; k < 3; k++) ui(); mg_input_key('Z', 1, 2); ui(); mg_input_key('Z', 0, 2); ui(); CHECK(start == mg_form_source("in"));
+        mg_form_free("in");
+    });
     test("files that others change", [] {
         const std::string path = "megui_test_watch.megui", one = "megui form 1\nform title=\"T\" size=300,200\nbutton a at=0,0 size=100,38 text=One\nbutton b at=0,60 size=100,38 text=Two\n";
         CHECK(form_write(path.c_str(), one) && mg_form_load("w", path.c_str()));

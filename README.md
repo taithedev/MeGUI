@@ -32,7 +32,7 @@ C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended
 
 ## Add it to your project
 
-**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.13.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
+**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.13.1.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
 
 **CMake:**
 
@@ -275,11 +275,13 @@ It uses the [JavaScript package](https://github.com/taithedev/MeGUI/tree/javascr
 
 ### In Visual Studio
 
-**The designer** is the part of the Creator that works inside Visual Studio 2022 and 2026, like the one of WinForms. Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`.
+**The designer** is the Creator inside Visual Studio 2022 and 2026, like the one of WinForms. Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`.
 
 ![The designer](docs/previews/designer.png)
 
-It has everything but the timeline and drawing with the mouse. Forms are the same in both, so you can animate one in the Creator and go on in Visual Studio. `megui_designer` is the same as a program of its own. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) has a project with all of it inside.
+It has everything the Creator has, also the timeline and drawing with the mouse, and forms are the same in both. `megui_designer` is a program of its own without these two.
+
+**To update it,** do the same again with the new `MeGUI.Designer.vsix`: it replaces the old one. Visual Studio does not update extensions that came from a file by itself. The title of the designer says which version you have. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) has a project with all of it inside.
 
 ## Let an AI work on your forms
 
