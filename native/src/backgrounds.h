@@ -51,6 +51,7 @@ float sky(vec2 u, float n, float t) {
 }
 )";
 
+// Visual Studio 2022 takes no more than 16380 characters in one piece of text, so long packs have two.
 inline constexpr const char* MG_PACKS[MG_PACK_COUNT] = {
 R"(
 vec3 fx_galaxy(vec2 u, float a, float t) {
@@ -1337,7 +1338,7 @@ vec3 fx_dawn(vec2 u, float a, float t) {
     }
     return c;
 }
-vec3 fx_beach(vec2 u, float a, float t) {
+)" R"(vec3 fx_beach(vec2 u, float a, float t) {
     float edge = .52 + .06 * sin(t * .45) + .07 * vnoise(vec2(u.x * 2.6, 3. + t * .15)) + .012 * sin(u.x * 11. + t * .8), d = edge - u.y;
     vec3 sand = mix(BACK2, vec3(.93, .77, .53), .5) * (.94 + .1 * corner(floor(u * 300.))) * (.92 + .14 * fbm(u * 5.));
     vec3 c = dim(sand, 1. - .32 * smoothstep(-.17, 0., d));
@@ -1564,7 +1565,7 @@ vec3 fx_coins(vec2 u, float a, float t) {
     }
     return c;
 }
-vec3 fx_cards(vec2 u, float a, float t) {
+)" R"(vec3 fx_cards(vec2 u, float a, float t) {
     vec2 g = turn(u - vec2(.5 * a, .5), .785) * 5. + vec2(t * .06, t * .06), id = floor(g), q = turn(fract(g) - .5, -.785);
     float k = MOD(id.x + 2. * MOD(id.y, 2.) + 400., 4.), h = corner(id + 300.), d = suit(q / .27, k), light = .5 + .5 * sin(t * .8 + h * 6.3);
     vec3 c = mix(base(u), mix(BACK2, ACCENT, .14), MOD(id.x + id.y, 2.));
