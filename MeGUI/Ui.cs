@@ -44,6 +44,18 @@ public enum ChartFlags { None = 0, /// <summary>No panning or zooming.</summary>
 public struct CanvasView { public float X, Y, Zoom; public CanvasView() => Zoom = 1; }
 public enum SidebarStyle { Full, Stacked, Icons }
 public enum ButtonStyle { Default, Accent, Ghost, Danger, Glass }
+/// <summary>A form or block that is built in, see <see cref="Ui.Presets"/>.</summary>
+public sealed class Preset
+{
+    public string Name { get; }
+    public string Group { get; }
+    public string About { get; }
+    /// <summary>A whole form, or a block to put into one.</summary>
+    public bool Whole { get; }
+    internal Preset(string name, string group, string about, bool whole) { Name = name; Group = group; About = about; Whole = whole; }
+    /// <summary>Its form, for <see cref="Form.Parse"/> or <see cref="Form.Insert"/>.</summary>
+    public string Text => Marshal.PtrToStringUTF8(Native.mg_preset_text(Name)) ?? "";
+}
 public enum HealthStyle { Auto, Accent, Accent2, Parts }
 public enum LevelsStyle { Bars, Mirror, Line, Dots }
 public enum ThemeColor { Background, Background2, Window, Sidebar, Card, Field, Border, Text, TextDim, TextFaint, Accent, Accent2, OnAccent, Danger, Success, Warning, Shadow }
@@ -597,7 +609,8 @@ public static unsafe class Ui
     // ---- look and utilities ----------------------------------------------------------------------
 
     public static bool Theme(string name) => Native.mg_theme(name) != 0;
-    public static IReadOnlyList<string> Themes { get; } = Enumerable.Range(0, Native.mg_theme_count()).Select(i => Str(Native.mg_theme_name(i))).ToArray();
+    public static IReadOnlyList<string> Themes => themes.Length == Native.mg_theme_count() ? themes : themes = Enumerable.Range(0, Native.mg_theme_count()).Select(i => Str(Native.mg_theme_name(i))).ToArray(); // a new list only when themes were added
+    private static string[] themes = Array.Empty<string>();
     public static IEnumerable<string> Icons => Enumerable.Range(0, Native.mg_icon_count()).Select(i => Str(Native.mg_icon_name(i)));
     /// <param name="rgba">0xRRGGBBAA</param>
     /// <param name="gradientEnd">0 uses the same color.</param>
@@ -700,6 +713,14 @@ public static unsafe class Ui
     /// <summary>Other sounds for all controls: usual, soft, wood, mechanical, glass, bubbles, arcade, messages only, none.</summary>
     public static bool SoundPack(string name) => Native.mg_ui_sound_pack(name) != 0;
     public static IReadOnlyList<string> SoundPacks { get { var all = new List<string>(); while (Str(Native.mg_ui_sound_pack_name(all.Count)) is { Length: > 0 } n) all.Add(n); return all; } }
+    /// <summary>The sounds that are there without a file.</summary>
+    public static IReadOnlyList<(string Name, string Group)> Sounds { get { var all = new (string, string)[Native.mg_sound_preset_count()]; for (int i = 0; i < all.Length; i++) all[i] = (Str(Native.mg_sound_preset(i)), Str(Native.mg_sound_preset_group(i))); return all; } }
+    /// <summary>The forms and blocks that are built in.</summary>
+    public static IReadOnlyList<Preset> Presets { get { var all = new Preset[Native.mg_preset_count()]; for (int i = 0; i < all.Length; i++) { string n = Str(Native.mg_preset_name(i)); all[i] = new(n, Str(Native.mg_preset_group(n)), Str(Native.mg_preset_about(n)), Native.mg_preset_whole(n) != 0); } return all; } }
+    /// <summary>The theme that is used now, as the text of a theme file.</summary>
+    public static string ThemeText => Str(Native.mg_theme_text());
+    /// <summary>Adds the text of a theme file to the themes.</summary>
+    public static bool ParseTheme(string name, string text) => Native.mg_theme_parse(name, text) != 0;
     /// <summary>Music or the sound of a place, over and over. "" is silence.</summary>
     public static bool Soundtrack(string name, float volume = .5f) => Native.mg_soundtrack(name, volume) != 0;
     public static IReadOnlyList<(string Name, string Group, string About)> Soundtracks { get { var all = new (string, string, string)[Native.mg_soundtrack_count()]; for (int i = 0; i < all.Length; i++) all[i] = (Str(Native.mg_soundtrack_name(i)), Str(Native.mg_soundtrack_group(i)), Str(Native.mg_soundtrack_about(i))); return all; } }

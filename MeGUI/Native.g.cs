@@ -208,6 +208,10 @@ public static unsafe partial class Native
     public const int CodeUnity = 8;
     public const int CodeLuau = 9;
     public const int CodeTypescript = 10;
+    public const int CodeFsharp = 11;
+    public const int CodeVisualBasic = 12;
+    public const int CodePowershell = 13;
+    public const int CodeCount = 14;
     public const int CollabThisComputer = 1;
     public const int CollabInternet = 2;
     public const int CollabUpTo3 = 4;

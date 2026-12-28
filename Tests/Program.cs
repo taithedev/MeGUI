@@ -7,6 +7,11 @@ string folder = Path.Combine(Path.GetTempPath(), "megui-apps-" + Guid.NewGuid().
 Store.Folder = folder;
 unsafe { if (Native.mg_embed_init(null) == 0) throw new Exception("MeGUI does not start"); }
 Native.mg_sound_external(1); // silent
+Check(Ui.Presets.Count == 200 && Ui.Presets.All(p => p.Text.StartsWith("megui form 1")), "presets: " + Ui.Presets.Count);
+Check(Ui.Themes.Count >= 54 && Ui.ParseTheme("mine", Ui.ThemeText) && Ui.Themes.Contains("mine"), "themes: a new one is in the list");
+foreach (string file in Directory.GetFiles(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../Apps")), "*.megui", SearchOption.AllDirectories).Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)))
+    foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(file), "\\btheme=(\"([^\"]*)\"|(\\S+))"))
+        Check(Ui.Themes.Contains(m.Groups[2].Value + m.Groups[3].Value), Path.GetFileName(file) + " has a theme that exists: " + m.Value);
 
 try
 {

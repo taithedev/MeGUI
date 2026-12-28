@@ -1,5 +1,5 @@
 megui form 1
-form title=Music size=720,427 theme=nebula background=aurora backdrop=35
+form title=Music size=720,427 theme=midnight background=aurora backdrop=35
 card songs_and_places at=0,0 size=354,427 text="Songs and places" icon=music
   list list at=0,0 size=326,340 icon=music-note anchor=left,top,right value=0
 card now at=366,0 size=354,427 text=Now icon=volume anchor=left,top,right

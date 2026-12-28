@@ -1,5 +1,5 @@
 megui form 1
-form title=Calculator size=320,492 theme=carbon
+form title=Calculator size=320,492 theme=graphite
 input sum at=0,0 size=320,0 hint=0 enter=equals anchor=left,top,right
 label result at=0,46 size=320,0 text=0 style=gradient font=34 align=center anchor=left,top,right
 button clear at=0,112 size=71,44 text=C style=ghost
