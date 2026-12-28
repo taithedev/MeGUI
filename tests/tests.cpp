@@ -1494,14 +1494,20 @@ int main(int argc, char** argv) {
         mg_sound_external(1);
         CHECK(mg_soundtrack_count() >= 20 && !mg_soundtrack("nothing", 1) && mg_soundtrack("", 1));
         std::vector<std::thread> all; std::mutex one; std::set<std::string> names;
-        for (int k = 0; k < mg_soundtrack_count(); k++) { names.insert(mg_soundtrack_name(k)); all.emplace_back([&, k] {
+        for (int k = 0; k < mg_soundtrack_count(); k++) { names.insert(mg_soundtrack_name(k)); auto listen = [&, k] {
             std::vector<float> s; int rate = 0; const bool made = music_make(mg_soundtrack_name(k), s, rate);
             double sum = 0, seam = 0, usual = 0; float most = 0; bool fine = made && rate >= 22050 && s.size() % 2 == 0 && s.size() > (size_t)rate * 30;
             for (float v : s) { fine = fine && std::isfinite(v); most = std::max(most, fabsf(v)); sum += v * v; }
             const size_t n = s.size(); if (n > 100) { seam = std::max(fabsf(s[0] - s[n - 2]), fabsf(s[1] - s[n - 1])); for (size_t q = 2; q < n; q++) usual = std::max<double>(usual, fabsf(s[q] - s[q - 2])); }
             // each quarter of it is heard: no hole
             bool heard = true; for (int q = 0; q < 8 && n; q++) { double part = 0; for (size_t i = n / 8 * (size_t)q; i < n / 8 * (size_t)(q + 1); i++) part += s[i] * s[i]; heard = heard && sqrt(part / (double)(n / 8)) > .01; }
-            const double loud = sqrt(sum / (double)std::max<size_t>(1, n)); std::lock_guard<std::mutex> hold(one); if (!fine || !heard || most > 1 || loud < .05 || loud > .2 || seam > std::max(.02, usual)) printf("  %s: %d %d most %g loud %g seam %g usual %g\n", mg_soundtrack_name(k), fine, heard, most, loud, seam, usual); CHECK(fine && heard && most <= 1 && loud > .05 && loud < .2 && seam <= std::max(.02, usual)); }); }
+            const double loud = sqrt(sum / (double)std::max<size_t>(1, n)); std::lock_guard<std::mutex> hold(one); if (!fine || !heard || most > 1 || loud < .05 || loud > .2 || seam > std::max(.02, usual)) printf("  %s: %d %d most %g loud %g seam %g usual %g\n", mg_soundtrack_name(k), fine, heard, most, loud, seam, usual); CHECK(fine && heard && most <= 1 && loud > .05 && loud < .2 && seam <= std::max(.02, usual)); };
+#ifdef __EMSCRIPTEN__ // a web page has no threads
+            listen();
+#else
+            all.emplace_back(listen);
+#endif
+        }
         for (auto& t : all) t.join();
         CHECK((int)names.size() == mg_soundtrack_count());
         // it comes while the program goes on, and one fades into the next
@@ -1958,6 +1964,9 @@ int main(int argc, char** argv) {
         CHECK(mg_pro_unlock((good.substr(0, 20) + "\n  " + good.substr(20)).c_str()) && mg_pro() && mg_pro_until() == 0 && license_read(good).id == "test-1"); // as mail programs break it
         CHECK(mg_pro_unlock(late.c_str()) && mg_pro() && mg_pro_until() == 20991231);
         CHECK(!mg_pro_unlock("nonsense") && mg_pro()); // a mistake does not take away what is there
+#ifdef __EMSCRIPTEN__ // no connections in a web page
+        pro_drop(); CHECK(!mg_pro());
+#else
         // five in one form
         const std::string start = "megui form 1\nform title=T size=300,200\nbutton a at=10,10 size=100,32 text=A\n";
         mg_form_parse("h", start.c_str()); CHECK(mg_collab_host("h", "Ada", 0, MG_COLLAB_THIS_COMPUTER | MG_COLLAB_UP_TO_3) && mg_collab_most("h") == 5);
@@ -1969,6 +1978,7 @@ int main(int argc, char** argv) {
         form_get("c4")->find("a")->text = "From the fifth"; CHECK(until([] { return form_get("c1")->find("a")->text == "From the fifth" && form_get("h")->find("a")->text == "From the fifth"; }));
         for (auto n : {"c1", "c2", "c3", "c4", "c5", "h"}) { mg_collab_leave(n); mg_form_free(n); }
         pro_drop(); CHECK(!mg_pro()); mg_form_parse("h", start.c_str()); CHECK(mg_collab_host("h", "Ada", 0, MG_COLLAB_THIS_COMPUTER) && mg_collab_most("h") == 4); mg_collab_leave("h");
+#endif
         pro_public = was;
     });
     test("designer look and locks", [] {

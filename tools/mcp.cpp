@@ -24,8 +24,9 @@ std::string id_text(const Json& j) { if (j.kind == Json::String) return json_str
 struct Wrong { std::string why; };
 fs::path folder;
 std::string utf8(const fs::path& p) { const auto s = p.generic_u8string(); return std::string(s.begin(), s.end()); }
-fs::path inside(const std::string& name) {
+fs::path inside(std::string name) {
     if (name.empty()) throw Wrong{"path is missing"};
+    for (char& c : name) if (c == '\\') c = '/'; // the same path means the same file on every system
     fs::path p = fs::u8path(name);
     if (!p.has_extension()) p += ".megui";
     if (p.extension() != ".megui") throw Wrong{"Only .megui files can be used"};
