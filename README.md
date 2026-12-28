@@ -91,7 +91,7 @@ Module Program
 End Module
 ```
 
-It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro).
+It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp).
 
 `dotnet run --project tests` runs the tests without a window. They were run on Windows with .NET 8.
 
