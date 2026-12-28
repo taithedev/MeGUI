@@ -145,7 +145,7 @@ return function(modulePath: ModuleScript?)
 		local inFold = fold:toggle("In a fold")
 		check(not fold.list.Visible and fold.open:set(true).value and fold.list.Visible and inFold:_active(), "fold")
 		check(parts:opacity("Opacity", { value = 0.5 }).value == 0.5, "opacity slider")
-		check(parts:backgroundPicker("Background", { value = "galaxy" }).value == "galaxy" and #MeGUI.effects == 121, "backgrounds")
+		check(parts:backgroundPicker("Background", { value = "galaxy" }).value == "galaxy" and #MeGUI.effects == 151, "backgrounds")
 		window:setOpacity(0.5)
 		check(window._main.Parent.GroupTransparency == 0.5 and window.frame.BackgroundTransparency >= 0.5, "a window one can see through")
 		window:setOpacity(1)
@@ -279,6 +279,10 @@ effect ef at=210,490 size=100,60 value=ocean
 			window:setTheme(name)
 		end
 		window:setAccent(Color3.new(1, 1, 0))
+		window:destroy()
+
+		window = build()
+		window:page("Empty")
 		for _, name in MeGUI.effects do
 			window:setEffect(name)
 			window:setBackground(name)
@@ -327,6 +331,173 @@ effect ef at=210,490 size=100,60 value=ocean
 		window:destroy()
 		check(#screen:GetChildren() == 0 or screen:FindFirstChild("MeGUI") == nil, "destroy removes everything")
 	end, debug.traceback)
+	-- what 1.12 and 1.13 brought
+	local ok2, message2 = xpcall(function()
+		local window = build()
+		local page = window:page("New", "sparkles")
+		local card = page:card("New", "star")
+		local fired = 0
+		local function count()
+			fired += 1
+		end
+		local seg = card:segmented("View", { items = { "Day", "Week", "Month" }, changed = count })
+		check(seg.value == "Day", "segmented starts with the first")
+		seg:set("Month")
+		check(seg.value == "Month" and fired == 1, "segmented")
+		seg:set("Year")
+		check(seg.value == "Day", "segmented takes only what is there")
+		local hold = card:hold("Delete", { seconds = 0.5, icon = "trash", activated = count })
+		check(hold.value == nil, "hold has no value")
+		local code
+		local pin = card:pin("Code", { digits = 4, finished = function(value)
+			code = value
+		end })
+		pin:set("12a3 456")
+		check(pin.value == "1234", "pin keeps digits only")
+		pin:set("")
+		local password = card:password("Password")
+		password:set("abc")
+		check(password.strength() == 0, "a short password")
+		password:set("Tr0ub4dor&3xyz")
+		check(password.strength() == 4, "a strong password")
+		local clock = card:clock("Alarm", { value = "7:5" })
+		check(clock.value == "07:05", "clock")
+		clock:set("99:99")
+		check(clock.value == "23:59", "clock stays in a day")
+		clock:set("soon")
+		check(clock.value == "23:59", "clock keeps what it had")
+		local calendar = card:calendar("Day", { value = "2026-02-28" })
+		calendar:set("2026-02-30")
+		check(calendar.value == "2026-02-28", `calendar has no 30 February, got {calendar.value}`)
+		local stick = card:joystick("Move")
+		stick:set(Vector2.new(3, 4))
+		check(math.abs(stick.value.X - 0.6) < 1e-6 and math.abs(stick.value.Y - 0.8) < 1e-6, "joystick stays in its circle")
+		stick:set(Vector2.new(0 / 0, 0))
+		check(stick.value.X == 0, "joystick takes no nan")
+		local slots = card:slots("Bag", { columns = 4, items = { "heart", { icon = "star", count = 12 }, "", "key", "gem" } })
+		slots:set(2)
+		check(slots.value == 2, "slots")
+		slots:set(99)
+		check(slots.value == 5, "slots stay in the bag")
+		slots:setItems({ "heart" })
+		check(slots.value == 1, "slots follow new things")
+		local eq = card:equalizer("Tone", { items = { "Low", "Mid", "High" }, value = { 3, 99 } })
+		check(eq.value[1] == 3 and eq.value[2] == 12 and eq.value[3] == 0, "equalizer")
+		local health = card:health("Life", { max = 200, value = 30, icon = "heart" })
+		health:set(-5)
+		check(health.value == 0, "health ends at 0")
+		health:set(500)
+		check(health.value == 200, "health ends at max")
+		for _, style in { "energy", "shield", "parts" } do
+			card:health("", { style = style, value = 50 })
+		end
+		local radar = card:radar("Skills", { items = { { "Speed", 80 }, { "Power", 55 }, { "Luck", 20 }, { "Mind", 90 } }, max = 100 })
+		radar:set({ { "One", 1 } })
+		radar:set({ { "A", 0 }, { "B", 0 }, { "C", 0 } })
+		for _, style in { "bars", "mirror", "line", "dots" } do
+			card:levels("", { style = style }):set({ 0.2, 0.9, 5, -1 })
+		end
+		card:bubble("Hello", { name = "Nova", time = "9:41" }):setText("Hello!")
+		card:bubble("Hi", { mine = true })
+		card:ticker("News", { speed = -30 }):setText("More news")
+		local activity = card:activity("Order", { items = { { "Paid", "By card", "9:02" }, { "Sent" }, { "Here" } }, value = 2 })
+		activity:set(9)
+		check(activity.value == 3, "activity")
+		local faq = card:faq("Help", { items = { { "Why?", "Because." }, { "How?", "Like this." } } })
+		check(faq.value == 0, "faq starts closed")
+		faq:set(2)
+		check(faq.value == 2, "faq opens")
+		fired = 0
+		local price = card:price("Pro", { price = "20", per = "a month", badge = "Best", items = { "One", "- Two" }, button = "Take", activated = count })
+		price.activated:fire()
+		check(fired == 1, "price")
+		local done = 0
+		local countdown = card:countdown("Start", { value = 0.2, finished = function()
+			done += 1
+		end })
+		task.wait(0.6)
+		check(countdown.value == 0 and done == 1, `countdown ends once, {done}`)
+		local qr = card:qr("Scan", { value = "https://www.roblox.com" })
+		qr:set(string.rep("x", 700))
+		qr:set("")
+		qr:set("HELLO")
+		for _, kind in { "box", "ellipse", "triangle", "star", "polygon", "heart", "cross", "ring" } do
+			card:shape(kind, { height = 60, color2 = Color3.new(1, 0, 0), line = 2 })
+		end
+		local points = {}
+		for i = 1, 90 do
+			points[i] = { i / 90, 0.5 }
+		end
+		card:drawing({ { color = Color3.new(1, 1, 1), width = 4, points = points }, { color = Color3.new(1, 0, 0), width = 9, points = { { 0.5, 0.5 } } } })
+		for _, shape in { "dot", "streak", "square", "ring" } do
+			card:particles({ amount = 12, shape = shape, fall = 200, drag = 1, spin = 90, sway = 5 })
+		end
+		for _, effect in { "shimmer", "wave", "rainbow", "gradient" } do
+			card:textEffect("Text", { effect = effect })
+		end
+		task.wait(0.3)
+		local saved = window:save()
+		for _, value in saved do
+			check(value ~= "Tr0ub4dor&3xyz", "passwords are never saved")
+		end
+		for _, name in MeGUI.effects do
+			window:setEffect(name)
+			task.wait(0.02)
+		end
+		check(#MeGUI.effects == 151, `150 effects and none, {#MeGUI.effects}`)
+		window:setEffect("none")
+		for _, name in MeGUI.themes do
+			window:setTheme(name)
+		end
+		check(#MeGUI.themes == 54, `54 themes, {#MeGUI.themes}`)
+		window:destroy()
+
+		-- animations and links in a form
+		local form = MeGUI.form('megui form 1\nform title="A" size=300,200 animations="in 0.2 once open\\nafter 0.2 once after=in\\nspin 1 loop"\nlabel a at=0,0 size=100,20 text="Hello" anim="in x 0=-100,out 0.2=0\\nin fade 0=0 0.2=100\\nin reveal 0=0 0.2=100"\nprogress p at=0,40 size=200,30 anim="after value 0=0 0.2=60"\nbutton go at=0,90 size=100,32 text="Go" plays="click spin" sound="ui/click" goes=close', { parent = screen })
+		check(#form:animations() == 3 and form:playing("in"), "an animation that starts with the form")
+		task.wait(1)
+		check(not form:playing("in"), "it ended")
+		check(form:get("p") == nil or math.abs((form:get("p") or 60) - 60) < 1, "the next one ran")
+		local sound
+		form.sound:connect(function(name)
+			sound = name
+		end)
+		form._entries.go.changed:fire()
+		check(sound == "ui/click", "a button tells its sound")
+		check(form:playing("spin"), "a button starts an animation")
+		check(not form.window.isOpen, "goes=close closes")
+		form:stop()
+		check(not form:playing("spin"), "stop")
+		form:seek("in", 0.1)
+		check(not form:play("nothing"), "there is no such animation")
+		form.window:destroy()
+
+		-- projects
+		local text = 'megui project 1\nproject title="Shop" start=home change=slide\n==== home\nmegui form 1\nform title="Home" size=300,200 theme=ocean\nbutton next at=0,0 size=100,32 text="Cart" goes=cart\n==== cart\nmegui form 1\nform title="Cart" size=400,260 theme=rose background=snow\nbutton back at=0,0 size=100,32 text="Back" goes=back\ncheckbox gift at=0,50 size=200,0 text="A gift"\n'
+		local app = MeGUI.project(text, { parent = screen })
+		check(app.current == "home" and #app.pages == 2, "a project opens its first page")
+		local pressed = 0
+		app:on("home/next", function()
+			pressed += 1
+		end)
+		app.forms.home._entries.next.changed:fire()
+		check(pressed == 1 and app.current == "cart", "a button goes to a page")
+		check(app.window._size.X > 400, "the window takes the size of the page")
+		app:set("cart/gift", true)
+		check(app:get("gift") == true and app:values()["cart/gift"] == true, "values of pages")
+		app.forms.cart._entries.back.changed:fire()
+		check(app.current == "home" and not app:back(), "back")
+		check(not pcall(app.go, app, "nowhere"), "there is no such page")
+		check(not pcall(MeGUI.form, text), "form says to use project")
+		check(not pcall(MeGUI.project, "megui project 2\n==== a\nmegui form 1\n"), "a newer project")
+		task.wait(0.5)
+		app.window:destroy()
+	end, function(problem)
+		return debug.traceback(tostring(problem))
+	end)
+	if not ok2 then
+		table.insert(failures, message2)
+	end
 	gui:Destroy()
 	if not ok then
 		table.insert(failures, message)

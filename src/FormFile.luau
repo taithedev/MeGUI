@@ -3,7 +3,10 @@ local FormFile = {}
 
 -- letters say what the value is: b = on or off, n = number, r = two numbers, i = position in the list from 0, m = several positions, s = text, c = color, d = date, k = key
 local KINDS = {
-	label = { 160, 0, "", "Normal|Dim|Accent|Title" },
+	shape = { 120, 120, "", "Box|Ellipse|Triangle|Star|Polygon|Heart|Cross|Ring" },
+	drawing = { 260, 180, "", "" },
+	particles = { 160, 160, "n", "" },
+	label = { 160, 0, "", "Normal|Dim|Accent|Title|Shimmer|Wave|Rainbow|Gradient" },
 	markdown = { 240, 0, "", "" },
 	icon = { 32, 32, "", "Normal|Dim|Accent" },
 	badge = { 200, 0, "", "Info|Success|Warning|Error" },
@@ -17,6 +20,13 @@ local KINDS = {
 	skeleton = { 240, 60, "", "Text|Block|Round" },
 	empty = { 280, 150, "", "" },
 	effect = { 260, 140, "s", "" },
+	bubble = { 300, 0, "", "Theirs|Mine" },
+	ticker = { 320, 0, "", "" },
+	activity = { 300, 0, "i", "" },
+	faq = { 340, 0, "i", "" },
+	price = { 230, 0, "s", "" },
+	countdown = { 340, 0, "n", "" },
+	qr = { 150, 150, "s", "" },
 	button = { 130, 32, "", "Normal|Accent|Ghost|Danger|Glass" },
 	toggle = { 220, 0, "b", "" },
 	checkbox = { 200, 0, "b", "" },
@@ -26,6 +36,15 @@ local KINDS = {
 	multi = { 240, 0, "m", "" },
 	chips = { 280, 0, "m", "" },
 	rating = { 240, 0, "n", "" },
+	segmented = { 280, 0, "i", "" },
+	hold = { 220, 0, "", "Danger|Accent" },
+	pin = { 320, 0, "s", "Digits|Hidden" },
+	password = { 280, 0, "s", "" },
+	time = { 260, 0, "s", "" },
+	calendar = { 270, 0, "d", "" },
+	joystick = { 140, 150, "r", "" },
+	slots = { 330, 0, "i", "" },
+	equalizer = { 340, 160, "s", "" },
 	input = { 260, 0, "s", "Normal|Password|Read only|Search" },
 	textarea = { 280, 110, "s", "Normal|Code|Read only" },
 	number = { 240, 0, "n", "" },
@@ -44,10 +63,18 @@ local KINDS = {
 	table = { 340, 170, "i", "" },
 	chart = { 320, 160, "", "Line|Area|Bars|Points" },
 	donut = { 300, 170, "", "" },
+	health = { 260, 0, "n", "Health|Energy|Shield|Parts" },
+	radar = { 280, 210, "", "" },
+	visualizer = { 280, 80, "", "Bars|Mirror|Line|Dots" },
 	card = { 280, 180, "", "" },
 	tabs = { 320, 220, "i", "" },
 }
 FormFile.kinds = KINDS
+-- These show a value, but people can't change it.
+local SHOWS = { progress = true, gauge = true, stat = true, effect = true, particles = true, health = true, qr = true, activity = true, price = true }
+function FormFile.gives(item)
+	return KINDS[item.kind][3] ~= "" and not SHOWS[item.kind]
+end
 
 local function clamp(value, low, high)
 	return math.max(low, math.min(high, value))
@@ -128,6 +155,83 @@ local function pairsOf(line)
 		end
 		table.insert(list, pair)
 	end
+end
+
+FormFile.words = pairsOf
+
+local function split(text, mark)
+	local list = {}
+	for part in string.gmatch(text, "[^" .. mark .. "]+") do
+		table.insert(list, part)
+	end
+	return list
+end
+-- Animations. In the form: "intro 2 once open". In a control: "intro x 0=-200,out 0.6=0,back".
+local PROPS = { x = true, y = true, w = true, h = true, turn = true, scale = true, sx = true, sy = true, fade = true, value = true, reveal = true }
+local function clipsOf(text)
+	local clips, taken = {}, {}
+	for _, line in ipairs(FormFile.lines(text)) do
+		local words = split(line, " ")
+		if words[1] and string.find(words[1], "^[%w_]+$") and not taken[words[1]] and #clips < 200 then
+			local clip = { name = words[1], length = 1, again = "once", open = false, after = "" }
+			taken[clip.name] = true
+			for i = 2, #words do
+				local word = words[i]
+				if word == "once" or word == "loop" or word == "swing" then
+					clip.again = word
+				elseif word == "open" then
+					clip.open = true
+				elseif string.sub(word, 1, 6) == "after=" then
+					clip.after = string.sub(word, 7)
+				elseif number(word) then
+					clip.length = clamp(number(word), 0.05, 600)
+				end
+			end
+			table.insert(clips, clip)
+		end
+	end
+	return clips
+end
+local function animOf(text)
+	local anim, count = {}, 0
+	for _, line in ipairs(FormFile.lines(text)) do
+		local words = split(line, " ")
+		if #words > 2 and PROPS[words[2]] then
+			local keys = {}
+			for i = 3, #words do
+				local time, rest = string.match(words[i], "^([^=]*)=(.*)$")
+				local value, how = string.match(rest or "", "^([^,]*),?(.*)$")
+				local t, v = time and number(time), value and number(value)
+				if t and v and count < 4000 then
+					local ease = split(how, "/")
+					local key = { t = clamp(t, 0, 600), v = v, ease = ease[1] or "inout" }
+					if key.ease == "curve" then
+						key.curve = { clamp(number(ease[2] or "") or 0, 0, 1), number(ease[3] or "") or 0, clamp(number(ease[4] or "") or 1, 0, 1), number(ease[5] or "") or 1 }
+					end
+					table.insert(keys, key)
+					count = count + 1
+				end
+			end
+			if #keys > 0 then
+				table.sort(keys, function(a, b)
+					return a.t < b.t
+				end)
+				anim[words[1]] = anim[words[1]] or {}
+				anim[words[1]][words[2]] = keys
+			end
+		end
+	end
+	return anim
+end
+local function playsOf(text)
+	local list = {}
+	for _, line in ipairs(FormFile.lines(text)) do
+		local event, clip = string.match(line, "^(%a+) ([%w_]+)$")
+		if (event == "click" or event == "hover" or event == "change") and #list < 20 then
+			table.insert(list, { event = event, clip = clip })
+		end
+	end
+	return list
 end
 
 local function cleanName(text)
@@ -234,7 +338,7 @@ end
 
 -- Returns the form as plain tables, or nil and what is wrong.
 function FormFile.parse(text)
-	local form = { title = "Form", w = 480, h = 360, theme = "", background = "", titlebar = true, resize = true, look = {}, items = {} }
+	local form = { title = "Form", w = 480, h = 360, theme = "", background = "", titlebar = true, resize = true, backdrop = 70, look = {}, items = {}, clips = {} }
 	local open, taken, head = {}, {}, false
 	text = string.gsub(text, "^\239\187\191", "")
 	for index, raw in ipairs(FormFile.lines(text)) do
@@ -265,6 +369,10 @@ function FormFile.parse(text)
 					form[key] = value
 				elseif key == "titlebar" or key == "resize" then
 					form[key] = truth(value)
+				elseif key == "backdrop" then
+					form.backdrop = clamp(number(value) or 70, 0, 100)
+				elseif key == "animations" then
+					form.clips = clipsOf(value)
 				elseif key == "size" then
 					local w, h = two(value)
 					if not w then
@@ -290,7 +398,7 @@ function FormFile.parse(text)
 			if #open > 30 then
 				return fail("too many controls inside each other")
 			end
-			local item = { kind = first.key, x = 0, y = 0, w = kind[1], h = kind[2], text = "", icon = "", hint = "", items = "", tooltip = "", format = "", lo = 0, hi = 100, step = 1, page = 0, enabled = true, visible = true, left = true, top = true, right = false, bottom = false, look = {} }
+			local item = { kind = first.key, x = 0, y = 0, w = kind[1], h = kind[2], text = "", icon = "", hint = "", items = "", tooltip = "", format = "", lo = 0, hi = 100, step = 1, page = 0, enabled = true, visible = true, left = true, top = true, right = false, bottom = false, look = {}, anim = {}, plays = {}, goes = "", sound = "" }
 			item.style = string.lower(string.match(kind[4], "^[^|]*"))
 			item.parent = open[#open] and open[#open].item
 			local letter = kind[3]
@@ -315,6 +423,22 @@ function FormFile.parse(text)
 				item.hi = 5
 			elseif first.key == "pages" then
 				item.value = 1
+			elseif first.key == "joystick" then
+				item.value = { 0, 0 }
+			elseif first.key == "pin" or first.key == "slots" then
+				item.hi = 6
+			elseif first.key == "equalizer" then
+				item.lo, item.hi = -12, 12
+			elseif first.key == "time" then
+				item.value = "12:00"
+			elseif first.key == "ticker" then
+				item.step = 50
+			elseif first.key == "faq" then
+				item.value = -1
+			elseif first.key == "particles" then
+				item.value = 100
+			elseif first.key == "shape" then
+				item.lo, item.hi, item.step = 45, 5, 90
 			end
 			local from = 2
 			local name = first.key
@@ -331,6 +455,14 @@ function FormFile.parse(text)
 					if value == "" or (#value < 24 and marks == 1 and string.find(string.gsub(value, "%%%%", ""), "%%%.?%d?f") and not string.find(string.gsub(value, "%%%%", ""), "%%%df")) then
 						item.format = value
 					end
+				elseif key == "anim" then
+					item.anim = animOf(value)
+				elseif key == "plays" then
+					item.plays = playsOf(value)
+				elseif key == "goes" or key == "sound" then
+					item[key] = value
+				elseif key == "align" then
+					item.look.align = styleOf("left|center|right", value)
 				elseif key == "min" then
 					item.lo = number(value) or item.lo
 				elseif key == "max" then

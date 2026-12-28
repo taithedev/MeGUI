@@ -19,11 +19,12 @@ local FormFile = require(script.FormFile)
 local Group = require(script.Group)
 local Icons = require(script.Icons)
 local Path = require(script.Path)
+local Project = require(script.Project)
 local Themes = require(script.Themes)
 local Util = require(script.Util)
 local new = Util.new
 
-local MeGUI = { version = "1.11.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
+local MeGUI = { version = "1.13.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
 
 export type Level = "info" | "success" | "warning" | "error"
 export type WindowOptions = {
@@ -113,6 +114,7 @@ function Section.new(window, path: string)
 	}, { Util.list(12), Util.pad(14, 14, 14, 14) })
 	window.painter:bind(scroll, { ScrollBarImageColor3 = "faint" })
 	local self = setmetatable(Group.new(window, scroll, path, nil), Section)
+	self.scroll = scroll
 	self.cards = {}
 	self._blocks = {}
 	return self
@@ -512,12 +514,35 @@ function Window:_buildWindow()
 	end)
 end
 
+-- Puts the window at an edge or a corner of the screen: "top left", "bottom", "right" ... or "center".
+-- It stays there on every screen until the player drags it.
+function Window:dock(where: string)
+	local function side(low, high)
+		return if string.find(where, low) then -1 elseif string.find(where, high) then 1 else 0
+	end
+	self._dock = Vector2.new(side("left", "right"), side("top", "bottom"))
+	self:_layout()
+	return self
+end
+
+-- For a window with bare = true: a group that fills it and scrolls. It takes cards and every control.
+function Window:body()
+	assert(self.options.bare, "MeGUI: body is for a window with bare = true. Others have pages")
+	if not self._section then
+		self._narrow = self._size.X < 520
+		self._section = Section.new(self, "body")
+		self._section.scroll.Visible = true
+	end
+	return self._section
+end
+
 -- Dragging this part moves the window.
 function Window:_moves(handle)
 	local start, from
 	self:_drag(handle, nil, function(position, first)
 		if first then
 			start, from = position, self._offset
+			self._dock = nil
 		end
 		self._offset = from + Vector2.new(position.X - start.X, position.Y - start.Y) / self._scale
 		self:_layout()
@@ -542,6 +567,10 @@ function Window:_layout()
 	end
 	local size = Vector2.new(math.min(self._size.X, math.max(200, room.X - 16)), math.min(self._size.Y, math.max(160, room.Y - 16)))
 	self._shown = size
+	if self._dock then
+		local space = (room - size) / 2 - Vector2.new(16, 16)
+		self._offset = Vector2.new(space.X * self._dock.X, space.Y * self._dock.Y)
+	end
 	-- keep enough of the header on screen to grab it
 	local limit = (room + size) / 2 - Vector2.new(90, 0)
 	self._offset = Vector2.new(math.clamp(self._offset.X, -limit.X, limit.X), math.clamp(self._offset.Y, math.min(0, size.Y / 2 - room.Y / 2), room.Y / 2 + size.Y / 2 - 54))
@@ -1268,17 +1297,17 @@ end
 --
 --   local form = MeGUI.form(text)
 --   form:on("save", function() print(form:get("name")) end)
-function MeGUI.form(text: string, options: { [string]: any }?)
-	local file, problem = FormFile.parse(text)
-	if not file then
-		error(`MeGUI: the form can't be read. {problem}`, 2)
-	end
-	local pad = 14
+local PAD = 14
+local function sizeOf(file, titlebar: boolean): Vector2
+	return Vector2.new(file.w + PAD * 2, file.h + PAD * 2 + (if titlebar then 54 else 0))
+end
+-- A window that looks as the form says.
+local function windowFor(file, options)
 	local all: { [string]: any } = {
 		title = file.title,
 		theme = if Themes.themes[file.theme] then file.theme else nil,
-		background = if table.find(Effects.names, file.background) then file.background else nil,
-		size = Vector2.new(file.w + pad * 2, file.h + pad * 2 + (if file.titlebar then 54 else 0)),
+		effect = if table.find(Effects.names, file.background) then file.background else nil,
+		size = sizeOf(file, file.titlebar),
 		titlebar = file.titlebar,
 		resize = file.resize,
 		opacity = if file.look.opacity then file.look.opacity / 100 else nil,
@@ -1309,8 +1338,203 @@ function MeGUI.form(text: string, options: { [string]: any }?)
 	if look.radius then
 		window.frame:FindFirstChild("UICorner").CornerRadius = UDim.new(0, look.radius)
 	end
-	local frame = new("Frame", { Name = "Form", Position = UDim2.fromOffset(pad, pad), Size = UDim2.new(1, -pad * 2, 1, -pad * 2), Parent = window._body })
-	return Form.build(Group.new(Form._styled(window, { color = look.color, font = look.font }), frame, file.title, nil), file, frame, file.title)
+	return window
+end
+local function fill(window, file, path: string)
+	local frame = new("Frame", { Name = "Form", Position = UDim2.fromOffset(PAD, PAD), Size = UDim2.new(1, -PAD * 2, 1, -PAD * 2), Parent = window._body })
+	return Form.build(Group.new(Form._styled(window, { color = file.look.color, font = file.look.font }), frame, path, nil), file, frame, path)
+end
+function MeGUI.form(text: string, options: { [string]: any }?)
+	if Project.is(text) then
+		error("MeGUI: this is a project with several pages. Open it with MeGUI.project", 2)
+	end
+	local file, problem = FormFile.parse(text)
+	if not file then
+		error(`MeGUI: the form can't be read. {problem}`, 2)
+	end
+	local window = windowFor(file, options)
+	local form = fill(window, file, file.title)
+	form.goes:connect(function(where)
+		if where == "close" then
+			window:setOpen(false)
+		end
+	end)
+	return form
+end
+
+-- ---- projects ---------------------------------------------------------------------------------------------------
+
+-- What is in the text of a form or a project, without opening it: { project, title, pages = { { name, items } } }.
+-- An item is { name, kind, text, goes, value }: value tells if people can change something there. Without pages, problem says why.
+function MeGUI.read(text: string)
+	local result: { [string]: any } = { project = Project.is(text) }
+	local pages
+	if result.project then
+		local project, problem = Project.parse(text)
+		if not project then
+			result.problem = problem
+			return result
+		end
+		result.title, pages = project.title, project.pages
+	else
+		local file, problem = FormFile.parse(text)
+		if not file then
+			result.problem = problem
+			return result
+		end
+		result.title, pages = file.title, { { name = file.title, file = file } }
+	end
+	result.pages = {}
+	for i, page in pages do
+		local items = {}
+		for k, item in page.file.items do
+			items[k] = { name = item.name, kind = item.kind, text = item.text, goes = item.goes, value = FormFile.gives(item) }
+		end
+		result.pages[i] = { name = page.name, items = items }
+	end
+	return result
+end
+
+local Pages = {}
+Pages.__index = Pages
+
+-- Opens a project of the MeGUI Creator: several forms in one window. A control that goes to a page does it on its own.
+--
+--   local app = MeGUI.project(text)
+--   app:on("home/start", function() print(app:get("settings/volume")) end)
+function MeGUI.project(text: string, options: { [string]: any }?)
+	local project, problem = Project.parse(text)
+	if not project then
+		error(`MeGUI: the project can't be read. {problem}`, 2)
+	end
+	local start = 1
+	for i, page in project.pages do
+		if page.name == project.start then
+			start = i
+		end
+	end
+	local all = table.clone(options or {})
+	all.title = all.title or (if project.title ~= "" then project.title else nil)
+	local window = windowFor(project.pages[start].file, all)
+	local self = setmetatable({ window = window, title = project.title, forms = {}, pages = {}, current = project.start, pageChanged = Util.signal(), sound = Util.signal(), _files = {}, _change = project.change, _was = {} }, Pages)
+	for i, page in project.pages do
+		local form = fill(window, page.file, `{project.title}/{page.name}`)
+		form.frame.Visible = i == start
+		self.forms[page.name], self.pages[i], self._files[page.name] = form, page.name, page.file
+		form.goes:connect(function(where)
+			if where == "back" then
+				self:back()
+			elseif where == "close" then
+				window:setOpen(false)
+			elseif self.forms[where] then
+				self:go(where)
+			else
+				warn(`MeGUI: there is no page named "{where}"`)
+			end
+		end)
+		form.sound:connect(function(name)
+			self.sound:fire(name)
+		end)
+	end
+	return self
+end
+
+function Pages:_show(name: string, back: boolean)
+	local before, form, file = self.forms[self.current], self.forms[name], self._files[name]
+	local window = self.window
+	self.current = name
+	before.frame.Visible = false
+	form.frame.Visible = true
+	if file.theme ~= "" and file.theme ~= window.themeName and Themes.themes[file.theme] then
+		window:setTheme(file.theme)
+	end
+	window:setEffect(if table.find(Effects.names, file.background) then file.background else "none")
+	local size = sizeOf(file, window.options.titlebar ~= false)
+	if size ~= window._size then
+		window._size = size
+		window:_layout()
+	end
+	local home = UDim2.fromOffset(PAD, PAD)
+	local from = if self._change == "slide" then UDim2.fromOffset(if back then -40 else 40, 0) elseif self._change == "rise" then UDim2.fromOffset(0, 40) else nil
+	if from then
+		form.frame.Position = home + from
+		Util.tween(form.frame, 0.35, { Position = home })
+	end
+	if self._change ~= "none" then
+		-- a cover in the color of the window fades away, so the page itself stays sharp
+		local cover = new("Frame", { Name = "Change", Size = UDim2.fromScale(1, 1), ZIndex = 50, BackgroundTransparency = 0, BackgroundColor3 = window.theme.window, Parent = window._body })
+		Util.tween(cover, 0.3, { BackgroundTransparency = 1 })
+		task.delay(0.32, function()
+			cover:Destroy()
+		end)
+	end
+	for _, clip in file.clips do
+		if clip.open then
+			form:play(clip.name)
+		end
+	end
+	self.pageChanged:fire(name)
+end
+-- Shows another page.
+function Pages:go(name: string)
+	assert(self.forms[name], `MeGUI: there is no page named "{name}"`)
+	if name ~= self.current then
+		table.insert(self._was, self.current)
+		if #self._was > 100 then
+			table.remove(self._was, 1)
+		end
+		self:_show(name, false)
+	end
+	return self
+end
+-- The page before this one. Returns false when there is none.
+function Pages:back(): boolean
+	local name = table.remove(self._was)
+	if not name then
+		return false
+	end
+	self:_show(name, true)
+	return true
+end
+-- The form of a page, or of the current one.
+function Pages:form(name: string?)
+	return self.forms[name or self.current] or error(`MeGUI: there is no page named "{name}"`, 2)
+end
+local function partOf(self, path: string)
+	local page, control = string.match(path, "^(.*)/([^/]*)$")
+	return self:form(page), control or path
+end
+-- A control of a page is "page/control". Without a page it is one of the current page.
+function Pages:on(path: string, handler: (any) -> ()): () -> ()
+	local form, name = partOf(self, path)
+	return form:on(name, handler)
+end
+function Pages:get(path: string): any
+	local form, name = partOf(self, path)
+	return form:get(name)
+end
+function Pages:set(path: string, value: any)
+	local form, name = partOf(self, path)
+	form:set(name, value)
+	return self
+end
+-- Every value, with names such as "settings/volume".
+function Pages:values(): { [string]: any }
+	local data = {}
+	for page, form in self.forms do
+		for name, value in form:values() do
+			data[`{page}/{name}`] = value
+		end
+	end
+	return data
+end
+function Pages:open()
+	self.window:setOpen(true)
+	return self
+end
+function Pages:close()
+	self.window:setOpen(false)
+	return self
 end
 
 -- ---- loading screen --------------------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 --!nonstrict
 -- Shows a form made with the MeGUI designer. MeGUI.form opens it as a window, group:form puts it in a page.
+local Animate = require(script.Parent.Animate)
 local Effects = require(script.Parent.Effects)
 local FormFile = require(script.Parent.FormFile)
 local Group = require(script.Parent.Group)
@@ -50,12 +51,23 @@ end
 
 -- Every function builds one kind and returns its control. A second result changes what form:set gets.
 local BUILD = {}
-function BUILD.label(group, item, options)
+local function aligned(control, item)
+	if item.look.align then
+		control.frame.TextXAlignment = if item.look.align == "center" then Enum.TextXAlignment.Center elseif item.look.align == "right" then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+	end
+	return control
+end
+local label = function(group, item, options)
 	if item.style == "title" then
 		return group:heading(item.text)
+	elseif item.style == "shimmer" or item.style == "wave" or item.style == "rainbow" or item.style == "gradient" then
+		return group:textEffect(item.text, { effect = item.style, size = item.look.font })
 	end
 	options.color = if item.style == "dim" then "dim" elseif item.style == "accent" then "accent2" else "text"
 	return group:text(item.text, options)
+end
+function BUILD.label(group, item, options)
+	return aligned(label(group, item, options), item)
 end
 function BUILD.markdown(group, item, options)
 	return group:markdown(item.text, options)
@@ -270,15 +282,169 @@ function BUILD.donut(group, item, options, items)
 	return group:donut(item.text, options)
 end
 
-local FILLS = { effect = true, skeleton = true, empty = true, button = true, textarea = true, list = true, table = true, chart = true, donut = true, card = true, tabs = true }
-
--- ---- how a control differs from the theme ------------------------------------------------------------------
-
 local function rgb(color)
 	return Color3.new(color[1], color[2], color[3])
 end
+local function colorOf(text: string)
+	local hex, alpha = string.match(text, "^#?(%x%x%x%x%x%x)(%x?%x?)$")
+	if not hex then
+		return nil, 0
+	end
+	return Color3.fromHex(hex), if #alpha == 2 then 1 - tonumber(alpha, 16) / 255 else 0
+end
+-- "name = 5" gives name and 5.
+local function counted(line: string, usual: number): (string, number)
+	local name, value = string.match(line, "^([^=]*)=(.*)$")
+	return trim(name or line), if value then FormFile.number(value) or 0 else usual
+end
+local function halves(text: string): (string, string)
+	local one, other = string.match(text, "^([^|]*)|(.*)$")
+	return trim(one or text), trim(other or "")
+end
+function BUILD.shape(group, item, options)
+	local look = item.look
+	return group:shape(item.style, { id = options.id, height = item.h, color = look.fill and rgb(look.fill), color2 = look.accent and rgb(look.accent), edge = look.edge and rgb(look.edge), line = look.line, radius = look.radius, points = item.hi, inner = item.lo / 100, turn = item.step })
+end
+function BUILD.drawing(group, item, options, items)
+	local strokes = {}
+	for _, line in items do
+		local first, width, rest = string.match(line, "^(%S+) (%S+) (.*)$")
+		local color = if first then colorOf(first) else nil
+		if color then
+			local points = {}
+			for x, y in string.gmatch(rest, "(-?[%d%.]+),(-?[%d%.]+)") do
+				table.insert(points, { (tonumber(x) or 0) / 1000, (tonumber(y) or 0) / 1000 })
+			end
+			if #points > 0 then
+				table.insert(strokes, { color = color, width = math.clamp(FormFile.number(width) or 4, 0.5, 100), points = points })
+			end
+		end
+	end
+	return group:drawing(strokes, { id = options.id, height = item.h })
+end
+local SHAPES = { [0] = "dot", "streak", "square", "star", "ring", "heart" }
+function BUILD.particles(group, item, options)
+	local all: { [string]: any } = { id = options.id, value = item.value, height = item.h }
+	for key, value in string.gmatch(item.items, "(%w+)=(%S+)") do
+		if key == "color" then
+			all.color, all.fade = colorOf(value)
+		elseif key == "color2" then
+			all.color2, all.fade2 = colorOf(value)
+		elseif key == "shape" then
+			all.shape = SHAPES[FormFile.number(value) or 0]
+		else
+			all[if key == "end" then "last" else key] = FormFile.number(value)
+		end
+	end
+	return group:particles(all)
+end
+function BUILD.bubble(group, item, options)
+	options.name, options.time = halves(item.hint)
+	options.mine = item.style == "mine"
+	return group:bubble(item.text, options)
+end
+function BUILD.ticker(group, item, options)
+	options.speed = item.step
+	return group:ticker(item.text, options)
+end
+function BUILD.activity(group, item, options, items)
+	local list = {}
+	for i, line in items do
+		list[i] = cells(line)
+	end
+	options.items, options.value = list, item.value + 1
+	return group:activity("", options)
+end
+function BUILD.faq(group, item, options, items)
+	local list = {}
+	for i, line in items do
+		list[i] = { halves(line) }
+	end
+	options.items, options.value = list, item.value + 1
+	return group:faq("", options)
+end
+function BUILD.price(group, item, options, items)
+	options.price, options.per = halves(item.hint)
+	options.badge, options.items, options.button = item.icon, items, item.value
+	return group:price(item.text, options)
+end
+function BUILD.countdown(group, item, options)
+	return group:countdown(item.text, options)
+end
+function BUILD.qr(group, item, options)
+	options.size = math.min(item.w, (if item.h > 0 then item.h else 150) - (if item.text == "" then 0 else 22))
+	return group:qr(item.text, options)
+end
+function BUILD.segmented(group, item, options, items)
+	options.items, options.value = items, pick(items, item.value)
+	return group:segmented(item.text, options)
+end
+function BUILD.hold(group, item, options)
+	options.icon, options.seconds, options.style = item.icon, item.step, item.style
+	return group:hold(item.text, options)
+end
+function BUILD.pin(group, item, options)
+	options.digits, options.hidden = item.hi, item.style == "hidden"
+	return group:pin(item.text, options)
+end
+function BUILD.password(group, item, options)
+	options.placeholder = item.hint
+	return group:password(item.text, options)
+end
+function BUILD.time(group, item, options)
+	return group:clock(item.text, options)
+end
+function BUILD.calendar(group, item, options)
+	options.value = string.format("%04d-%02d-%02d", item.value[1], item.value[2], item.value[3])
+	return group:calendar("", options)
+end
+function BUILD.joystick(group, item, options)
+	options.size, options.value = math.min(item.w, (if item.h > 0 then item.h else 150) - (if item.text == "" then 0 else 20)), Vector2.new(item.value[1], item.value[2])
+	return group:joystick(item.text, options)
+end
+function BUILD.slots(group, item, options)
+	local list = {}
+	for i, line in string.split(item.items, "\n") do -- an empty line is an empty place, also at the end
+		local icon, count = counted(line, 1)
+		list[i] = if icon == "" then "" else { icon = icon, count = count }
+	end
+	if list[#list] == "" and string.sub(item.items, -1) == "\n" then
+		table.remove(list)
+	end
+	options.items, options.columns, options.value = list, item.hi, item.value + 1
+	return group:slots(item.text, options)
+end
+function BUILD.equalizer(group, item, options, items)
+	local values = {}
+	for part in string.gmatch(item.value .. ",", "([^,]*),") do
+		table.insert(values, FormFile.number(part) or 0)
+	end
+	options.items, options.value, options.height = items, values, if item.h > 0 then item.h else 160
+	return group:equalizer("", options)
+end
+function BUILD.health(group, item, options)
+	options.icon, options.style = item.icon, item.style
+	return group:health(item.text, options)
+end
+function BUILD.radar(group, item, options, items)
+	local list = {}
+	for i, line in items do
+		list[i] = { counted(line, 0) }
+	end
+	options.items, options.height = list, if item.h > 0 then item.h else 210
+	return group:radar("", options)
+end
+function BUILD.visualizer(group, item, options)
+	options.style, options.height, options.value = item.style, if item.h > 0 then item.h else 80, nil
+	return group:levels("", options)
+end
+
+local FILLS = { shape = true, drawing = true, particles = true, equalizer = true, radar = true, visualizer = true, effect = true, skeleton = true, empty = true, button = true, textarea = true, list = true, table = true, chart = true, donut = true, card = true, tabs = true }
+
+-- ---- how a control differs from the theme ------------------------------------------------------------------
+
 -- These have a surface of their own that takes the colors and corners. The others get one laid behind them.
-local SURFACE = { button = true, tile = true, combo = true, multi = true, input = true, textarea = true, number = true, list = true, table = true, stat = true, card = true, iconpicker = true, alert = true, effect = true }
+local SURFACE = { button = true, tile = true, combo = true, multi = true, input = true, textarea = true, number = true, list = true, table = true, stat = true, card = true, iconpicker = true, alert = true, effect = true, price = true }
 
 local function restyle(theme, look)
 	theme = table.clone(theme)
@@ -330,6 +496,9 @@ Form._styled = styled
 
 local function surface(window, item, holder)
 	local look = item.look
+	if item.kind == "shape" then
+		return -- its colors are its own
+	end
 	local plain = SURFACE[item.kind]
 	local shadow, glow = look.shadow or 0, look.glow or 0
 	if look.effect == "glow" then
@@ -378,6 +547,53 @@ local function enter(holder, look)
 	end)
 end
 
+-- What a control starts when it is used: another page, a sound and animations.
+local function links(form, entry)
+	local item = entry.item
+	if item.goes == "" and item.sound == "" and #item.plays == 0 then
+		return
+	end
+	local function run(event: string, way: number, from: number?)
+		for _, play in item.plays do
+			if play.event == event and form._start then
+				form._start(play.clip, way, from)
+			end
+		end
+	end
+	local function used()
+		run("click", 1, 0)
+		if item.sound ~= "" then
+			form.sound:fire(item.sound)
+		end
+		if item.goes ~= "" then
+			form.goes:fire(item.goes)
+		end
+	end
+	if FormFile.gives(item) or item.kind == "button" or item.kind == "hold" or item.kind == "price" then
+		entry.changed:connect(function()
+			run("change", 1, 0)
+			used()
+		end)
+	else
+		entry.frame.InputBegan:Connect(function(input)
+			if entry.group:_active() and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
+				used()
+			end
+		end)
+	end
+	entry.window:_hover(entry.frame, function(over)
+		run("hover", if over then 1 else -1, nil)
+	end)
+end
+local function fades(item): boolean
+	for _, tracks in item.anim do
+		if tracks.fade then
+			return true
+		end
+	end
+	return false
+end
+
 -- Puts the children of a card, of one page of tabs, or of the form (parent nil) into a frame that was
 -- width by height when the form was drawn.
 local function place(form, group, parent, page, frame, width, height)
@@ -393,7 +609,7 @@ local function place(form, group, parent, page, frame, width, height)
 		local h = if item.top and item.bottom and fills and item.kind ~= "button" and item.h > 0 then UDim.new(1, item.h - height) else UDim.new(0, item.h)
 		-- only a CanvasGroup can fade with everything in it
 		local look = item.look
-		local holder = new(if look.motion or (look.opacity or 100) < 100 then "CanvasGroup" else "Frame", { Name = item.name, Position = UDim2.new(x.Scale, x.Offset, y.Scale, y.Offset), Size = UDim2.new(w.Scale, w.Offset, h.Scale, h.Offset), ZIndex = order, Parent = frame })
+		local holder = new(if look.motion or (look.opacity or 100) < 100 or fades(item) then "CanvasGroup" else "Frame", { Name = item.name, Position = UDim2.new(x.Scale, x.Offset, y.Scale, y.Offset), Size = UDim2.new(w.Scale, w.Offset, h.Scale, h.Offset), ZIndex = order, Parent = frame })
 		if item.h <= 0 then
 			holder.AutomaticSize = Enum.AutomaticSize.Y
 		end
@@ -508,6 +724,7 @@ local function place(form, group, parent, page, frame, width, height)
 				entry.value = control.value[item.value + 1]
 			end
 		end
+		links(form, entry)
 		if look.line and SURFACE[item.kind] then
 			for _, part in holder:GetDescendants() do
 				if part:IsA("UIStroke") then
@@ -529,8 +746,9 @@ end
 
 -- Fills a frame of a window with the form.
 function Form.build(group, file, frame, path: string)
-	local form = setmetatable({ file = file, window = group.window, title = file.title, frame = frame, _entries = {}, _path = path }, Form)
+	local form = setmetatable({ file = file, window = group.window, title = file.title, frame = frame, _entries = {}, _path = path, goes = Util.signal(), sound = Util.signal(), played = Util.signal() }, Form)
 	place(form, group, nil, nil, frame, file.w, file.h)
+	Animate.attach(form)
 	return form
 end
 
@@ -611,6 +829,41 @@ function Form:values(): { [string]: any }
 		end
 	end
 	return data
+end
+-- Plays an animation from the start. The names are in form:animations(). form.played:connect(fn) tells when one has ended.
+function Form:play(name: string): boolean
+	return self._start ~= nil and self._start(name, 1, 0)
+end
+-- Stops one animation, or all of them. Everything goes back to its place.
+function Form:stop(name: string?)
+	for i = #self._runs, 1, -1 do
+		if name == nil or self._runs[i].name == name then
+			table.remove(self._runs, i)
+		end
+	end
+	if self._show then
+		self._show()
+	end
+	return self
+end
+-- Shows an animation at a time in seconds, without playing it.
+function Form:seek(name: string, seconds: number)
+	if self._start and self._start(name, 1, seconds) then
+		self._runs[#self._runs].paused = true
+		self._show()
+	end
+	return self
+end
+function Form:playing(name: string): boolean
+	local at = if self._find then self._find(name) else nil
+	return at ~= nil and not self._runs[at].done and not self._runs[at].paused
+end
+function Form:animations(): { string }
+	local list = {}
+	for i, clip in self.file.clips do
+		list[i] = clip.name
+	end
+	return list
 end
 function Form:open()
 	self.window:setOpen(true)

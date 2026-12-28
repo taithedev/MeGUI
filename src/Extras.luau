@@ -55,7 +55,90 @@ local function rich(text: string): string
 	return table.concat(lines, "\n")
 end
 
+-- One month to choose a day from. get() is the day that is chosen, pick(value) runs when another one is pressed.
+-- Returns a function that shows the month of a day.
+local function month(window, head, grid, get, pick)
+	local title = window:_text(head, "", { Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -60, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, FontFace = window.bold }, "text")
+	local year, month
+	local function show()
+		grid:ClearAllChildren()
+		title.Text = `{MONTHS[month]} {year}`
+		for i, name in { "M", "T", "W", "T", "F", "S", "S" } do
+			window:_text(grid, name, { Position = UDim2.fromScale((i - 1) / 7, 0), Size = UDim2.new(1 / 7, 0, 0, 28), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center }, "faint")
+		end
+		local first = (weekday(year, month, 1) + 6) % 7
+		local today = os.date("%Y-%m-%d")
+		for day = 1, daysIn(year, month) do
+			local cell = first + day - 1
+			local value = string.format("%04d-%02d-%02d", year, month, day)
+			local picked = value == get()
+			local button = new("TextButton", { Name = value, Text = "", AutoButtonColor = false, Position = UDim2.new((cell % 7) / 7, 1, 0, 28 + (cell // 7) * 28), Size = UDim2.new(1 / 7, -2, 0, 26), Parent = grid }, { Util.corner(7) })
+			local over = false
+			window.painter:bind(button, {
+				BackgroundColor3 = if picked then "accent" else "text",
+				BackgroundTransparency = function()
+					return if picked then 0 elseif over then 0.92 else 1
+				end,
+			})
+			window:_text(button, tostring(day), { Size = UDim2.fromScale(1, 1), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center }, if picked then "onAccent" elseif value == today then "accent2" else "text")
+			window:_hover(button, function(inside)
+				over = inside
+				window.painter:update(button, 0.1)
+			end)
+			button.Activated:Connect(function()
+				pick(value)
+			end)
+		end
+	end
+	for _, side in { -1, 1 } do
+		local button = new("TextButton", { Name = if side < 0 then "Before" else "After", Text = "", AnchorPoint = Vector2.new(if side < 0 then 0 else 1, 0), Position = UDim2.fromScale(if side < 0 then 0 else 1, 0), Size = UDim2.fromOffset(30, 30), Parent = head })
+		window:_icon(button, if side < 0 then "chevron-left" else "chevron-right", 15, "dim")
+		button.Activated:Connect(function()
+			month += side
+			if month < 1 then
+				year, month = math.max(1, year - 1), 12
+			elseif month > 12 then
+				year, month = math.min(9999, year + 1), 1
+			end
+			show()
+		end)
+	end
+	return function(value)
+		year, month = readDate(value)
+		show()
+	end
+end
+
 return function(Group)
+	-- Like date, but the month is always open.
+	function Group:calendar(label: string, options)
+		options = options or {}
+		local window = self.window
+		local top = if label == "" then 0 else 22
+		local frame = self:_row("Calendar", 30 + 7 * 28 + top)
+		if top > 0 then
+			self:_label(frame, label, { Size = UDim2.new(1, 0, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd })
+		end
+		local control
+		local show = month(window, new("Frame", { Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, 30), Parent = frame }), new("Frame", { Position = UDim2.fromOffset(0, top + 30), Size = UDim2.new(1, 0, 0, 7 * 28), Parent = frame }), function()
+			return control.value
+		end, function(value)
+			if control:_active() then
+				control:set(value)
+			end
+		end)
+		control = self:_control(label, frame, options, {
+			_normalize = function(c, value)
+				local year, m, day = readDate(value)
+				return if year then string.format("%04d-%02d-%02d", year, m, day) else c.value or os.date("%Y-%m-%d")
+			end,
+			_render = function(c)
+				show(c.value)
+			end,
+		})
+		return self:_finish(control, options.value, options)
+	end
+
 	function Group:markdown(text: string, options)
 		options = options and table.clone(options) or {}
 		options.rich, options.color = true, options.color or "text"
@@ -303,55 +386,14 @@ return function(Group)
 				c._readout.Text = `{day} {string.sub(MONTHS[month], 1, 3)} {year}`
 			end,
 		}, function(c, panel, close)
-			local year, month = readDate(c.value)
 			local head = new("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 30), Parent = panel })
-			local title = window:_text(head, "", { Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -60, 1, 0), TextXAlignment = Enum.TextXAlignment.Center, FontFace = window.bold }, "text")
 			local grid = new("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 7 * 28), Parent = panel })
-			local function show()
-				grid:ClearAllChildren()
-				title.Text = `{MONTHS[month]} {year}`
-				for i, name in { "M", "T", "W", "T", "F", "S", "S" } do
-					window:_text(grid, name, { Position = UDim2.fromScale((i - 1) / 7, 0), Size = UDim2.new(1 / 7, 0, 0, 28), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center }, "faint")
-				end
-				local first = (weekday(year, month, 1) + 6) % 7
-				local today = os.date("%Y-%m-%d")
-				for day = 1, daysIn(year, month) do
-					local cell = first + day - 1
-					local value = string.format("%04d-%02d-%02d", year, month, day)
-					local picked = value == c.value
-					local button = new("TextButton", { Name = value, Text = "", AutoButtonColor = false, Position = UDim2.new((cell % 7) / 7, 1, 0, 28 + (cell // 7) * 28), Size = UDim2.new(1 / 7, -2, 0, 26), Parent = grid }, { Util.corner(7) })
-					local over = false
-					window.painter:bind(button, {
-						BackgroundColor3 = if picked then "accent" else "text",
-						BackgroundTransparency = function()
-							return if picked then 0 elseif over then 0.92 else 1
-						end,
-					})
-					window:_text(button, tostring(day), { Size = UDim2.fromScale(1, 1), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center }, if picked then "onAccent" elseif value == today then "accent2" else "text")
-					window:_hover(button, function(inside)
-						over = inside
-						window.painter:update(button, 0.1)
-					end)
-					button.Activated:Connect(function()
-						close()
-						c:set(value)
-					end)
-				end
-			end
-			for _, side in { -1, 1 } do
-				local button = new("TextButton", { Name = if side < 0 then "Before" else "After", Text = "", AnchorPoint = Vector2.new(if side < 0 then 0 else 1, 0), Position = UDim2.fromScale(if side < 0 then 0 else 1, 0), Size = UDim2.fromOffset(30, 30), Parent = head })
-				window:_icon(button, if side < 0 then "chevron-left" else "chevron-right", 15, "dim")
-				button.Activated:Connect(function()
-					month += side
-					if month < 1 then
-						year, month = math.max(1, year - 1), 12
-					elseif month > 12 then
-						year, month = math.min(9999, year + 1), 1
-					end
-					show()
-				end)
-			end
-			show()
+			month(window, head, grid, function()
+				return c.value
+			end, function(value)
+				close()
+				c:set(value)
+			end)(c.value)
 		end)
 		return self:_finish(control, options.value, options)
 	end

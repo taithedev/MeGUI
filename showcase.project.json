@@ -2,7 +2,7 @@
   "name": "MeGUI Showcase",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": { "MeGUI": { "$path": "src" }, "MeGUITests": { "$path": "tests/ui.luau" } },
+    "ReplicatedStorage": { "MeGUI": { "$path": "src" }, "MeGUIKit": { "$path": "packages/kit" }, "MeGUIPresets": { "$path": "packages/presets" }, "MeGUITests": { "$path": "tests/ui.luau" }, "MeGUIKitTests": { "$path": "tests/kit.luau" } },
     "StarterPlayer": { "StarterPlayerScripts": { "Showcase": { "$path": "examples/showcase.client.luau" } } }
   }
 }

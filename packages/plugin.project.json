@@ -1,0 +1,9 @@
+{
+  "name": "MeGUIPlugin",
+  "tree": {
+    "$path": "plugin",
+    "MeGUI": { "$path": "../src" },
+    "MeGUIKit": { "$path": "kit" },
+    "MeGUIPresets": { "$path": "presets" }
+  }
+}

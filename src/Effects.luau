@@ -384,6 +384,110 @@ function parts.funnel(layer, painter, count, color)
 	end
 end
 
+-- Boxes that go to and fro: x, y, width, height, color, transparency, how far across and down, speed, roundness.
+function parts.box(layer, painter, x, y, w, h, color, transparency, dx, dy, speed, round)
+	local box = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h), BackgroundTransparency = transparency, Parent = layer }, { new("UICorner", { CornerRadius = UDim.new((round or 0) / 2, 0) }) })
+	painter:bind(box, { BackgroundColor3 = color })
+	local function sway(at)
+		return math.abs(at % 2 - 1) * 2 - 1
+	end
+	return function(t)
+		if speed then
+			box.Position = UDim2.fromScale(x + sway(t * speed) * dx, y + sway(t * speed * 1.37 + 0.3) * dy)
+		end
+	end
+end
+
+-- Signs such as hearts: count, the signs, color, size, how they move.
+function parts.signs(layer, painter, count, signs, color, size, move)
+	local list = dots(layer, painter, count, color, size, 11)
+	local at, all = MOVES[move], {}
+	for _, code in utf8.codes(signs) do
+		table.insert(all, utf8.char(code))
+	end
+	for i, dot in list do
+		dot.frame:Destroy()
+		dot.text = painter:bind(new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size * 2, size * 2), Text = all[(i - 1) % #all + 1], TextSize = size * (0.6 + 0.7 * dot.speed), FontFace = Font.fromEnum(Enum.Font.BuilderSansBold), Parent = layer }), { TextColor3 = color })
+	end
+	return function(t)
+		for _, dot in list do
+			dot.text.Position = UDim2.fromScale(at(dot, t))
+			dot.text.Rotation = math.sin(t * dot.speed + dot.phase) * 24
+			dot.text.TextTransparency = 0.45 + 0.25 * math.sin(t * dot.speed + dot.phase)
+		end
+	end
+end
+
+-- Things that fall and turn over: count, width, height, color, roundness, what is written on them.
+function parts.flips(layer, painter, count, w, h, color, round, signs, move)
+	local list = dots(layer, painter, count, color, w, 5)
+	local at = MOVES[move or "fall"]
+	for i, dot in list do
+		dot.frame.UICorner.CornerRadius = UDim.new(round / 2, 0)
+		dot.frame.Rotation = math.deg(dot.phase)
+		dot.frame.BackgroundTransparency = 0.35
+		if signs then
+			local sign = string.split(signs, " ")
+			sign = sign[(i - 1) % #sign + 1]
+			painter:bind(new("TextLabel", { Size = UDim2.fromScale(1, 1), Text = sign, TextSize = math.floor(w * 0.6), FontFace = Font.fromEnum(Enum.Font.BuilderSansBold), Parent = dot.frame }), { TextColor3 = "base" })
+		end
+	end
+	return function(t)
+		for _, dot in list do
+			dot.frame.Position = UDim2.fromScale(at(dot, t))
+			dot.frame.Size = UDim2.fromOffset(w * math.max(0.12, math.abs(math.cos(t * dot.speed * 1.4 + dot.phase))), h)
+			dot.frame.Rotation = math.deg(dot.phase) + t * 14 * dot.speed
+		end
+	end
+end
+
+-- Pictures of small squares: rows of them that march to and fro. Every line is a row, # is a square.
+local ALIEN = { "..#.....#..", "...#...#...", "..#######..", ".##.###.##.", "###########", "#.#######.#", "#.#.....#.#", "...##.##..." }
+function parts.army(layer, painter, columns, rows, color)
+	local army = new("Frame", { Size = UDim2.fromScale(0.7, 0.5), Parent = layer })
+	for y = 1, rows do
+		for x = 1, columns do
+			local one = new("Frame", { Position = UDim2.fromScale((x - 0.85) / columns, (y - 0.85) / rows), Size = UDim2.fromScale(0.6 / columns, 0.6 / rows), Parent = army })
+			for line, text in ALIEN do
+				local from = 1
+				while true do
+					local a, b = string.find(text, "#+", from)
+					if not a then
+						break
+					end
+					painter:bind(new("Frame", { Position = UDim2.fromScale((a - 1) / 11, (line - 1) / 8), Size = UDim2.new((b - a + 1) / 11, 0, 1 / 8, 1), BackgroundTransparency = 0.6, Parent = one }), { BackgroundColor3 = color })
+					from = b + 1
+				end
+			end
+		end
+	end
+	return function(t)
+		local step = math.floor(t * 1.6)
+		army.Position = UDim2.fromScale(0.03 + math.abs(step % 20 - 10) * 0.024, 0.08 + step // 10 % 4 * 0.05)
+	end
+end
+
+-- Pieces of four squares that fall step by step.
+local PIECES = { { 0, 0, 1, 0, 2, 0, 3, 0 }, { 0, 0, 1, 0, 0, 1, 1, 1 }, { 0, 0, 1, 0, 2, 0, 1, 1 }, { 0, 0, 0, 1, 1, 1, 2, 1 }, { 1, 0, 2, 0, 0, 1, 1, 1 } }
+function parts.pieces(layer, painter, count, columns)
+	local list, random = {}, Random.new(3)
+	local tokens = { "accent", "accent2", "warning", "success", "danger" }
+	for i = 1, count do
+		local frame = new("Frame", { Size = UDim2.fromScale(1 / columns, 1.6 / columns), Parent = layer })
+		local piece = PIECES[(i - 1) % #PIECES + 1]
+		for k = 1, 7, 2 do
+			painter:bind(new("Frame", { Position = UDim2.fromScale(piece[k], piece[k + 1]), Size = UDim2.new(1, -2, 1, -2), BackgroundTransparency = 0.55, Parent = frame }, { Util.corner(3) }), { BackgroundColor3 = tokens[(i - 1) % #tokens + 1] })
+		end
+		list[i] = { frame, math.floor(random:NextNumber(0, columns - 3)), random:NextNumber(0, 24), random:NextNumber(1.2, 3) }
+	end
+	return function(t)
+		for _, piece in list do
+			local rows = columns / 1.6
+			piece[1].Position = UDim2.fromScale(piece[2] / columns, (math.floor(piece[3] + t * piece[4]) % (rows + 4) - 3) / rows)
+		end
+	end
+end
+
 local function hue(h)
 	return function()
 		return Color3.fromHSV(h, 0.7, 0.95)
@@ -512,12 +616,44 @@ local R = {
 	scales = { { "tiles", 13, 9, "accent2", "wave", 1, 0, 1.25 }, { "tiles", 13, 9, "accent", "ring", 1, 0, 0.8 } },
 	terrazzo = { { "dots", 30, "accent", 13, "still", 0.7 }, { "dots", 30, "danger", 9, "still", 1.3 }, { "dots", 34, "faint", 11, "still", 0.8 }, { "dots", 26, "accent2", 7, "still" } },
 	satin = { { "band", "accent", 0.35, 35, 0.6, 0.1 }, { "band", "text", 0.1, 50, 0.85, 0.14 }, { "band", "accent2", 0.25, 65, 0.65, 0.12 } },
+	-- places
+	raindrops = { { "band", "glow", 0.4, 60, 0.65, 0.05 }, { "dots", 40, "text", 7, "still", 1.2 }, { "dots", 12, "accent2", 9, "fall", 1.6 } },
+	candles = { { "box", 0.3, 0.88, 0.05, 0.3, "text", 0.6 }, { "box", 0.5, 0.82, 0.05, 0.42, "text", 0.55 }, { "box", 0.7, 0.9, 0.05, 0.26, "text", 0.6 }, { "disc", 0.3, 0.69, 0.045, "warning", 0.1, 0.004 }, { "disc", 0.5, 0.57, 0.05, "warning", 0.1, 0.004 }, { "disc", 0.7, 0.73, 0.045, "warning", 0.1, 0.004 }, { "disc", 0.5, 0.6, 0.7, "warning", 0.93, 0.01 } },
+	sunrays = { { "rays", 9, "warning", 0.8, 0.05, -0.1, 34 }, { "disc", 0.05, 0, 0.3, "warning", 0.5 }, { "dots", 24, "text", 2.4, "drift" } },
+	dandelion = { { "band", "glow", 0.4, 20, 0.7, 0.04 }, { "rays", 12, "text", 0, 0.16, 0.7, 1 }, { "disc", 0.16, 0.7, 0.07, "text", 0.4 }, { "dots", 32, "text", 4, "fly" } },
+	meadow = { { "disc", 0.8, 0.2, 0.16, "warning", 0.3 }, { "bars", 60, "success", 0.42, 0.5, 0.75 }, { "bars", 90, "success", 0.28, 0.8, 0.65 }, { "dots", 16, "danger", 5, "drift" }, { "dots", 12, "warning", 5, "drift" } },
+	pond = { { "band", "glow", 0.4, 90, 0.6 }, { "rings", 4, "accent2", 0.07, 0.36, 0.5 }, { "disc", 0.2, 0.7, 0.2, "success", 0.55, 0.008 }, { "disc", 0.74, 0.34, 0.26, "success", 0.55, 0.008 }, { "disc", 0.6, 0.8, 0.14, "success", 0.55, 0.01 }, { "signs", 5, "✿", "danger", 20, "still" } },
+	moonlake = { { "dots", 34, "text", 1.8, "still" }, { "disc", 0.6, 0.24, 0.18, "text", 0.12 }, { "bars", 60, "base", 0.6, 0.02, 0.2 }, { "lines", 16, "text", false, 0.01, 2 }, { "band", "text", 0.05, 0, 0.8, 0.02 } },
+	dawn = { { "band", "danger", 0.35, 90, 0.8, 0.02 }, { "band", "warning", 0.2, 90, 0.7, 0.03 }, { "disc", 0.5, 0.86, 0.3, "warning", 0.35 }, { "bars", 60, "base", 0.28, 0.02, 0.15 } },
+	beach = { { "disc", 0.78, 0.2, 0.16, "warning", 0.15 }, { "bars", 60, "accent2", 0.6, 0.6, 0.75 }, { "bars", 60, "text", 0.34, 0.5, 0.75 }, { "bars", 60, "warning", 0.3, 0.5, 0.45 } },
+	candyfloss = { { "disc", 0.2, 0.3, 0.6, hue(0.92), 0.8, 0.07 }, { "disc", 0.7, 0.3, 0.7, hue(0.55), 0.82, 0.07 }, { "disc", 0.45, 0.8, 0.8, hue(0.86), 0.8, 0.07 } },
+	embers = { { "band", "danger", 0.3, 90, 0.75, 0.05 }, { "dots", 36, "warning", 3, "rise" }, { "dots", 24, "danger", 4, "rise" }, { "disc", 0.5, 1.1, 0.7, "danger", 0.7, 0.02 } },
+	hills = { { "disc", 0.24, 0.24, 0.14, "warning", 0.3 }, { "bars", 90, "success", 0.44, 0.04, 0.7 }, { "bars", 90, "accent", 0.26, 0.06, 0.65 } },
+	balloons = { { "dots", 9, "danger", 34, "rise", 1.2 }, { "dots", 9, "accent2", 30, "rise", 1.2 }, { "dots", 9, "warning", 32, "rise", 1.2 } },
+	bamboo = { { "band", "success", 0.4, 0, 0.8, 0.04 }, { "lines", 9, "success", true, 0, 16 }, { "lines", 7, "base", false, 0, 3 }, { "dots", 14, "success", 8, "fall", 0.4 } },
+	zen = { { "lines", 22, "warning", false, 0, 2 }, { "rings", 6, "warning", 0, 0.34, 0.5 }, { "disc", 0.34, 0.5, 0.18, "faint", 0.1 }, { "disc", 0.76, 0.68, 0.12, "faint", 0.2 } },
+	bricks = { { "tiles", 9, 9, "danger", "blink", 0.08, 0, 0.94 }, { "tiles", 9, 9, "danger", "wave", 0.08, 0, 0.94 } },
+	dungeon = { { "tiles", 9, 8, "faint", "wave", 0.1, 0, 0.94 }, { "disc", 0.18, 0.42, 0.09, "warning", 0.1, 0.004 }, { "disc", 0.82, 0.42, 0.09, "warning", 0.1, 0.004 }, { "disc", 0.18, 0.42, 0.7, "danger", 0.9, 0.01 }, { "disc", 0.82, 0.42, 0.7, "danger", 0.9, 0.01 } },
+	-- games
+	invaders = { { "dots", 34, "text", 1.8, "still" }, { "army", 6, 3, "success" }, { "box", 0.5, 0.92, 0.08, 0.04, "accent2", 0.3, 0.3, 0, 0.16 }, { "dots", 7, "accent2", 2.4, "rise", 6 } },
+	blocks = { { "lines", 16, "edge", true, 0 }, { "pieces", 11, 16 } },
+	pong = { { "box", 0.05, 0.5, 0.015, 0.24, "text", 0.3, 0, 0.3, 0.42 }, { "box", 0.95, 0.5, 0.015, 0.24, "text", 0.3, 0, 0.3, 0.38 }, { "box", 0.5, 0.5, 0.02, 0.035, "accent2", 0.1, 0.42, 0.42, 0.5 }, { "box", 0.5, 0.5, 0.005, 1, "text", 0.75 } },
+	hearts = { { "signs", 26, "♥", "danger", 26, "rise" }, { "band", "danger", 0.35, 60, 0.85, 0.08 } },
+	coins = { { "flips", 26, 24, 24, "warning", 1, "$" } },
+	cards = { { "flips", 18, 34, 48, "text", 0.25, "♥ ♠ ♦ ♣" } },
+	target = { { "disc", 0.5, 0.5, 0.9, "danger", 0.8 }, { "disc", 0.5, 0.5, 0.68, "text", 0.8 }, { "disc", 0.5, 0.5, 0.46, "danger", 0.7 }, { "disc", 0.5, 0.5, 0.24, "text", 0.7 }, { "disc", 0.5, 0.5, 0.08, "danger", 0.2 }, { "box", 0.5, 0.5, 0.05, 0.004, "text", 0.2, 0.25, 0.25, 0.3 }, { "box", 0.5, 0.5, 0.002, 0.08, "text", 0.2, 0.25, 0.25, 0.3 } },
+	comic = { { "rays", 12, "warning", 2, 0.5, 0.5, 22 }, { "tiles", 16, 10, "danger", "ring", 1, 0, 0.5 } },
+	ledwall = { { "tiles", 20, 12, "accent2", "ring", 1, nil, 0.7 }, { "tiles", 20, 12, "danger", "wave", 1, nil, 0.4 } },
+	vinyl = { { "disc", 0.5, 0.5, 0.96, "base", 0.1 }, { "rings", 9, "text", 0 }, { "hoop", 0.5, 0.5, 0.74, 26, "text", 0.88, 90 }, { "disc", 0.5, 0.5, 0.28, "danger", 0.1 }, { "disc", 0.5, 0.5, 0.03, "text", 0 } },
+	finish = { { "tiles", 14, 8, "text", "check", 0, nil, 1 }, { "band", "base", 0.2, 20, 0.3, 0.5 } },
+	dice = { { "flips", 9, 40, 40, "text", 0.4, "• •• ••• :: ⁙ :::", "drift" } },
+	platforms = { { "disc", 0.8, 0.2, 0.14, "warning", 0.3 }, { "box", 0.2, 0.72, 0.24, 0.05, "success", 0.35, 0.05, 0, 0.12, 0.4 }, { "box", 0.55, 0.54, 0.2, 0.05, "success", 0.35, 0.1, 0, 0.16, 0.4 }, { "box", 0.84, 0.4, 0.2, 0.05, "success", 0.35, 0, 0.08, 0.14, 0.4 }, { "bars", 14, "accent", 0.16, 0, 0.6 }, { "flips", 9, 16, 16, "warning", 1, nil, "drift" } },
 }
 for name, layers in R do
 	builders[name] = function(layer, painter)
 		local steps = {}
 		for i, spec in layers do
-			steps[i] = parts[spec[1]](layer, painter, table.unpack(spec, 2, 11))
+			steps[i] = parts[spec[1]](layer, painter, table.unpack(spec, 2, 12))
 		end
 		return function(t)
 			for _, step in steps do
@@ -538,7 +674,9 @@ for name in string.gmatch(
 		.. "plasma lava mesh chrome marble ink dusk bokeh spotlight prism ribbons oil velvet neon "
 		.. "skyline highway forest volcano waterfall blizzard fireworks lanterns rainbow island tornado jellyfish "
 		.. "portal shield crystals runes dna atom reactor pixels vortex sparks magma frost "
-		.. "caustics liquid origami paper moire zebra waveform orbs beams scales terrazzo satin",
+		.. "caustics liquid origami paper moire zebra waveform orbs beams scales terrazzo satin "
+		.. "raindrops candles sunrays dandelion meadow pond moonlake dawn beach candyfloss embers hills balloons bamboo zen "
+		.. "bricks dungeon invaders blocks pong hearts coins cards target comic ledwall vinyl finish dice platforms",
 	"%a+"
 ) do
 	table.insert(Effects.names, name)
