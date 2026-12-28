@@ -9,8 +9,8 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.11.0", "version");
-Check(Ui.Themes.Count == 32 && Ui.Themes.Contains("violet"), "theme names");
+Check(Ui.Version == "1.13.0", "version");
+Check(Ui.Themes.Count == 54 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
 bool toggle = false; float slider = 5; string text = "h\u00e9llo \u20ac"; var color = new Vector4(1, 0, 0, 1); var pick = Fruit.Banana; int combo = 1, key = 0; uint mask = 3;
@@ -197,7 +197,7 @@ unsafe
     for (int i = 0; i < 30; i++) Draw();
     Native.mg_input_mouse(atX, atY); Draw(); Native.mg_input_button(0, 1); Draw(); Native.mg_input_button(0, 0); for (int i = 0; i < 30; i++) Draw();
     Check(fold && inside > 0, "fold opens"); Check(none && noticed && stage == 1 && leafed == 3 && see == .5f && behind == "galaxy", "parts change nothing by themselves");
-    Check(Ui.Backgrounds.Count == 120 && Ui.Backgrounds.Contains("plasma") && Ui.BackgroundGroup("ocean") == "Nature" && Ui.BackgroundGroup("nope") == "", "backgrounds");
+    Check(Ui.Backgrounds.Count == 150 && Ui.Backgrounds.Contains("plasma") && Ui.BackgroundGroup("ocean") == "Nature" && Ui.BackgroundGroup("nope") == "", "backgrounds");
 }
 { // working together
     Form a = Form.Parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), b = Form.Parse("b", "megui form 1\nform title=Mine\n");
@@ -208,6 +208,32 @@ unsafe
     Check(a.Sharing == Sharing.Hosting && b.Members[0].Name == "Ada" && a.Members[1].Name == "Grace", "members");
     Check(b.SetProperty("a", "text", "Changed") && Until(() => a.Property("a", "text") == "Changed"), "a change arrives");
     a.Leave(); Check(Until(() => b.Sharing == Sharing.Off) && b.Title == "T", "leaving");
+}
+{ // the controls of 1.13
+    int part = 1, asked = -1, slot = 1, hour = 9, minute = 30, year = 2026, month = 12, day = 24; string code = "12", secret = "abc"; Vector2 stick = default; float[] bands = { 3, 0 }; bool none = true;
+    for (int i = 0; i < 30; i++)
+    {
+        Native.mg_frame_begin(800, 900, 1, 1 / 60f);
+        using (Ui.Window("New", 600, 880)) using (Ui.Content())
+        {
+            none &= !Ui.Segmented("Size", ref part, "S", "M", "L") && !Ui.Pin("Code", ref code, 4) && !Ui.Password("Password", ref secret) && !Ui.Clock("Time", ref hour, ref minute) && !Ui.Calendar("Day", ref year, ref month, ref day)
+                && !Ui.Joystick("Move", ref stick) && !Ui.Hold("Delete", "trash") && !Ui.Price("Plus", "$4", "a month", "Choose", "Popular", "All themes", "-Support") && !Ui.Faq("Help", new[] { "How?", "Why?" }, new[] { "Like this", "Because" }, ref asked)
+                && !Ui.Slots("Bag", new[] { "sword", "", "heart" }, ref slot, 0, new[] { 1, 0, 5 }) && !Ui.Equalizer("Sound", bands, new[] { "60", "1k" });
+            Ui.Bubble("Hello", true, "Nova", "10:02"); Ui.Countdown("Starts", 3700); Ui.Ticker("news", "Hello"); Ui.Activity("log", 0, "Built | all | now"); Ui.Qr("Link", "https://example.com"); Ui.Health("Life", 20);
+            Ui.Radar("Skills", new[] { "Speed", "Power", "Luck" }, new float[] { 3, 5, 2 }); Ui.Levels("Now"); Ui.Levels("Level", new float[] { .2f, .9f }, 0, LevelsStyle.Dots);
+        }
+        Native.mg_frame_end();
+    }
+    Check(none && part == 1 && asked == -1 && slot == 1 && hour == 9 && day == 24 && code == "12" && secret == "abc" && bands[0] == 3, "the new controls change nothing by themselves");
+    Check(Ui.PasswordStrength("") == 0 && Ui.PasswordStrength("abc") < Ui.PasswordStrength("Correct-horse-7-battery"), "password strength");
+    Check(Ui.SoundPacks.Contains("arcade") && Ui.SoundPack("arcade") && Ui.SoundPack("usual") && !Ui.SoundPack("nope") && Ui.Soundtracks.Count == 25 && Ui.Soundtrack(Ui.Soundtracks[0].Name) && Ui.Soundtrack("") && Ui.Sounds.Any(s => s.Name == "success"), "sound packs and soundtracks");
+    Check(!Ui.OpenLink("file:///nope") && Ui.ParseTheme("mine", Ui.ThemeText) && Ui.Themes.Contains("mine"), "links and themes");
+    Check(Ui.Presets.Count == 200 && Ui.Presets.Count(p => p.Whole) == 119, "presets");
+    var form = Form.Parse("preset", Ui.Presets.First(p => p.Whole).Text); int before = form.Controls.Count(), added = form.Insert(Ui.Presets.First(p => !p.Whole).Text, "", 10, 10);
+    Check(added > 0 && form.Controls.Count() == before + added && !form.Animations.Any() && !form.Playing() && !form.Play("nope"), "insert");
+    var shop = Form.Parse("shop", "megui project 1\nproject title=Shop start=home\n==== home\nmegui form 1\nform title=Home size=300,200\nlist l at=0,0 size=100,90 items=a\n==== cart\nmegui form 1\nform title=Cart size=300,200\n");
+    Check(shop.Pages.SequenceEqual(new[] { "home", "cart" }) && shop.Items("home/l", new[] { "one", Form.Line("a|b\nc##d") }) && shop.Property("home/l", "items") == "one\na/b c# #d", "pages and items");
+    Check(shop.Go("cart") && shop.Page == "cart" && shop.Back() && shop.Page == "home" && !shop.Go("nope"), "going from page to page");
 }
 Native.mg_embed_shutdown();
 Console.WriteLine($"{checks} checks, {failed} failed on {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription}");

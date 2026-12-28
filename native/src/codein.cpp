@@ -123,7 +123,7 @@ const Word WORDS[] = {
     {"button", F_BUTTON, 0, false}, {"buttonex", F_BUTTON, 0, false}, {"smallbutton", F_BUTTON, 0, false}, {"iconbutton", F_BUTTON, 0, false},
     {"toggle", F_TOGGLE, 0, false}, {"switch", F_TOGGLE, 0, false}, {"checkbox", F_CHECKBOX, 0, false}, {"tile", F_TILE, 0, false}, {"radio", F_RADIO, 0, false}, {"radiobutton", F_RADIO, 0, false},
     {"combo", F_COMBO, 0, false}, {"combobox", F_COMBO, 0, false}, {"dropdown", F_COMBO, 0, false}, {"multicombo", F_MULTI, 0, false}, {"multi", F_MULTI, 0, false}, {"multiselect", F_MULTI, 0, false}, {"chips", F_CHIPS, 0, false}, {"rating", F_RATING, 0, false}, {"stars", F_RATING, 0, false},
-    {"input", F_INPUT, 0, false}, {"inputtext", F_INPUT, 0, false}, {"inputtextwithhint", F_INPUT, 0, false}, {"inputsuggest", F_INPUT, 0, false}, {"textbox", F_INPUT, 0, false}, {"password", F_INPUT, 1, false}, {"search", F_INPUT, 3, false},
+    {"input", F_INPUT, 0, false}, {"inputtext", F_INPUT, 0, false}, {"inputtextwithhint", F_INPUT, 0, false}, {"inputsuggest", F_INPUT, 0, false}, {"textbox", F_INPUT, 0, false}, {"password", F_PASSWORD, 0, false}, {"search", F_INPUT, 3, false},
     {"textarea", F_TEXTAREA, 0, false}, {"inputtextmultiline", F_TEXTAREA, 0, false}, {"codeeditor", F_TEXTAREA, 1, false}, {"code", F_TEXTAREA, 1, false},
     {"number", F_NUMBER, 0, false}, {"inputint", F_NUMBER, 0, false}, {"inputfloat", F_NUMBER, 0, false}, {"inputdouble", F_NUMBER, 0, false}, {"dragfloat", F_NUMBER, 0, false}, {"dragint", F_NUMBER, 0, false},
     {"slider", F_SLIDER, 0, false}, {"sliderfloat", F_SLIDER, 0, false}, {"sliderint", F_SLIDER, 0, false}, {"slidervertical", F_SLIDER, 0, false}, {"slideangle", F_SLIDER, 0, false},
@@ -131,6 +131,8 @@ const Word WORDS[] = {
     {"color", F_COLOR, 0, false}, {"coloredit3", F_COLOR, 0, false}, {"coloredit4", F_COLOR, 0, false}, {"colorpicker3", F_COLOR, 0, false}, {"colorpicker4", F_COLOR, 0, false}, {"keybind", F_KEY, 0, false}, {"key", F_KEY, 0, false}, {"iconpicker", F_ICONPICKER, 0, false},
     {"progress", F_PROGRESS, 0, false}, {"progressbar", F_PROGRESS, 0, true}, {"gauge", F_GAUGE, 0, false}, {"spinner", F_SPINNER, 0, true}, {"stat", F_STAT, 0, false}, {"list", F_LIST, 0, false}, {"listbox", F_LIST, 0, false},
     {"table", F_TABLE, 0, false}, {"chart", F_CHART, 0, false}, {"plotline", F_CHART, 0, false}, {"plotlines", F_CHART, 0, false}, {"plotbars", F_CHART, 2, false}, {"plothistogram", F_CHART, 2, false}, {"donut", F_DONUT, 0, false},
+    {"segmented", F_SEGMENTED, 0, false}, {"hold", F_HOLD, 0, false}, {"pin", F_PIN, 0, false}, {"clock", F_TIME, 0, false}, {"timepicker", F_TIME, 0, false}, {"calendar", F_CALENDAR, 0, false}, {"joystick", F_JOYSTICK, 0, false}, {"bubble", F_BUBBLE, 0, false}, {"countdown", F_COUNTDOWN, 0, false},
+    {"ticker", F_TICKER, 0, false}, {"activity", F_ACTIVITY, 0, false}, {"price", F_PRICE, 0, false}, {"qr", F_QR, 0, false}, {"health", F_HEALTH, 0, false}, {"visualizer", F_VISUALIZER, 0, false}, {"levels", F_VISUALIZER, 0, false}, {"faq", F_FAQ, 0, false}, {"slots", F_SLOTS, 0, false}, {"equalizer", F_EQUALIZER, 0, false}, {"radar", F_RADAR, 0, false},
     {"card", F_CARD, 0, false}, {"cardtoggle", F_CARD, 0, false}, {"panel", F_CARD, 0, false}, {"child", F_CARD, 0, false}, {"collapsingheader", F_CARD, 0, false}, {"treenode", F_CARD, 0, false}, {"tabs", F_TABS, 0, false}, {"tabbar", C_NONE, 0, false}, {"tabitem", C_PAGE, 0, false},
     {"window", C_WINDOW, 0, false}, {"begin", C_WINDOW, 0, false}, {"run", C_WINDOW, 1, false}, {"appopen", C_WINDOW, 1, false}, {"page", C_PAGE, 0, false}, {"tab", C_PAGE, 0, false},
     {"row", C_ROW, 0, true}, {"columns", C_COLUMNS, 0, true}, {"nextcolumn", C_NEXT, 0, true}, {"columnnext", C_NEXT, 0, true}, {"sameline", C_SAME_LINE, 0, true}, {"tooltip", C_TIP, 0, false}, {"settooltip", C_TIP, 0, false},
@@ -193,7 +195,7 @@ struct Reader {
         if (!w->bare && !direct) { // the first thing must be a text, or something that becomes one
             int f = a + 1;
             while (is(f, "&") || is(f, "{") || is(f, "$") || is(f, "@") || (word_at(f) && (is(f + 1, "=") || is(f + 1, ":")))) f += word_at(f) ? 2 : 1;
-            const bool id = w->kind == F_LIST || w->kind == F_CHIPS || w->kind == F_TABS || w->kind == F_RADIO;
+            const bool id = w->kind == F_LIST || w->kind == F_CHIPS || w->kind == F_TABS || w->kind == F_RADIO || w->kind == F_ACTIVITY || w->kind == F_FAQ;
             if (k[(size_t)f].t != 's' && !(word_at(f) && !is(f + 1, ".") && vars.count(k[(size_t)f].s) && vars.at(k[(size_t)f].s).t == 's') && !(id && (is(f, "[") || word_at(f))) && !(w->kind == F_LABEL && word_at(f) && of)) return nullptr;
         }
         if (from) *from = a;
@@ -205,7 +207,11 @@ struct Reader {
         if (a < b && word_at(a) && (is(a + 1, "=") || is(a + 1, ":")) && a + 2 < b) { r = read(a + 2, b, deep + 1); r.name = plain(k[(size_t)a].s); return r; }
         if (a >= b || deep > 6) return r;
         if (next[(size_t)a] < b) { r.t = 'f'; return r; }
-        const int stop = std::min(b, a + 3000);
+        int stop = std::min(b, a + 3000);
+        for (int i = a + 1; i < stop; i++) { // x as number
+            if (word_at(i) && (k[(size_t)i].s == "as" || k[(size_t)i].s == "satisfies")) stop = i;
+            else if (is(i, "(") || is(i, "[") || is(i, "{")) i = std::max(i, close[(size_t)i]);
+        }
         while (a < stop && (is(a, "&") || is(a, "*") || is(a, "$") || is(a, "@") || (word_at(a) && (k[(size_t)a].s == "ref" || k[(size_t)a].s == "out" || k[(size_t)a].s == "mut" || k[(size_t)a].s == "new")))) a++;
         if (a >= stop) return r;
         const Tok& f = k[(size_t)a];
@@ -261,7 +267,9 @@ struct Reader {
             if (is(i, "=") || is(i, ":=")) {
                 v = i - 1;
                 if (is(v, "]")) v = close[(size_t)v] - 1;
-                for (int q = v; q > 1 && q > v - 6; q--) if (is(q, ":") && word_at(q - 1) && k[(size_t)q].line == k[(size_t)v].line && !is(q - 2, "(") && !is(q - 2, ",")) { v = q - 1; break; } // name: type = 1
+                if (is(v, ">") && is(i, "=")) for (int q = v; q > v - 12 && q > 2; q--) if (is(q, "<")) { v = q - 1; break; } // Array<string>
+                auto call = [&] { for (int q = v; q >= 0 && q > v - 400 && k[(size_t)q].line == k[(size_t)v].line; q--) if (is(q, "(") && close[(size_t)q] > i) return true; return false; }; // an argument with a name is no variable
+                for (int q = v; q > 1 && q > v - 6; q--) if (is(q, ":") && word_at(q - 1) && k[(size_t)q].line == k[(size_t)v].line && !is(q - 2, "(") && !(is(q - 2, ",") && call())) { v = q - 1; break; } // name: type = 1
             } else if (is(i, "{") && word_at(i - 1) && word_at(i - 2) && close[(size_t)i] == i + 2) v = i - 1;
             if (v < 0 || !word_at(v)) continue;
             int e = from;
@@ -425,7 +433,7 @@ struct Maker {
         std::string low; if (named) for (char c : id) low += (char)tolower((u8)c); else low = n.var;
         low = id_of(low);
         i.name = unique(low.empty() ? FORM_KINDS[n.kind].id : low, i.id);
-        const bool plain_text = n.kind != F_RADIO && n.kind != F_CHIPS && n.kind != F_LIST && n.kind != F_TABLE && n.kind != F_TABS && n.kind != F_DONUT && n.kind != F_TEXTAREA && n.kind != F_ICON;
+        const bool plain_text = n.kind != F_RADIO && n.kind != F_CHIPS && n.kind != F_LIST && n.kind != F_TABLE && n.kind != F_TABS && n.kind != F_DONUT && n.kind != F_TEXTAREA && n.kind != F_ICON && n.kind != F_ACTIVITY && n.kind != F_FAQ && n.kind != F_RADAR && n.kind != F_EQUALIZER && n.kind != F_VISUALIZER && n.kind != F_CALENDAR;
         i.text = plain_text ? text : "";
 
         std::vector<const Arg*> texts, words; const Arg *list = nullptr, *var = nullptr;
@@ -473,11 +481,21 @@ struct Maker {
         auto icon_text = [&] { for (auto* t : texts) if (is_icon(t->s)) { i.icon = t->s; return; } };
         switch (n.kind) {
         case F_BUTTON: case F_CARD: icon_text(); break;
+        case F_HOLD: icon_text(); if (!z.empty()) i.step = clampf((float)z[0], .1f, 60); break;
+        case F_HEALTH: icon_text(); if (one(var)) i.num[0] = (float)var->nums[0]; else if (!z.empty()) i.num[0] = (float)z[0]; if (z.size() > (one(var) ? 0u : 1u)) i.hi = std::max(1.f, (float)z[one(var) ? 0 : 1]); break;
+        case F_BUBBLE: { std::string who = texts.empty() ? "" : texts[0]->s; if (texts.size() > 1 && !texts[1]->s.empty()) who += " | " + texts[1]->s; i.hint = who; i.style = on || (!z.empty() && z.back() != 0); break; }
+        case F_TICKER: if (texts.empty()) break; i.text = texts[0]->s; if (!z.empty()) i.step = (float)z.back(); break;
+        case F_PRICE: i.hint = i.icon = ""; if (!texts.empty()) i.hint = texts[0]->s; if (texts.size() > 1) i.hint += " | " + texts[1]->s; if (texts.size() > 2 && texts[2] != list) i.icon = texts[2]->s; if (!l.empty()) i.items = joined(l); if (texts.size() > 3) i.str = texts.back()->s; break;
+        case F_QR: if (!texts.empty()) i.str = texts[0]->s; else { i.str = i.text; i.text = ""; } break;
+        case F_COUNTDOWN: i.num[0] = one(var) ? (float)var->nums[0] : z.empty() ? 3600 : (float)z[0]; break;
+        case F_PIN: if (!z.empty() && z.back() >= 1 && z.back() <= 12) i.hi = (float)z.back(); i.str.clear(); break;
+        case F_PASSWORD: if (i.hint.empty() || !texts.empty()) i.hint = texts.empty() ? "" : texts[0]->s; break;
+        case F_TIME: if (held.size() > 1 && one(held[0]) && one(held[1])) { char b[16]; snprintf(b, sizeof b, "%02d:%02d", (int)clampf((float)held[0]->nums[0], 0, 23), (int)clampf((float)held[1]->nums[0], 0, 59)); i.str = b; } break;
         case F_ICON: i.icon = is_icon(text) ? text : "star"; break;
         case F_TILE: icon_text(); if (!texts.empty() && texts[0]->s != i.icon) i.hint = texts[0]->s; [[fallthrough]];
         case F_TOGGLE: case F_CHECKBOX: i.num[0] = var ? var->on || (one(var) && var->nums[0] != 0) : on; break;
         case F_RADIO: i.items = list ? joined(l) : text; if (i.items.empty()) i.items = "First\nSecond"; if (one(var)) i.num[0] = (float)var->nums[0]; break;
-        case F_COMBO: case F_LIST: case F_TABS: case F_MULTI: case F_CHIPS:
+        case F_COMBO: case F_LIST: case F_TABS: case F_MULTI: case F_CHIPS: case F_SEGMENTED: case F_ACTIVITY:
             if (!l.empty()) i.items = joined(l);
             if (n.kind != F_MULTI && n.kind != F_CHIPS) i.num[0] = one(var) ? (float)var->nums[0] : before && list ? (float)z[0] : 0;
             for (size_t q = 0; q < l.size(); q++) if (!value.empty() && l[q] == value) i.num[0] = (float)q;
@@ -503,7 +521,7 @@ struct Maker {
             break;
         }
         case F_COLOR: { const Arg* c = var ? var : nullptr; const float base[4] = {.35f, .6f, 1, 1}; for (int q = 0; q < 4; q++) i.num[q] = c && (size_t)q < c->nums.size() ? clampf((float)c->nums[(size_t)q], 0, 1) : base[q]; break; }
-        case F_DATE: { const float base[3] = {2026, 1, 1}; for (int q = 0; q < 3; q++) i.num[q] = (size_t)q < held.size() && one(held[(size_t)q]) ? (float)held[(size_t)q]->nums[0] : base[q]; i.num[1] = clampf(i.num[1], 1, 12); i.num[2] = clampf(i.num[2], 1, 28); i.num[0] = clampf(i.num[0], 1, 9999); break; }
+        case F_DATE: case F_CALENDAR: { const float base[3] = {2026, 1, 1}; for (int q = 0; q < 3; q++) i.num[q] = (size_t)q < held.size() && one(held[(size_t)q]) ? (float)held[(size_t)q]->nums[0] : base[q]; i.num[1] = clampf(i.num[1], 1, 12); i.num[2] = clampf(i.num[2], 1, 28); i.num[0] = clampf(i.num[0], 1, 9999); break; }
         case F_BADGE: i.hint = texts.empty() ? "" : texts[0]->s; break;
         case F_STAT: if (!texts.empty()) i.str = texts[0]->s; else if (!z.empty()) i.str = form_num((float)z[0]); if (texts.size() > 1) i.hint = texts[1]->s; break;
         case F_ICONPICKER: i.str = var && var->t == 's' ? var->s : "star"; break;
@@ -525,6 +543,8 @@ struct Maker {
         case F_LABEL: return i.style == 3 ? 28.f : 19.f; case F_MARKDOWN: return 20.f * (float)form_lines(i.text).size(); case F_SEPARATOR: return 9; case F_BADGE: return 26; case F_BUTTON: return 34; case F_TILE: return 62;
         case F_TOGGLE: case F_CHECKBOX: case F_CHIPS: return 28; case F_RADIO: return 29.f * (float)form_lines(i.items).size(); case F_COMBO: case F_MULTI: case F_DATE: case F_ICONPICKER: case F_PROGRESS: return 34;
         case F_RATING: case F_COLOR: case F_KEY: return 30; case F_INPUT: return i.text.empty() ? 34.f : 54.f; case F_NUMBER: case F_SPINNER: case F_ICON: return 32; case F_SLIDER: case F_RANGE: return 38;
+        case F_SEGMENTED: return i.text.empty() ? 36.f : 56.f; case F_HOLD: return 36; case F_PIN: return i.text.empty() ? 48.f : 68.f; case F_PASSWORD: return i.text.empty() ? 54.f : 74.f; case F_TIME: return 34; case F_CALENDAR: return 272; case F_BUBBLE: return 62; case F_COUNTDOWN: return i.text.empty() ? 66.f : 86.f;
+        case F_TICKER: return 30; case F_ACTIVITY: return 48.f * (float)form_lines(i.items).size(); case F_FAQ: return 48.f * (float)form_lines(i.items).size() + 70; case F_PRICE: return 142 + 24.f * (float)form_lines(i.items).size(); case F_HEALTH: return 38; case F_SLOTS: return 130;
         case F_KNOB: return 104; case F_GAUGE: return 124; case F_STAT: return 92; default: return std::max(32.f, i.h);
         }
     }

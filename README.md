@@ -23,7 +23,7 @@ Ui.Run("Hello MeGUI", 460, 380, () =>
 
 ## Add it to your project
 
-**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.11.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
+**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.13.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
 
 ```sh
 dotnet nuget add source C:/packages --name MeGUI
@@ -64,23 +64,25 @@ dotnet run --project examples/Showcase
 |---|---|
 | ![Dashboard](docs/previews/dashboard.png) | ![Editor](docs/previews/editor.png) |
 
-## Draw the window in a designer
+## Draw the window in the MeGUI Creator
 
-MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
+In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
 
-![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/creator.png)
+
+**Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 150.
 
-**Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
+**Work on it together.** Press Share, and up to 2 others can join, or 4 with MeGUI Pro, with the invitation you send them. You see each other's mouse and selection and what everybody is doing. The Creator can also do it from anywhere, over your router or a relay. Everything is encrypted with the code in the invitation, so send it only to people you trust. Your own program can share a form too:
 
 ```csharp
 var form = Form.Load("window.megui");
-string invitation = form.Host("Ada");                // send this text to up to 3 others
+string invitation = form.Host("Ada");                // send this text to up to 2 others
 // on the other computers: form.Join(invitation, "Grace");
 foreach (var (name, doing) in form.Members) Ui.Person(name, doing, Presence.Online);
 ```
@@ -158,7 +160,7 @@ Ui.Theme("violet");        // ocean violet rose frost crimson eclipse lunar emer
                            // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                            // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 Ui.Accent(0x22C55EFF);     // 0xRRGGBBAA
-Ui.Background("aurora");   // every frame. 120 to choose from: galaxy ocean matrix plasma ... see Ui.Backgrounds
+Ui.Background("aurora");   // every frame. 150 to choose from: galaxy ocean matrix plasma ... see Ui.Backgrounds
 ```
 
 **Let people change the look themselves**
@@ -196,7 +198,7 @@ Ui.Button("Leaf");
 Ui.SaveTheme("mine.txt");                           // and LoadTheme reads it back
 
 Ui.UiSounds(0.5f);                                  // the controls make sounds
-Ui.Play("success");                                 // 20 are built in
+Ui.Play("success");                                 // 61 are built in
 Ui.CreateTone("beep", Wave.Triangle, 440, 880, 0.1f);
 int hum = Ui.PlayLoop("beep", volume: 0.8f, pan: -1);
 Ui.StopSound(hum, fadeSeconds: 0.3f);
@@ -263,6 +265,45 @@ float scale = Ui.Spring("scale", hovered ? 1.1f : 1);
 ```
 
 There are also menus (`Ui.Menu`), drag and drop (`Ui.DragSource`, `Ui.DropTarget`), lists that only draw visible rows (`Ui.List`) and shader backgrounds of your own (`Ui.RegisterEffect`).
+
+**Codes, prices, chats and games**
+
+```csharp
+Ui.Segmented("View", ref view, "Day", "Week", "Month");
+Ui.Pin("Code", ref code, 6);
+Ui.Password("New password", ref secret);                    // with an eye, and how good it is
+if (Ui.Hold("Hold to delete", "trash")) Erase();
+if (Ui.Price("Pro", "$20", "a month", "Take it", "", "5 people", "More icons")) Buy();
+Ui.Bubble("Are you coming?", false, "Ada", "10:24");        // true: a bubble of yours
+Ui.Qr("Scan me", "https://example.com");
+Ui.Health("Health", 72);
+Ui.Slots("Bag", new[] { "sword", "", "heart" }, ref item, 0, new[] { 1, 0, 5 });
+Ui.Radar("Skills", new[] { "Speed", "Power", "Luck" }, new float[] { 3, 5, 2 });
+```
+
+![New controls](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/more.png)
+
+Also `Ui.Clock`, `Ui.Calendar`, `Ui.Joystick`, `Ui.Countdown`, `Ui.Ticker`, `Ui.Activity`, `Ui.Faq`, `Ui.Equalizer` and `Ui.Levels`.
+
+**Music and sounds without files**
+
+```csharp
+Ui.Soundtrack("lofi", .4f);      // 25 of them, see Ui.Soundtracks. "" is silence
+Ui.SoundPack("glass");           // other sounds for all controls
+Ui.Play("coin");                 // 61 are built in, see Ui.Sounds
+```
+
+**Presets, animations and pages**
+
+```csharp
+var preset = Ui.Presets.First(p => p.Name == "Create an account");
+var form = Form.Parse("account", preset.Text);
+
+form.Play("bye");                          // an animation you made in the Creator
+if (form.Event("home/start")) Begin();     // a project: the control "start" on the page "home"
+```
+
+There are 54 themes, 150 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
 
 **Charts, nodes, commands and undo**
 

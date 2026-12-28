@@ -10,7 +10,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <PackageId>MeGUI.Net</PackageId>
-    <Version>1.11.0</Version>
+    <Version>1.13.0</Version>
     <Authors>taithedev</Authors>
     <Title>MeGUI for .NET</Title>
     <Description>A modern immediate-mode GUI for .NET. Finished themes, liquid glass, 913 icons, charts, node editor, docking and sound. The native library for Windows, Linux and macOS is included.</Description>
