@@ -1,33 +1,17 @@
 // Working on one form together. One member is the host: every change goes there, is put in order and goes on to the others.
 // What others send is never trusted: everything has a limit, and only properties a form file can have get into the form.
 #include "collab.h"
+#include "secure.h"
 #include <atomic>
 #include <chrono>
 #include <deque>
 #include <random>
 #include <set>
-
 #ifndef __EMSCRIPTEN__
-#include <thread>
-#ifdef _WIN32
-#define NOMINMAX
-#define WIN32_LEAN_AND_MEAN
-#include <winsock2.h>
-#include <ws2tcpip.h>
-#ifdef _MSC_VER
-#pragma comment(lib, "ws2_32.lib")
+#include "relay.h"
+#include "router.h"
 #endif
-#else
-#include <arpa/inet.h>
-#include <cerrno>
-#include <fcntl.h>
-#include <netdb.h>
-#include <netinet/in.h>
-#include <netinet/tcp.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#endif
-#endif
+
 
 namespace mg {
 
@@ -266,7 +250,8 @@ void doc_merge(Doc& d, Ops& ops, Names& moved) {
 }
 
 bool collab_local = false;
-Col member_color(int id) { static const u32 c[] = {0x3B82F6FF, 0xF97316FF, 0x22C55EFF, 0xD946EFFF}; return hex(c[(id < 0 ? 0 : id) % 4]); }
+std::string collab_router = "239.255.255.250:1900";
+Col member_color(int id) { static const u32 c[] = {0x3B82F6FF, 0xF97316FF, 0x22C55EFF, 0xD946EFFF, 0xEAB308FF}; return hex(c[(id < 0 ? 0 : id) % 5]); }
 
 // ---- the network --------------------------------------------------------------------------------------------
 
@@ -282,73 +267,10 @@ std::string g_member_name(std::string s) { // fit to be shown: one short line
 
 #ifndef __EMSCRIPTEN__
 
-struct Sha { // SHA-256
-    unsigned h[8] = {0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19};
-    void block(const unsigned char* p) {
-        static const unsigned k[64] = {0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2};
-        auto r = [](unsigned x, int n) { return x >> n | x << (32 - n); };
-        unsigned w[64], v[8];
-        for (int i = 0; i < 16; i++) w[i] = (unsigned)p[i * 4] << 24 | (unsigned)p[i * 4 + 1] << 16 | (unsigned)p[i * 4 + 2] << 8 | p[i * 4 + 3];
-        for (int i = 16; i < 64; i++) w[i] = w[i - 16] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ w[i - 15] >> 3) + w[i - 7] + (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ w[i - 2] >> 10);
-        memcpy(v, h, sizeof v);
-        for (int i = 0; i < 64; i++) {
-            const unsigned a = v[7] + (r(v[4], 6) ^ r(v[4], 11) ^ r(v[4], 25)) + ((v[4] & v[5]) ^ (~v[4] & v[6])) + k[i] + w[i], b = (r(v[0], 2) ^ r(v[0], 13) ^ r(v[0], 22)) + ((v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]));
-            for (int j = 7; j > 0; j--) v[j] = v[j - 1];
-            v[4] += a; v[0] = a + b;
-        }
-        for (int i = 0; i < 8; i++) h[i] += v[i];
-    }
-};
-std::string sha256(std::string s) {
-    const unsigned long long bits = (unsigned long long)s.size() * 8;
-    s += '\x80';
-    while (s.size() % 64 != 56) s += '\0';
-    for (int k = 7; k >= 0; k--) s += (char)(bits >> (8 * k) & 255);
-    Sha a;
-    for (size_t p = 0; p < s.size(); p += 64) a.block((const unsigned char*)s.data() + p);
-    std::string o;
-    for (unsigned v : a.h) for (int k = 3; k >= 0; k--) o += (char)(v >> (8 * k) & 255);
-    return o;
-}
-std::string proof(const std::string& code, const std::string& s) { // HMAC: shows that somebody knows the code without telling it
-    std::string k = code.size() > 64 ? sha256(code) : code;
-    k.resize(64, '\0');
-    std::string a = k, b = k;
-    for (char& c : a) c ^= 0x36;
-    for (char& c : b) c ^= 0x5c;
-    return sha256(b + sha256(a + s));
-}
-bool same_secret(const std::string& a, const std::string& b) { if (a.size() != b.size()) return false; int d = 0; for (size_t k = 0; k < a.size(); k++) d |= a[k] ^ b[k]; return !d; }
-std::string random_bytes(size_t n) { std::random_device r; std::string o; while (o.size() < n) o += (char)(r() & 255); return o; }
 const char LETTERS[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 that cannot be mixed up
 
-#ifdef _WIN32
-using Sock = SOCKET;
-const Sock NO_SOCK = INVALID_SOCKET;
-void sock_close(Sock s) { closesocket(s); }
-bool sock_waits() { const int e = WSAGetLastError(); return e == WSAEWOULDBLOCK || e == WSAEINPROGRESS || e == WSAENOTCONN; }
-bool net_start() { static const bool ok = [] { WSADATA d; return WSAStartup(MAKEWORD(2, 2), &d) == 0; }(); return ok; }
-void sock_free(Sock s) { u_long on = 1; ioctlsocket(s, FIONBIO, &on); }
-#else
-using Sock = int;
-const Sock NO_SOCK = -1;
-void sock_close(Sock s) { close(s); }
-bool sock_waits() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINPROGRESS || errno == EINTR || errno == ENOTCONN; }
-bool net_start() { return true; }
-void sock_free(Sock s) { fcntl(s, F_SETFL, fcntl(s, F_GETFL, 0) | O_NONBLOCK); }
-#endif
-#ifdef MSG_NOSIGNAL
-const int SEND_FLAGS = MSG_NOSIGNAL; // no signal when the other side is gone
-#else
-const int SEND_FLAGS = 0;
-#endif
-
-double now() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-
-const char PROTOCOL[] = "MeGUI together 1";
+const char PROTOCOL[] = "MeGUI together 2";
+const size_t CODE_LETTERS = 26; // 130 bits: nobody can try them all, also not later with a recording of what was sent
 const size_t MOST_MESSAGE = 8u << 20, MOST_WAITING = 32u << 20;
 
 struct Peer { // a connection that never makes anybody wait
@@ -357,11 +279,17 @@ struct Peer { // a connection that never makes anybody wait
     bool on = false, dead = false, last = false; // on: let in. last: close it when everything is sent
     int id = -1;
     double since = now(), heard = now(), said = 0;
+    std::string lock, unlock; unsigned locked = 0, unlocked = 0; // from the moment both know the code everything is encrypted. The numbers never come twice with a key
+    static std::string count(unsigned n) { std::string o(12, '\0'); for (int k = 0; k < 4; k++) o[(size_t)k] = (char)(n >> (8 * k) & 255); return o; }
+    void keys(const std::string& code, const std::string& host, const std::string& member, bool hosting) {
+        lock = proof(code, "from member" + host + member); unlock = proof(code, "from host" + host + member);
+        if (hosting) std::swap(lock, unlock);
+    }
     ~Peer() { if (s != NO_SOCK) sock_close(s); }
     void send(char type, const std::string& body) {
         if (dead || last) return;
-        put_int(out, (int)body.size() + 1);
-        out += type; out += body;
+        if (lock.empty()) { put_int(out, (int)body.size() + 1); out += type; out += body; }
+        else { put_int(out, (int)body.size() + 18); out += 'S'; out += seal(lock, count(locked++), "S", type + body); }
         said = now();
         if (out.size() > MOST_WAITING) dead = true; // does not listen
     }
@@ -370,7 +298,7 @@ struct Peer { // a connection that never makes anybody wait
         char b[16384];
         for (int k = 0; k < 64 && !last; k++) {
             const int n = (int)::recv(s, b, sizeof b, 0);
-            if (n > 0) { in.append(b, (size_t)n); heard = now(); if (in.size() > (on ? MOST_MESSAGE + sizeof b : 2048u)) { if (!on) { dead = true; return; } break; } continue; }
+            if (n > 0) { in.append(b, (size_t)n); heard = now(); if (in.size() > (on ? MOST_MESSAGE + 64 + sizeof b : 2048u)) { if (!on) { dead = true; return; } break; } continue; }
             if (n == 0 || !sock_waits() || refused()) dead = true;
             break;
         }
@@ -394,10 +322,15 @@ struct Peer { // a connection that never makes anybody wait
         if (in.size() < 5) return false;
         size_t n = 0;
         for (int k = 0; k < 4; k++) n |= (size_t)(unsigned char)in[(size_t)k] << (8 * k);
-        if (n < 1 || n > (on ? MOST_MESSAGE : 1024)) { dead = true; return false; }
+        if (n < 1 || n > (on ? MOST_MESSAGE + 64 : 1024)) { dead = true; return false; }
         if (in.size() < 4 + n) return false;
         type = in[4]; body = in.substr(5, n - 1);
         in.erase(0, 4 + n);
+        if (unlock.empty()) return type != 'S';
+        if (type == 'X' && !unlocked) return true; // a refusal comes before the other side has a key. Afterwards nobody else can say anything
+        std::string t;
+        if (type != 'S' || !unseal(unlock, count(unlocked++), "S", body, t) || t.empty()) { dead = true; return false; }
+        type = t[0]; body = t.substr(1);
         return true;
     }
 };
@@ -425,7 +358,7 @@ std::string presence_text(int id, const Presence& p) {
 }
 bool presence_read(const std::string& s, int& id, Presence& p) {
     Reader r(s);
-    id = r.number(); p.pointer = r.number() != 0; p.x = (float)r.number() / 8; p.y = (float)r.number() / 8; p.mode = std::max(0, std::min(3, r.number()));
+    id = r.number(); p.pointer = r.number() != 0; p.x = (float)r.number() / 8; p.y = (float)r.number() / 8; p.mode = std::max(0, std::min(4, r.number()));
     p.doing = r.text(400);
     p.doing = p.doing.empty() ? "" : g_member_name(p.doing); // one line without anything odd in it
     const int n = r.number();
@@ -454,7 +387,9 @@ struct Session {
     Presence mine; std::string mineSaid;
     std::shared_ptr<Finder> finder;
     std::string nonce;
-    int wrong = 0; double closedUntil = 0;
+    int most = COLLAB_MOST; // members
+    std::shared_ptr<Door> door; std::string outside; // open to the internet, and how it is reached there
+    bool relay = false, reached = false; std::unique_ptr<Peer> control; std::string room, key; double retry = 0, ping = 0; Finder at; // with a relay in between
     void changed(int author, Ops ops) { // for the designer. A program without one never asks, so it does not pile up
         if (ops.empty()) return;
         if (news.changes.size() >= 2000) { news.changes.clear(); news.fresh = true; }
@@ -485,6 +420,7 @@ void say_members(Session& s) {
     std::string o;
     put_int(o, (int)s.members.size());
     for (auto& m : s.members) { put_int(o, m.id); put_text(o, m.name); }
+    put_int(o, s.most);
     everybody(s, 'M', o);
 }
 void host_flush(Session& s, Form& f) { // what the host changed goes out before anything else comes in
@@ -597,24 +533,28 @@ void stop(Session& s, const std::string& why) {
     if (!why.empty()) tell(s, -1, why);
     s.note = why;
     for (auto& p : s.peers) p->flush();
-    s.peers.clear(); s.members.clear(); s.finder.reset(); s.doc = Doc(); s.known.clear(); s.flying.clear(); s.sent.clear(); s.renames.clear();
+    s.peers.clear(); s.members.clear(); s.finder.reset(); s.control.reset(); if (s.door) { s.door->stop = true; s.door.reset(); } s.outside.clear(); s.doc = Doc(); s.known.clear(); s.flying.clear(); s.sent.clear(); s.renames.clear();
     s.waits = false; s.state = MG_COLLAB_OFF; s.version = 0; s.code.clear();
     if (s.ear != NO_SOCK) { sock_close(s.ear); s.ear = NO_SOCK; }
 }
-void refuse(Peer& p, const char* why) { std::string o; put_text(o, why); p.send('X', o); p.last = true; }
+void refuse(Peer& p, char why, int most = 0) { p.send('X', std::string(1, why) + (char)('0' + most)); p.last = true; }
+std::string refusal(const std::string& b) {
+    const char why = b.empty() ? 0 : b[0], most = b.size() > 1 && b[1] >= '2' && b[1] <= '9' ? b[1] : '4';
+    return why == '1' ? "The host has another version of MeGUI" : why == '2' ? "That code is not right" : why == '3' ? std::string("The form already has ") + most + " members" : why == '4' ? "The host is not at that relay, or stopped sharing" : why == '5' ? "The relay is busy. Try again in a minute" : "The host said no";
+}
 
 void host_message(Session& s, Form& f, Peer& p, char type, const std::string& body) {
     if (!p.on) {
         Reader r(body);
-        const std::string proto = r.text(64), name = r.text(200), nonce = r.text(64), mac = r.text(64);
+        const std::string proto = r.text(64);
+        if (type == 'J' && r.ok && proto != PROTOCOL && !proto.compare(0, 14, PROTOCOL, 14)) { refuse(p, '1'); return; }
+        const std::string nonce = r.text(64), mac = r.text(64), sealed = r.text(400);
+        std::string name;
         if (type != 'J' || !r.ok || nonce.size() != 16) { p.dead = true; return; }
-        if (proto != PROTOCOL) { refuse(p, "The host has another version of MeGUI"); return; }
-        if (!same_secret(mac, proof(s.code, "member" + p.nonce + nonce))) { // a code cannot be found by trying
-            if (++s.wrong >= 10) { s.wrong = 0; s.closedUntil = now() + 30; }
-            refuse(p, "That code is not right"); return;
-        }
-        if ((int)s.members.size() >= COLLAB_MOST) { refuse(p, "The form already has 4 members"); return; }
-        s.wrong = 0;
+        if (!same_secret(mac, proof(s.code, "member" + p.nonce + nonce))) { refuse(p, '2'); return; }
+        p.keys(s.code, p.nonce, nonce, true);
+        if (!unseal(p.unlock, Peer::count(p.unlocked++), "name", sealed, name)) { p.dead = true; return; }
+        if ((int)s.members.size() >= s.most) { refuse(p, '3', s.most); return; }
         host_flush(s, f);
         int id = 0;
         while (member(s, id)) id++;
@@ -642,14 +582,18 @@ void host_message(Session& s, Form& f, Peer& p, char type, const std::string& bo
 }
 void member_message(Session& s, Form& f, Peer& p, char type, const std::string& body) {
     Reader r(body);
-    if (type == 'X') { const std::string why = g_member_name(r.text(200)); stop(s, why); return; }
+    if (type == 'X') { stop(s, refusal(body)); return; }
     if (type == 'H' && s.nonce.empty()) {
         const std::string proto = r.text(64), nonce = r.text(64);
-        if (!r.ok || proto != PROTOCOL || nonce.size() != 16) { stop(s, "The other side is no MeGUI designer, or another version"); return; }
+        if (!r.ok || proto != PROTOCOL || nonce.size() != 16) { stop(s, "The other side is no MeGUI, or another version"); return; }
         p.nonce = nonce; s.nonce = random_bytes(16);
         std::string o;
-        put_text(o, PROTOCOL); put_text(o, s.name); put_text(o, s.nonce); put_text(o, proof(s.code, "member" + p.nonce + s.nonce));
+        put_text(o, PROTOCOL); put_text(o, s.nonce); put_text(o, proof(s.code, "member" + p.nonce + s.nonce));
+        Peer k;
+        k.keys(s.code, p.nonce, s.nonce, false);
+        put_text(o, seal(k.lock, Peer::count(0), "name", s.name)); // nobody on the way reads the name either
         p.send('J', o);
+        p.lock = k.lock; p.unlock = k.unlock; p.locked = 1;
         p.on = true; // from now on messages may be long
         return;
     }
@@ -676,7 +620,9 @@ void member_message(Session& s, Form& f, Peer& p, char type, const std::string& 
         const int n = r.number();
         std::vector<Member> all;
         for (int k = 0; k < n && k < COLLAB_MOST; k++) { Member m; m.id = r.number(); m.name = g_member_name(r.text(200)); if (Member* old = member(s, m.id)) { const std::string name = m.name; m = *old; m.name = name; } all.push_back(m); }
+        const int most = r.number();
         if (!r.ok || n < 1 || n > COLLAB_MOST) { p.dead = true; return; }
+        s.most = std::max(2, std::min(COLLAB_MOST, most));
         for (auto& m : all) if (!member(s, m.id) && !s.members.empty()) tell(s, m.id, m.name + " joined");
         for (auto& m : s.members) { bool stays = false; for (auto& q : all) stays = stays || q.id == m.id; if (!stays) tell(s, m.id, m.name + " left"); }
         s.members = std::move(all);
@@ -684,25 +630,64 @@ void member_message(Session& s, Form& f, Peer& p, char type, const std::string& 
     else if (type == 'L') stop(s, "The host ended it. You keep the form as it is now");
     else if (type != 'p') p.dead = true;
 }
+void welcome(Session& s, Sock q, const std::string& first = "") { // a stranger, until it shows that it knows the code
+    auto p = std::make_unique<Peer>();
+    p->s = q; p->nonce = random_bytes(16); p->out = first;
+    std::string o;
+    put_text(o, PROTOCOL); put_text(o, p->nonce);
+    p->send('H', o);
+    s.peers.push_back(std::move(p));
+}
+void relay_frame(Session& s) { // the host at a relay: members call there too, and every one of them gets a connection of its own
+    const double t = now();
+    if (s.finder) {
+        const int what = s.finder->state;
+        if (!what) return;
+        if (what == 2) { stop(s, "There is no computer called " + s.address); return; }
+        s.at.at = s.finder->at; s.at.size = s.finder->size;
+        s.finder.reset();
+    }
+    bool refused = false;
+    if (!s.control) {
+        if (t < s.retry) return;
+        s.control = std::make_unique<Peer>();
+        s.control->s = sock_dial((const sockaddr*)&s.at.at, s.at.size, refused);
+        s.control->dead = refused;
+        s.control->out = std::string(RELAY_HELLO) + "host " + s.room + " " + s.key + "\n";
+    }
+    Peer& c = *s.control;
+    c.pump();
+    for (size_t e; (e = c.in.find('\n')) != c.in.npos; c.in.erase(0, e + 1)) {
+        const std::string l = c.in.substr(0, e);
+        if (l == "ok") { s.reached = true; s.note.clear(); }
+        if (l == "full") { stop(s, "The relay is busy. Try again in a minute"); return; }
+        if (l.compare(0, 4, "new ") || !s.reached) continue;
+        size_t strangers = 0;
+        for (auto& p : s.peers) strangers += !p->on;
+        const Sock q = strangers < 8 ? sock_dial((const sockaddr*)&s.at.at, s.at.size, refused) : NO_SOCK;
+        if (q != NO_SOCK) welcome(s, q, std::string(RELAY_HELLO) + "take " + s.room + " " + s.key + " " + std::to_string(atoi(l.c_str() + 4)) + "\n");
+    }
+    if (t - s.ping > 20) { s.ping = t; c.out += ".\n"; }
+    if (!c.dead && t - c.heard < (s.reached ? 60 : 12)) return;
+    if (!s.reached) { stop(s, "No relay answers at " + s.address); return; }
+    s.control.reset(); s.retry = t + 3;
+    s.note = "The relay does not answer. Nobody new can join until it does";
+}
+void door_frame(Session& s) {
+    const int what = s.door->state;
+    if (!s.outside.empty() || !what) return;
+    if (what == 1) s.outside = s.door->address + ":" + std::to_string(s.door->port);
+    else { s.outside = s.address + ":" + std::to_string(s.port); s.note = s.door->why + ". Only people in your network can join"; }
+}
 void accept_all(Session& s) {
     for (int k = 0; k < 8; k++) {
         const Sock q = accept(s.ear, nullptr, nullptr);
         if (q == NO_SOCK) return;
         size_t strangers = 0;
         for (auto& p : s.peers) strangers += !p->on;
-        if (strangers >= 8 || now() < s.closedUntil) { sock_close(q); continue; }
-        sock_free(q);
-        const int on = 1;
-        setsockopt(q, IPPROTO_TCP, TCP_NODELAY, (const char*)&on, sizeof on);
-#ifdef SO_NOSIGPIPE
-        setsockopt(q, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
-#endif
-        auto p = std::make_unique<Peer>();
-        p->s = q; p->nonce = random_bytes(16);
-        std::string o;
-        put_text(o, PROTOCOL); put_text(o, p->nonce);
-        p->send('H', o);
-        s.peers.push_back(std::move(p));
+        if (strangers >= 8) { sock_close(q); continue; }
+        sock_set_up(q);
+        welcome(s, q);
     }
 }
 void connect_to(Session& s) {
@@ -712,15 +697,11 @@ void connect_to(Session& s) {
     s.finder.reset();
     if (what == 2) { stop(s, "There is no computer called " + s.address); return; }
     auto p = std::make_unique<Peer>();
-    p->s = socket(at->at.ss_family, SOCK_STREAM, 0);
+    bool refused = false;
+    p->s = sock_dial((const sockaddr*)&at->at, at->size, refused);
     if (p->s == NO_SOCK) { stop(s, "This computer has no network"); return; }
-    sock_free(p->s);
-    const int on = 1;
-    setsockopt(p->s, IPPROTO_TCP, TCP_NODELAY, (const char*)&on, sizeof on);
-#ifdef SO_NOSIGPIPE
-    setsockopt(p->s, SOL_SOCKET, SO_NOSIGPIPE, &on, sizeof on);
-#endif
-    if (connect(p->s, (const sockaddr*)&at->at, (socklen_t)at->size) != 0 && !sock_waits()) p->dead = true;
+    p->dead = refused;
+    if (s.relay) p->out = std::string(RELAY_HELLO) + "member " + s.room + "\n";
     s.peers.push_back(std::move(p));
 }
 void session_frame(Session& s) {
@@ -728,7 +709,9 @@ void session_frame(Session& s) {
     Form* f = form_get(s.form.c_str());
     if (!f) { stop(s, "The form was closed"); return; }
     const double t = now();
-    if (s.finder) connect_to(s);
+    if (s.state == MG_COLLAB_HOSTING && s.relay) { relay_frame(s); if (s.state == MG_COLLAB_OFF) return; }
+    else if (s.finder) connect_to(s);
+    if (s.door) door_frame(s);
     if (s.ear != NO_SOCK) accept_all(s);
     for (size_t k = 0; k < s.peers.size(); k++) {
         Peer& p = *s.peers[k];
@@ -759,19 +742,6 @@ void session_frame(Session& s) {
     }
     for (auto& p : s.peers) p->flush();
 }
-std::string own_address() { // the one others in the network reach. Nothing is sent for this
-    std::string o = "127.0.0.1";
-    const Sock q = socket(AF_INET, SOCK_DGRAM, 0);
-    if (q == NO_SOCK) return o;
-    sockaddr_in a{};
-    a.sin_family = AF_INET; a.sin_port = htons(9);
-    inet_pton(AF_INET, "192.0.2.1", &a.sin_addr);
-    socklen_t n = sizeof a;
-    char b[64] = {};
-    if (connect(q, (const sockaddr*)&a, sizeof a) == 0 && getsockname(q, (sockaddr*)&a, &n) == 0 && inet_ntop(AF_INET, &a.sin_addr, b, sizeof b)) o = b;
-    sock_close(q);
-    return o;
-}
 #endif // __EMSCRIPTEN__
 
 } // namespace
@@ -780,19 +750,23 @@ std::string own_address() { // the one others in the network reach. Nothing is s
 CollabNews collab_news(const std::string& form) { Session* s = find(form); CollabNews n; if (s) std::swap(n, s->news); return n; }
 void collab_presence(const std::string& form, const Presence& p) { if (Session* s = find(form)) s->mine = p; }
 int collab_state(const std::string& form) { Session* s = find(form); return s ? s->state : MG_COLLAB_OFF; }
+int collab_most(const std::string& form) { Session* s = find(form); return s ? s->most : mg_pro() ? COLLAB_MOST : COLLAB_FREE; }
 int collab_me(const std::string& form) { Session* s = find(form); return s ? s->me : 0; }
 std::vector<Member>& collab_members(const std::string& form) { static std::vector<Member> none; Session* s = find(form); if (s) return s->members; none.clear(); return none; }
 void collab_frame() {
     for (auto& s : sessions()) { session_frame(*s.second); if (s.second->state != MG_COLLAB_OFF && g) g->animating = true; } // a program that sleeps while nothing moves would not hear the others
 }
 void collab_close() {
-    for (auto& s : sessions()) { everybody(*s.second, 'L', ""); stop(*s.second, ""); }
+    std::vector<std::shared_ptr<Door>> doors;
+    for (auto& s : sessions()) { if (s.second->door) doors.push_back(s.second->door); everybody(*s.second, 'L', ""); stop(*s.second, ""); }
     sessions().clear();
+    for (const double end = now() + 1.5; now() < end; std::this_thread::sleep_for(std::chrono::milliseconds(10))) { bool all = true; for (auto& d : doors) all = all && d->done; if (all) break; } // the port of the router should not stay open
 }
 #else
 CollabNews collab_news(const std::string&) { return {}; }
 void collab_presence(const std::string&, const Presence&) {}
 int collab_state(const std::string&) { return MG_COLLAB_OFF; }
+int collab_most(const std::string&) { return COLLAB_MOST; }
 int collab_me(const std::string&) { return 0; }
 std::vector<Member>& collab_members(const std::string&) { static std::vector<Member> none; return none; }
 void collab_frame() {}
@@ -803,72 +777,95 @@ void collab_close() {}
 
 using namespace mg;
 
-extern "C" {
 #ifndef __EMSCRIPTEN__
-int mg_collab_host(const char* form, const char* name, int port, unsigned flags) {
+static std::string hex_of(const std::string& s) { std::string o; for (unsigned char c : s) { o += "0123456789abcdef"[c >> 4]; o += "0123456789abcdef"[c & 15]; } return o; }
+static bool address_read(std::string v, std::string& host, int& port) {
+    const size_t colon = v.rfind(':');
+    if (colon != v.npos) { port = atoi(v.c_str() + colon + 1); v.resize(colon); }
+    for (char c : v) if (!isalnum((unsigned char)c) && c != '.' && c != '-') return false;
+    host = v == "localhost" ? "127.0.0.1" : v;
+    return !host.empty() && port > 0 && port < 65536;
+}
+static void look_up(Session& s) {
+    s.finder = std::make_shared<Finder>();
+    auto look = [](std::shared_ptr<Finder> to, const std::string& where, const std::string& port, int flags) {
+        addrinfo want{}, *got = nullptr;
+        want.ai_family = AF_INET; want.ai_socktype = SOCK_STREAM; want.ai_flags = flags;
+        const bool ok = getaddrinfo(where.c_str(), port.c_str(), &want, &got) == 0 && got && got->ai_addrlen <= sizeof to->at;
+        if (ok) { memcpy(&to->at, got->ai_addr, got->ai_addrlen); to->size = (int)got->ai_addrlen; }
+        if (got) freeaddrinfo(got);
+        return ok;
+    };
+    if (look(s.finder, s.address, std::to_string(s.port), AI_NUMERICHOST)) s.finder->state = 1;
+    else std::thread([look, to = s.finder, host = s.address, port = s.port] { to->state = look(to, host, std::to_string(port), 0) ? 1 : 2; }).detach(); // a name can take seconds
+}
+static std::unique_ptr<Session> host_new(const char* form, const char* name, unsigned flags) {
     Form* f = form ? form_get(form) : nullptr;
-    if (!f) { g_error = "There is no such form"; return 0; }
-    if (!net_start()) { g_error = "This computer has no network"; return 0; }
+    if (!f) { g_error = "There is no such form"; return nullptr; }
+    if (!net_start()) { g_error = "This computer has no network"; return nullptr; }
     mg_collab_leave(form);
     auto s = std::make_unique<Session>();
     s->form = form; s->name = g_member_name(name ? name : "");
-    if (port < 0 || port > 65535) port = 0;
-    const bool any = port == 0, local = collab_local || (flags & MG_COLLAB_THIS_COMPUTER) != 0;
-    for (int k = 0; k < (any ? 20 : 1); k++) {
-        const Sock q = socket(AF_INET, SOCK_STREAM, 0);
-        if (q == NO_SOCK) break;
-        sockaddr_in a{};
-        a.sin_family = AF_INET; a.sin_port = htons((unsigned short)(any ? 47110 + k : port)); a.sin_addr.s_addr = htonl(local ? INADDR_LOOPBACK : INADDR_ANY);
-        const int on = 1;
-#ifdef _WIN32
-        setsockopt(q, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, (const char*)&on, sizeof on); // no other program can take the port as well
-#else
-        setsockopt(q, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
-#endif
-        if (bind(q, (const sockaddr*)&a, sizeof a) == 0 && listen(q, 8) == 0) { sock_free(q); s->ear = q; s->port = any ? 47110 + k : port; break; }
-        sock_close(q);
-    }
-    if (s->ear == NO_SOCK) { g_error = any ? "No free port was found" : "Port " + std::to_string(port) + " is taken"; return 0; }
-    for (char c : random_bytes(8)) s->code += LETTERS[(unsigned char)c % 32];
-    s->address = local ? "127.0.0.1" : own_address();
+    s->most = mg_pro() ? COLLAB_MOST : flags & (MG_COLLAB_UP_TO_3 | MG_COLLAB_INTERNET) ? 3 : COLLAB_FREE;
+    for (char c : random_bytes(CODE_LETTERS)) s->code += LETTERS[(unsigned char)c % 32];
     s->state = MG_COLLAB_HOSTING;
     s->doc = doc_of(*f);
     remember(*s, *f);
     Member m;
     m.name = s->name;
     s->members.push_back(m);
+    return s;
+}
+#endif
+
+extern "C" {
+#ifndef __EMSCRIPTEN__
+int mg_collab_host(const char* form, const char* name, int port, unsigned flags) {
+    auto s = host_new(form, name, flags);
+    if (!s) return 0;
+    if (port < 0 || port > 65535) port = 0;
+    const bool any = port == 0, local = collab_local || (flags & MG_COLLAB_THIS_COMPUTER) != 0;
+    for (int k = 0; k < (any ? 20 : 1) && s->ear == NO_SOCK; k++) { s->port = any ? 47110 + k : port; s->ear = sock_listen(s->port, local); }
+    if (s->ear == NO_SOCK) { g_error = any ? "No free port was found" : "Port " + std::to_string(port) + " is taken"; return 0; }
+    s->address = local ? "127.0.0.1" : own_address();
+    if (flags & MG_COLLAB_INTERNET && !(flags & MG_COLLAB_THIS_COMPUTER)) {
+        s->door = std::make_shared<Door>();
+        std::thread(router::run, s->door, collab_router, s->port).detach();
+    }
+    sessions()[form] = std::move(s);
+    return 1;
+}
+int mg_collab_host_relay(const char* form, const char* name, const char* relay, unsigned flags) {
+    std::string host;
+    int port = RELAY_PORT;
+    if (!address_read(relay ? relay : "", host, port)) { g_error = "A relay looks like relay.example.com or 203.0.113.5:47100"; return 0; }
+    auto s = host_new(form, name, flags | MG_COLLAB_INTERNET);
+    if (!s) return 0;
+    s->relay = true; s->address = host; s->port = port;
+    s->room = hex_of(proof(s->code, "relay room").substr(0, 16)); s->key = hex_of(random_bytes(16));
+    look_up(*s);
     sessions()[form] = std::move(s);
     return 1;
 }
 int mg_collab_join(const char* form, const char* invitation, const char* name) {
     if (!form || !invitation) return 0;
-    std::string v;
+    std::string v, host;
     for (const char* p = invitation; *p && v.size() < 400; p++) if ((unsigned char)*p > 32) v += *p;
     const size_t hash = v.rfind('#');
-    std::string code = hash == v.npos ? "" : v.substr(hash + 1), host = v.substr(0, hash);
+    std::string code = hash == v.npos ? "" : v.substr(hash + 1), at = v.substr(0, hash);
     for (char& c : code) c = (char)toupper((unsigned char)c);
-    int port = 47110;
-    const size_t colon = host.rfind(':');
-    if (colon != host.npos) { port = atoi(host.c_str() + colon + 1); host.resize(colon); }
-    if (host.empty() || code.size() != 8 || port < 1 || port > 65535) { g_error = "An invitation looks like 192.168.1.20:47110#ABCDEFGH"; return 0; }
+    const bool relay = at.compare(0, 6, "relay@") == 0;
+    int port = relay ? RELAY_PORT : 47110;
+    if (!address_read(relay ? at.substr(6) : at, host, port) || code.size() != CODE_LETTERS) { g_error = "An invitation looks like 192.168.1.20:47110# and " + std::to_string(CODE_LETTERS) + " letters"; return 0; }
     if (!net_start()) { g_error = "This computer has no network"; return 0; }
     mg_collab_leave(form);
     form_make(form);
     auto s = std::make_unique<Session>();
     s->form = form; s->name = g_member_name(name ? name : ""); s->code = code; s->address = host; s->port = port;
     s->state = MG_COLLAB_CONNECTING; s->me = -1;
-    s->finder = std::make_shared<Finder>();
-    auto look = [](std::shared_ptr<Finder> to, const std::string& where, const std::string& port_, int flags) {
-        addrinfo want{}, *got = nullptr;
-        want.ai_family = AF_INET; want.ai_socktype = SOCK_STREAM; want.ai_flags = flags;
-        const bool ok = getaddrinfo(where.c_str(), port_.c_str(), &want, &got) == 0 && got && got->ai_addrlen <= sizeof to->at;
-        if (ok) { memcpy(&to->at, got->ai_addr, got->ai_addrlen); to->size = (int)got->ai_addrlen; }
-        if (got) freeaddrinfo(got);
-        return ok;
-    };
-    if (host == "localhost") host = "127.0.0.1";
-    if (look(s->finder, host, std::to_string(port), AI_NUMERICHOST)) s->finder->state = 1;
-    else std::thread([look, to = s->finder, host, port] { to->state = look(to, host, std::to_string(port), 0) ? 1 : 2; }).detach(); // a name can take seconds
+    s->relay = relay;
+    if (relay) s->room = hex_of(proof(code, "relay room").substr(0, 16));
+    look_up(*s);
     sessions()[form] = std::move(s);
     return 1;
 }
@@ -883,18 +880,21 @@ int mg_collab_state(const char* form) { return form ? collab_state(form) : MG_CO
 const char* mg_collab_invitation(const char* form) {
     static std::string o;
     Session* s = form ? find(form) : nullptr;
-    o = s && s->state == MG_COLLAB_HOSTING ? s->address + ":" + std::to_string(s->port) + "#" + s->code : "";
+    const std::string at = !s || s->state != MG_COLLAB_HOSTING ? "" : s->relay ? s->reached ? "relay@" + s->address + ":" + std::to_string(s->port) : "" : s->door ? s->outside : s->address + ":" + std::to_string(s->port);
+    o = at.empty() ? "" : at + "#" + s->code;
     return o.c_str();
 }
 const char* mg_collab_message(const char* form) { static std::string o; Session* s = form ? find(form) : nullptr; o = s ? s->note : ""; return o.c_str(); }
 #else
 int mg_collab_host(const char*, const char*, int, unsigned) { g_error = "Working together needs the desktop version"; return 0; }
+int mg_collab_host_relay(const char*, const char*, const char*, unsigned) { g_error = "Working together needs the desktop version"; return 0; }
 int mg_collab_join(const char*, const char*, const char*) { g_error = "Working together needs the desktop version"; return 0; }
 void mg_collab_leave(const char*) {}
 int mg_collab_state(const char*) { return MG_COLLAB_OFF; }
 const char* mg_collab_invitation(const char*) { return ""; }
 const char* mg_collab_message(const char*) { return ""; }
 #endif
+int mg_collab_most(const char* form) { return collab_most(form ? form : ""); }
 int mg_collab_count(const char* form) { return form ? (int)collab_members(form).size() : 0; }
 const char* mg_collab_member(const char* form, int index) { static std::string o; o.clear(); if (form) { auto& m = collab_members(form); if (index >= 0 && index < (int)m.size()) o = m[(size_t)index].name; } return o.c_str(); }
 const char* mg_collab_doing(const char* form, int index) { static std::string o; o.clear(); if (form) { auto& m = collab_members(form); if (index >= 0 && index < (int)m.size()) o = m[(size_t)index].at.doing; } return o.c_str(); }

@@ -350,7 +350,7 @@ class Tests(unittest.TestCase):
         self.draw(build, 30)
         self.assertTrue(state["fold"] and state["inside"])
         self.assertEqual([state[k] for k in ("open", "step", "page", "opacity", "back")], [True, 1, 3, 0.5, "galaxy"])
-        self.assertEqual((len(ui.backgrounds()), ui.background_group("ocean"), ui.background_group("nope")), (120, "Nature", ""))
+        self.assertEqual((len(ui.backgrounds()), ui.background_group("ocean"), ui.background_group("nope")), (150, "Nature", ""))
 
     def test_working_together(self):
         a, b = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), ui.Form.parse("b", "megui form 1\nform title=Mine\n")
@@ -375,13 +375,62 @@ class Tests(unittest.TestCase):
         a.leave()
         self.assertTrue(until(lambda: b.sharing == "off") and b.title == "T")
 
+    def test_new_controls(self):
+        state = {"seg": 1, "pin": "12", "pass": "abc", "time": datetime.time(9, 30), "day": datetime.date(2026, 12, 24), "stick": (0.0, 0.0), "faq": None, "slot": 1, "eq": {"60": 3.0, "1k": 0.0}}
+
+        def controls():
+            state["seg"] = ui.segmented("Size", state["seg"], ["S", "M", "L"])
+            state["pin"] = ui.pin("Code", state["pin"], 4)
+            state["pass"] = ui.password("Password", state["pass"])
+            state["time"] = ui.clock("Time", state["time"])
+            state["day"] = ui.calendar("Day", state["day"])
+            state["stick"] = ui.joystick("Move", state["stick"])
+            state["faq"] = ui.faq("Help", {"How?": "Like this", "Why?": "Because"}, state["faq"])
+            state["slot"] = ui.slots("Bag", ["sword", "", "heart"], state["slot"], counts=[1, 0, 5])
+            state["eq"] = ui.equalizer("Sound", state["eq"])
+            self.assertFalse(ui.hold("Delete", "trash") or ui.price("Plus", "$4", ["All themes", "-Support"], "a month", badge="Popular"))
+            ui.bubble("Hello", True, "Nova", "10:02"), ui.countdown("Starts", 3700), ui.ticker("news", "Hello"), ui.activity("log", ["Built | all | now"], 0)
+            ui.qr("Link", "https://example.com"), ui.health("Life", 20), ui.radar("Skills", {"Speed": 3, "Power": 5, "Luck": 2}), ui.levels("Level", [0.2, 0.9], style="dots"), ui.levels("Now")
+
+        self.draw(controls, 30)
+        self.assertEqual((state["seg"], state["pin"], state["pass"], state["time"], state["day"], state["faq"], state["slot"], state["eq"]),
+                         (1, "12", "abc", datetime.time(9, 30), datetime.date(2026, 12, 24), None, 1, {"60": 3.0, "1k": 0.0}))
+        self.assertEqual((ui.password_strength(""), ui.password_strength("abc") < ui.password_strength("Correct-horse-7-battery")), (0, True))
+        with self.assertRaises(ValueError):
+            ui.slots("Bag", ["sword", "heart"], counts=[1])
+
+    def test_presets_and_sounds(self):
+        self.assertIn("arcade", ui.sound_packs())
+        self.assertTrue(ui.sound_pack("arcade") and ui.sound_pack("usual") and not ui.sound_pack("nope"))
+        self.assertEqual((len(ui.soundtracks()), "success" in ui.sounds()), (25, True))
+        self.assertTrue(ui.soundtrack(ui.soundtracks()[0].name, 0.2) and ui.soundtrack(""))
+        self.assertFalse(ui.open_link("file:///nope"))
+        presets = ui.presets()
+        self.assertEqual((len(presets), sum(p.whole for p in presets)), (200, 119))
+        whole, block = next(p for p in presets if p.whole), next(p for p in presets if not p.whole)
+        form = ui.Form.parse("preset", whole.text)
+        before = len(form.controls())
+        added = form.insert(block.text, x=10, y=10)
+        self.assertTrue(added > 0 and len(form.controls()) == before + added)
+        self.assertEqual((form.animations, form.playing(), form.play("nope")), ([], False, False))
+        self.assertTrue(ui.parse_theme("mine", ui.theme_text()) and "mine" in ui.themes())
+        lines = ui.Form.parse("lines", "megui form 1\nform title=T\nlist l at=0,0 size=100,90 items=a\n")
+        self.assertTrue(lines.items("l", ["one", ui.Form.line("a|b\nc##d")]))
+        self.assertEqual(lines.property("l", "items"), "one\na/b c# #d")
+
+    def test_projects(self):
+        text = "megui project 1\nproject title=Shop start=home\n==== home\nmegui form 1\nform title=Home size=300,200\nbutton go at=0,0 size=100,30 text=Go goes=cart\n==== cart\nmegui form 1\nform title=Cart size=300,200\nbutton pay at=0,0 size=100,30 text=Pay\n"
+        shop = ui.Form.parse("shop", text)
+        self.assertEqual(shop.pages, ["home", "cart"])
+        self.assertTrue(shop.go("cart") and shop.page == "cart" and shop.back() and shop.page == "home" and not shop.go("nope"))
+
     def test_names(self):
-        self.assertEqual(len(ui.themes()), 32)
+        self.assertEqual(len(ui.themes()), 54)
         self.assertIn("home", ui.icons())
         self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.11.0")
+        self.assertEqual(ui.__version__, "1.13.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 

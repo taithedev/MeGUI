@@ -19,8 +19,10 @@ MG_WINDOW_NO_MOVE = 2
 MG_WINDOW_NO_RESIZE = 4
 MG_WINDOW_NO_SHADOW = 8
 MG_WINDOW_GLASS = 16
+MG_WINDOW_NO_CONTROLS = 32
 MG_DESIGNER_INSIDE = 32
 MG_DESIGNER_SCRIPTS = 64
+MG_DESIGNER_CREATOR = 128
 MG_SIDEBAR_FULL = 0
 MG_SIDEBAR_STACKED = 1
 MG_SIDEBAR_ICONS = 2
@@ -177,6 +179,14 @@ MG_PERSON_NOTHING = 0
 MG_PERSON_ONLINE = 1
 MG_PERSON_AWAY = 2
 MG_PERSON_BUSY = 3
+MG_HEALTH_AUTO = 0
+MG_HEALTH_ACCENT = 1
+MG_HEALTH_ACCENT2 = 2
+MG_HEALTH_PARTS = 3
+MG_LEVELS_BARS = 0
+MG_LEVELS_MIRROR = 1
+MG_LEVELS_LINE = 2
+MG_LEVELS_DOTS = 3
 MG_WAVE_SINE = 0
 MG_WAVE_TRIANGLE = 1
 MG_WAVE_SQUARE = 2
@@ -192,7 +202,10 @@ MG_CODE_JAVASCRIPT = 6
 MG_CODE_JAVA = 7
 MG_CODE_UNITY = 8
 MG_CODE_LUAU = 9
+MG_CODE_TYPESCRIPT = 10
 MG_COLLAB_THIS_COMPUTER = 1
+MG_COLLAB_INTERNET = 2
+MG_COLLAB_UP_TO_3 = 4
 MG_COLLAB_OFF = 0
 MG_COLLAB_CONNECTING = 1
 MG_COLLAB_HOSTING = 2
@@ -239,6 +252,8 @@ FUNCTIONS = {
     "mg_wants_mouse": (c_int, []),
     "mg_wants_keyboard": (c_int, []),
     "mg_cursor": (c_int, []),
+    "mg_clipboard_set": (None, [c_char_p]),
+    "mg_clipboard_get": (c_char_p, []),
     "mg_clipboard_hooks": (None, [c_void_p, c_void_p]),
     "mg_draw_data": (POINTER(mg_draw_list), []),
     "mg_background_shader": (c_char_p, [c_int]),
@@ -345,6 +360,26 @@ FUNCTIONS = {
     "mg_fold_begin": (c_int, [c_char_p, c_char_p, POINTER(c_int)]),
     "mg_fold_end": (None, []),
     "mg_opacity": (c_int, [c_char_p, POINTER(c_float)]),
+    "mg_segmented": (c_int, [c_char_p, POINTER(c_char_p), c_int, POINTER(c_int)]),
+    "mg_pin": (c_int, [c_char_p, c_char_p, c_int, c_int, c_uint]),
+    "mg_password": (c_int, [c_char_p, c_char_p, c_int, c_char_p]),
+    "mg_password_strength": (c_int, [c_char_p]),
+    "mg_clock": (c_int, [c_char_p, POINTER(c_int), POINTER(c_int)]),
+    "mg_calendar": (c_int, [c_char_p, POINTER(c_int), POINTER(c_int), POINTER(c_int)]),
+    "mg_joystick": (c_int, [c_char_p, POINTER(c_float), POINTER(c_float), c_float]),
+    "mg_hold": (c_int, [c_char_p, c_char_p, c_float, c_int]),
+    "mg_bubble": (None, [c_char_p, c_char_p, c_char_p, c_int]),
+    "mg_countdown": (None, [c_char_p, c_float]),
+    "mg_ticker": (None, [c_char_p, c_char_p, c_float]),
+    "mg_activity": (None, [c_char_p, POINTER(c_char_p), c_int, c_int]),
+    "mg_price": (c_int, [c_char_p, c_char_p, c_char_p, c_char_p, POINTER(c_char_p), c_int, c_char_p]),
+    "mg_qr": (None, [c_char_p, c_char_p, c_float]),
+    "mg_faq": (c_int, [c_char_p, POINTER(c_char_p), POINTER(c_char_p), c_int, POINTER(c_int)]),
+    "mg_health": (None, [c_char_p, c_char_p, c_float, c_float, c_int]),
+    "mg_slots": (c_int, [c_char_p, POINTER(c_char_p), c_void_p, c_int, c_int, POINTER(c_int)]),
+    "mg_radar": (None, [c_char_p, POINTER(c_char_p), POINTER(c_float), c_int, c_float, c_float]),
+    "mg_equalizer": (c_int, [c_char_p, POINTER(c_float), POINTER(c_char_p), c_int, c_float, c_float, c_float]),
+    "mg_levels": (None, [c_char_p, POINTER(c_float), c_int, c_float, c_int]),
     "mg_tree_begin": (c_int, [c_char_p, c_char_p, POINTER(c_int), c_int]),
     "mg_tree_end": (None, []),
     "mg_tree_leaf": (c_int, [c_char_p, c_char_p, POINTER(c_int), c_int]),
@@ -436,6 +471,8 @@ FUNCTIONS = {
     "mg_theme_add": (c_int, [c_char_p]),
     "mg_theme_save": (c_int, [c_char_p]),
     "mg_theme_load": (c_int, [c_char_p]),
+    "mg_theme_text": (c_char_p, []),
+    "mg_theme_parse": (c_int, [c_char_p, c_char_p]),
     "mg_style_color": (None, [c_int, c_uint]),
     "mg_style_metric": (None, [c_int, c_float]),
     "mg_style_pop": (None, [c_int]),
@@ -464,6 +501,7 @@ FUNCTIONS = {
     "mg_motion_replay": (None, [c_char_p]),
     "mg_page_motion": (None, [c_int, c_float, c_float]),
     "mg_group_begin": (None, [c_float, c_float, c_float, c_float]),
+    "mg_group_begin_ex": (None, [c_float, c_float, c_float, c_float, c_float, c_float, c_float, c_float]),
     "mg_group_end": (None, []),
     "mg_animations": (None, [c_int]),
     "mg_bloom": (None, [c_float, c_float]),
@@ -472,10 +510,22 @@ FUNCTIONS = {
     "mg_burst": (None, [c_char_p, c_float, c_float]),
     "mg_text_effect": (None, [c_char_p, c_char_p, c_float]),
     "mg_effect_register": (c_int, [c_char_p, c_char_p]),
+    "mg_effect_name": (c_char_p, [c_int]),
     "mg_ui_sounds": (None, [c_float]),
     "mg_ui_sound": (None, [c_int, c_char_p]),
     "mg_ui_event": (c_int, []),
     "mg_sound_event_name": (c_char_p, [c_int]),
+    "mg_ui_sound_pack": (c_int, [c_char_p]),
+    "mg_ui_sound_pack_name": (c_char_p, [c_int]),
+    "mg_sound_preset_count": (c_int, []),
+    "mg_sound_preset": (c_char_p, [c_int]),
+    "mg_sound_preset_group": (c_char_p, [c_int]),
+    "mg_soundtrack": (c_int, [c_char_p, c_float]),
+    "mg_soundtrack_now": (c_char_p, []),
+    "mg_soundtrack_count": (c_int, []),
+    "mg_soundtrack_name": (c_char_p, [c_int]),
+    "mg_soundtrack_group": (c_char_p, [c_int]),
+    "mg_soundtrack_about": (c_char_p, [c_int]),
     "mg_sound_load": (c_int, [c_char_p, c_char_p]),
     "mg_sound_load_memory": (c_int, [c_char_p, c_void_p, c_int]),
     "mg_sound_create": (c_int, [c_char_p, POINTER(c_float), c_int, c_int, c_int]),
@@ -492,6 +542,7 @@ FUNCTIONS = {
     "mg_sound_external": (None, [c_int]),
     "mg_sound_mix": (None, [POINTER(c_float), c_int, c_int]),
     "mg_form_load": (c_int, [c_char_p, c_char_p]),
+    "mg_form_embed": (c_int, [c_char_p, c_char_p, c_char_p]),
     "mg_form_parse": (c_int, [c_char_p, c_char_p]),
     "mg_form_live": (c_int, [c_char_p]),
     "mg_form_save": (c_int, [c_char_p, c_char_p]),
@@ -513,16 +564,52 @@ FUNCTIONS = {
     "mg_form_rect": (c_int, [c_char_p, c_char_p, POINTER(c_float)]),
     "mg_form_get": (c_char_p, [c_char_p, c_char_p, c_char_p]),
     "mg_form_set": (c_int, [c_char_p, c_char_p, c_char_p, c_char_p]),
+    "mg_form_play": (c_int, [c_char_p, c_char_p]),
+    "mg_form_play_back": (c_int, [c_char_p, c_char_p]),
+    "mg_form_stop": (c_int, [c_char_p, c_char_p]),
+    "mg_form_seek": (c_int, [c_char_p, c_char_p, c_float]),
+    "mg_form_playing": (c_int, [c_char_p, c_char_p]),
+    "mg_form_animation": (c_char_p, [c_char_p, c_int]),
+    "mg_form_goes": (c_char_p, [c_char_p]),
+    "mg_project_load": (c_int, [c_char_p, c_char_p]),
+    "mg_project_parse": (c_int, [c_char_p, c_char_p]),
+    "mg_project_save": (c_int, [c_char_p, c_char_p]),
+    "mg_project_source": (c_char_p, [c_char_p]),
+    "mg_project_free": (None, [c_char_p]),
+    "mg_project_go": (c_int, [c_char_p, c_char_p]),
+    "mg_project_back": (c_int, [c_char_p]),
+    "mg_project_now": (c_char_p, [c_char_p]),
+    "mg_project_page_count": (c_int, [c_char_p]),
+    "mg_project_page": (c_char_p, [c_char_p, c_int]),
+    "mg_project_form": (c_char_p, [c_char_p, c_char_p]),
+    "mg_project_add": (c_int, [c_char_p, c_char_p, c_char_p]),
+    "mg_preset_count": (c_int, []),
+    "mg_preset_name": (c_char_p, [c_int]),
+    "mg_preset_group": (c_char_p, [c_char_p]),
+    "mg_preset_about": (c_char_p, [c_char_p]),
+    "mg_preset_whole": (c_int, [c_char_p]),
+    "mg_preset_text": (c_char_p, [c_char_p]),
+    "mg_form_insert": (c_int, [c_char_p, c_char_p, c_char_p, c_float, c_float]),
+    "mg_open_link": (c_int, [c_char_p]),
+    "mg_pro": (c_int, []),
+    "mg_pro_unlock": (c_int, [c_char_p]),
+    "mg_pro_keep": (c_int, []),
+    "mg_pro_find": (c_int, []),
+    "mg_pro_forget": (None, []),
+    "mg_pro_until": (c_int, []),
+    "mg_pro_pack": (c_int, []),
     "mg_form_code": (c_char_p, [c_char_p, c_int, c_int]),
     "mg_designer": (c_int, [c_char_p, c_uint]),
     "mg_designer_wish": (c_char_p, [c_char_p]),
     "mg_collab_host": (c_int, [c_char_p, c_char_p, c_int, c_uint]),
     "mg_collab_invitation": (c_char_p, [c_char_p]),
+    "mg_collab_host_relay": (c_int, [c_char_p, c_char_p, c_char_p, c_uint]),
     "mg_collab_join": (c_int, [c_char_p, c_char_p, c_char_p]),
     "mg_collab_leave": (None, [c_char_p]),
     "mg_collab_state": (c_int, [c_char_p]),
     "mg_collab_message": (c_char_p, [c_char_p]),
     "mg_collab_count": (c_int, [c_char_p]),
+    "mg_collab_most": (c_int, [c_char_p]),
     "mg_collab_member": (c_char_p, [c_char_p, c_int]),
     "mg_collab_doing": (c_char_p, [c_char_p, c_int]),
     "mg_push_id": (None, [c_char_p]),
@@ -565,6 +652,7 @@ FUNCTIONS = {
     "mg_draw_border": (None, [c_float, c_float, c_float, c_float, c_float, c_float, c_uint]),
     "mg_draw_shadow": (None, [c_float, c_float, c_float, c_float, c_float, c_float, c_uint]),
     "mg_draw_line": (None, [c_float, c_float, c_float, c_float, c_float, c_uint]),
+    "mg_draw_figure": (None, [c_float, c_float, c_float, c_float, c_int, c_float, c_float, c_uint, c_uint, c_float, c_float, c_uint]),
     "mg_draw_circle": (None, [c_float, c_float, c_float, c_uint]),
     "mg_draw_text": (None, [c_float, c_float, c_float, c_int, c_uint, c_char_p]),
     "mg_text_width": (c_float, [c_char_p, c_float, c_int]),

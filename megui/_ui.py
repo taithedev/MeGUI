@@ -40,6 +40,9 @@ _COLORS = {"background": 0, "background2": 1, "window": 2, "sidebar": 3, "card":
 _EVENTS = {"hover": 0, "type": 1, "slide": 2, "click": 3, "tab": 4, "on": 5, "off": 6, "open": 7, "close": 8, "info": 9, "success": 10, "warning": 11, "error": 12}
 _WAVES = {"sine": 0, "triangle": 1, "square": 2, "saw": 3, "noise": 4}
 
+_HEALTH = {"auto": 0, "accent": 1, "accent2": 2, "parts": 3}
+_BARS = {"bars": 0, "mirror": 1, "line": 2, "dots": 3}
+
 _running = False
 _changed = False
 
@@ -1608,6 +1611,203 @@ def opacity(label: str, value: float) -> float:
     return value if v.value == before else v.value
 
 
+# ---- more controls ------------------------------------------------------------------------
+
+
+def segmented(label: str, index: int, items: Sequence[str]) -> int:
+    """One of a few choices, side by side, up to 12."""
+    v = c_int(index)
+    _did(_lib.mg_segmented(_c(label), _strings(items), len(items), byref(v)))
+    return v.value
+
+
+def pin(label: str, code: str, digits: int = 6, *, password: bool = False, read_only: bool = False) -> str:
+    """A code of digits, one box for each. It is never saved."""
+    return _edit(code, 64, lambda b, size: _lib.mg_pin(_c(label), b, size, digits, _flags(password, read_only, False, False)))
+
+
+def password(label: str, text: str, hint: str = "") -> str:
+    """A password with a button that shows it, and how good it is. It is never saved."""
+    return _edit(text, 512, lambda b, size: _lib.mg_password(_c(label), b, size, _c(hint)))
+
+
+def password_strength(password: str) -> int:
+    """0 is empty, 1 is easy to guess, 4 is very good."""
+    return _lib.mg_password_strength(_c(password))
+
+
+def clock(label: str, value: datetime.time) -> datetime.time:
+    h, m = c_int(value.hour), c_int(value.minute)
+    return value.replace(hour=h.value, minute=m.value) if _did(_lib.mg_clock(_c(label), byref(h), byref(m))) else value
+
+
+def calendar(label: str, value: datetime.date) -> datetime.date:
+    """Like ``date``, but the month is always open."""
+    y, m, d = c_int(value.year), c_int(value.month), c_int(value.day)
+    return datetime.date(y.value, m.value, d.value) if _did(_lib.mg_calendar(_c(label), byref(y), byref(m), byref(d))) else value
+
+
+def joystick(label: str, at: tuple[float, float] = (0, 0), size: float = 0) -> tuple[float, float]:
+    """From -1 to 1, up is 1. It goes back to 0 when it is let go: ``at = ui.joystick("Move", at)``"""
+    x, y = c_float(at[0]), c_float(at[1])
+    _did(_lib.mg_joystick(_c(label), byref(x), byref(y), size))
+    return x.value, y.value
+
+
+def hold(label: str, icon: str = "", seconds: float = 1, *, accent: bool = False) -> bool:
+    """A button that has to be held, for what cannot be undone. True when it was held long enough."""
+    return _lib.mg_hold(_c(label), _c(icon), seconds, accent) != 0
+
+
+def bubble(text: str, mine: bool = False, name: str = "", time: str = "") -> None:
+    """A message in a chat."""
+    _lib.mg_bubble(_c(text), _c(name), _c(time), mine)
+
+
+def countdown(label: str, seconds: float) -> None:
+    """Days, hours, minutes and seconds that are left."""
+    _lib.mg_countdown(_c(label), seconds)
+
+
+def ticker(id: str, text: str, speed: float = 50) -> None:
+    """A line that runs through, in pixels a second. It waits while the mouse is on it."""
+    _lib.mg_ticker(_c(id), _c(text), speed)
+
+
+def activity(id: str, items: Sequence[str], current: Optional[int] = None) -> None:
+    """What happened, one below the other: ``"Title | detail | time"``. ``current`` is the one that is going on."""
+    _lib.mg_activity(_c(id), _strings(items), len(items), -1 if current is None else current)
+
+
+def price(label: str, price: str, items: Sequence[str], per: str = "", button: str = "Choose", badge: str = "") -> bool:
+    """A plan to choose. With a badge it stands out, and an item that begins with - is not in it. True when its button was clicked."""
+    return _lib.mg_price(_c(label), _c(price), _c(per), _c(badge), _strings(items), len(items), _c(button)) != 0
+
+
+def qr(label: str, text: str, size: float = 0) -> None:
+    """A QR code for up to 666 bytes."""
+    _lib.mg_qr(_c(label), _c(text), size)
+
+
+def faq(label: str, questions: Mapping[str, str], open: Optional[int] = None) -> Optional[int]:
+    """Questions that open. Returns which one is open, or None."""
+    v = c_int(-1 if open is None else open)
+    _did(_lib.mg_faq(_c(label), _strings(builtins.list(questions)), _strings(builtins.list(questions.values())), len(questions), byref(v)))
+    return None if v.value < 0 else v.value
+
+
+def health(label: str, value: float, most: float = 100, icon: str = "heart", style: Literal["auto", "accent", "accent2", "parts"] = "auto") -> None:
+    """A bar that shows what was lost, and beats when little is left."""
+    _lib.mg_health(_c(label), _c(icon), value, most, _pick(_HEALTH, style))
+
+
+def slots(label: str, icons: Sequence[str], selected: Optional[int] = None, *, counts: Optional[Sequence[int]] = None, columns: int = 0) -> Optional[int]:
+    """An inventory. An empty icon is an empty place. Returns which one is selected, or None."""
+    if counts is not None and len(counts) < len(icons):
+        raise ValueError("one count for each icon")
+    v = c_int(-1 if selected is None else selected)
+    numbers = None if counts is None else (c_int * max(1, len(counts)))(*counts)
+    _did(_lib.mg_slots(_c(label), _strings(icons), numbers, len(icons), columns, byref(v)))
+    return None if v.value < 0 else v.value
+
+
+def radar(label: str, parts: Mapping[str, float], most: float = 0, height: float = 0) -> None:
+    """Several qualities of one thing. ``most`` 0 is the largest one."""
+    values, count = _floats(parts.values())
+    _lib.mg_radar(_c(label), _strings(builtins.list(parts)), values, count, most, height)
+
+
+def equalizer(label: str, bands: Mapping[str, float], min: float = -12, max: float = 12, height: float = 0) -> dict[str, float]:
+    """Vertical sliders side by side. A double click goes to the middle. Returns the new values."""
+    values, count = _floats(bands.values())
+    _did(_lib.mg_equalizer(_c(label), values, _strings(builtins.list(bands)), count, min, max, height))
+    return dict(zip(bands, values))
+
+
+def levels(label: str, values: Optional[Iterable[float]] = None, height: float = 0, style: Literal["bars", "mirror", "line", "dots"] = "bars") -> None:
+    """Moving bars for levels from 0 to 1. Without values they show what MeGUI plays right now."""
+    data, count = (None, 0) if values is None else _floats(values)
+    _lib.mg_levels(_c(label), data, count, height, _pick(_BARS, style))
+
+
+# ---- clipboard, links, sounds and presets --------------------------------------------------
+
+
+def clipboard() -> str:
+    """The text in the clipboard, or "" when there is none."""
+    return _s(_lib.mg_clipboard_get())
+
+
+def set_clipboard(text: str) -> None:
+    _lib.mg_clipboard_set(_c(text))
+
+
+def open_link(address: str) -> bool:
+    """In the browser. Only https:// and http://"""
+    return _lib.mg_open_link(_c(address)) != 0
+
+
+def sound_pack(name: str) -> bool:
+    """Other sounds for all controls at once, see ``sound_packs()``. False when there is none with this name."""
+    return _lib.mg_ui_sound_pack(_c(name)) != 0
+
+
+def sound_packs() -> builtins.list[str]:
+    found: builtins.list[str] = []
+    while name := _s(_lib.mg_ui_sound_pack_name(len(found))):
+        found.append(name)
+    return found
+
+
+def sounds() -> dict[str, str]:
+    """The sounds that are there without a file, and the group of each one."""
+    return {_s(_lib.mg_sound_preset(i)): _s(_lib.mg_sound_preset_group(i)) for i in builtins.range(_lib.mg_sound_preset_count())}
+
+
+def soundtrack(name: str, volume: float = 0.5) -> bool:
+    """Music or the sound of a place, over and over. ``""`` is silence. The same name again only changes the volume."""
+    return _lib.mg_soundtrack(_c(name), volume) != 0
+
+
+class Soundtrack(NamedTuple):
+    name: str
+    group: str
+    about: str
+
+
+def soundtracks() -> builtins.list[Soundtrack]:
+    return [Soundtrack(_s(_lib.mg_soundtrack_name(i)), _s(_lib.mg_soundtrack_group(i)), _s(_lib.mg_soundtrack_about(i))) for i in builtins.range(_lib.mg_soundtrack_count())]
+
+
+class Preset(NamedTuple):
+    name: str
+    group: str
+    about: str
+    whole: bool
+    """A whole form, or a block to put into one."""
+
+    @builtins.property
+    def text(self) -> str:
+        """Its form, for ``Form.parse`` or ``form.insert``."""
+        return _s(_lib.mg_preset_text(_c(self.name)))
+
+
+def presets() -> builtins.list[Preset]:
+    """The forms and blocks that are built in: ``ui.Form.parse("login", ui.presets()[0].text)``"""
+    names = [_lib.mg_preset_name(i) for i in builtins.range(_lib.mg_preset_count())]
+    return [Preset(_s(name), _s(_lib.mg_preset_group(name)), _s(_lib.mg_preset_about(name)), _lib.mg_preset_whole(name) != 0) for name in names]
+
+
+def theme_text() -> str:
+    """The theme that is used now, as the text of a theme file."""
+    return _s(_lib.mg_theme_text())
+
+
+def parse_theme(name: str, text: str) -> bool:
+    """Adds the text of a theme file to the themes."""
+    return _lib.mg_theme_parse(_c(name), _c(text)) != 0
+
+
 class Form:
     """A user interface from a file. Draw it in the designer, then ask for its controls by name.
 
@@ -1720,6 +1920,58 @@ class Form:
         r = (c_float * 4)()
         return tuple(r) if _lib.mg_form_rect(self._id, _c(control), r) else None  # type: ignore[return-value]
 
+    def items(self, control: str, lines: Iterable[Any]) -> bool:
+        """The lines of a list, drop-down, table or chart. In a table the cells are separated by |, and the first line is the header."""
+        return self.set_property(control, "items", "\n".join(map(str, lines)))
+
+    @staticmethod
+    def line(text: str) -> str:
+        """Text from outside as one line or cell: without line breaks, | and ##, which mean something there."""
+        return " ".join(text.splitlines()).replace("|", "/").replace("##", "# #")
+
+    def insert(self, text: str, into: str = "", x: float = 0, y: float = 0) -> int:
+        """Puts the controls of another form or of a preset into this one, inside of the card or tabs ``into``. Returns how many."""
+        return _lib.mg_form_insert(self._id, _c(text), _c(into), x, y)
+
+    @builtins.property
+    def animations(self) -> builtins.list[str]:
+        """The names of the animations made in the Creator."""
+        found: builtins.list[str] = []
+        while name := _s(_lib.mg_form_animation(self._id, len(found))):
+            found.append(name)
+        return found
+
+    def play(self, animation: str, *, back: bool = False) -> bool:
+        """Plays an animation from its start, or backwards from where it is. False when there is none with this name."""
+        return (_lib.mg_form_play_back if back else _lib.mg_form_play)(self._id, _c(animation)) != 0
+
+    def stop(self, animation: str = "") -> bool:
+        """Everything goes back to how it was. ``""`` stops all."""
+        return _lib.mg_form_stop(self._id, _c(animation)) != 0
+
+    def seek(self, animation: str, seconds: float) -> bool:
+        """The animation stands still at that time."""
+        return _lib.mg_form_seek(self._id, _c(animation), seconds) != 0
+
+    def playing(self, animation: str = "") -> bool:
+        return _lib.mg_form_playing(self._id, _c(animation)) != 0
+
+    @builtins.property
+    def page(self) -> str:
+        """The page that is shown, when the file is a project with pages. A control of a page is called "page/control"."""
+        return _s(_lib.mg_project_now(self._id))
+
+    @builtins.property
+    def pages(self) -> builtins.list[str]:
+        return [_s(_lib.mg_project_page(self._id, i)) for i in builtins.range(_lib.mg_project_page_count(self._id))]
+
+    def go(self, page: str) -> bool:
+        """Shows a page. Controls with the property ``goes`` do this by themselves."""
+        return _lib.mg_project_go(self._id, _c(page)) != 0
+
+    def back(self) -> bool:
+        return _lib.mg_project_back(self._id) != 0
+
     def save(self, path: Path) -> bool:
         return _lib.mg_form_save(self._id, _c(os.fspath(path))) != 0
 
@@ -1733,7 +1985,7 @@ class Form:
         return self.set_property("", "opacity", builtins.round(opacity * 100))
 
     def host(self, your_name: str, port: int = 0, this_computer: bool = False) -> str:
-        """Lets up to 3 others work on this form. Returns the invitation for them. With ``this_computer`` only programs on it can join.
+        """Lets up to 3 others (4 with MeGUI Pro) work on this form. Returns the invitation for them. With ``this_computer`` only programs on it can join.
         What is sent is not encrypted: use it in networks you trust."""
         if not _lib.mg_collab_host(self._id, _c(your_name), port, n.MG_COLLAB_THIS_COMPUTER if this_computer else 0):
             raise OSError(_s(_lib.mg_error()))

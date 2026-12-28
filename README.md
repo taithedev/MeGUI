@@ -41,23 +41,25 @@ python examples/showcase.py
 |---|---|
 | ![Workspace with docking](docs/previews/workspace.png) | ![Notebook](docs/previews/notebook.png) |
 
-## Draw the window in a designer
+## Draw the window in the MeGUI Creator
 
-MeGUI has a visual designer, like the one of WinForms. Drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_designer.exe` for Windows in the [releases](https://github.com/taithedev/MeGUI/releases).
+In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
 
-![The designer](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer.png)
+![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/creator.png)
+
+**Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 120.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 150.
 
-**Work on it together.** Press Share, and up to 3 others can join with the invitation you send them. You see each other's mouse and selection and what everybody is doing. It connects the computers directly, so they have to be in one network or VPN, or you forward the port. What is sent is not encrypted: use a network you trust. Your own program can share a form too:
+**Work on it together.** Press Share, and up to 2 others can join, or 4 with MeGUI Pro, with the invitation you send them. You see each other's mouse and selection and what everybody is doing. The Creator can also do it from anywhere, over your router or a relay. Everything is encrypted with the code in the invitation, so send it only to people you trust. Your own program can share a form too:
 
 ```python
 form = ui.Form.load("window.megui")
-invitation = form.host("Ada")                        # send this text to up to 3 others
+invitation = form.host("Ada")                        # send this text to up to 2 others
 # on the other computers: form.join(invitation, "Grace")
 for name, doing in form.members:
     ui.person(name, doing, "online")
@@ -169,7 +171,7 @@ ui.theme("violet")        # ocean violet rose frost crimson eclipse lunar emeral
                           # nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                           # sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui.accent(0x22C55EFF)     # 0xRRGGBBAA
-ui.background("aurora")   # every frame. 120 to choose from: galaxy ocean matrix plasma ... see ui.backgrounds()
+ui.background("aurora")   # every frame. 150 to choose from: galaxy ocean matrix plasma ... see ui.backgrounds()
 ```
 
 **Let people change the look themselves**
@@ -207,7 +209,7 @@ ui.button("Leaf")
 ui.save_theme("mine.txt")                  # and load_theme reads it back
 
 ui.ui_sounds(0.5)                          # the controls make sounds
-ui.play("success")                         # 20 are built in
+ui.play("success")                         # 61 are built in
 ui.create_tone("beep", "triangle", 440, 880, 0.1)
 hum = ui.play("beep", volume=0.8, pan=-1, repeat=True)
 ui.stop_sound(hum, fade=0.3)
@@ -250,6 +252,48 @@ page = ui.tab_bar("bar", page, {"Home": "home", "Music": "music"})   # after the
 ```
 
 The signs are `plus`, `minus`, `x`, `check`, `alert`, `up`, `down`, `clock` and `off`, which crosses the icon out.
+
+**Codes, prices, chats and games**
+
+```python
+view = ui.segmented("View", view, ["Day", "Week", "Month"])
+code = ui.pin("Code", code, 6)
+secret = ui.password("New password", secret)               # with an eye, and how good it is
+if ui.hold("Hold to delete", "trash"):
+    erase()
+if ui.price("Pro", "$20", ["5 people", "More icons"], "a month"):
+    buy()
+ui.bubble("Are you coming?", name="Ada", time="10:24")     # mine=True: a bubble of yours
+ui.qr("Scan me", "https://example.com")
+ui.health("Health", 72)
+item = ui.slots("Bag", ["sword", "", "heart"], item, counts=[1, 0, 5])
+ui.radar("Skills", {"Speed": 3, "Power": 5, "Luck": 2})
+```
+
+![New controls](https://raw.githubusercontent.com/taithedev/MeGUI/feature/megui-pro/docs/previews/more.png)
+
+Also `ui.clock`, `ui.calendar`, `ui.joystick`, `ui.countdown`, `ui.ticker`, `ui.activity`, `ui.faq`, `ui.equalizer` and `ui.levels`.
+
+**Music and sounds without files**
+
+```python
+ui.soundtrack("lofi", 0.4)       # 25 of them, see ui.soundtracks(). "" is silence
+ui.sound_pack("glass")           # other sounds for all controls
+ui.play("coin")                  # 61 are built in, see ui.sounds()
+```
+
+**Presets, animations and pages**
+
+```python
+presets = {p.name: p for p in ui.presets()}
+form = ui.Form.parse("account", presets["Create an account"].text)
+
+form.play("bye")                 # an animation you made in the Creator
+if form.event("home/start"):     # a project: the control "start" on the page "home"
+    begin()
+```
+
+There are 54 themes, 150 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
 
 **Images** from Pillow or NumPy, as RGBA bytes:
 
