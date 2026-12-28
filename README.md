@@ -94,7 +94,7 @@ ui.run.form $form {
 }
 ```
 
-It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/feature/megui-pro). A preset works without it:
+It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). A preset works without it:
 
 ```powershell
 $form = [MeGUI.Form]::Parse('account', (ui.presets | Where-Object Name -EQ 'Create an account').Text)
