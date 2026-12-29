@@ -47,11 +47,11 @@ cargo run --release --example workspace
 | ![Docking workspace](docs/previews/workspace.png) `--example workspace` | ![World page](docs/previews/world.png) `--example showcase` |
 | ![Build page](docs/previews/build.png) | ![Code editor](docs/previews/editor.png) |
 
-## Draw the window in the MeGUI Creator
+## Draw the window in MeGUI Hub
 
-In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
+In MeGUI Hub you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_hub` in the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
 
-![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
+![The Hub](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
 
 **Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
@@ -273,13 +273,13 @@ ui.play("coin");                 // 61 are built in, see ui.sounds()
 let preset = megui::presets().into_iter().find(|p| p.name == "Create an account").unwrap();
 let form = megui::Form::parse("account", &preset.source())?;
 
-form.play("bye");                       // an animation you made in the Creator
+form.play("bye");                       // an animation you made in the Hub
 if form.event("home/start") {           // a project: the control "start" on the page "home"
     begin();
 }
 ```
 
-There are 54 themes, 150 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
+There are 316 themes, 182 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
 
 **Charts, nodes, commands and undo**
 

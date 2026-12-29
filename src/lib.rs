@@ -42,6 +42,37 @@ pub enum Presence { #[default] Nothing, Online, Away, Busy }
 /// What a placeholder stands for, see [`Ui::skeleton`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Skeleton { #[default] Text, Block, Person }
+/// The shape of [`Ui::mask`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Mask { #[default] None, Round, Ellipse, Diamond, Hexagon, Star, Heart, Slant, Arch, Ticket }
+/// A side that fades, see [`Ui::mask`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side { Left = 1, Top = 2, Right = 4, Bottom = 8 }
+/// What was done with [`Ui::player`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerAction { Play, Back, Next, Seek }
+/// The body of [`Ui::model`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Model { #[default] Sphere, Cube, Gem, Pyramid, Torus, Cylinder, Knot, Wave }
+/// How [`Ui::model`] draws it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ModelStyle { #[default] Wire, Dots, Both, Bold }
+/// How [`Ui::voice`] shows a voice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum VoiceLook { #[default] Ring, Orb, Bars, Line }
+/// See [`Ui::microphone_state`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Microphone { #[default] Off, Starts, On, Refused, Missing }
+/// An element a person made, see [`elements`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Element { pub name: String, pub source: String }
+/// The elements people made in MeGUI Hub and keep on this computer. [`Form::insert`] puts the source of one into a form.
+pub fn elements() -> Vec<Element> {
+    unsafe { (0..sys::mg_element_count()).map(|i| { let name = text(sys::mg_element_name(i)); let source = text(sys::mg_element_text(c(&name).as_ptr())); Element { name, source } }).collect() }
+}
+/// Keeps a form as an element for this person.
+pub fn save_element(name: &str, source: &str) -> Result<(), Error> { if unsafe { sys::mg_element_save(c(name).as_ptr(), c(source).as_ptr()) } == 0 { Err(Error(text(unsafe { sys::mg_error() }))) } else { Ok(()) } }
+pub fn remove_element(name: &str) { unsafe { sys::mg_element_remove(c(name).as_ptr()) } }
 /// Whether a form is shared, see [`Form::host`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Sharing { #[default] Off, Connecting, Hosting, Joined }
@@ -1121,6 +1152,73 @@ impl Ui {
     pub fn draw_icon(&self, x: f32, y: f32, size: f32, rgba: u32, icon: &str) { unsafe { sys::mg_draw_icon(x, y, size, rgba, c(icon).as_ptr()) } }
 }
 
+/// Controls of version 1.14.
+impl Ui {
+    /// A number between a minus and a plus.
+    pub fn stepper(&self, label: &str, value: &mut f32, range: std::ops::RangeInclusive<f32>, step: f32) -> bool { unsafe { sys::mg_stepper(c(label).as_ptr(), value, *range.start(), *range.end(), step, std::ptr::null()) != 0 } }
+    /// A heart that pops. `count`: how many like it, without you.
+    pub fn like(&self, label: &str, icon: &str, on: &mut bool, count: Option<u32>) -> bool {
+        let count = count.map_or(-1, |n| n.min(c_int::MAX as u32) as c_int);
+        flag(on, |v| unsafe { sys::mg_like(c(label).as_ptr(), c(if icon.is_empty() { "heart" } else { icon }).as_ptr(), v, count) })
+    }
+    /// Colors as 0xRRGGBBAA. One of them is chosen.
+    pub fn swatches(&self, label: &str, colors: &[u32], current: &mut usize) -> bool { index(current, |v| unsafe { sys::mg_swatches(c(label).as_ptr(), colors.as_ptr(), colors.len() as c_int, v) }) }
+    /// A direction in degrees: 0 is north, 90 is east. Size 0 is the usual one.
+    pub fn compass(&self, label: &str, degrees: &mut f32, size: f32) -> bool { unsafe { sys::mg_compass(c(label).as_ptr(), degrees, size) != 0 } }
+    pub fn battery(&self, label: &str, percent: f32, charging: bool) { unsafe { sys::mg_battery(c(label).as_ptr(), percent, charging as c_int) } }
+    /// A music player. Times are in seconds. It plays nothing by itself: do what it returns.
+    pub fn player(&self, id: &str, title: &str, artist: &str, position: &mut f32, length: f32, playing: &mut bool) -> Option<PlayerAction> {
+        let mut on = *playing as c_int;
+        let did = unsafe { sys::mg_player(c(id).as_ptr(), c(title).as_ptr(), c(artist).as_ptr(), position, length, &mut on) };
+        *playing = on != 0;
+        match did { sys::MG_PLAYER_PLAY => Some(PlayerAction::Play), sys::MG_PLAYER_BACK => Some(PlayerAction::Back), sys::MG_PLAYER_NEXT => Some(PlayerAction::Next), sys::MG_PLAYER_SEEK => Some(PlayerAction::Seek), _ => None }
+    }
+    pub fn quote(&self, words: &str, who: &str) { unsafe { sys::mg_quote(c(words).as_ptr(), c(who).as_ptr()) } }
+    /// Colored code with a button that copies it. True when it was copied.
+    pub fn code_box(&self, label: &str, code: &str) -> bool { unsafe { sys::mg_code_box(c(label).as_ptr(), c(code).as_ptr()) != 0 } }
+    /// Cards to swipe through: `"icon | title | text"`.
+    pub fn carousel(&self, label: &str, items: &[&str], current: &mut usize, height: f32) -> bool { list(items, |p, n| index(current, |v| unsafe { sys::mg_carousel(c(label).as_ptr(), p, n, v, height) })) }
+    /// A drum to turn, as on phones.
+    pub fn wheel(&self, label: &str, items: &[&str], current: &mut usize, height: f32) -> bool { list(items, |p, n| index(current, |v| unsafe { sys::mg_wheel(c(label).as_ptr(), p, n, v, height) })) }
+    /// A number with its history. A change that begins with a minus is red.
+    pub fn trend(&self, label: &str, value: &str, change: &str, history: &[f32]) { unsafe { sys::mg_trend(c(label).as_ptr(), c(value).as_ptr(), c(change).as_ptr(), history.as_ptr(), history.len() as c_int) } }
+    /// A solid body to turn with the mouse. `turn` is in degrees.
+    pub fn model(&self, label: &str, shape: Model, style: ModelStyle, turn: &mut f32, height: f32) -> bool { unsafe { sys::mg_model(c(label).as_ptr(), shape as c_int, style as c_int, turn, height) != 0 } }
+    /// Cuts everything in `build` to a shape, fades its sides, or both. `round` is from 0 to 100, `percent` is how far the sides fade.
+    pub fn mask(&self, shape: Mask, round: f32, sides: &[Side], percent: f32, build: impl FnOnce()) {
+        unsafe { sys::mg_mask_begin(shape as c_int, round, sides.iter().fold(0, |a, &s| a | s as c_int), percent) };
+        build();
+        unsafe { sys::mg_mask_end() }
+    }
+    /// Switches the microphone of this computer. Nothing is stored or sent. True when it listens, or will in a moment.
+    pub fn microphone(&self, on: bool) -> bool { unsafe { sys::mg_microphone(on as c_int) != 0 } }
+    pub fn microphone_state(&self) -> Microphone { match unsafe { sys::mg_microphone_state() } { sys::MG_MIC_STARTS => Microphone::Starts, sys::MG_MIC_ON => Microphone::On, sys::MG_MIC_REFUSED => Microphone::Refused, sys::MG_MIC_MISSING => Microphone::Missing, _ => Microphone::Off } }
+    /// From 0 to 1, as loud as people hear it.
+    pub fn microphone_level(&self) -> f32 { unsafe { sys::mg_microphone_level() } }
+    /// True while somebody speaks, also in the short pauses between words.
+    pub fn speaking(&self) -> bool { unsafe { sys::mg_microphone_speaking() != 0 } }
+    /// `gate`: from which level on it counts as speaking, 0.16 at first. `gain`: 1 is as it comes.
+    pub fn tune_microphone(&self, gate: f32, gain: f32) { unsafe { sys::mg_microphone_tune(gate, gain) } }
+    /// What came since the last call: one channel, 48000 samples in a second. Returns how many it wrote.
+    pub fn read_microphone(&self, samples: &mut [f32]) -> usize { unsafe { sys::mg_microphone_read(samples.as_mut_ptr(), samples.len().min(c_int::MAX as usize) as c_int) }.max(0) as usize }
+    /// Sound from somewhere else, as if it came from the microphone. Samples of several channels take turns.
+    pub fn feed_microphone(&self, samples: &[f32], channels: usize) { if (1..=8).contains(&channels) { unsafe { sys::mg_microphone_feed(samples.as_ptr(), (samples.len() / channels).min(c_int::MAX as usize) as c_int, channels as c_int) } } }
+    pub fn microphone_spectrum(&self, bands: &mut [f32]) { unsafe { sys::mg_microphone_spectrum(bands.as_mut_ptr(), bands.len() as c_int) } }
+    /// A button that switches the microphone and says why when it cannot listen. `round`: only the button, without a row.
+    pub fn microphone_button(&self, label: &str, on: &mut bool, round: bool) -> bool { flag(on, |v| unsafe { sys::mg_microphone_button(c(label).as_ptr(), v, round as c_int) }) }
+    /// Shows who speaks. `level` from 0 to 1, `None` is the microphone of this computer. True while they speak.
+    pub fn voice(&self, label: &str, detail: &str, level: Option<f32>, style: VoiceLook, height: f32) -> bool { unsafe { sys::mg_voice(c(label).as_ptr(), c(detail).as_ptr(), level.map_or(-1.0, |v| v.max(0.0)), style as c_int, height) != 0 } }
+    /// "Nature", "Work" and so on. Empty when there is no such theme.
+    pub fn theme_group(&self, name: &str) -> String { text(unsafe { sys::mg_theme_group(c(name).as_ptr()) }) }
+    /// What backgrounds that react to music hear, from 0 to 1. `None`: what MeGUI plays, and the microphone while it is on.
+    pub fn background_music(&self, level: Option<f32>) { unsafe { sys::mg_background_music(level.map_or(-1.0, |v| v.max(0.0))) } }
+    /// "hint", "soft", "neon" and more, see [`bloom_presets`](Self::bloom_presets). False when there is no such one.
+    pub fn bloom_preset(&self, name: &str) -> bool { unsafe { sys::mg_bloom_preset(c(name).as_ptr()) != 0 } }
+    pub fn bloom_presets(&self) -> Vec<String> { unsafe { (0..sys::mg_bloom_preset_count()).map(|i| text(sys::mg_bloom_preset_name(i))).collect() } }
+    /// "clear", "frosted", "water" and more, see [`glass_presets`](Self::glass_presets). False when there is no such one.
+    pub fn glass_preset(&self, name: &str) -> bool { unsafe { sys::mg_glass_preset(c(name).as_ptr()) != 0 } }
+    pub fn glass_presets(&self) -> Vec<String> { unsafe { (0..sys::mg_glass_preset_count()).map(|i| text(sys::mg_glass_preset_name(i))).collect() } }
+}
 /// Controls of version 1.13.
 impl Ui {
     /// One of a few choices, side by side, up to 12.
@@ -1317,7 +1415,7 @@ impl Form {
     pub fn line(text: &str) -> String { text.replace("\r\n", " ").replace(['\n', '\r'], " ").replace('|', "/").replace("##", "# #") }
     /// Puts the controls of another form or of a preset into this one, inside of the card or tabs `into`, `""` for the form itself. Returns how many.
     pub fn insert(&self, source: &str, into: &str, x: f32, y: f32) -> i32 { unsafe { sys::mg_form_insert(self.id().as_ptr(), c(source).as_ptr(), c(into).as_ptr(), x, y) } }
-    /// The names of the animations made in the Creator.
+    /// The names of the animations made in MeGUI Hub.
     pub fn animations(&self) -> Vec<String> { (0..).map(|i| text(unsafe { sys::mg_form_animation(self.id().as_ptr(), i) })).take_while(|s| !s.is_empty()).collect() }
     /// Plays an animation from its start. False when there is none with this name.
     pub fn play(&self, animation: &str) -> bool { unsafe { sys::mg_form_play(self.id().as_ptr(), c(animation).as_ptr()) != 0 } }
@@ -1340,7 +1438,7 @@ impl Form {
     pub fn source(&self) -> String { text(unsafe { sys::mg_form_source(self.id().as_ptr()) }) }
     /// How much one sees of the whole form, from 0 to 1. Controls have the property `opacity`, from 0 to 100.
     pub fn set_opacity(&self, opacity: f32) -> bool { self.set_property("", "opacity", &format!("{:.0}", opacity * 100.0)) }
-    /// Lets up to 3 others (4 with MeGUI Pro) work on this form. Returns the invitation for them. What is sent is not encrypted: use it in networks you trust.
+    /// Lets up to 3 others (4 with MeGUI Pro) work on this form. Returns the invitation for them. Everything is encrypted with the code in the invitation.
     /// Port 0 is automatic. `this_computer`: only programs on this computer can join.
     pub fn host(&self, your_name: &str, port: u16, this_computer: bool) -> Result<String, Error> {
         let flags = if this_computer { sys::MG_COLLAB_THIS_COMPUTER as u32 } else { 0 };

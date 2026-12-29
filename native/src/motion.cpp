@@ -63,6 +63,11 @@ void transform(DrawList& d, size_t from, float px, float py, const Turn& t, cons
             const float c0[4] = {q.clip[0] == oc[0] ? -1e6f : X(q.clip[0]), q.clip[1] == oc[1] ? -1e6f : Y(q.clip[1]), q.clip[2] == oc[2] ? 1e6f : X(q.clip[2]), q.clip[3] == oc[3] ? 1e6f : Y(q.clip[3])};
             q.clip[0] = c0[2]; q.clip[1] = c0[3]; q.clip[2] = c0[0]; q.clip[3] = c0[1];
         }
+        if (q.how) { // the mask goes along
+            const bool own = q.how >> 20 & 1;
+            if (by || own) { q.mask[0] = X(q.mask[0]); q.mask[1] = Y(q.mask[1]); q.mask[2] *= kx; q.mask[3] *= ky; q.how |= 1u << 20; }
+            else { q.mask[0] = px + (q.mask[0] - px) * sx + dx; q.mask[1] = py + (q.mask[1] - py) * sy + dy; q.mask[2] *= sx; q.mask[3] *= sy; }
+        }
         if (kind == K_LINE) { q.uv[0] = X(q.uv[0]); q.uv[1] = Y(q.uv[1]); q.uv[2] = X(q.uv[2]); q.uv[3] = Y(q.uv[3]); }
         else if (kind == K_AREA) for (float& v : q.uv) v = Y(v);
         else if (kind == K_SHINE) q.uv[0] *= kx;
@@ -416,10 +421,11 @@ void mg_motion_end(void) { mg_group_end(); }
 void mg_motion_replay(const char* id) { if (g) g->tweens[hash(hash_id(id ? id : ""), "motion")].used = -1; }
 void mg_page_motion(int kind, float seconds, float stagger) {
     if (!g) return;
+    g->follow &= ~FOLLOW_MOTION;
     g->pageMotion = seconds > 0 ? kind : -1; g->pageSeconds = seconds; g->pageStagger = std::max(0.f, stagger);
 }
 
-void mg_bloom(float strength, float radius) { if (g) { g->bloom = clampf(strength, 0, 4); g->bloomRadius = clampf(radius, 0, 1); } }
+void mg_bloom(float strength, float radius) { if (g) { g->follow &= ~FOLLOW_GLOW; g->bloom = clampf(strength, 0, 4); g->bloomRadius = clampf(radius, 0, 1); } }
 void mg_emission(float amount) { if (g) g->emit = amount < 0 ? -1 : std::min(amount, 1.f); }
 void mg_item_effect(const char* effect, float strength) { if (g && g->dl) item_effect(effect, strength); }
 void mg_burst(const char* kind, float x, float y) {

@@ -148,7 +148,7 @@ fn docking_lists_and_motion() {
     assert_eq!(shown, 2);
     assert!((5..12).contains(&rows), "{rows}");
     let d = *e.draw_data();
-    assert!(d.instance_count > 20 && d.instance_size == 80 && d.command_count > 0 && d.bloom == 1.0);
+    assert!(d.instance_count > 20 && d.instance_size == 100 && d.command_count > 0 && d.bloom == 1.0);
     assert!(megui::shader_source(megui::sys::MG_SHADER_HLSL).contains("shade"));
 }
 
@@ -177,7 +177,7 @@ fn separate_windows() {
 fn names() {
     let (_turn, mut e) = start();
     frame(&mut e, &mut |ui| {
-        assert_eq!(ui.themes().len(), 54);
+        assert_eq!(ui.themes().len(), 316);
         assert!(ui.icons().len() >= 200 && ui.icons().iter().any(|i| i == "home"));
         assert!(ui.theme("violet") && !ui.theme("nope"));
         assert_eq!(ui.key_name(70), "F");
@@ -349,7 +349,7 @@ fn parts_of_pages() {
     assert!(fold && inside > 0 && open && step == 1 && page == 3 && opacity == 0.5 && back == "galaxy");
     frame(&mut e, &mut |ui| {
         let all = ui.backgrounds();
-        assert!(all.len() == 150 && all.iter().any(|b| b == "plasma") && ui.background_group("ocean") == "Nature" && ui.background_group("nope").is_empty());
+        assert!(all.len() == 182 && all.iter().any(|b| b == "plasma") && ui.background_group("ocean") == "Nature" && ui.background_group("nope").is_empty());
         ui.window_opacity(0.5);
         ui.background("matrix");
     });
@@ -405,7 +405,7 @@ fn presets_sounds_and_pages() {
     let (_turn, mut e) = start();
     frame(&mut e, &mut |ui| {
         assert!(ui.sound_packs().iter().any(|s| s == "arcade") && ui.sound_pack("arcade") && ui.sound_pack("usual") && !ui.sound_pack("nope"));
-        assert!(ui.soundtracks().len() == 25 && ui.sounds().iter().any(|s| s.0 == "success") && ui.soundtrack(&ui.soundtracks()[0].name, 0.2) && ui.soundtrack("", 0.0));
+        assert!(ui.soundtracks().len() == 43 && ui.sounds().iter().any(|s| s.0 == "success") && ui.soundtrack(&ui.soundtracks()[0].name, 0.2) && ui.soundtrack("", 0.0));
         assert!(!ui.open_link("file:///nope") && ui.parse_theme("mine", &ui.theme_text()) && ui.themes().iter().any(|t| t == "mine"));
     });
     let all = megui::presets();
@@ -417,4 +417,40 @@ fn presets_sounds_and_pages() {
     let shop = megui::Form::parse("shop", "megui project 1\nproject title=Shop start=home\n==== home\nmegui form 1\nform title=Home size=300,200\nlist l at=0,0 size=100,90 items=a\n==== cart\nmegui form 1\nform title=Cart size=300,200\n").unwrap();
     assert!(shop.pages() == ["home", "cart"] && shop.items("home/l", &["one", &megui::Form::line("a|b\nc##d")]) && shop.property("home/l", "items") == "one\na/b c# #d");
     assert!(shop.go("cart") && shop.page() == "cart" && shop.back() && shop.page() == "home" && !shop.go("nope"));
+}
+
+#[test]
+fn controls_of_1_14() {
+    use megui::{Mask, Microphone, Model, ModelStyle, Side, VoiceLook};
+    let (_turn, mut e) = start();
+    let (mut number, mut like, mut color, mut north, mut at, mut on, mut card, mut row, mut turn, mut mic, mut changes) = (2.0, false, 1, 90.0, 5.0, true, 0, 1, 20.0, false, 0);
+    let mut build = |ui: &Ui| {
+        for changed in [
+            ui.stepper("Guests", &mut number, 0.0..=8.0, 1.0),
+            ui.like("Like", "", &mut like, Some(12)),
+            ui.swatches("Color", &[0xff0000ff, 0x00ff00ff], &mut color),
+            ui.compass("Wind", &mut north, 0.0),
+            ui.player("song", "Song", "Somebody", &mut at, 60.0, &mut on).is_some(),
+            ui.code_box("Code", "let a = 1;"),
+            ui.carousel("Cards", &["star | One | Text", "heart | Two | Text"], &mut card, 120.0),
+            ui.wheel("Hour", &["1", "2", "3"], &mut row, 0.0),
+            ui.model("Gem", Model::Gem, ModelStyle::Both, &mut turn, 120.0),
+            ui.microphone_button("Microphone", &mut mic, false),
+        ] { changes += changed as i32; }
+        ui.battery("Battery", 80.0, true);
+        ui.quote("Words", "Somebody");
+        ui.trend("Sales", "120", "-3%", &[1.0, 2.0, 1.5]);
+        ui.voice("Ada", "", Some(0.8), VoiceLook::Orb, 60.0);
+        ui.mask(Mask::Star, 0.0, &[Side::Left, Side::Bottom], 20.0, || ui.text("Inside"));
+    };
+    for _ in 0..20 { frame(&mut e, &mut build); }
+    assert!(changes == 0 && number == 2.0 && !like && color == 1 && north == 90.0 && on && card == 0 && row == 1 && !mic);
+    frame(&mut e, &mut |ui| {
+        assert!(ui.themes().len() >= 316 && ui.backgrounds().len() == 182 && !ui.theme_group("nord").is_empty() && ui.theme_group("nope").is_empty());
+        assert!(ui.bloom_presets().len() == 14 && ui.glass_presets().len() == 16 && !ui.bloom_preset("nope") && !ui.glass_preset("nope"));
+        assert!(ui.bloom_presets().iter().all(|p| ui.bloom_preset(p)) && ui.glass_presets().iter().all(|p| ui.glass_preset(p)));
+        assert!(ui.microphone_state() == Microphone::Off && !ui.speaking());
+        ui.background_music(Some(0.5));
+        ui.background_music(None);
+    });
 }

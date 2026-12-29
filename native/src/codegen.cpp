@@ -46,7 +46,23 @@ const Speech SPEECH[] = {
     {"//", "if (form.Event(\"$n\"))\n{", "}", "bool on = form.On(\"$n\");", "float value = form.Number(\"$n\");", "float low = form.Number(\"$n\", 0), high = form.Number(\"$n\", 1);", "int index = (int)form.Number(\"$n\"); string choice = form.Text(\"$n\");", "string text = form.Text(\"$n\");", "", 8},
     {"--", "form:on(\"$n\", function(value)", "end)", "print(\"$n is\", value)", "print(\"$n is\", value)", "print(\"$n goes from\", value[1], \"to\", value[2])", "print(\"$n is choice\", value)", "print(\"$n is\", value)", "", 0},
     {"//", "if (form.event(\"$n\")) {", "}", "const on = form.on(\"$n\");", "const value = form.number(\"$n\");", "const low = form.number(\"$n\", 0), high = form.number(\"$n\", 1);", "const index = form.number(\"$n\"), choice = form.text(\"$n\");", "const text = form.text(\"$n\");", "", 2},
+    {"//", "if form.Event(\"$n\") then", "", "let on = form.On(\"$n\")\nprintfn \"%b\" on", "let value = form.Number(\"$n\")\nprintfn \"%g\" value", "let low, high = form.Number(\"$n\", 0), form.Number(\"$n\", 1)\nprintfn \"%g to %g\" low high", "let index, choice = int (form.Number(\"$n\")), form.Text(\"$n\")\nprintfn \"%d %s\" index choice", "let text = form.Text(\"$n\")\nprintfn \"%s\" text", "()", 4},
+    {"'", "If form.Event(\"$n\") Then", "End If", "Dim isOn = form.On(\"$n\")", "Dim value = form.Number(\"$n\")", "Dim low = form.Number(\"$n\", 0), high = form.Number(\"$n\", 1)", "Dim index = CInt(form.Number(\"$n\")), choice = form.Text(\"$n\")", "Dim text = form.Text(\"$n\")", "", 12},
+    {"#", "if ($form.Event('$n')) {", "}", "$on = $form.On('$n')", "$value = $form.Number('$n')", "$low = $form.Number('$n', 0); $high = $form.Number('$n', 1)", "$index = [int]$form.Number('$n'); $choice = $form.Text('$n')", "$text = $form.Text('$n')", "", 4},
 };
+static_assert(sizeof SPEECH / sizeof *SPEECH == MG_CODE_COUNT, "a language without its words");
+std::string doubled(std::string s, char q) { for (size_t p = 0; (p = s.find(q, p)) != s.npos; p += 2) s.insert(p, 1, q); return s; } // quotes inside a text of C# and F#
+// Visual Basic and PowerShell also end a text at the quotes of a typesetter.
+std::string basic_text(const std::string& s) {
+    std::string o = doubled(s, '"');
+    for (int n : {0x9C, 0x9D}) { const std::string q = {'\xE2', '\x80', (char)n}, w = "\" & ChrW(" + std::to_string(0x2000 + (n - 0x80)) + ") & \""; for (size_t p = 0; (p = o.find(q, p)) != o.npos; p += w.size()) o.replace(p, 3, w); }
+    return o;
+}
+std::string shell_text(const std::string& s) {
+    std::string o = doubled(s, '\'');
+    for (int n = 0x98; n <= 0x9B; n++) { const std::string q = {'\xE2', '\x80', (char)n}; for (size_t p = 0; (p = o.find(q, p)) != o.npos; p += 6) o.insert(p, q); }
+    return o;
+}
 
 void put(std::string& o, int indent, const std::string& text) { // each line of text, indented
     for (auto& l : form_lines(text)) o += (l.empty() ? "" : std::string((size_t)indent, ' ') + l) + "\n";
@@ -56,6 +72,7 @@ std::string named(const char* pattern, const std::string& name) {
     for (size_t p; (p = s.find("$n")) != s.npos;) s.replace(p, 2, name);
     return s;
 }
+std::string roblox_action(const FormItem& i, const std::string& gives);
 std::string handlers(const Form& f, int lang) {
     const Speech& s = SPEECH[lang];
     const int step = lang == MG_CODE_LUA || lang == MG_CODE_JAVASCRIPT || lang == MG_CODE_TYPESCRIPT ? 2 : 4;
@@ -67,6 +84,11 @@ std::string handlers(const Form& f, int lang) {
         const std::string label = one_line(i.text.empty() ? i.name : i.text);
         put(o, s.indent + step, std::string(s.comment) + " " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : " was changed"));
         const char* read = form_acts(i.kind) ? s.nothing : v == 'b' ? s.flag : v == 'r' ? s.second : v == 'i' ? s.index : v == 'n' || v == 'k' ? s.number : s.text;
+        std::string on;
+        const FormAction* a = form_action(i, on);
+        const std::string ready = lang == MG_CODE_LUAU ? roblox_action(i, form_gives(i)) : "";
+        if (!ready.empty()) { put(o, s.indent + step, ready); read = ""; }
+        else if (a) put(o, s.indent + step, std::string(s.comment) + " To do: " + a->title + (on.empty() ? "" : " (" + one_line(on) + ")"));
         if (*read) put(o, s.indent + step, named(read, i.name));
         if (*s.end) put(o, s.indent, s.end);
     }
@@ -76,8 +98,48 @@ std::string handlers(const Form& f, int lang) {
         const std::string& one = f.clips[0].name;
         put(o, s.indent, "// Animations: " + all + ". To start one: " + (lang == MG_CODE_CPP ? "form.play(\"" + one + "\")" : lang == MG_CODE_C ? "mg_form_play(form, \"" + one + "\")" : "play(\"" + one + "\")"));
     }
-    if (o.empty() && lang == MG_CODE_PYTHON) put(o, s.indent, "pass");
+    if (o.empty() && (lang == MG_CODE_PYTHON || lang == MG_CODE_FSHARP)) put(o, s.indent, lang == MG_CODE_PYTHON ? "pass" : "()");
     return o;
+}
+std::string max_text(const FormItem& i) { const std::string m = form_num(i.hi > 0 ? i.hi : 1); return m; }
+// What the function of a control does, for Unity. on is text somebody typed, so it only goes into the code as a string.
+std::string unity_action(const FormItem& i, const std::string& gives) {
+    std::string on;
+    const FormAction* a = form_action(i, on);
+    if (!a) return "";
+    const std::string id = a->id, q = "\"" + escaped(on) + "\"", key = "\"" + escaped(i.name) + "\"", none = "Debug.LogWarning(" + std::string("\"There is no \" + ") + q + ")";
+    const bool flag = gives == "switch";
+    if (id == "scene") return "UnityEngine.SceneManagement.SceneManager.LoadScene(" + q + "); // it has to be in File > Build Profiles > Scene List";
+    if (id == "again") return "Time.timeScale = 1;\nUnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);";
+    if (id == "quit") return "Application.Quit(); // does nothing in the editor, only in the finished game";
+    if (id == "pause") return flag ? "Time.timeScale = on ? 0 : 1;" : "Time.timeScale = Time.timeScale == 0 ? 1 : 0;";
+    if (id == "volume") return "AudioListener.volume = value / " + max_text(i) + "f;";
+    if (id == "mute") return flag ? "AudioListener.pause = on;" : "AudioListener.pause = !AudioListener.pause;";
+    if (id == "fullscreen") return flag ? "Screen.fullScreen = on;" : "Screen.fullScreen = !Screen.fullScreen;";
+    if (id == "quality") return "QualitySettings.SetQualityLevel(Mathf.Clamp(index, 0, QualitySettings.names.Length - 1));";
+    if (id == "show") return "foreach (Transform t in Resources.FindObjectsOfTypeAll<Transform>()) // also finds what is hidden\n    if (t.name == " + q + " && t.gameObject.scene.IsValid()) t.gameObject.SetActive(" + (flag ? "on" : "!t.gameObject.activeSelf") + ");";
+    if (id == "sound") return "GameObject thing = GameObject.Find(" + q + ");\nif (thing != null && thing.TryGetComponent(out AudioSource sound)) sound.Play();\nelse " + none + ";";
+    if (id == "call") {
+        const size_t dot = on.find_last_of('.');
+        const std::string who = dot == on.npos ? "" : on.substr(0, dot), what = dot == on.npos ? on : on.substr(dot + 1), value = flag ? ", on" : gives == "number" ? ", value" : gives == "text" ? ", text" : gives == "choice" ? ", index" : "";
+        const std::string send = "SendMessage(\"" + escaped(what) + "\"" + value + ");";
+        return who.empty() ? send + " // a function with this name in any script on this object" : "GameObject thing = GameObject.Find(\"" + escaped(who) + "\");\nif (thing != null) thing." + send + " // a function with this name in any script on it\nelse Debug.LogWarning(\"There is no " + escaped(escaped(who)) + "\");";
+    }
+    if (id == "save") return (flag ? "PlayerPrefs.SetInt(" + key + ", on ? 1 : 0);" : gives == "number" ? "PlayerPrefs.SetFloat(" + key + ", value);" : gives == "choice" ? "PlayerPrefs.SetInt(" + key + ", index);" : gives == "text" ? "PlayerPrefs.SetString(" + key + ", text);" : "PlayerPrefs.Save();");
+    return "";
+}
+std::string roblox_action(const FormItem& i, const std::string& gives) {
+    std::string on;
+    const FormAction* a = form_action(i, on);
+    if (!a) return "";
+    const std::string id = a->id, q = "\"" + escaped(on) + "\"", value = gives == "click" ? "" : "value";
+    if (id == "call") return "game:GetService(\"ReplicatedStorage\"):WaitForChild(" + q + "):FireServer(" + value + ") -- a RemoteEvent. The server decides what happens";
+    if (id == "save") return "game:GetService(\"ReplicatedStorage\"):WaitForChild(\"Save\"):FireServer(\"" + escaped(i.name) + "\"" + (value.empty() ? "" : ", value") + ") -- a RemoteEvent. A script on the server puts it into a DataStore";
+    if (id == "sound") return "game:GetService(\"SoundService\"):WaitForChild(" + q + "):Play()";
+    if (id == "volume") return "game:GetService(\"SoundService\"):WaitForChild(\"Master\").Volume = value / " + max_text(i) + " -- a SoundGroup that your sounds are in";
+    if (id == "show") return "local thing = game:GetService(\"Players\").LocalPlayer.PlayerGui:FindFirstChild(" + q + ", true)\nif thing then\n\tthing.Enabled = " + (gives == "switch" ? "value" : "not thing.Enabled") + " -- a ScreenGui\nend";
+    if (id == "scene") return "game:GetService(\"ReplicatedStorage\"):WaitForChild(\"Teleport\"):FireServer(" + q + ") -- a RemoteEvent. The server teleports with TeleportService";
+    return "";
 }
 std::string unity_functions(const Form& f) { // a function for each control. MeGUIView finds them by the attribute
     std::string o;
@@ -95,7 +157,9 @@ std::string unity_functions(const Form& f) { // a function for each control. MeG
         used.push_back(own);
         const char* with = gives == "switch" ? "bool on" : gives == "number" ? "float value" : gives == "range" ? "float low, float high" : gives == "choice" ? "int index, string choice" : gives == "choices" ? "int bits" : gives == "date" ? "int year, int month, int day" : gives == "color" ? "Color color" : gives == "text" ? "string text" : "";
         const std::string label = one_line(i.text.empty() ? i.name : i.text);
-        o += "\n    [UIEvent(\"" + escaped(i.name) + "\")]\n    void " + own + "(" + with + ")\n    {\n        // " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : " was changed") + "\n    }\n";
+        o += "\n    [UIEvent(\"" + escaped(i.name) + "\")]\n    void " + own + "(" + with + ")\n    {\n        // " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : " was changed") + "\n";
+        for (auto& l : form_lines(unity_action(i, gives))) if (!l.empty()) o += "        " + l + "\n";
+        o += "    }\n";
     }
     return o;
 }
@@ -117,27 +181,49 @@ std::string raw_equals(const std::string& s, const char* open, const char* close
 
 } // namespace
 
+const std::vector<FormAction> FORM_ACTIONS = {
+    {"call", "Call a function of yours", "Object.Function", "Door.Open", ""},
+    {"scene", "Load a scene", "Scene", "Level 1", "click"},
+    {"again", "Start the scene again", "", "", "click"},
+    {"quit", "Quit the game", "", "", "click"},
+    {"pause", "Pause the game", "", "", "click switch"},
+    {"show", "Show or hide something", "Its name", "Shop", "click switch"},
+    {"sound", "Play a sound", "The object with it", "Door sound", "click"},
+    {"volume", "Set the volume", "", "", "number"},
+    {"mute", "Sound on or off", "", "", "click switch"},
+    {"fullscreen", "Full screen", "", "", "click switch"},
+    {"quality", "Set the graphics quality", "", "", "choice"},
+    {"save", "Remember it", "", "", "switch number choice text click"},
+};
+const FormAction* form_action(const FormItem& i, std::string& on) {
+    const size_t p = i.does.find(' ');
+    const std::string id = i.does.substr(0, p), gives = form_gives(i);
+    on = p == i.does.npos ? "" : i.does.substr(p + 1);
+    for (auto& a : FORM_ACTIONS) if (id == a.id && !gives.empty() && (!*a.gives || (" " + std::string(a.gives) + " ").find(" " + gives + " ") != std::string::npos)) return *a.on && on.empty() ? nullptr : &a;
+    return nullptr;
+}
 const char* form_gives(const FormItem& i) {
     if (form_acts(i.kind)) return "click";
-    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || i.kind == F_PARTICLES || i.kind == F_HEALTH || i.kind == F_QR || i.kind == F_ACTIVITY || (i.kind == F_INPUT && i.style == 2)) return "";
+    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || i.kind == F_PARTICLES || i.kind == F_HEALTH || i.kind == F_QR || i.kind == F_ACTIVITY || i.kind == F_VOICE || i.kind == F_BATTERY || i.kind == F_TREND || (i.kind == F_INPUT && i.style == 2)) return "";
     switch (FORM_KINDS[i.kind].value) {
     case 'b': return "switch"; case 'n': case 'k': return "number"; case 'r': return "range"; case 'i': return "choice"; case 'm': return "choices";
     case 's': return "text"; case 'c': return "color"; case 'd': return "date"; default: return "";
     }
 }
 
-static std::string code_of(Form& f, const std::string& src, int lang, bool embed);
+static std::string code_of(Form& f, const std::string& src, int lang, bool embed, bool project = false);
 std::string form_code(Form& f, int lang, bool embed) { return code_of(f, form_text(f), lang, embed); }
 std::string project_code(const Project& p, int lang, bool embed) { // one form with the controls of all pages, by their long names
     Form all;
     std::string err;
     all.name = p.name; all.path = p.path; all.title = p.title;
     for (auto& q : p.pages) { Form f; if (!form_parse(f, q.text.c_str(), err)) continue; for (auto& i : f.items) { if (!i.goes.empty() && i.kind == F_BUTTON) continue; all.items.push_back(i); all.items.back().name = q.name + "/" + i.name; } }
-    return code_of(all, project_text(p), lang, embed);
+    return code_of(all, project_text(p), lang, embed, true);
 }
-static std::string code_of(Form& f, const std::string& src, int lang, bool embed) {
-    if (lang < 0 || lang >= (int)(sizeof SPEECH / sizeof *SPEECH)) return "";
-    const std::string name = stem(f), file = name + ".megui", body = handlers(f, lang);
+static std::string code_of(Form& f, const std::string& src, int lang, bool embed, bool project) {
+    if (lang < 0 || lang >= MG_CODE_COUNT) return "";
+    const std::string name = stem(f), file = name + ".megui";
+    std::string body = handlers(f, lang);
     std::string o;
     switch (lang) {
     case MG_CODE_CPP:
@@ -206,7 +292,22 @@ static std::string code_of(Form& f, const std::string& src, int lang, bool embed
         break;
     }
     case MG_CODE_LUAU:
-        o = "-- A LocalScript. MeGUI is the ModuleScript in ReplicatedStorage.\nlocal MeGUI = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"MeGUI\"))\n\nlocal form = MeGUI.form(" + raw_equals(src, "[", "]") + ")\n\n" + body;
+        if (project) { // several pages are an app, and form would be only one of them
+            const std::string call = "form:on(\"";
+            for (size_t p = 0; (p = body.find(call, p)) != body.npos; p += call.size()) if (!p || body[p - 1] == '\n') body.replace(p, 4, "app");
+        }
+        o = "-- A LocalScript. MeGUI is the ModuleScript in ReplicatedStorage.\nlocal MeGUI = require(game:GetService(\"ReplicatedStorage\"):WaitForChild(\"MeGUI\"))\n\nlocal " + std::string(project ? "app = MeGUI.project(" : "form = MeGUI.form(") + raw_equals(src, "[", "]") + ")\n\n" + body;
+        break;
+    case MG_CODE_FSHARP:
+        o = "open MeGUI\n\nlet form = Form." + (embed ? "Parse(\"" + name + "\", @\"" + doubled(src, '"') + "\")" : "Load(\"" + file + "\")") + "\n\nform.Run(fun () ->\n" + body + ")\n";
+        break;
+    case MG_CODE_VISUAL_BASIC:
+        o = "Imports MeGUI\n\nModule Program\n";
+        if (embed) o += "    Const Source = \"" + basic_text(src) + "\"\n\n";
+        o += "    Sub Main()\n        Dim form = MeGUI.Form." + (embed ? "Parse(\"" + name + "\", Source)" : "Load(\"" + file + "\")") + "\n        form.Run(Sub()\n" + body + "        End Sub)\n    End Sub\nEnd Module\n";
+        break;
+    case MG_CODE_POWERSHELL:
+        o = "Import-Module MeGUI\n\n$form = [MeGUI.Form]::" + (embed ? "Parse('" + name + "', '" + shell_text(src) + "')" : "Load(\"$PSScriptRoot/" + file + "\")") + "\n\nui.run.form $form {\n" + body + "}\n";
         break;
     default: break;
     }

@@ -37,7 +37,7 @@ int mg_window_begin(const char* title, float width, float height, unsigned flags
     if (!title) title = "Window";
     width = std::isfinite(width) ? clampf(width, 1, 16384) : 480;
     height = std::isfinite(height) ? clampf(height, 1, 16384) : 360;
-    u64 id = hash(hash(14695981039346656037ull, "window:"), title);
+    u64 id = hash(hash(g->seed, "window:"), title);
     Window& w = *find_window(title, id);
     bool fill = (flags & MG_WINDOW_FILL) != 0;
     bool fresh = w.frame < 0;

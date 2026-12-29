@@ -209,6 +209,11 @@ inline void describe(const char* s) { mg_describe(s); }
 inline void tooltip(const char* s) { mg_tooltip(s); }
 inline void progress(const char* label, float k) { mg_progress(label, k); }
 inline void spinner(float size = 22) { mg_spinner(size); }
+// Elements a person made in MeGUI Hub, kept on this computer. Form::insert puts the text of one into a form.
+inline std::vector<std::string> elements() { std::vector<std::string> o; for (int i = 0; i < mg_element_count(); i++) o.push_back(mg_element_name(i)); return o; }
+inline std::string element(const char* name) { return mg_element_text(name); }
+inline bool save_element(const char* name, const char* text) { return mg_element_save(name, text) != 0; }
+inline void remove_element(const char* name) { mg_element_remove(name); }
 inline void notify(Level l, const char* title, const char* s = "", float seconds = 4) { mg_notify((int)l, title, s, seconds); }
 inline void loading(const char* title, const char* status, float k = -1) { mg_loading(title, status, k); }
 
@@ -391,6 +396,21 @@ inline int play_loop(const char* sound, float volume = 1, float pitch = 1, float
 inline void stop(int number, float fade = 0) { mg_sound_stop(number, fade); }
 inline bool load_sound(const char* name, const char* path) { return mg_sound_load(name, path) != 0; }
 inline void visualizer(const char* id, int bands = 32, float height = 64) { mg_visualizer(id, bands, height); }
+inline bool stepper(const char* label, float& v, float lo, float hi, float step = 1, const char* format = "%.0f") { return mg_stepper(label, &v, lo, hi, step, format) != 0; }
+inline bool like(const char* label, bool& on, int count = -1, const char* icon = "heart") { int v = on; const int ch = mg_like(label, icon, &v, count); on = v != 0; return ch != 0; }
+inline bool swatches(const char* label, const std::vector<unsigned>& colors, int& index) { return mg_swatches(label, colors.data(), (int)colors.size(), &index) != 0; }
+inline bool compass(const char* label, float& degrees, float size = 0) { return mg_compass(label, &degrees, size) != 0; }
+inline void battery(const char* label, float percent, bool charging = false) { mg_battery(label, percent, charging); }
+inline int player(const char* id, const char* title, const char* artist, float& position, float length, bool& playing) { int p = playing; const int did = mg_player(id, title, artist, &position, length, &p); playing = p != 0; return did; }
+inline void quote(const char* text, const char* who = nullptr) { mg_quote(text, who); }
+inline bool code_box(const char* label, const char* code) { return mg_code_box(label, code) != 0; }
+inline bool carousel(const char* label, const Items& items, int& index, float height = 0) { return mg_carousel(label, items.data(), items.size(), &index, height) != 0; }
+inline bool wheel(const char* label, const Items& items, int& index, float height = 0) { return mg_wheel(label, items.data(), items.size(), &index, height) != 0; }
+inline void trend(const char* label, const char* value, const char* change, const std::vector<float>& history) { mg_trend(label, value, change, history.data(), (int)history.size()); }
+inline bool model(const char* label, int shape, float& turn, int style = MG_MODEL_WIRE, float height = 0) { return mg_model(label, shape, style, &turn, height) != 0; }
+inline bool microphone_button(const char* label, bool& on, int style = MG_MIC_ROW) { int v = on; const int ch = mg_microphone_button(label, &v, style); on = v != 0; return ch != 0; }
+inline bool voice(const char* label, float level = -1, const char* detail = nullptr, int style = MG_VOICE_RING, float height = 0) { return mg_voice(label, detail, level, style, height) != 0; }
+template <class F> void masked(int shape, float round, F&& body, int fade_sides = 0, float fade_percent = 0) { mg_mask_begin(shape, round, fade_sides, fade_percent); body(); mg_mask_end(); }
 
 inline bool undo() { return mg_undo() != 0; }
 inline bool redo() { return mg_redo() != 0; }
@@ -400,7 +420,7 @@ inline bool theme_editor() { return mg_theme_editor() != 0; }
 
 // ---- forms -------------------------------------------------------------------------------
 
-// A user interface from a file. Draw it in MeGUI Creator, then ask for its controls by name:
+// A user interface from a file. Draw it in MeGUI Hub, then ask for its controls by name:
 //   ui::Form form("login.megui");
 //   return form.run([&] { if (form.event("ok")) sign_in(form.text("user")); });
 class Form {
@@ -413,6 +433,7 @@ public:
     explicit operator bool() const { return ok_; }
 
     // Opens the app window for the form and calls frame() until it is closed.
+    bool from_code(const std::string& code) { return ok_ = mg_form_from_code(id(), code.c_str()) != 0; } // the form in a program, in any language
     template <class F> int run(F&& frame) {
         if (!ok_ || !mg_form_open(id())) { std::fprintf(stderr, "MeGUI: %s\n", mg_error()); return 1; }
 #if defined(__EMSCRIPTEN__)
@@ -433,7 +454,7 @@ public:
     bool back() { return mg_project_back(id()) != 0; }
     std::string page() const { return mg_project_now(id()); }
 
-    // Animations made in MeGUI Creator
+    // Animations made in MeGUI Hub
     bool play(const char* animation) { return mg_form_play(id(), animation) != 0; }
     bool play_back(const char* animation) { return mg_form_play_back(id(), animation) != 0; }
     bool stop(const char* animation = "") { return mg_form_stop(id(), animation) != 0; }
