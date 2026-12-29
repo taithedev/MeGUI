@@ -570,6 +570,30 @@ void sound_close() {
 } // namespace mg
 
 using namespace mg;
+void mg::spectrum_of(const float* s, float* bands, int count) {
+    constexpr int N = 1024;
+    float re[N], im[N] = {};
+    for (int i = 0; i < N; i++) re[i] = s[i] * (.5f - .5f * cosf(2 * PI * (float)i / N));
+    for (int i = 1, j = 0; i < N; i++) { int b = N >> 1; for (; j & b; b >>= 1) j ^= b; j |= b; if (i < j) std::swap(re[i], re[j]); }
+    for (int len = 2; len <= N; len <<= 1)
+        for (int k = 0; k < len / 2; k++) {
+            const float a = -2 * PI * (float)k / (float)len, wr = cosf(a), wi = sinf(a);
+            for (int i = k; i < N; i += len) {
+                const int j = i + len / 2;
+                const float x = re[j] * wr - im[j] * wi, y = re[j] * wi + im[j] * wr;
+                re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y;
+            }
+        }
+    for (int b = 0; b < count; b++) { // each band is as wide as it sounds
+        const float lo = 40 * powf(400, (float)b / (float)count), hi = 40 * powf(400, (float)(b + 1) / (float)count), bin = (float)RATE / N;
+        auto at = [&](int i) { i = std::max(1, std::min(i, N / 2 - 1)); return sqrtf(re[i] * re[i] + im[i] * im[i]) * 4 / N; };
+        const float mid = sqrtf(lo * hi) / bin, t = mid - floorf(mid);
+        float v = at((int)mid) * (1 - t) + at((int)mid + 1) * t; // low bands are narrower than what was measured, so they blend
+        for (int i = (int)(lo / bin) + 1; i <= (int)(hi / bin); i++) v = std::max(v, at(i));
+        bands[b] = clampf(1 + 20 * log10f(std::max(v, 1e-6f)) / 60, 0, 1);
+    }
+}
+
 extern "C" {
 int mg_sound_load(const char* name, const char* path) {
     FILE* f = open_file(path, "rb");
@@ -653,32 +677,13 @@ void mg_sound_level(float* left, float* right) {
 }
 void mg_sound_spectrum(float* bands, int count) {
     if (!bands || count <= 0) return;
-    constexpr int N = 1024;
-    float re[N], im[N] = {};
+    float s[1024] = {};
     {
         Mixer& m = mixer();
         std::lock_guard<std::mutex> hold(m.lock);
-        const bool heard = !m.voices.empty();
-        for (int i = 0; i < N; i++) re[i] = heard ? m.scope[(m.scopeAt + SCOPE - N + (size_t)i) % SCOPE] * (.5f - .5f * cosf(2 * PI * (float)i / N)) : 0;
+        if (!m.voices.empty()) for (size_t i = 0; i < 1024; i++) s[i] = m.scope[(m.scopeAt + SCOPE - 1024 + i) % SCOPE];
     }
-    for (int i = 1, j = 0; i < N; i++) { int b = N >> 1; for (; j & b; b >>= 1) j ^= b; j |= b; if (i < j) std::swap(re[i], re[j]); }
-    for (int len = 2; len <= N; len <<= 1)
-        for (int k = 0; k < len / 2; k++) {
-            const float a = -2 * PI * (float)k / (float)len, wr = cosf(a), wi = sinf(a);
-            for (int i = k; i < N; i += len) {
-                const int j = i + len / 2;
-                const float x = re[j] * wr - im[j] * wi, y = re[j] * wi + im[j] * wr;
-                re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y;
-            }
-        }
-    for (int b = 0; b < count; b++) { // each band is as wide as it sounds
-        const float lo = 40 * powf(400, (float)b / (float)count), hi = 40 * powf(400, (float)(b + 1) / (float)count), bin = (float)RATE / N;
-        auto at = [&](int i) { i = std::max(1, std::min(i, N / 2 - 1)); return sqrtf(re[i] * re[i] + im[i] * im[i]) * 4 / N; };
-        const float mid = sqrtf(lo * hi) / bin, t = mid - floorf(mid);
-        float v = at((int)mid) * (1 - t) + at((int)mid + 1) * t; // low bands are narrower than what was measured, so they blend
-        for (int i = (int)(lo / bin) + 1; i <= (int)(hi / bin); i++) v = std::max(v, at(i));
-        bands[b] = clampf(1 + 20 * log10f(std::max(v, 1e-6f)) / 60, 0, 1);
-    }
+    spectrum_of(s, bands, count);
 }
 const char* mg_sound_event_name(int event) { return event >= 0 && event < MG_SOUND_EVENT_COUNT ? EVENT_NAMES[event] : ""; }
 void mg_ui_sounds(float volume) {

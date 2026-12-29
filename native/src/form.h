@@ -10,10 +10,10 @@ namespace mg {
 
 enum FormKind {
     F_SHAPE, F_DRAW, F_PARTICLES,
-    F_LABEL, F_MARKDOWN, F_ICON, F_BADGE, F_SEPARATOR, F_ALERT, F_AVATAR, F_STEPS, F_CRUMBS, F_PAGES, F_KEYS, F_SKELETON, F_EMPTY, F_EFFECT, F_BUBBLE, F_TICKER, F_ACTIVITY, F_FAQ, F_PRICE, F_COUNTDOWN, F_QR,
+    F_LABEL, F_MARKDOWN, F_ICON, F_BADGE, F_SEPARATOR, F_ALERT, F_AVATAR, F_STEPS, F_CRUMBS, F_PAGES, F_KEYS, F_SKELETON, F_EMPTY, F_EFFECT, F_BUBBLE, F_TICKER, F_ACTIVITY, F_FAQ, F_PRICE, F_COUNTDOWN, F_QR, F_QUOTE, F_CODEBOX, F_VOICE, F_MODEL,
     F_BUTTON, F_TOGGLE, F_CHECKBOX, F_TILE, F_RADIO, F_COMBO, F_MULTI, F_CHIPS, F_RATING, F_SEGMENTED, F_HOLD,
-    F_INPUT, F_TEXTAREA, F_NUMBER, F_SLIDER, F_RANGE, F_KNOB, F_DATE, F_COLOR, F_KEY, F_ICONPICKER, F_PIN, F_PASSWORD, F_TIME, F_CALENDAR, F_JOYSTICK, F_SLOTS, F_EQUALIZER,
-    F_PROGRESS, F_GAUGE, F_SPINNER, F_STAT, F_LIST, F_TABLE, F_CHART, F_DONUT, F_HEALTH, F_RADAR, F_VISUALIZER,
+    F_INPUT, F_TEXTAREA, F_NUMBER, F_SLIDER, F_RANGE, F_KNOB, F_DATE, F_COLOR, F_KEY, F_ICONPICKER, F_PIN, F_PASSWORD, F_TIME, F_CALENDAR, F_JOYSTICK, F_SLOTS, F_EQUALIZER, F_STEPPER, F_LIKE, F_SWATCHES, F_COMPASS, F_CAROUSEL, F_WHEEL, F_PLAYER, F_MIC,
+    F_PROGRESS, F_GAUGE, F_SPINNER, F_STAT, F_LIST, F_TABLE, F_CHART, F_DONUT, F_HEALTH, F_RADAR, F_VISUALIZER, F_BATTERY, F_RINGS, F_TREND,
     F_CARD, F_TABS, F_KIND_COUNT
 };
 struct FormKindInfo {
@@ -37,12 +37,17 @@ struct FormStyle {
     float delay = 0;                     // seconds before it enters
     float turn = 0;                      // degrees, clockwise
     int align = 0;                       // the text of a label, see FORM_ALIGNS
+    int mask = 0, fade = 0;              // see FORM_MASKS and FORM_FADES
+    float cut = 30, fading = 30;         // percent: how round the mask is, how far the sides fade
     bool plain() const { return !color && !accent && !fill && !edge && radius < 0 && line < 0 && shadow <= 0 && glow <= 0 && font <= 0 && !effect; }
 };
 extern const char* const FORM_EFFECTS;   // separated by |, the first is none
 extern const char* const FORM_MOTIONS;
 extern const char* const FORM_ALIGNS;
-const int FORM_STYLE_COUNT = 15;
+extern const char* const FORM_MASKS;
+extern const char* const FORM_FADES;
+int fade_sides(int fade); // mg_side
+const int FORM_STYLE_COUNT = 19;
 extern const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT];
 std::string style_get(const FormStyle& s, const std::string& key);
 bool style_set(FormStyle& s, const std::string& key, const std::string& value); // false: no such key, or the value makes no sense
@@ -77,6 +82,7 @@ struct FormItem {
     std::vector<std::pair<int, std::string>> plays; // which animation starts when something happens to it
     std::string enter; // a text box: the button that Enter presses
     std::string goes, sound; // after a click: the page to show, "back", "close" or an address, and what is heard
+    std::string does; // what it is for in a game: the id of a FormAction, a space, and on what. The Code tab writes the function for it
     // the value, whatever the kind makes of it
     float num[4] = {0, 0, 0, 0};
     std::string str;
@@ -87,7 +93,7 @@ struct FormItem {
     Rect shown, inner; // in the units it was drawn in; inner: where the coordinates of its children start
 };
 struct Form {
-    std::string name, title = "Form", theme, background, path, sounds, music, shader, palette; // shader and palette: the code of its own background and its own theme
+    std::string name, title = "Form", theme, background, path, sounds, music, shader, palette, glass, bloom; // shader and palette: the code of its own background and its own theme
     std::string enters; // the button that Enter pressed in this frame
     std::string went, window; // where the last click wants to go; window: one for all pages of a project
     float came = 1; int comes = 0; // how far a page is here, and from where: 0 it fades in, 1 from the right, -1 from the left, 2 from below
@@ -201,16 +207,27 @@ bool form_embedded(const char* path, std::string& out, std::string& source); // 
 bool open_link(const std::string& address);
 std::string program_beside(const char* name); // the path of a program in the folder of this one, or only its name when it is not there
 bool resource_read(const char* name, std::string& out); // Windows: a resource of the type MEGUI in the program
+bool version_newer(const std::string& a, const std::string& b); // "1.14.0" comes after "1.13.1"
+std::string version_found(); // what mg_update found, without asking
+std::string version_in(const std::string& reply); // of the newest release, from GitHub's answer
 struct Reply { int status = 0; std::string body, error; }; // status 0: there was no answer, see error
-Reply http(const char* method, const std::string& url, const std::string& body = "", const std::string& secret = ""); // waits for the answer, so call it in a thread. body: JSON
+Reply http(const char* method, const std::string& url, const std::string& body = "", const std::string& secret = "", const std::vector<std::string>& heads = {}, int seconds = 15); // heads: more lines like "x-key: 1". // waits for the answer, so call it in a thread. body: JSON
 std::string market_clean(const std::string& text, std::string& err, bool* less = nullptr); // a form of somebody else without code and web links, "" when it is none. less: something was taken out
 void market_open(bool share);
 bool market_dialog(const std::string& mine, std::string& chosen); // true: use the form chosen
 void market_forget(); // tests
 bool own_plain(const std::string& code, std::string& clean); // code made with the sliders, written again from their values. false: it is other code
+struct FormAction { const char *id, *title, *on, *hint, *gives; }; // on: what to ask for, "" = nothing. gives: the kinds of controls it fits, see form_gives, "" = all
+extern const std::vector<FormAction> FORM_ACTIONS; // codegen.cpp
+const FormAction* form_action(const FormItem& i, std::string& on);
+struct OwnElement { std::string name, text; };
+std::vector<OwnElement> own_elements(); // what somebody made of controls and kept, own.cpp
+bool own_element_keep(const std::string& name, const std::string& text);
+void own_element_drop(const std::string& name);
 std::string user_file(const char* app, const char* name); // where a program keeps things of its user
 std::string form_code(Form& f, int language, bool embed);
 std::string project_code(const Project& p, int language, bool embed);
+std::string form_inside(const std::string& code); // the text of the form or project that a program has inside, "" = none
 bool form_from_code(Form& f, const std::string& text, std::string& err, std::string& note); // the other way: draws what the code asks for
 bool has_file_dialog(); // Windows, while the app has a window
 std::string file_dialog(bool save, const char* filter_name, const char* extension); // "" = cancelled, or the system has none

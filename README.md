@@ -41,11 +41,11 @@ python examples/showcase.py
 |---|---|
 | ![Workspace with docking](docs/previews/workspace.png) | ![Notebook](docs/previews/notebook.png) |
 
-## Draw the window in the MeGUI Creator
+## Draw the window in MeGUI Hub
 
-In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
+In MeGUI Hub you drag controls onto a form, set their text, icon, values and anchors, and save. For Windows it is `megui_hub.exe` in the [releases](https://github.com/taithedev/MeGUI/releases); elsewhere you build it from the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp).
 
-![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
+![MeGUI Hub](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
 
 **Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
@@ -53,9 +53,9 @@ In the MeGUI Creator you drag controls onto a form, set their text, icon, values
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 150.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 182.
 
-**Work on it together.** Press Share, and up to 2 others can join, or 4 with MeGUI Pro, with the invitation you send them. You see each other's mouse and selection and what everybody is doing. The Creator can also do it from anywhere, over your router or a relay. Everything is encrypted with the code in the invitation, so send it only to people you trust. Your own program can share a form too:
+**Work on it together.** Press Share, and up to 2 others can join, or 4 with MeGUI Pro, with the invitation you send them. You see each other's mouse and selection and what everybody is doing. MeGUI Hub can also do it from anywhere, over your router or a relay. Everything is encrypted with the code in the invitation, so send it only to people you trust. Your own program can share a form too:
 
 ```python
 form = ui.Form.load("window.megui")
@@ -277,7 +277,7 @@ Also `ui.clock`, `ui.calendar`, `ui.joystick`, `ui.countdown`, `ui.ticker`, `ui.
 **Music and sounds without files**
 
 ```python
-ui.soundtrack("lofi", 0.4)       # 25 of them, see ui.soundtracks(). "" is silence
+ui.soundtrack("lofi", 0.4)       # 43 of them, see ui.soundtracks(). "" is silence
 ui.sound_pack("glass")           # other sounds for all controls
 ui.play("coin")                  # 61 are built in, see ui.sounds()
 ```
@@ -288,12 +288,24 @@ ui.play("coin")                  # 61 are built in, see ui.sounds()
 presets = {p.name: p for p in ui.presets()}
 form = ui.Form.parse("account", presets["Create an account"].text)
 
-form.play("bye")                 # an animation you made in the Creator
+form.play("bye")                 # an animation you made in MeGUI Hub
 if form.event("home/start"):     # a project: the control "start" on the page "home"
     begin()
 ```
 
-There are 54 themes, 150 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
+**New in 1.14**
+
+```python
+tickets = ui.stepper("Tickets", tickets, 1, 9)   # also like, swatches, compass, battery, wheel, carousel, trend, quote, code_box
+turn = ui.model("Shape", "knot", turn)           # 3D, turned with the mouse
+with ui.mask("heart"):                           # cut to a shape, or faded out at its sides
+    ui.image(photo, 200, 200)
+listens = ui.microphone_button("Microphone", listens)  # nothing listens before that. Nothing is stored or sent
+speaks = ui.voice("You")                         # shows who speaks. Give it a level for other people
+ui.bloom_preset("neon"); ui.glass_preset("frosted")
+```
+
+There are 316 themes, 182 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
 
 **Images** from Pillow or NumPy, as RGBA bytes:
 

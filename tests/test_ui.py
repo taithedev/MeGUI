@@ -52,6 +52,24 @@ class Tests(unittest.TestCase):
         self.click(c.x + 20, c.y + 30, build)
         self.assertEqual((s["on"], s["changes"], s["text"], s["page"]), (True, 1, "h\u00e9llo \u20ac\u00fc!", ("a", "tuple")))
 
+    def test_new_in_1_14(self):
+        def build():
+            self.assertEqual((ui.stepper("Count", 3, 0, 9), ui.like("Like", True, 4), ui.swatches("Color", [0xFF0000FF, 0x00FF00FF], 1), ui.compass("Way", 0.1)), (3, True, 1, 0.1))
+            self.assertEqual(ui.player("song", "Title", "Artist", 5.1, 60, True), (5.1, True, ""))
+            self.assertEqual((ui.carousel("Cards", ["star | A | B", "heart | C | D"], 1), ui.wheel("Wheel", ["a", "b", "c"], 2), ui.model("Body", "gem", 20.1, "both")), (1, 2, 20.1))
+            self.assertEqual((ui.code_box("Code", "x = 1"), ui.microphone_button("Mic", False), ui.voice("Ada", level=0, style="orb")), (False, False, False))
+            ui.battery("Power", 40, True), ui.quote("Well said", "Ada"), ui.quote("Alone"), ui.trend("Sales", "12", "-3%", [1, 3, 2])
+            with ui.mask("star", 20, ["left", "bottom"]):
+                ui.button("Cut")
+
+        self.draw(build, 5)
+        self.assertEqual((ui.microphone_state(), ui.microphone_level(), ui.microphone_speaking(), ui.microphone_read(64), len(ui.microphone_spectrum(8))), ("off", 0, False, [], 8))
+        self.assertTrue("neon" in ui.bloom_presets() and ui.bloom_preset("none") and not ui.bloom_preset("nope") and "ice" in ui.glass_presets() and ui.theme_group("violet"))
+        form = ui.Form.from_code("code", 'form = ui.Form.parse("form", """megui form 1\nform title=A size=300,200\nbutton go at=0,0 size=90,34 text=Go\n""")\n')
+        self.assertIn("go", form.controls())
+        self.assertRaises(ValueError, ui.Form.from_code, "none", "print(1)")
+        self.assertRaises(ValueError, lambda: ui.model("Body", "banana"))
+
     def test_drawing_changes_nothing(self):
         def build():
             self.assertEqual(ui.slider("S", 0.1, 0, 1), 0.1)
@@ -350,7 +368,7 @@ class Tests(unittest.TestCase):
         self.draw(build, 30)
         self.assertTrue(state["fold"] and state["inside"])
         self.assertEqual([state[k] for k in ("open", "step", "page", "opacity", "back")], [True, 1, 3, 0.5, "galaxy"])
-        self.assertEqual((len(ui.backgrounds()), ui.background_group("ocean"), ui.background_group("nope")), (150, "Nature", ""))
+        self.assertEqual((len(ui.backgrounds()), ui.background_group("ocean"), ui.background_group("nope")), (182, "Nature", ""))
 
     def test_working_together(self):
         a, b = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), ui.Form.parse("b", "megui form 1\nform title=Mine\n")
@@ -402,7 +420,7 @@ class Tests(unittest.TestCase):
     def test_presets_and_sounds(self):
         self.assertIn("arcade", ui.sound_packs())
         self.assertTrue(ui.sound_pack("arcade") and ui.sound_pack("usual") and not ui.sound_pack("nope"))
-        self.assertEqual((len(ui.soundtracks()), "success" in ui.sounds()), (25, True))
+        self.assertEqual((len(ui.soundtracks()), "success" in ui.sounds()), (43, True))
         self.assertTrue(ui.soundtrack(ui.soundtracks()[0].name, 0.2) and ui.soundtrack(""))
         self.assertFalse(ui.open_link("file:///nope"))
         presets = ui.presets()
@@ -425,12 +443,12 @@ class Tests(unittest.TestCase):
         self.assertTrue(shop.go("cart") and shop.page == "cart" and shop.back() and shop.page == "home" and not shop.go("nope"))
 
     def test_names(self):
-        self.assertEqual(len(ui.themes()), 54)
+        self.assertEqual(len(ui.themes()), 316)
         self.assertIn("home", ui.icons())
         self.assertGreaterEqual(len(ui.icons()), 200)
         self.assertTrue(ui.theme("violet") and not ui.theme("nope"))
         self.assertEqual(ui.key_name(70), "F")
-        self.assertEqual(ui.__version__, "1.13.0")
+        self.assertEqual(ui.__version__, "1.14.0")
         for name in ui.__all__:
             self.assertTrue(inspect.isclass(getattr(ui, name)) or inspect.signature(getattr(ui, name)), name)
 

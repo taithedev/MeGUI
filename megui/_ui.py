@@ -1711,6 +1711,176 @@ def slots(label: str, icons: Sequence[str], selected: Optional[int] = None, *, c
     return None if v.value < 0 else v.value
 
 
+# ---- since 1.14 -----------------------------------------------------------------
+
+
+_PLAYER = ("", "play", "back", "next", "seek")
+_MODELS = {"sphere": 0, "cube": 1, "gem": 2, "pyramid": 3, "torus": 4, "cylinder": 5, "knot": 6, "wave": 7}
+_MODEL_STYLES = {"wire": 0, "dots": 1, "both": 2, "bold": 3}
+_MASKS = {"none": 0, "round": 1, "ellipse": 2, "diamond": 3, "hexagon": 4, "star": 5, "heart": 6, "slant": 7, "arch": 8, "ticket": 9}
+_FADES = {"left": 1, "top": 2, "right": 4, "bottom": 8}
+_MICROPHONE = ("off", "starts", "on", "refused", "missing")
+_VOICES = {"ring": 0, "orb": 1, "bars": 2, "line": 3}
+
+
+def stepper(label: str, value: float, min: float = 0, max: float = 100, step: float = 1, format: str = "%.0f") -> float:
+    """A number between - and +."""
+    return _float(value, lambda p: _lib.mg_stepper(_c(label), p, min, max, step, _c(format)))
+
+
+def like(label: str, on: bool, count: int = -1, icon: str = "heart") -> bool:
+    """A heart that pops. A count below 0 shows no number."""
+    v = c_int(on)
+    _did(_lib.mg_like(_c(label), _c(icon), byref(v), count))
+    return v.value != 0
+
+
+def swatches(label: str, colors: Sequence[int], index: int) -> int:
+    """One of several colors, each 0xRRGGBBAA. Returns which one."""
+    v = c_int(index)
+    _did(_lib.mg_swatches(_c(label), (c_uint * builtins.max(1, len(colors)))(*colors), len(colors), byref(v)))
+    return v.value
+
+
+def compass(label: str, degrees: float, size: float = 0) -> float:
+    """A direction: 0 is north, 90 is east. With Shift in steps of 15."""
+    return _float(degrees, lambda p: _lib.mg_compass(_c(label), p, size))
+
+
+def battery(label: str, percent: float, charging: bool = False) -> None:
+    _lib.mg_battery(_c(label), percent, charging)
+
+
+def player(id: str, title: str, artist: str, position: float, length: float, playing: bool) -> tuple[float, bool, str]:
+    """The buttons and the time of a song, in seconds. You play it.
+    Returns the position, whether it plays, and what was done: "play", "back", "next", "seek" or ""."""
+    at, on = c_float(position), c_int(playing)
+    before = at.value
+    action = _lib.mg_player(_c(id), _c(title), _c(artist), byref(at), length, byref(on))
+    _did(action)
+    return position if at.value == before else at.value, on.value != 0, _PLAYER[action]
+
+
+def quote(text: str, who: str = "") -> None:
+    _lib.mg_quote(_c(text), _c(who) if who else None)
+
+
+def code_box(label: str, code: str) -> bool:
+    """Colored code with a button that copies it. True when it was copied."""
+    return _lib.mg_code_box(_c(label), _c(code)) != 0
+
+
+def carousel(label: str, cards: Sequence[str], index: int, height: float = 0) -> int:
+    """Cards to swipe through, each "icon | title | text". Returns which one is in front."""
+    v = c_int(index)
+    _did(_lib.mg_carousel(_c(label), _strings(cards), len(cards), byref(v), height))
+    return v.value
+
+
+def wheel(label: str, items: Sequence[str], index: int, height: float = 0) -> int:
+    """A drum to turn, as on phones."""
+    v = c_int(index)
+    _did(_lib.mg_wheel(_c(label), _strings(items), len(items), byref(v), height))
+    return v.value
+
+
+def trend(label: str, value: str, change: str, history: Iterable[float]) -> None:
+    """A number with its history. A change that begins with - is red."""
+    values, count = _floats(history)
+    _lib.mg_trend(_c(label), _c(value), _c(change), values, count)
+
+
+def model(label: str, shape: str, turn: float = 0, style: Literal["wire", "dots", "both", "bold"] = "wire", height: float = 0) -> float:
+    """A sphere, cube, gem, pyramid, torus, cylinder, knot or wave to turn with the mouse. Returns the turn in degrees."""
+    return _float(turn, lambda p: _lib.mg_model(_c(label), _pick(_MODELS, shape), _pick(_MODEL_STYLES, style), p, height))
+
+
+def mask(shape: str = "none", round: float = 0, fade: Sequence[str] = (), fade_percent: float = 20) -> _Part:
+    """What is drawn inside is cut to a shape, fades out at some sides, or both.
+
+    shape: round, ellipse, diamond, hexagon, star, heart, slant, arch, ticket or none. round: 0 to 100. fade: "left", "top", "right", "bottom".
+    """
+    _lib.mg_mask_begin(_pick(_MASKS, shape), round, sum(_pick(_FADES, side) for side in fade), fade_percent)
+    return _Part(_lib.mg_mask_end)
+
+
+def microphone(on: bool) -> bool:
+    """Nothing listens before this or ``microphone_button``. Nothing is stored or sent."""
+    return _lib.mg_microphone(on) != 0
+
+
+def microphone_state() -> str:
+    """off, starts, on, refused or missing."""
+    return _MICROPHONE[_lib.mg_microphone_state()]
+
+
+def microphone_level() -> float:
+    """0 to 1, as loud as people hear it."""
+    return _lib.mg_microphone_level()
+
+
+def microphone_speaking() -> bool:
+    """True while somebody speaks, also in the short pauses between words."""
+    return _lib.mg_microphone_speaking() != 0
+
+
+def microphone_tune(gate: float = 0.16, gain: float = 1) -> None:
+    """From which level on it counts as speaking, and how much louder it is made."""
+    _lib.mg_microphone_tune(gate, gain)
+
+
+def microphone_read(most: int = 4800) -> builtins.list[float]:
+    """What was heard since the last call: one channel, 48000 samples in a second, -1 to 1."""
+    data = (c_float * builtins.max(1, most))()
+    return builtins.list(data)[: _lib.mg_microphone_read(data, most)]
+
+
+def microphone_spectrum(bands: int = 32) -> builtins.list[float]:
+    data = (c_float * builtins.max(1, bands))()
+    _lib.mg_microphone_spectrum(data, bands)
+    return builtins.list(data)[:bands]
+
+
+def microphone_button(label: str, on: bool, round: bool = False) -> bool:
+    """Switches the microphone, fills with the voice, and says why when it cannot listen."""
+    v = c_int(on)
+    _did(_lib.mg_microphone_button(_c(label), byref(v), round))
+    return v.value != 0
+
+
+def voice(label: str, detail: str = "", level: float = -1, style: Literal["ring", "orb", "bars", "line"] = "ring", height: float = 0) -> bool:
+    """Shows who speaks. The level goes from 0 to 1, below 0 it is the microphone of this computer. True while they speak."""
+    return _lib.mg_voice(_c(label), _c(detail), level, _pick(_VOICES, style), height) != 0
+
+
+def theme_group(theme: str) -> str:
+    """Nature, Work and so on. Yours for themes the program added."""
+    return _s(_lib.mg_theme_group(_c(theme)))
+
+
+def background_music(level: float) -> None:
+    """What backgrounds that react to music hear, 0 to 1. Below 0 they listen by themselves."""
+    _lib.mg_background_music(level)
+
+
+def bloom_preset(name: str) -> bool:
+    """How bright things bleed: soft, dreamy, neon ... see ``bloom_presets``."""
+    return _lib.mg_bloom_preset(_c(name)) != 0
+
+
+def bloom_presets() -> builtins.list[str]:
+    return [_s(_lib.mg_bloom_preset_name(i)) for i in builtins.range(_lib.mg_bloom_preset_count())]
+
+
+def glass_preset(name: str) -> bool:
+    """What glass looks like: clear, frosted, crystal ... see ``glass_presets``."""
+    return _lib.mg_glass_preset(_c(name)) != 0
+
+
+def glass_presets() -> builtins.list[str]:
+    return [_s(_lib.mg_glass_preset_name(i)) for i in builtins.range(_lib.mg_glass_preset_count())]
+
+
 def radar(label: str, parts: Mapping[str, float], most: float = 0, height: float = 0) -> None:
     """Several qualities of one thing. ``most`` 0 is the largest one."""
     values, count = _floats(parts.values())
@@ -1831,6 +2001,11 @@ class Form:
         """Reads the text of such a file."""
         return cls(name, _lib.mg_form_parse(_c(name), _c(source)))
 
+    @classmethod
+    def from_code(cls, name: str, code: str) -> Form:
+        """Takes the form out of a program in any language, or draws what that program asks for."""
+        return cls(name, _lib.mg_form_from_code(_c(name), _c(code)))
+
     def run(self, frame: Callable[[], Any], **options: bool) -> None:
         """Opens the app window and calls ``frame`` until it is closed. The options are those of ``run()``.
         Saving the file in the designer changes the running program at once."""
@@ -1935,7 +2110,7 @@ class Form:
 
     @builtins.property
     def animations(self) -> builtins.list[str]:
-        """The names of the animations made in the Creator."""
+        """The names of the animations made in MeGUI Hub."""
         found: builtins.list[str] = []
         while name := _s(_lib.mg_form_animation(self._id, len(found))):
             found.append(name)

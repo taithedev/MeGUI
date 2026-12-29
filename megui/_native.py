@@ -22,6 +22,7 @@ MG_WINDOW_GLASS = 16
 MG_WINDOW_NO_CONTROLS = 32
 MG_DESIGNER_INSIDE = 32
 MG_DESIGNER_SCRIPTS = 64
+MG_DESIGNER_HUB = 128
 MG_DESIGNER_CREATOR = 128
 MG_SIDEBAR_FULL = 0
 MG_SIDEBAR_STACKED = 1
@@ -187,6 +188,50 @@ MG_LEVELS_BARS = 0
 MG_LEVELS_MIRROR = 1
 MG_LEVELS_LINE = 2
 MG_LEVELS_DOTS = 3
+MG_PLAYER_NONE = 0
+MG_PLAYER_PLAY = 1
+MG_PLAYER_BACK = 2
+MG_PLAYER_NEXT = 3
+MG_PLAYER_SEEK = 4
+MG_MODEL_SPHERE = 0
+MG_MODEL_CUBE = 1
+MG_MODEL_GEM = 2
+MG_MODEL_PYRAMID = 3
+MG_MODEL_TORUS = 4
+MG_MODEL_CYLINDER = 5
+MG_MODEL_KNOT = 6
+MG_MODEL_WAVE = 7
+MG_MODEL_COUNT = 8
+MG_MODEL_WIRE = 0
+MG_MODEL_DOTS = 1
+MG_MODEL_BOTH = 2
+MG_MODEL_BOLD = 3
+MG_MASK_NONE = 0
+MG_MASK_ROUND = 1
+MG_MASK_ELLIPSE = 2
+MG_MASK_DIAMOND = 3
+MG_MASK_HEXAGON = 4
+MG_MASK_STAR = 5
+MG_MASK_HEART = 6
+MG_MASK_SLANT = 7
+MG_MASK_ARCH = 8
+MG_MASK_TICKET = 9
+MG_MASK_COUNT = 10
+MG_SIDE_LEFT = 1
+MG_SIDE_TOP = 2
+MG_SIDE_RIGHT = 4
+MG_SIDE_BOTTOM = 8
+MG_MIC_OFF = 0
+MG_MIC_STARTS = 1
+MG_MIC_ON = 2
+MG_MIC_REFUSED = 3
+MG_MIC_MISSING = 4
+MG_MIC_ROW = 0
+MG_MIC_ROUND = 1
+MG_VOICE_RING = 0
+MG_VOICE_ORB = 1
+MG_VOICE_BARS = 2
+MG_VOICE_LINE = 3
 MG_WAVE_SINE = 0
 MG_WAVE_TRIANGLE = 1
 MG_WAVE_SQUARE = 2
@@ -203,6 +248,10 @@ MG_CODE_JAVA = 7
 MG_CODE_UNITY = 8
 MG_CODE_LUAU = 9
 MG_CODE_TYPESCRIPT = 10
+MG_CODE_FSHARP = 11
+MG_CODE_VISUAL_BASIC = 12
+MG_CODE_POWERSHELL = 13
+MG_CODE_COUNT = 14
 MG_COLLAB_THIS_COMPUTER = 1
 MG_COLLAB_INTERNET = 2
 MG_COLLAB_UP_TO_3 = 4
@@ -241,6 +290,9 @@ FUNCTIONS = {
     "mg_embed_init_vulkan": (c_int, [c_void_p, c_void_p, c_void_p, c_void_p, c_void_p, c_int]),
     "mg_vulkan_target": (None, [c_void_p, c_void_p, c_void_p, c_int, c_int, c_int, c_int]),
     "mg_embed_shutdown": (None, []),
+    "mg_surface": (c_int, [c_int]),
+    "mg_surface_now": (c_int, []),
+    "mg_surface_free": (None, [c_int]),
     "mg_frame_begin": (None, [c_float, c_float, c_float, c_float]),
     "mg_frame_end": (None, []),
     "mg_input_mouse": (None, [c_float, c_float]),
@@ -248,6 +300,7 @@ FUNCTIONS = {
     "mg_input_scroll": (None, [c_float, c_float]),
     "mg_input_key": (None, [c_int, c_int, c_int]),
     "mg_input_char": (None, [c_uint]),
+    "mg_input_window": (None, [c_float, c_float]),
     "mg_input_gamepad": (None, [c_uint, c_float, c_float]),
     "mg_wants_mouse": (c_int, []),
     "mg_wants_keyboard": (c_int, []),
@@ -380,6 +433,30 @@ FUNCTIONS = {
     "mg_radar": (None, [c_char_p, POINTER(c_char_p), POINTER(c_float), c_int, c_float, c_float]),
     "mg_equalizer": (c_int, [c_char_p, POINTER(c_float), POINTER(c_char_p), c_int, c_float, c_float, c_float]),
     "mg_levels": (None, [c_char_p, POINTER(c_float), c_int, c_float, c_int]),
+    "mg_stepper": (c_int, [c_char_p, POINTER(c_float), c_float, c_float, c_float, c_char_p]),
+    "mg_like": (c_int, [c_char_p, c_char_p, POINTER(c_int), c_int]),
+    "mg_swatches": (c_int, [c_char_p, POINTER(c_uint), c_int, POINTER(c_int)]),
+    "mg_compass": (c_int, [c_char_p, POINTER(c_float), c_float]),
+    "mg_battery": (None, [c_char_p, c_float, c_int]),
+    "mg_player": (c_int, [c_char_p, c_char_p, c_char_p, POINTER(c_float), c_float, POINTER(c_int)]),
+    "mg_quote": (None, [c_char_p, c_char_p]),
+    "mg_code_box": (c_int, [c_char_p, c_char_p]),
+    "mg_carousel": (c_int, [c_char_p, POINTER(c_char_p), c_int, POINTER(c_int), c_float]),
+    "mg_wheel": (c_int, [c_char_p, POINTER(c_char_p), c_int, POINTER(c_int), c_float]),
+    "mg_trend": (None, [c_char_p, c_char_p, c_char_p, POINTER(c_float), c_int]),
+    "mg_model": (c_int, [c_char_p, c_int, c_int, POINTER(c_float), c_float]),
+    "mg_mask_begin": (None, [c_int, c_float, c_int, c_float]),
+    "mg_mask_end": (None, []),
+    "mg_microphone": (c_int, [c_int]),
+    "mg_microphone_state": (c_int, []),
+    "mg_microphone_level": (c_float, []),
+    "mg_microphone_speaking": (c_int, []),
+    "mg_microphone_tune": (None, [c_float, c_float]),
+    "mg_microphone_read": (c_int, [POINTER(c_float), c_int]),
+    "mg_microphone_feed": (None, [POINTER(c_float), c_int, c_int]),
+    "mg_microphone_spectrum": (None, [POINTER(c_float), c_int]),
+    "mg_microphone_button": (c_int, [c_char_p, POINTER(c_int), c_int]),
+    "mg_voice": (c_int, [c_char_p, c_char_p, c_float, c_int, c_float]),
     "mg_tree_begin": (c_int, [c_char_p, c_char_p, POINTER(c_int), c_int]),
     "mg_tree_end": (None, []),
     "mg_tree_leaf": (c_int, [c_char_p, c_char_p, POINTER(c_int), c_int]),
@@ -455,6 +532,7 @@ FUNCTIONS = {
     "mg_theme": (c_int, [c_char_p]),
     "mg_theme_count": (c_int, []),
     "mg_theme_name": (c_char_p, [c_int]),
+    "mg_theme_group": (c_char_p, [c_char_p]),
     "mg_accent": (None, [c_uint, c_uint]),
     "mg_theme_color": (None, [c_int, c_uint]),
     "mg_theme_metric": (None, [c_int, c_float]),
@@ -479,6 +557,7 @@ FUNCTIONS = {
     "mg_corners": (None, [c_float, c_float, c_float, c_float]),
     "mg_zoom": (None, [c_float]),
     "mg_background": (None, [c_char_p]),
+    "mg_background_music": (None, [c_float]),
     "mg_window_effect": (None, [c_char_p, c_float]),
     "mg_background_count": (c_int, []),
     "mg_background_name": (c_char_p, [c_int]),
@@ -505,6 +584,12 @@ FUNCTIONS = {
     "mg_group_end": (None, []),
     "mg_animations": (None, [c_int]),
     "mg_bloom": (None, [c_float, c_float]),
+    "mg_bloom_preset": (c_int, [c_char_p]),
+    "mg_bloom_preset_count": (c_int, []),
+    "mg_bloom_preset_name": (c_char_p, [c_int]),
+    "mg_glass_preset": (c_int, [c_char_p]),
+    "mg_glass_preset_count": (c_int, []),
+    "mg_glass_preset_name": (c_char_p, [c_int]),
     "mg_emission": (None, [c_float]),
     "mg_item_effect": (None, [c_char_p, c_float]),
     "mg_burst": (None, [c_char_p, c_float, c_float]),
@@ -590,6 +675,11 @@ FUNCTIONS = {
     "mg_preset_whole": (c_int, [c_char_p]),
     "mg_preset_text": (c_char_p, [c_char_p]),
     "mg_form_insert": (c_int, [c_char_p, c_char_p, c_char_p, c_float, c_float]),
+    "mg_element_count": (c_int, []),
+    "mg_element_name": (c_char_p, [c_int]),
+    "mg_element_text": (c_char_p, [c_char_p]),
+    "mg_element_save": (c_int, [c_char_p, c_char_p]),
+    "mg_element_remove": (None, [c_char_p]),
     "mg_open_link": (c_int, [c_char_p]),
     "mg_pro": (c_int, []),
     "mg_pro_unlock": (c_int, [c_char_p]),
@@ -600,6 +690,8 @@ FUNCTIONS = {
     "mg_pro_pack": (c_int, []),
     "mg_form_code": (c_char_p, [c_char_p, c_int, c_int]),
     "mg_designer": (c_int, [c_char_p, c_uint]),
+    "mg_form_from_code": (c_int, [c_char_p, c_char_p]),
+    "mg_update": (c_char_p, []),
     "mg_designer_wish": (c_char_p, [c_char_p]),
     "mg_collab_host": (c_int, [c_char_p, c_char_p, c_int, c_uint]),
     "mg_collab_invitation": (c_char_p, [c_char_p]),
