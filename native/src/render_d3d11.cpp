@@ -274,7 +274,7 @@ bool start(std::string& err) {
         const DXGI_FORMAT f4 = DXGI_FORMAT_R32G32B32A32_FLOAT, c4 = DXGI_FORMAT_R8G8B8A8_UNORM;
         const D3D11_INPUT_ELEMENT_DESC el[] = {
             at("A", f4, offsetof(Inst, rect)), at("B", f4, offsetof(Inst, uv)), at("C", f4, offsetof(Inst, clip)), at("D", c4, offsetof(Inst, c0)), at("E", c4, offsetof(Inst, c1)),
-            at("F", c4, offsetof(Inst, c2)), at("G", DXGI_FORMAT_R32_UINT, offsetof(Inst, corners)), at("H", f4, offsetof(Inst, radius))};
+            at("F", c4, offsetof(Inst, c2)), at("G", DXGI_FORMAT_R32_UINT, offsetof(Inst, corners)), at("H", f4, offsetof(Inst, radius)), at("K", f4, offsetof(Inst, mask)), at("L", DXGI_FORMAT_R32_UINT, offsetof(Inst, how))};
         auto cb = [](size_t n) { D3D11_BUFFER_DESC q{}; q.ByteWidth = (UINT)n; q.Usage = D3D11_USAGE_DYNAMIC; q.BindFlags = D3D11_BIND_CONSTANT_BUFFER; q.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE; return q; };
         const D3D11_BUFFER_DESC fd = cb(sizeof(FrameData)), pd = cb(sizeof(PostData));
         auto sampler = [](D3D11_FILTER f) { D3D11_SAMPLER_DESC q{}; q.Filter = f; q.AddressU = q.AddressV = q.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP; q.ComparisonFunc = D3D11_COMPARISON_NEVER; q.MaxLOD = D3D11_FLOAT32_MAX; return q; };
@@ -292,7 +292,7 @@ bool start(std::string& err) {
         D3D11_TEXTURE2D_DESC td{}; td.Width = td.Height = Atlas::SIZE; td.MipLevels = td.ArraySize = 1; td.Format = DXGI_FORMAT_R8_UNORM; td.SampleDesc.Count = 1; td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
         ok = SUCCEEDED(dev->CreateVertexShader(a->GetBufferPointer(), a->GetBufferSize(), nullptr, &vs)) && SUCCEEDED(dev->CreatePixelShader(b->GetBufferPointer(), b->GetBufferSize(), nullptr, &ps)) &&
              SUCCEEDED(dev->CreateVertexShader(c->GetBufferPointer(), c->GetBufferSize(), nullptr, &postVs)) && SUCCEEDED(dev->CreatePixelShader(d->GetBufferPointer(), d->GetBufferSize(), nullptr, &postPs)) &&
-             SUCCEEDED(dev->CreateInputLayout(el, 8, a->GetBufferPointer(), a->GetBufferSize(), &layout)) && SUCCEEDED(dev->CreateBuffer(&fd, nullptr, &frameCb)) && SUCCEEDED(dev->CreateBuffer(&pd, nullptr, &postCb)) &&
+             SUCCEEDED(dev->CreateInputLayout(el, 10, a->GetBufferPointer(), a->GetBufferSize(), &layout)) && SUCCEEDED(dev->CreateBuffer(&fd, nullptr, &frameCb)) && SUCCEEDED(dev->CreateBuffer(&pd, nullptr, &postCb)) &&
              SUCCEEDED(dev->CreateSamplerState(&sn, &nearest)) && SUCCEEDED(dev->CreateSamplerState(&sl, &linear)) &&
              SUCCEEDED(dev->CreateBlendState(&b0, &blendOver)) && SUCCEEDED(dev->CreateBlendState(&b1, &blendNone)) && SUCCEEDED(dev->CreateBlendState(&b2, &blendAdd)) && SUCCEEDED(dev->CreateBlendState(&b3, &blendScreen)) &&
              SUCCEEDED(dev->CreateRasterizerState(&rd, &raster)) && SUCCEEDED(dev->CreateDepthStencilState(&dd, &depth)) &&

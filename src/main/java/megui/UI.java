@@ -533,6 +533,18 @@ public final class UI {
     public enum Health { AUTO, ACCENT, ACCENT2, PARTS }
     /** How {@link #levels} looks. */
     public enum Levels { BARS, MIRROR, LINE, DOTS }
+    /** What was done with {@link #player}. */
+    public enum PlayerAction { NONE, PLAY, BACK, NEXT, SEEK }
+    /** A song: where it is in seconds, whether it plays, and what was done. */
+    public record Playing(double position, boolean playing, PlayerAction action) {}
+    public enum Model { SPHERE, CUBE, GEM, PYRAMID, TORUS, CYLINDER, KNOT, WAVE }
+    public enum ModelStyle { WIRE, DOTS, BOTH, BOLD }
+    /** The shape that is left of the controls, see {@link #mask}. */
+    public enum Mask { NONE, ROUND, ELLIPSE, DIAMOND, HEXAGON, STAR, HEART, SLANT, ARCH, TICKET }
+    /** A side where a mask fades out. */
+    public enum Fade { LEFT, TOP, RIGHT, BOTTOM }
+    public enum Microphone { OFF, STARTS, ON, REFUSED, MISSING }
+    public enum Voice { RING, ORB, BARS, LINE }
     /** An icon and how many there are, for {@link #slots}. */
     public record Slot(String icon, int count) {}
     /** Music or the sound of a place. */
@@ -604,6 +616,88 @@ public final class UI {
         List<String> icons = items.stream().map(Slot::icon).toList();
         return whole(selected, v -> mg_slots(c(label), c(icons), counts, icons.size(), columns, v));
     }
+    // ---- since 1.14 ---------------------------------------------------------------------------
+
+    /** A number between - and +. */
+    public static double stepper(String label, double value, double min, double max, double step) { return stepper(label, value, min, max, step, "%.0f"); }
+    public static double stepper(String label, double value, double min, double max, double step, String format) { return real(value, v -> mg_stepper(c(label), v, f(min), f(max), f(step), c(format))); }
+    /** A heart that pops. A count below 0 shows no number. */
+    public static boolean like(String label, boolean on, int count) { return like(label, "heart", on, count); }
+    public static boolean like(String label, String icon, boolean on, int count) { return whole(i(on), v -> mg_like(c(label), c(icon), v, count)) != 0; }
+    /** One of several colors, each 0xRRGGBBAA. */
+    public static int swatches(String label, int[] colors, int index) {
+        MemorySegment all = room(colors.length * 4L);
+        MemorySegment.copy(colors, 0, all, JAVA_INT, 0, colors.length);
+        return whole(index, v -> mg_swatches(c(label), all, colors.length, v));
+    }
+    /** A direction: 0 is north, 90 is east. With Shift in steps of 15. */
+    public static double compass(String label, double degrees) { return compass(label, degrees, 0); }
+    public static double compass(String label, double degrees, double size) { return real(degrees, v -> mg_compass(c(label), v, f(size))); }
+    public static void battery(String label, double percent, boolean charging) { mg_battery(c(label), f(percent), i(charging)); }
+    /** The buttons and the time of a song, in seconds. You play it. */
+    public static Playing player(String id, String title, String artist, double position, double length, boolean playing) {
+        A.set(JAVA_FLOAT, 0, f(position));
+        B.set(JAVA_INT, 0, i(playing));
+        int action = mg_player(c(id), c(title), c(artist), A, f(length), B);
+        did(action);
+        float now = A.get(JAVA_FLOAT, 0);
+        return new Playing(now == f(position) ? position : now, B.get(JAVA_INT, 0) != 0, PlayerAction.values()[action]);
+    }
+    public static void quote(String text, String who) { mg_quote(c(text), who == null || who.isEmpty() ? MemorySegment.NULL : c(who)); }
+    /** Colored code with a button that copies it. True when it was copied. */
+    public static boolean codeBox(String label, String code) { return mg_code_box(c(label), c(code)) != 0; }
+    /** Cards to swipe through, each "icon | title | text". */
+    public static int carousel(String label, int index, List<String> cards, double height) { return whole(index, v -> mg_carousel(c(label), c(cards), cards.size(), v, f(height))); }
+    /** A drum to turn, as on phones. */
+    public static int wheel(String label, int index, List<String> items, double height) { return whole(index, v -> mg_wheel(c(label), c(items), items.size(), v, f(height))); }
+    /** A number with its history. A change that begins with - is red. */
+    public static void trend(String label, String value, String change, double... history) { mg_trend(c(label), c(value), c(change), c(history), history.length); }
+    /** A solid body to turn with the mouse. Returns its turn in degrees. */
+    public static double model(String label, Model shape, double turn) { return model(label, shape, ModelStyle.WIRE, turn, 0); }
+    public static double model(String label, Model shape, ModelStyle style, double turn, double height) { return real(turn, v -> mg_model(c(label), shape.ordinal(), style.ordinal(), v, f(height))); }
+    /** What is drawn inside is cut to a shape. Round goes from 0 to 100. */
+    public static void mask(Mask shape, double round, Runnable build) { mask(shape, round, Set.of(), 0, build); }
+    /** The same, and it fades out at some sides. */
+    public static void mask(Mask shape, double round, Set<Fade> fade, double fadePercent, Runnable build) {
+        need(build);
+        int sides = 0;
+        for (Fade side : fade) sides |= 1 << side.ordinal();
+        mg_mask_begin(shape.ordinal(), f(round), sides, f(fadePercent));
+        part(build, Native::mg_mask_end);
+    }
+
+    /** Nothing listens before this or {@link #microphoneButton}. Nothing is stored or sent. */
+    public static boolean microphone(boolean on) { return mg_microphone(i(on)) != 0; }
+    public static Microphone microphoneState() { return Microphone.values()[mg_microphone_state()]; }
+    /** 0 to 1, as loud as people hear it. */
+    public static double microphoneLevel() { return mg_microphone_level(); }
+    /** True while somebody speaks, also in the short pauses between words. */
+    public static boolean microphoneSpeaking() { return mg_microphone_speaking() != 0; }
+    /** From which level on it counts as speaking (0.16), and how much louder it is made (1). */
+    public static void microphoneTune(double gate, double gain) { mg_microphone_tune(f(gate), f(gain)); }
+    /** What was heard since the last call: one channel, 48000 samples in a second, -1 to 1. */
+    public static float[] microphoneRead(int most) {
+        try (Arena arena = Arena.ofConfined()) {
+            MemorySegment data = arena.allocate(Math.max(1, most) * 4L, 4);
+            return data.asSlice(0, mg_microphone_read(data, most) * 4L).toArray(JAVA_FLOAT);
+        }
+    }
+    /** Switches the microphone, fills with the voice, and says why when it cannot listen. */
+    public static boolean microphoneButton(String label, boolean on, boolean round) { return whole(i(on), v -> mg_microphone_button(c(label), v, i(round))) != 0; }
+    /** Shows who speaks. The level goes from 0 to 1, below 0 it is the microphone of this computer. True while they speak. */
+    public static boolean voice(String label, String detail, double level, Voice style, double height) { return mg_voice(c(label), c(detail), f(level), style.ordinal(), f(height)) != 0; }
+
+    /** Nature, Work and so on. Yours for themes the program added. */
+    public static String themeGroup(String theme) { return text(mg_theme_group(c(theme))); }
+    /** What backgrounds that react to music hear, 0 to 1. Below 0 they listen by themselves. */
+    public static void backgroundMusic(double level) { mg_background_music(f(level)); }
+    /** How bright things bleed, see {@link #bloomPresets}. */
+    public static boolean bloomPreset(String name) { return mg_bloom_preset(c(name)) != 0; }
+    public static List<String> bloomPresets() { return java.util.stream.IntStream.range(0, mg_bloom_preset_count()).mapToObj(i -> text(mg_bloom_preset_name(i))).toList(); }
+    /** What glass looks like, see {@link #glassPresets}. */
+    public static boolean glassPreset(String name) { return mg_glass_preset(c(name)) != 0; }
+    public static List<String> glassPresets() { return java.util.stream.IntStream.range(0, mg_glass_preset_count()).mapToObj(i -> text(mg_glass_preset_name(i))).toList(); }
+
     /** Several qualities of one thing. {@code most} 0 is the largest one. */
     public static void radar(String label, Map<String, ? extends Number> parts, double most, double height) {
         List<String> names = List.copyOf(parts.keySet());

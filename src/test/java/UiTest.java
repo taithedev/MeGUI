@@ -298,7 +298,7 @@ public class UiTest {
         draw(30, build);
         check(unfolded && inside > 0, "fold opens");
         check(noticed && stage == 1 && leafed == 3 && see == .5 && back.equals("galaxy"), "parts change nothing by themselves");
-        check(backgrounds().size() == 150 && backgrounds().contains("plasma") && backgroundGroup("ocean").equals("Nature") && backgroundGroup("nope").isEmpty(), "backgrounds");
+        check(backgrounds().size() == 182 && backgrounds().contains("plasma") && backgroundGroup("ocean").equals("Nature") && backgroundGroup("nope").isEmpty(), "backgrounds");
     }
     static boolean until(java.util.function.BooleanSupplier ok) {
         for (int k = 0; k < 4000; k++) { draw(1, () -> {}); if (ok.getAsBoolean()) return true; try { Thread.sleep(1); } catch (InterruptedException e) { return false; } }
@@ -331,6 +331,11 @@ public class UiTest {
             slot = slots("Bag", List.of(new Slot("sword", 1), new Slot("", 0), new Slot("heart", 5)), 0, slot);
             check(!equalizer("Sound", List.of("60", "1k"), bands, -12, 12, 0) && !hold("Delete", "trash", 1) && !price("Plus", "$4", "a month", "Popular", List.of("All themes", "-Support"), "Choose"), "nothing was clicked");
             bubble("Hello", true, "Nova", "10:02"); countdown("Starts", 3700); ticker("news", "Hello", 50); activity("log", List.of("Built | all | now"), 0);
+            check(stepper("Count", 3, 0, 9, 1) == 3 && like("Like", true, 4) && swatches("Color", new int[] {0xFF0000FF, 0x00FF00FF}, 1) == 1 && compass("Way", .1) == .1, "new controls");
+            check(player("song", "Title", "Artist", 5.1, 60, true).equals(new Playing(5.1, true, PlayerAction.NONE)) && carousel("Cards", 1, List.of("star | A | B", "heart | C | D"), 0) == 1 && wheel("Wheel", 2, List.of("a", "b", "c"), 0) == 2, "songs and cards");
+            check(model("Body", Model.GEM, ModelStyle.BOTH, 20.1, 0) == 20.1 && !codeBox("Code", "int x;") && !microphoneButton("Mic", false, false) && !voice("Ada", "", 0, Voice.ORB, 0), "more of them");
+            battery("Power", 40, true); quote("Well said", "Ada"); quote("Alone", null); trend("Sales", "12", "-3%", 1, 3, 2);
+            mask(Mask.STAR, 20, java.util.Set.of(Fade.LEFT, Fade.BOTTOM), 20, () -> button("Cut"));
             qr("Link", "https://example.com"); health("Life", 20, 100); health("Parts", "star", 3, 5, Health.PARTS); radar("Skills", Map.of("Speed", 3, "Power", 5, "Luck", 2), 0, 0);
             levels("Level", new double[] {.2, .9}, 0, Levels.DOTS); levels("Now", 0, Levels.BARS);
         });
@@ -339,7 +344,10 @@ public class UiTest {
     }
     static void presetsAndPages() {
         check(soundPacks().contains("arcade") && soundPack("arcade") && soundPack("usual") && !soundPack("nope"), "sound packs");
-        check(soundtracks().size() == 25 && megui.UI.sounds().contains("success") && soundtrack(soundtracks().get(0).name(), .2) && soundtrack("", 0), "soundtracks");
+        check(microphoneState() == Microphone.OFF && microphoneLevel() == 0 && !microphoneSpeaking() && microphoneRead(64).length == 0, "nothing listens");
+        check(bloomPresets().contains("neon") && bloomPreset("none") && !bloomPreset("nope") && glassPresets().contains("ice") && !themeGroup("violet").isEmpty(), "presets of light and glass");
+        check(megui.Form.fromCode("code", "var form = Form.parse(\"form\", \"\"\"\nmegui form 1\nform title=A size=300,200\nbutton go at=0,0 size=90,34 text=Go\n\"\"\");\n").controls().contains("go"), "a form out of its program");
+        check(soundtracks().size() == 43 && megui.UI.sounds().contains("success") && soundtrack(soundtracks().get(0).name(), .2) && soundtrack("", 0), "soundtracks");
         check(!openLink("file:///nope") && parseTheme("mine", themeText()) && themes().contains("mine"), "links and themes");
         List<Preset> all = presets();
         check(all.size() == 200 && all.stream().filter(Preset::whole).count() == 119, "presets");
@@ -351,11 +359,11 @@ public class UiTest {
         check(shop.go("cart") && shop.page().equals("cart") && shop.back() && shop.page().equals("home") && !shop.go("nope"), "going from page to page");
     }
     static void names() {
-        same(themes().size(), 54, "themes");
+        same(themes().size(), 316, "themes");
         check(icons().size() >= 200 && icons().contains("home"), "icons");
         check(theme("violet") && !theme("nope"), "theme");
         same(keyName(70), "F", "keyName");
-        same(version(), "1.13.0", "version");
+        same(version(), "1.14.0", "version");
     }
 
     public static void main(String[] args) {

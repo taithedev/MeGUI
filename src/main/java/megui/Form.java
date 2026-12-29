@@ -39,6 +39,9 @@ public final class Form {
     /** Reads the text of such a file. */
     public static Form parse(String name, String source) { return new Form(name, mg_form_parse(UI.c(name), UI.c(source))); }
 
+    /** Takes the form out of a program in any language, or draws what that program asks for. */
+    public static Form fromCode(String name, String code) { return new Form(name, mg_form_from_code(UI.c(name), UI.c(code))); }
+
     public String name() { return name; }
     /** Opens the app window and calls the function until it is closed. Saving the file in the designer changes the running program at once. */
     public void run(Runnable frame) { app().run(() -> { live(); window(); frame.run(); }); }
@@ -110,7 +113,7 @@ public final class Form {
     public static String line(String text) { return text.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ').replace('|', '/').replace("##", "# #"); }
     /** Puts the controls of another form or of a preset into this one, inside of the card or tabs {@code into}, "" for the form itself. Returns how many. */
     public int insert(String text, String into, double x, double y) { return mg_form_insert(id, UI.c(text), UI.c(into), (float) x, (float) y); }
-    /** The names of the animations made in the Creator. */
+    /** The names of the animations made in MeGUI Hub. */
     public List<String> animations() {
         List<String> all = new ArrayList<>();
         for (String s; !(s = UI.text(mg_form_animation(id, all.size()))).isEmpty();) all.add(s);

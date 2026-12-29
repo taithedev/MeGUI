@@ -49,6 +49,7 @@ Look& change() {
 void apply() {
     Look& k = g->look;
     if (!k.on) return;
+    g->follow &= ~FOLLOW_THEME;
     bool some = !k.theme.empty();
     for (bool h : k.has) some = some || h;
     for (float v : k.v) some = some || set(v);
@@ -127,9 +128,19 @@ bool themes() {
     for (int i = 0; i < mg_theme_count(); i++) if (k.offer.empty() || find_theme(mg_theme_name(i)) >= 0) list.push_back(i);
     const Theme& own = k.on ? k.base : g->thTo;
     const int now = find_theme(k.theme), n = (int)list.size();
-    const float full = top().w, gap = 8;
-    const int cols = std::max(2, std::min(6, (int)((full + gap) / (104 + gap)))), few = cols * 2;
-    const bool cut = n > few + cols && !k.all;
+    const float gap = 8;
+    const int cols = std::max(2, std::min(6, (int)((top().w + gap) / (104 + gap)))), few = cols * 2;
+    const bool cut = n > few + cols && !k.all, long_ = k.all && n > few + cols * 4; // a long list gets a place of its own
+    if (long_) {
+        static char want[48];
+        mg_search("##theme search", want, sizeof want, "Find a theme, for example nature or glass");
+        std::string w = want;
+        for (char& c : w) c = (char)tolower((unsigned char)c);
+        if (!w.empty()) list.erase(std::remove_if(list.begin(), list.end(), [&](int i) { std::string q = i < 0 ? "original" : std::string(mg_theme_name(i)) + " " + mg_theme_group(mg_theme_name(i)); for (char& c : q) c = (char)tolower((unsigned char)c); return q.find(w) == q.npos; }), list.end());
+        mg_scroll_begin("##all themes", 330);
+        if (list.empty()) mg_text_muted("Nothing has that name");
+    }
+    const float full = top().w;
     if (cut) {
         const auto at = std::find(list.begin(), list.end(), now);
         if (at - list.begin() >= few) std::swap(list[(size_t)few - 1], *at); // what is in use is always in sight
@@ -141,6 +152,7 @@ bool themes() {
     for (int i = 0; i < (int)list.size(); i++) {
         if (i % cols == 0) line = alloc(0, h);
         const int t = list[(size_t)i];
+        if (long_ && intersect(line, g->clips.back()).h <= 0) continue;
         const std::string name = t < 0 ? "original" : mg_theme_name(t);
         if (tile({line.x + (i % cols) * (w + gap), line.y, w, h}, ("theme " + std::to_string(t)).c_str(), name.c_str(), t < 0 ? own : theme_at(t), t == now)) {
             Look& c = change();
@@ -151,6 +163,7 @@ bool themes() {
             ch = true;
         }
     }
+    if (long_) mg_scroll_end();
     if (n > few + cols && mg_button_ex(k.all ? "Fewer themes" : ("All " + std::to_string(n) + " themes##all").c_str(), k.all ? "chevron-up" : "chevron-down", MG_BUTTON_GHOST)) k.all = !k.all;
     return ch;
 }

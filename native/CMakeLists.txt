@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(MeGUI VERSION 1.13.0 LANGUAGES CXX)
+project(MeGUI VERSION 1.14.0 LANGUAGES CXX)
 
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
   set(MEGUI_TOP ON)
@@ -15,7 +15,7 @@ if(MEGUI_TOP AND NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 
-set(MEGUI_SOURCES src/account.cpp src/anim.cpp src/capture.cpp src/codegen.cpp src/codein.cpp src/collab.cpp src/designer.cpp src/form.cpp src/file.cpp src/http.cpp src/market.cpp src/core.cpp src/data.cpp src/dock.cpp src/draw.cpp src/extra.cpp src/fonts.cpp src/graph.cpp src/look.cpp src/more.cpp src/motion.cpp src/music.cpp src/own.cpp src/parts.cpp src/presets.cpp src/project.cpp src/pro.cpp src/qr.cpp src/render_d3d11.cpp src/render_d3d12.cpp src/render_gl.cpp src/render_vulkan.cpp src/sound.cpp src/structure.cpp src/text.cpp src/theme.cpp src/touch.cpp src/widgets.cpp)
+set(MEGUI_SOURCES src/account.cpp src/anim.cpp src/capture.cpp src/codegen.cpp src/codein.cpp src/collab.cpp src/designer.cpp src/form.cpp src/file.cpp src/http.cpp src/market.cpp src/core.cpp src/data.cpp src/dock.cpp src/draw.cpp src/extra.cpp src/fonts.cpp src/graph.cpp src/kit.cpp src/connect.cpp src/assist.cpp src/look.cpp src/more.cpp src/motion.cpp src/music.cpp src/own.cpp src/parts.cpp src/presets.cpp src/project.cpp src/pro.cpp src/qr.cpp src/render_d3d11.cpp src/render_d3d12.cpp src/render_gl.cpp src/render_vulkan.cpp src/sound.cpp src/structure.cpp src/text.cpp src/theme.cpp src/touch.cpp src/voice.cpp src/widgets.cpp)
 
 if(MEGUI_APP AND EMSCRIPTEN)
   list(APPEND MEGUI_SOURCES src/app_web.cpp) # a canvas in a web page
@@ -76,7 +76,7 @@ endif()
 if(MEGUI_EXAMPLES AND MEGUI_APP AND EXISTS "${PROJECT_SOURCE_DIR}/examples")
   set(examples hello showcase editor studio liquid)
   if(NOT EMSCRIPTEN)
-    list(APPEND examples designer creator)
+    list(APPEND examples designer hub)
   endif()
   foreach(name ${examples})
     add_executable(megui_${name} examples/${name}.cpp)

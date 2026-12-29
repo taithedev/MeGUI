@@ -19,9 +19,11 @@ layout(location=4) in vec4 iC1;
 layout(location=5) in vec4 iC2;
 layout(location=6) in uint iCorners;
 layout(location=7) in vec4 iP;
+layout(location=8) in vec4 iMask;
+layout(location=9) in uint iHow;
 uniform vec2 uView;
-flat out vec4 vRect, vUV, vClip, vC0, vC1, vC2, vP;
-flat out uint vCorners;
+flat out vec4 vRect, vUV, vClip, vC0, vC1, vC2, vP, vMask;
+flat out uint vCorners, vHow;
 out vec2 vPos, vTex;
 void main() {
     vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1);
@@ -32,7 +34,7 @@ void main() {
     vec2 p = lo - grow + c * (hi - lo + 2. * grow);
     vPos = p;
     vTex = mix(iUV.xy, iUV.zw, c);
-    vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners;
+    vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners; vMask = iMask; vHow = iHow;
     float a = float(((iCorners >> 4) & 15u) | ((iCorners >> 20) & 4080u)) * .0015339808; // turned around its middle
     if (a > 0.) { vec2 m = iRect.xy + iRect.zw * .5, q = p - m; p = m + vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)); }
     gl_Position = vec4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.);
@@ -40,8 +42,8 @@ void main() {
 )";
 
 inline constexpr char MG_GLSL_PRELUDE[] = R"(#version 330 core
-flat in vec4 vRect, vUV, vClip, vC0, vC1, vC2, vP;
-flat in uint vCorners;
+flat in vec4 vRect, vUV, vClip, vC0, vC1, vC2, vP, vMask;
+flat in uint vCorners, vHow;
 in vec2 vPos, vTex;
 out vec4 oColor;
 uniform sampler2D uAtlas, uTex, uBlur, uSharp;
@@ -83,6 +85,8 @@ layout(location=4) in vec4 iC1;
 layout(location=5) in vec4 iC2;
 layout(location=6) in uint iCorners;
 layout(location=7) in vec4 iP;
+layout(location=8) in vec4 iMask;
+layout(location=9) in uint iHow;
 layout(push_constant) uniform Frame { vec2 uView; float uTime, uEmit; };
 layout(location=0) flat out vec4 vRect;
 layout(location=1) flat out vec4 vUV;
@@ -94,6 +98,8 @@ layout(location=6) flat out vec4 vP;
 layout(location=7) flat out uint vCorners;
 layout(location=8) out vec2 vPos;
 layout(location=9) out vec2 vTex;
+layout(location=10) flat out vec4 vMask;
+layout(location=11) flat out uint vHow;
 void main() {
     vec2 c = vec2(gl_VertexIndex & 1, gl_VertexIndex >> 1);
     int k = int(iP.w + .5);
@@ -103,7 +109,7 @@ void main() {
     vec2 p = lo - grow + c * (hi - lo + 2. * grow);
     vPos = p;
     vTex = mix(iUV.xy, iUV.zw, c);
-    vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners;
+    vRect = iRect; vUV = iUV; vClip = iClip; vC0 = iC0; vC1 = iC1; vC2 = iC2; vP = iP; vCorners = iCorners; vMask = iMask; vHow = iHow;
     float a = float(((iCorners >> 4) & 15u) | ((iCorners >> 20) & 4080u)) * .0015339808; // turned around its middle
     if (a > 0.) { vec2 m = iRect.xy + iRect.zw * .5, q = p - m; p = m + vec2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)); }
     gl_Position = vec4(p / uView * 2. - 1., 0., 1.);
@@ -120,6 +126,8 @@ layout(location=6) flat in vec4 vP;
 layout(location=7) flat in uint vCorners;
 layout(location=8) in vec2 vPos;
 layout(location=9) in vec2 vTex;
+layout(location=10) flat in vec4 vMask;
+layout(location=11) flat in uint vHow;
 layout(location=0) out vec4 oColor;
 layout(set=0, binding=0) uniform sampler2D uAtlas;
 layout(set=1, binding=0) uniform sampler2D uTex;
@@ -167,18 +175,18 @@ Texture2D uSharp : register(t3);
 SamplerState sNear : register(s0);
 SamplerState sLinear : register(s1);
 struct In {
-    float4 rect : A; float4 uv : B; float4 clip : C; float4 c0 : D; float4 c1 : E; float4 c2 : F; uint corners : G; float4 p : H;
+    float4 rect : A; float4 uv : B; float4 clip : C; float4 c0 : D; float4 c1 : E; float4 c2 : F; uint corners : G; float4 p : H; float4 mask : K; uint how : L;
     uint id : SV_VertexID;
 };
 struct V2P {
     float4 pos : SV_Position;
     nointerpolation float4 rect : A; nointerpolation float4 uv : B; nointerpolation float4 clip : C;
     nointerpolation float4 c0 : D; nointerpolation float4 c1 : E; nointerpolation float4 c2 : F;
-    nointerpolation uint corners : G; nointerpolation float4 p : H;
+    nointerpolation uint corners : G; nointerpolation float4 p : H; nointerpolation float4 mask : K; nointerpolation uint how : L;
     float2 at : I; float2 tex : J;
 };
-static float4 vRect, vUV, vClip, vC0, vC1, vC2, vP, oColor;
-static uint vCorners;
+static float4 vRect, vUV, vClip, vC0, vC1, vC2, vP, vMask, oColor;
+static uint vCorners, vHow;
 static float2 vPos, vTex;
 #define ATLAS(p) uAtlas.SampleLevel(sNear, p, 0).r
 #define IMAGE(p) uTex.SampleLevel(sLinear, p, 0)
@@ -195,14 +203,14 @@ V2P vs(In i) {
     if (k == 20 && i.uv.z > 0.) { lo = min(lo, i.uv.xy); hi = max(hi, i.uv.xy + i.uv.zw); grow = 1. + i.p.y * .25; }
     float2 p = lo - grow + c * (hi - lo + 2. * grow);
     o.at = p; o.tex = lerp(i.uv.xy, i.uv.zw, c);
-    o.rect = i.rect; o.uv = i.uv; o.clip = i.clip; o.c0 = i.c0; o.c1 = i.c1; o.c2 = i.c2; o.corners = i.corners; o.p = i.p;
+    o.rect = i.rect; o.uv = i.uv; o.clip = i.clip; o.c0 = i.c0; o.c1 = i.c1; o.c2 = i.c2; o.corners = i.corners; o.p = i.p; o.mask = i.mask; o.how = i.how;
     float a = float(((i.corners >> 4) & 15u) | ((i.corners >> 20) & 4080u)) * .0015339808;
     if (a > 0.) { float2 m = i.rect.xy + i.rect.zw * .5, q = p - m; p = m + float2(q.x * cos(a) - q.y * sin(a), q.x * sin(a) + q.y * cos(a)); }
     o.pos = float4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., 0., 1.);
     return o;
 }
 float4 ps(V2P i) : SV_Target {
-    vRect = i.rect; vUV = i.uv; vClip = i.clip; vC0 = i.c0; vC1 = i.c1; vC2 = i.c2; vCorners = i.corners; vP = i.p; vPos = i.at; vTex = i.tex;
+    vRect = i.rect; vUV = i.uv; vClip = i.clip; vC0 = i.c0; vC1 = i.c1; vC2 = i.c2; vCorners = i.corners; vP = i.p; vMask = i.mask; vHow = i.how; vPos = i.at; vTex = i.tex;
     oColor = float4(0, 0, 0, 0);
     shade();
     emission();
@@ -242,6 +250,9 @@ vec4 pre(vec4 c, float a) { a *= c.a; return vec4(c.rgb * a, a); }
 #define BACK2 vC1.rgb
 #define ACCENT vC2.rgb
 #define MOUSE vUV.yz
+#define MUSIC vC1.a // what a custom effect hears: how loud it is, 0 to 1
+#define HIT vC2.a // 1 when a key or a mouse button goes down, then it fades
+#define PUSH vP.yz // how the app window moves, about -1 to 1
 )";
 inline constexpr char MG_SHADER_NO_EFFECT[] = "vec3 effect(vec2 uv, float aspect, float time) { return BACK; }\n";
 
@@ -544,8 +555,42 @@ void shade() {
     oColor = pre(c, m);
 }
 #endif
+// A mask around several shapes, see mask_from. vHow: bits 0-3 the shape, 4-9 how round, 10-13 the sides that fade, 14-19 how far, 20 it is turned with its shape, 31 there is one.
+float mgMask() {
+    vec2 p = ((vHow >> 20) & 1u) != 0u ? vPos : mgAt(vPos), hs = max(vMask.zw * .5, vec2(.5, .5)), q = p - vMask.xy - hs, n = q / hs;
+    int shape = int(vHow & 15u);
+    float soft = float((vHow >> 4) & 63u) / 63., small_ = min(hs.x, hs.y), d = -1.;
+    if (shape == 1) d = box(q, hs, soft * small_);
+    else if (shape == 2) { float k = length(n); d = (k - 1.) * small_ * mix(1., .5, soft); }
+    else if (shape == 3) d = (abs(n.x) + abs(n.y) - 1.) * small_ * .7;
+    else if (shape == 4) { vec2 h = abs(q) / small_; d = (max(h.x * .866 + h.y * .5, h.y) - .98) * small_; }
+    else if (shape == 5) { // folded five times, then the distance to one side
+        vec2 h = vec2(abs(q.x), -q.y) / small_, k = vec2(.809017, -.587785), g = vec2(-k.x, k.y);
+        h -= 2. * max(dot(k, h), 0.) * k; h -= 2. * max(dot(g, h), 0.) * g;
+        h.x = abs(h.x); h.y -= 1.;
+        vec2 e = mix(.38, .8, soft) * vec2(-k.y, k.x) - vec2(0., 1.);
+        d = length(h - e * clamp(dot(h, e) / dot(e, e), 0., 1.)) * (h.y * e.x - h.x * e.y < 0. ? -1. : 1.) * small_;
+    }
+    else if (shape == 6) { vec2 h = vec2(abs(q.x), .22 * small_ - q.y) / small_ * 1.12; float s = h.y - .62 * sqrt(max(h.x, 0.)); d = (sqrt(h.x * h.x + s * s) - .78) * small_ * .8; }
+    else if (shape == 7) d = (abs(q.x + q.y * mix(.15, .6, soft)) - (hs.x - hs.y * mix(.15, .6, soft))) * .9;
+    else if (shape == 8) { vec2 h = vec2(q.x, min(q.y + hs.y - hs.x, 0.)); d = q.y + hs.y < hs.x ? length(h) - hs.x : abs(q.x) - hs.x; }
+    else if (shape == 9) { float r = .16 * small_ + .18 * small_ * soft; d = max(box(q, hs, .12 * small_), r - length(vec2(hs.x - abs(q.x), q.y))); }
+    float m = clamp(.5 - d, 0., 1.);
+    uint side = (vHow >> 10) & 15u;
+    if (side != 0u) {
+        vec2 u = (p - vMask.xy) / max(vMask.zw, vec2(1., 1.));
+        float far = max(float((vHow >> 14) & 63u) / 63., .01), f = 1.;
+        if ((side & 1u) != 0u) f *= clamp(u.x / far, 0., 1.);
+        if ((side & 2u) != 0u) f *= clamp(u.y / far, 0., 1.);
+        if ((side & 4u) != 0u) f *= clamp((1. - u.x) / far, 0., 1.);
+        if ((side & 8u) != 0u) f *= clamp((1. - u.y) / far, 0., 1.);
+        m *= f * f * (3. - 2. * f);
+    }
+    return m;
+}
 // In the bloom pass every primitive is drawn again: glowing ones in color, the rest in black, so they still cover what is behind.
 void emission() {
+    if (vHow != 0u) oColor *= mgMask();
     if (uEmit < .5) return;
     float e = float((vCorners >> 8) & 255u) / 255.;
     // Labels and knobs are left out, or they would cut holes in the glow of the shape they sit on.
