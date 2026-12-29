@@ -50,7 +50,7 @@ The package here has the native library for Windows x64. For other systems, buil
 |---|---|
 | ![Controls](docs/previews/controls.png) | ![Games](docs/previews/games.png) |
 
-Everything in the [README of C#](https://github.com/taithedev/MeGUI/tree/csharp#common-tasks) works the same: controls, charts, docking, tables, nodes, sounds, 54 themes, 150 backgrounds, 913 icons and 200 presets.
+Everything in the [README of C#](https://github.com/taithedev/MeGUI/tree/csharp#common-tasks) works the same: controls, charts, docking, tables, nodes, sounds, 316 themes, 182 backgrounds, 913 icons and 200 presets.
 
 ```vb
 Ui.Combo("Season", season)                              ' the names of an Enum
@@ -72,9 +72,9 @@ Ui.Soundtrack("lofi", 0.4F)
 - Visual Basic does not tell big from small letters. Do not name a variable like a function you call without `Ui.`, or like its own type.
 - In a Windows Forms project, write `MeGUI.Form` in full, because `Form` is also the window of Windows Forms.
 
-## Draw the window in the MeGUI Creator
+## Draw the window in MeGUI Hub
 
-The Creator has Visual Basic on its Code tab. It writes the program around your form:
+MeGUI Hub has Visual Basic on its Code tab. It writes the program around your form:
 
 ```vb
 Imports MeGUI

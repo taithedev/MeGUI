@@ -53,6 +53,12 @@ Module Program
                 Ui.Joystick("Move", stick)
                 Ui.Faq("Help", {"How?", "Why?"}, {"Like this", "Because"}, asked)
                 Ui.Slots("Bag", {"sword", "", "heart"}, slot, 0, {1, 0, 5})
+                Dim count As Single = 3, turn As Single = 20, liked = True, listens = False, chosen = 2
+                Check(Not Ui.Stepper("Count", count, 0, 9) AndAlso Not Ui.Like("Like", liked, 4) AndAlso Not Ui.Wheel("Wheel", {"a", "b", "c"}, chosen) AndAlso Not Ui.Model("Body", ModelShape.Gem, turn), "new controls")
+                Check(count = 3 AndAlso turn = 20 AndAlso liked AndAlso chosen = 2 AndAlso Not Ui.MicrophoneButton("Mic", listens) AndAlso Not Ui.Voice("Ada", "", 0, VoiceStyle.Orb), "nobody speaks")
+                Using Ui.Mask(MaskShape.Star, 20, Sides.Left)
+                    Ui.Muted("Cut")
+                End Using
                 Ui.Radar("Skills", {"Speed", "Power", "Luck"}, New Single() {3, 5, 2})
                 Ui.Donut("Parts", 120, ("A", 2), ("B", 1))
                 Using fold = Ui.Fold("More", more)
@@ -69,7 +75,7 @@ Module Program
 
     Function Main() As Integer
         Check(mg_embed_init(IntPtr.Zero) = 1, "starts without a window")
-        Check(Ui.Version = "1.13.0" AndAlso Ui.Themes.Count = 54 AndAlso Ui.Backgrounds.Count = 150 AndAlso Ui.Icons.Count() = 913, "names")
+        Check(Ui.Version = "1.14.0" AndAlso Ui.Themes.Count = 316 AndAlso Ui.Backgrounds.Count = 182 AndAlso Ui.Icons.Count() = 913, "names")
         Page(30)
         Check(Not ison AndAlso volume = 5 AndAlso text = "héllo €" AndAlso fruit = Fruits.Banana AndAlso pick = 1 AndAlso mask = 3 AndAlso low = 2 AndAlso high = 8 AndAlso day = New DateOnly(2026, 12, 24), "drawing changes nothing")
         Check(part = 1 AndAlso code = "12" AndAlso secret = "abc" AndAlso hour = 9 AndAlso minute = 30 AndAlso asked = -1 AndAlso slot = 1 AndAlso stick = Vector2.Zero, "nor do the new controls")
@@ -84,7 +90,7 @@ Module Program
         more = True
         Page(30)
         Check(more AndAlso inside > 0, "an open part shows what is in it")
-        Check(Ui.Presets.Count = 200 AndAlso Ui.Soundtracks.Count = 25, "presets and music")
+        Check(Ui.Presets.Count = 200 AndAlso Ui.Soundtracks.Count = 43, "presets and music")
         Dim form = MeGUI.Form.Parse("f", "megui form 1
 form title=T size=300,200
 button go at=0,0 size=100,30 text=Go
