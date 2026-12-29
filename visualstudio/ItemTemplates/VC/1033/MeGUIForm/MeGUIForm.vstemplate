@@ -1,0 +1,22 @@
+<VSTemplate Version="3.0.0" Type="Item" xmlns="http://schemas.microsoft.com/developer/vstemplate/2005">
+  <TemplateData>
+    <Name>MeGUI Form</Name>
+    <Description>A window you draw with the mouse, and beside it a header with its functions.</Description>
+    <Icon>icon.png</Icon>
+    <TemplateID>MeGUI.Form.VC</TemplateID>
+    <ProjectType>VC</ProjectType>
+    <SortOrder>10</SortOrder>
+    <NumberOfParentCategoriesToRollUp>2</NumberOfParentCategoriesToRollUp>
+    <DefaultName>Form.megui</DefaultName>
+    <ProvideDefaultName>true</ProvideDefaultName>
+  </TemplateData>
+  <TemplateContent>
+    <References />
+    <ProjectItem ReplaceParameters="true" TargetFileName="$megui$.h">Form.h</ProjectItem>
+    <ProjectItem ReplaceParameters="true" TargetFileName="$megui$.megui" ItemType="None" OpenInEditor="true">Form.megui</ProjectItem>
+  </TemplateContent>
+  <WizardExtension>
+    <Assembly>MeGUI.VisualStudio, Version=1.14.0.0, Culture=neutral, PublicKeyToken=null</Assembly>
+    <FullClassName>MeGUI.VisualStudio.FormWizard</FullClassName>
+  </WizardExtension>
+</VSTemplate>

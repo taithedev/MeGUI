@@ -12,7 +12,7 @@ using Microsoft.VisualStudio.Shell.Interop;
 using IOleProvider = Microsoft.VisualStudio.OLE.Interop.IServiceProvider;
 
 [assembly: System.Reflection.AssemblyTitle("MeGUI Designer")]
-[assembly: System.Reflection.AssemblyVersion("1.13.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.14.0.0")]
 [assembly: ComVisible(false)]
 
 namespace MeGUI.VisualStudio
@@ -43,7 +43,7 @@ namespace MeGUI.VisualStudio
         {
             view = data = IntPtr.Zero; caption = ""; command = typeof(Factory).GUID; cancelled = 0;
             if (existing != IntPtr.Zero) return VSConstants.VS_E_INCOMPATIBLEDOCDATA; // it is open as text already
-            var pane = new Pane(services);
+            var pane = new Pane(services, hierarchy, item);
             view = Marshal.GetIUnknownForObject(pane);
             data = Marshal.GetIUnknownForObject(pane);
             return VSConstants.S_OK;
@@ -56,20 +56,25 @@ namespace MeGUI.VisualStudio
     {
         readonly DesignerHost host;
         readonly ServiceProvider services;
+        readonly IVsHierarchy hierarchy;
+        readonly uint item;
         string file = "", text = "", saved = "";
         bool dirty, unicodeMark;
         uint watch;
         int ignore;
 
-        public Pane(ServiceProvider services) : base(null)
+        public Pane(ServiceProvider services, IVsHierarchy hierarchy, uint item) : base(null)
         {
-            this.services = services;
+            this.services = services; this.hierarchy = hierarchy; this.item = item;
             host = new DesignerHost(Path.Combine(Path.GetDirectoryName(typeof(Pane).Assembly.Location), "megui_designer.exe"));
             host.Theme(ThemeNow());
             host.FormChanged += t => { ThreadHelper.ThrowIfNotOnUIThread(); text = t; SetDirty(true); };
             host.SaveWanted += () => { ThreadHelper.ThrowIfNotOnUIThread(); Command("File.SaveSelectedItems"); };
             host.Clicked += () => { ThreadHelper.ThrowIfNotOnUIThread(); (GetService(typeof(SVsWindowFrame)) as IVsWindowFrame)?.Show(); };
-            host.KeyWanted += (key, ctrl, shift) => { ThreadHelper.ThrowIfNotOnUIThread(); Command(key == 116 ? (ctrl ? "Debug.StartWithoutDebugging" : shift ? "Debug.StopDebugging" : "Debug.Start") : key == 118 ? "View.ViewCode" : "Build.BuildSolution"); };
+            host.KeyWanted += (key, ctrl, shift) => { ThreadHelper.ThrowIfNotOnUIThread(); Command(key == 116 ? (ctrl ? "Debug.StartWithoutDebugging" : shift ? "Debug.StopDebugging" : "Debug.Start") : "Build.BuildSolution"); };
+            host.ScriptWanted += () => { ThreadHelper.ThrowIfNotOnUIThread(); Try(() => Script.Show(Dte, Project, file, null, null, null)); };
+            host.FunctionWanted += (control, gives, label) => { ThreadHelper.ThrowIfNotOnUIThread(); Try(() => Script.Show(Dte, Project, file, control, gives, label)); };
+            host.RepairWanted += form => { ThreadHelper.ThrowIfNotOnUIThread(); Try(() => Repair(form)); };
             VSColorTheme.ThemeChanged += OnTheme;
         }
         static string ThemeNow()
@@ -78,10 +83,33 @@ namespace MeGUI.VisualStudio
             return c.R + c.G + c.B > 382 ? "light" : "dark";
         }
         void OnTheme(ThemeChangedEventArgs e) { host.Theme(ThemeNow()); }
+        EnvDTE.DTE Dte { get { ThreadHelper.ThrowIfNotOnUIThread(); return (EnvDTE.DTE)services.GetService(typeof(EnvDTE.DTE)); } }
+        T Object<T>(uint id) where T : class { ThreadHelper.ThrowIfNotOnUIThread(); return hierarchy != null && ErrorHandler.Succeeded(hierarchy.GetProperty(id, (int)__VSHPROPID.VSHPROPID_ExtObject, out object o)) ? o as T : null; }
+        EnvDTE.Project Project { get { ThreadHelper.ThrowIfNotOnUIThread(); return Object<EnvDTE.Project>(VSConstants.VSITEMID_ROOT); } }
+        void Try(Action what)
+        {
+            try { what(); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is COMException || e is InvalidOperationException || e is ArgumentException) { VsShellUtilities.ShowMessageBox(services, e.Message, "MeGUI Designer", OLEMSGICON.OLEMSGICON_WARNING, OLEMSGBUTTON.OLEMSGBUTTON_OK, OLEMSGDEFBUTTON.OLEMSGDEFBUTTON_FIRST); }
+        }
+        // The file had a program where the form should be. The program is kept beside it, the form goes into the file, and its functions into a script.
+        void Repair(string form)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            string old = file + ".old";
+            for (int i = 2; File.Exists(old); i++) old = file + ".old" + i;
+            File.Copy(file, old);
+            ignore++;
+            try { File.WriteAllText(file, form.Replace("\r", "").Replace("\n", "\r\n"), new UTF8Encoding(false)); } finally { ignore--; }
+            Read(file);
+            EnvDTE.Project project = Project;
+            Script.Ensure(project, file);
+            Setup.Copied(Object<EnvDTE.ProjectItem>(item), project);
+            Setup.Package(project);
+        }
         void Command(string name)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
-            var dte = services.GetService(typeof(EnvDTE.DTE)) as EnvDTE.DTE;
+            EnvDTE.DTE dte = Dte;
             try { dte?.ExecuteCommand(name); } catch (COMException) { } // not possible right now
         }
 

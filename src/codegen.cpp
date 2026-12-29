@@ -72,6 +72,7 @@ std::string named(const char* pattern, const std::string& name) {
     for (size_t p; (p = s.find("$n")) != s.npos;) s.replace(p, 2, name);
     return s;
 }
+std::string roblox_action(const FormItem& i, const std::string& gives);
 std::string handlers(const Form& f, int lang) {
     const Speech& s = SPEECH[lang];
     const int step = lang == MG_CODE_LUA || lang == MG_CODE_JAVASCRIPT || lang == MG_CODE_TYPESCRIPT ? 2 : 4;
@@ -83,6 +84,11 @@ std::string handlers(const Form& f, int lang) {
         const std::string label = one_line(i.text.empty() ? i.name : i.text);
         put(o, s.indent + step, std::string(s.comment) + " " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : " was changed"));
         const char* read = form_acts(i.kind) ? s.nothing : v == 'b' ? s.flag : v == 'r' ? s.second : v == 'i' ? s.index : v == 'n' || v == 'k' ? s.number : s.text;
+        std::string on;
+        const FormAction* a = form_action(i, on);
+        const std::string ready = lang == MG_CODE_LUAU ? roblox_action(i, form_gives(i)) : "";
+        if (!ready.empty()) { put(o, s.indent + step, ready); read = ""; }
+        else if (a) put(o, s.indent + step, std::string(s.comment) + " To do: " + a->title + (on.empty() ? "" : " (" + one_line(on) + ")"));
         if (*read) put(o, s.indent + step, named(read, i.name));
         if (*s.end) put(o, s.indent, s.end);
     }
@@ -94,6 +100,46 @@ std::string handlers(const Form& f, int lang) {
     }
     if (o.empty() && (lang == MG_CODE_PYTHON || lang == MG_CODE_FSHARP)) put(o, s.indent, lang == MG_CODE_PYTHON ? "pass" : "()");
     return o;
+}
+std::string max_text(const FormItem& i) { const std::string m = form_num(i.hi > 0 ? i.hi : 1); return m; }
+// What the function of a control does, for Unity. on is text somebody typed, so it only goes into the code as a string.
+std::string unity_action(const FormItem& i, const std::string& gives) {
+    std::string on;
+    const FormAction* a = form_action(i, on);
+    if (!a) return "";
+    const std::string id = a->id, q = "\"" + escaped(on) + "\"", key = "\"" + escaped(i.name) + "\"", none = "Debug.LogWarning(" + std::string("\"There is no \" + ") + q + ")";
+    const bool flag = gives == "switch";
+    if (id == "scene") return "UnityEngine.SceneManagement.SceneManager.LoadScene(" + q + "); // it has to be in File > Build Profiles > Scene List";
+    if (id == "again") return "Time.timeScale = 1;\nUnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);";
+    if (id == "quit") return "Application.Quit(); // does nothing in the editor, only in the finished game";
+    if (id == "pause") return flag ? "Time.timeScale = on ? 0 : 1;" : "Time.timeScale = Time.timeScale == 0 ? 1 : 0;";
+    if (id == "volume") return "AudioListener.volume = value / " + max_text(i) + "f;";
+    if (id == "mute") return flag ? "AudioListener.pause = on;" : "AudioListener.pause = !AudioListener.pause;";
+    if (id == "fullscreen") return flag ? "Screen.fullScreen = on;" : "Screen.fullScreen = !Screen.fullScreen;";
+    if (id == "quality") return "QualitySettings.SetQualityLevel(Mathf.Clamp(index, 0, QualitySettings.names.Length - 1));";
+    if (id == "show") return "foreach (Transform t in Resources.FindObjectsOfTypeAll<Transform>()) // also finds what is hidden\n    if (t.name == " + q + " && t.gameObject.scene.IsValid()) t.gameObject.SetActive(" + (flag ? "on" : "!t.gameObject.activeSelf") + ");";
+    if (id == "sound") return "GameObject thing = GameObject.Find(" + q + ");\nif (thing != null && thing.TryGetComponent(out AudioSource sound)) sound.Play();\nelse " + none + ";";
+    if (id == "call") {
+        const size_t dot = on.find_last_of('.');
+        const std::string who = dot == on.npos ? "" : on.substr(0, dot), what = dot == on.npos ? on : on.substr(dot + 1), value = flag ? ", on" : gives == "number" ? ", value" : gives == "text" ? ", text" : gives == "choice" ? ", index" : "";
+        const std::string send = "SendMessage(\"" + escaped(what) + "\"" + value + ");";
+        return who.empty() ? send + " // a function with this name in any script on this object" : "GameObject thing = GameObject.Find(\"" + escaped(who) + "\");\nif (thing != null) thing." + send + " // a function with this name in any script on it\nelse Debug.LogWarning(\"There is no " + escaped(escaped(who)) + "\");";
+    }
+    if (id == "save") return (flag ? "PlayerPrefs.SetInt(" + key + ", on ? 1 : 0);" : gives == "number" ? "PlayerPrefs.SetFloat(" + key + ", value);" : gives == "choice" ? "PlayerPrefs.SetInt(" + key + ", index);" : gives == "text" ? "PlayerPrefs.SetString(" + key + ", text);" : "PlayerPrefs.Save();");
+    return "";
+}
+std::string roblox_action(const FormItem& i, const std::string& gives) {
+    std::string on;
+    const FormAction* a = form_action(i, on);
+    if (!a) return "";
+    const std::string id = a->id, q = "\"" + escaped(on) + "\"", value = gives == "click" ? "" : "value";
+    if (id == "call") return "game:GetService(\"ReplicatedStorage\"):WaitForChild(" + q + "):FireServer(" + value + ") -- a RemoteEvent. The server decides what happens";
+    if (id == "save") return "game:GetService(\"ReplicatedStorage\"):WaitForChild(\"Save\"):FireServer(\"" + escaped(i.name) + "\"" + (value.empty() ? "" : ", value") + ") -- a RemoteEvent. A script on the server puts it into a DataStore";
+    if (id == "sound") return "game:GetService(\"SoundService\"):WaitForChild(" + q + "):Play()";
+    if (id == "volume") return "game:GetService(\"SoundService\"):WaitForChild(\"Master\").Volume = value / " + max_text(i) + " -- a SoundGroup that your sounds are in";
+    if (id == "show") return "local thing = game:GetService(\"Players\").LocalPlayer.PlayerGui:FindFirstChild(" + q + ", true)\nif thing then\n\tthing.Enabled = " + (gives == "switch" ? "value" : "not thing.Enabled") + " -- a ScreenGui\nend";
+    if (id == "scene") return "game:GetService(\"ReplicatedStorage\"):WaitForChild(\"Teleport\"):FireServer(" + q + ") -- a RemoteEvent. The server teleports with TeleportService";
+    return "";
 }
 std::string unity_functions(const Form& f) { // a function for each control. MeGUIView finds them by the attribute
     std::string o;
@@ -111,7 +157,9 @@ std::string unity_functions(const Form& f) { // a function for each control. MeG
         used.push_back(own);
         const char* with = gives == "switch" ? "bool on" : gives == "number" ? "float value" : gives == "range" ? "float low, float high" : gives == "choice" ? "int index, string choice" : gives == "choices" ? "int bits" : gives == "date" ? "int year, int month, int day" : gives == "color" ? "Color color" : gives == "text" ? "string text" : "";
         const std::string label = one_line(i.text.empty() ? i.name : i.text);
-        o += "\n    [UIEvent(\"" + escaped(i.name) + "\")]\n    void " + own + "(" + with + ")\n    {\n        // " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : " was changed") + "\n    }\n";
+        o += "\n    [UIEvent(\"" + escaped(i.name) + "\")]\n    void " + own + "(" + with + ")\n    {\n        // " + FORM_KINDS[i.kind].title + " \"" + label + "\"" + (form_acts(i.kind) ? " was clicked" : i.kind == F_COUNTDOWN ? " came to its end" : " was changed") + "\n";
+        for (auto& l : form_lines(unity_action(i, gives))) if (!l.empty()) o += "        " + l + "\n";
+        o += "    }\n";
     }
     return o;
 }
@@ -133,9 +181,30 @@ std::string raw_equals(const std::string& s, const char* open, const char* close
 
 } // namespace
 
+const std::vector<FormAction> FORM_ACTIONS = {
+    {"call", "Call a function of yours", "Object.Function", "Door.Open", ""},
+    {"scene", "Load a scene", "Scene", "Level 1", "click"},
+    {"again", "Start the scene again", "", "", "click"},
+    {"quit", "Quit the game", "", "", "click"},
+    {"pause", "Pause the game", "", "", "click switch"},
+    {"show", "Show or hide something", "Its name", "Shop", "click switch"},
+    {"sound", "Play a sound", "The object with it", "Door sound", "click"},
+    {"volume", "Set the volume", "", "", "number"},
+    {"mute", "Sound on or off", "", "", "click switch"},
+    {"fullscreen", "Full screen", "", "", "click switch"},
+    {"quality", "Set the graphics quality", "", "", "choice"},
+    {"save", "Remember it", "", "", "switch number choice text click"},
+};
+const FormAction* form_action(const FormItem& i, std::string& on) {
+    const size_t p = i.does.find(' ');
+    const std::string id = i.does.substr(0, p), gives = form_gives(i);
+    on = p == i.does.npos ? "" : i.does.substr(p + 1);
+    for (auto& a : FORM_ACTIONS) if (id == a.id && !gives.empty() && (!*a.gives || (" " + std::string(a.gives) + " ").find(" " + gives + " ") != std::string::npos)) return *a.on && on.empty() ? nullptr : &a;
+    return nullptr;
+}
 const char* form_gives(const FormItem& i) {
     if (form_acts(i.kind)) return "click";
-    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || i.kind == F_PARTICLES || i.kind == F_HEALTH || i.kind == F_QR || i.kind == F_ACTIVITY || (i.kind == F_INPUT && i.style == 2)) return "";
+    if (i.kind == F_PROGRESS || i.kind == F_GAUGE || i.kind == F_STAT || i.kind == F_EFFECT || i.kind == F_PARTICLES || i.kind == F_HEALTH || i.kind == F_QR || i.kind == F_ACTIVITY || i.kind == F_VOICE || i.kind == F_BATTERY || i.kind == F_TREND || (i.kind == F_INPUT && i.style == 2)) return "";
     switch (FORM_KINDS[i.kind].value) {
     case 'b': return "switch"; case 'n': case 'k': return "number"; case 'r': return "range"; case 'i': return "choice"; case 'm': return "choices";
     case 's': return "text"; case 'c': return "color"; case 'd': return "date"; default: return "";

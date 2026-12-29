@@ -15,3 +15,12 @@
 "{7651a702-06e5-11d1-8ebd-00a0c90f26ea}"=""
 [$RootKey$\Editors\{a0b1d4c7-5e0d-4d3c-8f8e-6b4c1f7a2d10}\Extensions]
 "megui"=dword:00000032
+// The wizard of the file template is found by its name.
+[$RootKey$\BindingPaths\{6d2f0c41-7a53-4b0e-9d1c-3f8f0e52a911}]
+"$PackageFolder$"=""
+// Where newer versions are. Without this, an extension that was installed from a file stays as it is for ever.
+[$RootKey$\ExtensionManager\Repositories\{3b9e7d52-60c4-4f0b-9a7e-51d2c8f4a6b3}]
+@="https://raw.githubusercontent.com/taithedev/MeGUI/cpp/visualstudio/feed.xml"
+"Priority"=dword:00000064
+"Protocol"="Atom Feed"
+"DisplayName"="MeGUI"

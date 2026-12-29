@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Visual Studio looks here for a newer MeGUI Designer. The version is the one in extension.vsixmanifest; build.ps1 checks that. -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title type="text">MeGUI</title>
+  <id>uuid:3b9e7d52-60c4-4f0b-9a7e-51d2c8f4a6b3;id=1</id>
+  <updated>2026-12-29T00:00:00Z</updated>
+  <entry>
+    <id>MeGUI.Designer.taithedev</id>
+    <title type="text">MeGUI Designer</title>
+    <summary type="text">Draw, animate or write the windows of MeGUI inside Visual Studio.</summary>
+    <published>2026-12-29T00:00:00Z</published>
+    <updated>2026-12-29T00:00:00Z</updated>
+    <author><name>taithedev</name></author>
+    <content type="application/octet-stream" src="https://github.com/taithedev/MeGUI/releases/download/v1.14.0/MeGUI.Designer.vsix" />
+    <Vsix xmlns="http://schemas.microsoft.com/developer/vsx-syndication-schema/2010">
+      <Id>MeGUI.Designer.taithedev</Id>
+      <Version>1.14.0</Version>
+      <References />
+    </Vsix>
+  </entry>
+</feed>

@@ -28,6 +28,10 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
     {"price", "Price", "tag", "Show", 230, 0, false, false, 's', "text hint icon items value", ""},
     {"countdown", "Countdown", "hourglass", "Show", 340, 0, false, false, 'n', "text value", ""},
     {"qr", "QR code", "barcode", "Show", 150, 150, true, false, 's', "text value", ""},
+    {"quote", "Quote", "quote", "Show", 320, 0, false, false, 0, "text hint", ""},
+    {"codebox", "Code to copy", "code", "Show", 340, 0, false, false, 0, "text items", ""},
+    {"voice", "Who speaks", "headphones", "Show", 230, 0, true, false, 'n', "text hint value style", "Person|Circle|Bars|Line"},
+    {"model", "3D body", "box", "Show", 240, 200, true, false, 'n', "text step value style", "Ball|Cube|Gem|Pyramid|Ring|Cylinder|Knot|Wave"},
     {"button", "Button", "play", "Input", 130, 32, true, false, 0, "text icon style", "Normal|Accent|Ghost|Danger|Glass"},
     {"toggle", "Switch", "toggle-on", "Input", 220, 0, false, false, 'b', "text value", ""},
     {"checkbox", "Checkbox", "check-square", "Input", 200, 0, false, false, 'b', "text value", ""},
@@ -56,6 +60,14 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
     {"joystick", "Joystick", "gamepad", "Input", 140, 150, true, false, 'r', "text", ""},
     {"slots", "Inventory", "grid", "Input", 330, 0, false, false, 'i', "text items max value", ""},
     {"equalizer", "Equalizer", "sliders", "Input", 340, 160, true, false, 's', "items min max value", ""},
+    {"stepper", "Minus and plus", "plus", "Input", 260, 0, false, false, 'n', "text min max step format value", ""},
+    {"like", "Heart", "heart", "Input", 120, 0, false, false, 'b', "text icon hint value", ""},
+    {"swatches", "Color choice", "palette", "Input", 240, 0, false, false, 'i', "text items value", ""},
+    {"compass", "Compass", "compass", "Input", 140, 150, true, false, 'n', "text value", ""},
+    {"carousel", "Cards to swipe", "layers", "Input", 320, 170, true, false, 'i', "text items value", ""},
+    {"wheel", "Wheel", "refresh", "Input", 180, 170, true, false, 'i', "text items value", ""},
+    {"player", "Music player", "music", "Input", 360, 0, false, false, 'n', "text hint max value", ""},
+    {"microphone", "Microphone", "mic", "Input", 200, 0, false, false, 'b', "text style", "Button|Round"},
     {"progress", "Progress", "refresh", "Data", 260, 0, false, false, 'n', "text min max value", ""},
     {"gauge", "Gauge", "gauge", "Data", 130, 0, false, false, 'n', "text min max format value", ""},
     {"spinner", "Spinner", "refresh", "Data", 32, 0, false, false, 0, "", ""},
@@ -67,6 +79,9 @@ const FormKindInfo FORM_KINDS[F_KIND_COUNT] = {
     {"health", "Health bar", "heart", "Data", 260, 0, false, false, 'n', "text icon max value style", "Health|Energy|Shield|Parts"},
     {"radar", "Radar", "target", "Data", 280, 210, true, false, 0, "items max", ""},
     {"visualizer", "Sound bars", "activity", "Data", 280, 80, true, false, 0, "style", "Bars|Mirror|Line|Dots"},
+    {"battery", "Battery", "battery", "Data", 240, 0, false, false, 'n', "text value style", "Normal|Charging"},
+    {"rings", "Rings", "target", "Data", 300, 150, true, false, 0, "text items max", ""},
+    {"trend", "Number with history", "trending-up", "Data", 220, 0, false, false, 's', "text hint items value", ""},
     {"card", "Card", "square", "Groups", 280, 180, true, true, 0, "text icon", ""},
     {"tabs", "Tabs", "folder", "Groups", 320, 220, true, true, 'i', "items value", ""},
 };
@@ -232,11 +247,14 @@ void write_items(const Form& f, int parent, int depth, std::string& o) {
 
 } // namespace
 
-const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays", "goes", "sound", "enter",
-    "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
-const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font", "sounds", "music", "shader", "palette"};
-const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align"};
+const std::vector<const char*> FORM_KEYS = {"text", "icon", "hint", "items", "value", "min", "max", "step", "style", "format", "tooltip", "page", "anchor", "enabled", "visible", "locked", "anim", "plays", "goes", "does", "sound", "enter",
+    "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align", "mask", "cut", "fade", "fading"};
+const std::vector<const char*> FORM_HEAD_KEYS = {"title", "size", "animations", "theme", "background", "backdrop", "titlebar", "resize", "opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "font", "sounds", "music", "shader", "palette", "glass", "bloom"};
+const char* const FORM_STYLE_KEYS[FORM_STYLE_COUNT] = {"opacity", "color", "accent", "fill", "edge", "radius", "line", "shadow", "glow", "font", "effect", "motion", "delay", "turn", "align", "mask", "cut", "fade", "fading"};
 const char* const FORM_ALIGNS = "left|center|right";
+const char* const FORM_MASKS = "none|round|ellipse|diamond|hexagon|star|heart|slant|arch|ticket";
+const char* const FORM_FADES = "none|left|top|right|bottom|sides|ends|all";
+int fade_sides(int f) { static const int S[] = {0, MG_SIDE_LEFT, MG_SIDE_TOP, MG_SIDE_RIGHT, MG_SIDE_BOTTOM, MG_SIDE_LEFT | MG_SIDE_RIGHT, MG_SIDE_TOP | MG_SIDE_BOTTOM, 15}; return f > 0 && f < 8 ? S[f] : 0; }
 const char* const FORM_EFFECTS = "none|glow|edge|shine|pulse|ripple|breathe|neon|rainbow|chase|rings|sparkle|orbit|dash|corners|scan|embers|bubbles|electric|spotlight|burst";
 const char* const FORM_MOTIONS = "none|fade|up|down|left|right|zoom|pop|drop|bounce|elastic|shrink|rise|glide";
 
@@ -258,6 +276,10 @@ std::string style_get(const FormStyle& s, const std::string& k) {
     if (k == "delay") return form_num(s.delay);
     if (k == "turn") return form_num(s.turn);
     if (k == "align") return word_at(FORM_ALIGNS, s.align);
+    if (k == "mask") return word_at(FORM_MASKS, s.mask);
+    if (k == "cut") return form_num(s.cut);
+    if (k == "fade") return word_at(FORM_FADES, s.fade);
+    if (k == "fading") return form_num(s.fading);
     return "";
 }
 bool style_set(FormStyle& s, const std::string& k, const std::string& v) {
@@ -291,6 +313,10 @@ bool style_set(FormStyle& s, const std::string& k, const std::string& v) {
     if (k == "delay") return number(s.delay, 0, 10, 0);
     if (k == "turn") return number(s.turn, -360, 360, 0);
     if (k == "align") { const int n = index_in(FORM_ALIGNS, v.empty() ? "left" : v); if (n >= 0) s.align = n; return n >= 0; }
+    if (k == "mask") return word(s.mask, FORM_MASKS);
+    if (k == "cut") return number(s.cut, 0, 100, 30);
+    if (k == "fade") return word(s.fade, FORM_FADES);
+    if (k == "fading") return number(s.fading, 0, 100, 30);
     return false;
 }
 void style_theme(const FormStyle& s, bool window) {
@@ -393,6 +419,7 @@ std::string form_prop(const FormItem& i, const std::string& k) {
     if (k == "anim") return anim_text(i);
     if (k == "plays") return plays_text(i);
     if (k == "goes") return i.goes;
+    if (k == "does") return i.does;
     if (k == "enter") return i.enter;
     if (k == "sound") return i.sound;
     if (k == "anchor") {
@@ -419,6 +446,8 @@ std::string form_head(const Form& f, const std::string& k) {
     if (k == "music") return f.music;
     if (k == "shader") return f.shader;
     if (k == "palette") return f.palette;
+    if (k == "glass") return f.glass;
+    if (k == "bloom") return f.bloom;
     return style_get(f.look, k);
 }
 bool form_head_set(Form& f, const std::string& k, const std::string& v) {
@@ -436,6 +465,8 @@ bool form_head_set(Form& f, const std::string& k, const std::string& v) {
     else if (k == "music") f.music = v.substr(0, 60);
     else if (k == "shader") f.shader = v.substr(0, 20000);
     else if (k == "palette") f.palette = v.substr(0, 12000);
+    else if (k == "glass") f.glass = v == "none" ? "" : v.substr(0, 30);
+    else if (k == "bloom") f.bloom = v.substr(0, 30);
     else if (k == "play") return form_play(f, v); // so every language can do it
     else if (k == "stop") return form_stop(f, v);
     else return style_set(f.look, k, v);
@@ -452,6 +483,7 @@ bool form_prop_set(Form& f, FormItem& i, const std::string& k, const std::string
     else if (k == "anim") anim_read(i, v);
     else if (k == "plays") plays_read(i, v);
     else if (k == "goes") i.goes = v.substr(0, 1000);
+    else if (k == "does") { i.does.clear(); for (char c : v.substr(0, 200)) if ((u8)c >= 32) i.does += c; }
     else if (k == "enter") i.enter = v.substr(0, 200);
     else if (k == "sound") i.sound = v.substr(0, 60);
     else if (k == "format") { // it goes to printf: exactly one %f, and nothing longer than a label
@@ -538,6 +570,18 @@ FormItem& form_add(Form& f, int kind, int parent, float x, float y) {
     if (kind == F_ACTIVITY) i.num[0] = 2;
     if (kind == F_FAQ) i.num[0] = 0;
     if (kind == F_EFFECT) i.str = "galaxy";
+    if (kind == F_QUOTE) { i.text = "It is done when nothing is left to take away."; i.hint = "Somebody who took things away"; }
+    if (kind == F_CODEBOX) i.text = "hello.py";
+    if (kind == F_VOICE) { i.text = "Ada"; i.hint = "Listening"; }
+    if (kind == F_MODEL) i.text = "";
+    if (kind == F_STEPPER) { i.text = "Guests"; i.hi = 12; i.num[0] = 2; }
+    if (kind == F_LIKE) { i.text = ""; i.icon = "heart"; i.hint = "128"; i.num[0] = 1; }
+    if (kind == F_COMPASS) i.num[0] = 45;
+    if (kind == F_CAROUSEL || kind == F_WHEEL) i.text = "";
+    if (kind == F_WHEEL) i.num[0] = 2;
+    if (kind == F_PLAYER) { i.text = "Night bus"; i.hint = "MeGUI"; i.hi = 214; i.num[0] = 73; }
+    if (kind == F_BATTERY) i.num[0] = 72;
+    if (kind == F_TREND) { i.text = "Visitors"; i.str = "8,412"; i.hint = "+4.1%"; }
     if (kind == F_STEPS) i.num[0] = 1;
     if (kind == F_CRUMBS) i.num[0] = 2;
     if (kind == F_STAT) { i.str = "1,280"; i.hint = "+12%"; i.style = 1; }
@@ -556,6 +600,12 @@ FormItem& form_add(Form& f, int kind, int parent, float x, float y) {
     else if (kind == F_SLOTS) i.items = "sword\nshield\nheart = 5\nkey = 2\nstar = 12\n\n\n\n\n\n\n";
     else if (kind == F_EQUALIZER) i.items = "60\n150\n400\n1k\n2k\n5k\n10k\n16k";
     else if (kind == F_RADAR) i.items = "Speed = 80\nPower = 55\nRange = 70\nArmor = 40\nLuck = 90\nMagic = 60";
+    else if (kind == F_CODEBOX) i.items = "for name in people:\n    print(\"Hello\", name)";
+    else if (kind == F_SWATCHES) i.items = "#3B82F6\n#12A594\n#E9A23B\n#E5484D\n#8E4EC6\n#6B7280";
+    else if (kind == F_CAROUSEL) i.items = "map-pin | Lisbon | Three nights, by the water\ncloud-sun | Oslo | Long days in June\nstar | Kyoto | Gardens before breakfast";
+    else if (kind == F_WHEEL) i.items = "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday";
+    else if (kind == F_RINGS) i.items = "Move = 82\nTrain = 60\nStand = 45";
+    else if (kind == F_TREND) i.items = "4\n6\n5\n9\n8\n12\n11\n15";
     else if (kind == F_CRUMBS) i.items = "Home\nProjects\nMeGUI";
     else if (kind == F_STEPS) i.items = "Account\nAddress\nDone";
     else if (has_word(k.props, "items")) i.items = "First\nSecond\nThird";
@@ -785,6 +835,44 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
         mg_radar(l, p.data(), y.data(), (int)p.size(), i.hi, r.h > 0 ? r.h : 210);
         break;
     }
+    case F_QUOTE: mg_quote(i.text.c_str(), i.hint.c_str()); break;
+    case F_CODEBOX: mg_code_box(l, i.items.c_str()); break;
+    case F_VOICE: { // below 0: the microphone of this computer
+        const float hear = i.num[0] < 0 ? mg_microphone_level() : view.design ? .7f : i.num[0];
+        mg_voice(l, i.hint.c_str(), hear, i.style, r.h); break;
+    }
+    case F_MODEL: ch = mg_model(l, i.style, (int)clampf(i.step, 0, 3), &i.num[0], (r.h > 0 ? r.h : 200) - (i.text.empty() ? 0.f : 20.f)) != 0; break;
+    case F_STEPPER: ch = mg_stepper(l, &i.num[0], lo, hi, i.step, fmt) != 0; break;
+    case F_LIKE: ch = mg_like(l, i.icon.c_str(), &v, i.hint.empty() ? -1 : (int)clampf(to_num(i.hint), 0, 2e9f) + (v && !view.design && i.num[0] == 0)) != 0; i.num[0] = (float)v; break;
+    case F_SWATCHES: {
+        std::vector<unsigned> c;
+        for (auto& s : lines) { unsigned q = 0; c.push_back(read_color(s, q) ? q : 0x808080FFu); }
+        if (!c.empty()) { ch = mg_swatches(l, c.data(), (int)c.size(), &v) != 0; i.num[0] = (float)v; }
+        break;
+    }
+    case F_COMPASS: ch = mg_compass(l, &i.num[0], std::min(r.w, (r.h > 0 ? r.h : 150) - (i.text.empty() ? 0.f : 20.f))) != 0; break;
+    case F_CAROUSEL: if (n) { ch = mg_carousel(l, it.data(), n, &v, (r.h > 0 ? r.h : 170) - (i.text.empty() ? 0.f : 20.f)) != 0; i.num[0] = (float)v; } break;
+    case F_WHEEL: if (n) { ch = mg_wheel(l, it.data(), n, &v, (r.h > 0 ? r.h : 170) - (i.text.empty() ? 0.f : 20.f)) != 0; i.num[0] = (float)v; } break;
+    case F_PLAYER: {
+        int on = i.num[1] != 0;
+        if (on && !view.design) { i.num[0] = std::min(hi, i.num[0] + g->dt); if (i.num[0] >= hi) on = 0; }
+        ch = mg_player(l, i.text.c_str(), i.hint.c_str(), &i.num[0], hi, &on) != 0; i.num[1] = (float)on;
+        break;
+    }
+    case F_MIC: { // a file never switches it on, only a click does
+        if (v && !view.design && mg_microphone_state() == MG_MIC_OFF) v = 0;
+        ch = mg_microphone_button(l, &v, i.style) != 0; i.num[0] = (float)v;
+        break;
+    }
+    case F_BATTERY: mg_battery(l, i.num[0], i.style == 1); break;
+    case F_RINGS: case F_TREND: {
+        std::vector<std::string> name; std::vector<const char*> np; std::vector<float> q;
+        for (auto& s : lines) { const size_t e = s.rfind('='); name.push_back(e == s.npos || i.kind == F_TREND ? "" : s.substr(0, s.find_last_not_of(' ', e ? e - 1 : 0) + 1)); q.push_back(to_num(e == s.npos ? s : s.substr(e + 1))); }
+        for (auto& s : name) np.push_back(s.c_str());
+        if (i.kind == F_TREND) mg_trend(l, i.str.c_str(), i.hint.c_str(), q.data(), (int)q.size());
+        else if (!q.empty()) { for (float& w : q) w /= std::max(.001f, i.hi); mg_rings(l, np.data(), q.data(), std::min(6, (int)q.size()), r.h > 0 ? r.h : 150); }
+        break;
+    }
     case F_VISUALIZER: mg_levels(l, nullptr, 0, r.h > 0 ? r.h : 80, i.style); break;
     case F_BUTTON: {
         const bool own = r.h > 0;
@@ -911,7 +999,7 @@ static bool draw_item(Form& f, FormItem& i, const Rect& r, float dx, float dy, c
 // These have a surface of their own that takes the colors and corners. The others get one laid behind them.
 static bool has_surface(int kind) {
     switch (kind) {
-    case F_BUTTON: case F_TILE: case F_COMBO: case F_MULTI: case F_INPUT: case F_TEXTAREA: case F_NUMBER: case F_LIST: case F_TABLE: case F_STAT: case F_CARD: case F_ICONPICKER: case F_ALERT: case F_EFFECT: case F_SHAPE: return true;
+    case F_BUTTON: case F_TILE: case F_COMBO: case F_MULTI: case F_INPUT: case F_TEXTAREA: case F_NUMBER: case F_LIST: case F_TABLE: case F_STAT: case F_CARD: case F_ICONPICKER: case F_ALERT: case F_EFFECT: case F_SHAPE: case F_CAROUSEL: case F_PLAYER: case F_TREND: case F_CODEBOX: return true;
     default: return false;
     }
 }
@@ -978,6 +1066,7 @@ static void draw_items(Form& f, int parent, int page, float ox, float oy, float 
         const bool ch = draw_item(f, i, r, gw + now.w, gh + now.h, view, depth, styled ? around : g->th, now.reveal);
         while (g->ids.size() > depthId) id_pop();
         if (!i.enabled) mg_disabled_end();
+        if (i.look.mask || i.look.fade) mask_from(from, {r.x, r.y, r.w, std::max({r.h, top().y - gap - r.y, 1.f})}, i.look.mask, i.look.cut, fade_sides(i.look.fade), i.look.fading);
         if (!i.tooltip.empty() && !view.design && !FORM_KINDS[i.kind].box) mg_tooltip(i.tooltip.c_str());
         if (i.look.effect > 0) {
             g->last.r = {r.x, r.y, r.w, std::max(r.h, i.high)}; g->last.radius = M(i.kind == F_CARD ? MG_METRIC_CARD_RADIUS : MG_METRIC_FIELD_RADIUS);
@@ -1238,6 +1327,8 @@ int mg_form_window(const char* form, unsigned flags) {
     const float seen = clampf(f->look.opacity, 0, 100) / 100;
     if (!f->background.empty() && flags & MG_WINDOW_FILL && liquid()) { const float a = g->alpha; g->alpha *= seen; mg_background(f->background.c_str()); g->alpha = a; } // glass shows what is behind it
     if (f->look.shadow > 0) g->th.m[MG_METRIC_SHADOW] = f->look.shadow / 40;
+    if (!f->glass.empty()) glass_look(f->glass.c_str(), g->th);
+    if (!f->bloom.empty()) mg_bloom_preset(f->bloom.c_str());
     mg_window_opacity(seen);
     float w, h;
     window_size(*f, w, h);
@@ -1323,6 +1414,17 @@ int mg_form_set(const char* form, const char* control, const char* property, con
     if (f && control && !*control) return property && value && form_head_set(*f, property, value);
     FormItem* i = f ? f->find(control) : nullptr;
     return i && property && value && form_prop_set(*f, *i, property, value);
+}
+int mg_form_from_code(const char* form, const char* code) {
+    if (!form || !code) { g_error = "There is no code"; return 0; }
+    std::string t = code;
+    if (t.compare(0, 3, "\xEF\xBB\xBF") == 0) t.erase(0, 3);
+    const std::string whole = form_inside(t);
+    if (!whole.empty()) return mg_form_parse(form, whole.c_str());
+    Form f; f.name = form; f.title = form;
+    std::string err, left;
+    if (!form_from_code(f, t, err, left)) { g_error = err; return 0; }
+    return mg_form_parse(form, form_text(f).c_str());
 }
 const char* mg_form_code(const char* form, int language, int embed) { if (Project* p = project_get(form)) { mg_project_source(form); return give(project_code(*p, language, embed != 0)); } Form* f = form_get(form); return give(f ? form_code(*f, language, embed != 0) : ""); }
 

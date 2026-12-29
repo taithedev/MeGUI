@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
-    <Identity Id="MeGUI.Designer.taithedev" Version="1.13.1" Language="en-US" Publisher="taithedev" />
+    <Identity Id="MeGUI.Designer.taithedev" Version="1.14.0" Language="en-US" Publisher="taithedev" />
     <DisplayName>MeGUI Designer</DisplayName>
-    <Description xml:space="preserve">Draw, animate or write the windows of MeGUI inside Visual Studio. Opens .megui files in a visual designer, like the one of WinForms.</Description>
+    <Description xml:space="preserve">Draw, animate or write the windows of MeGUI inside Visual Studio. Opens .megui files in a visual designer, like the one of WinForms. New ones: Add, New Item, MeGUI Form.</Description>
     <MoreInfo>https://github.com/taithedev/MeGUI</MoreInfo>
     <License>LICENSE.txt</License>
     <Tags>gui, ui, designer, C++, C#, forms, megui</Tags>
@@ -19,5 +19,7 @@
   </Prerequisites>
   <Assets>
     <Asset Type="Microsoft.VisualStudio.VsPackage" Path="MeGUI.VisualStudio.pkgdef" />
+    <Asset Type="Microsoft.VisualStudio.ItemTemplate" Path="ItemTemplates" />
+    <Asset Type="Microsoft.VisualStudio.Assembly" Path="MeGUI.VisualStudio.dll" AssemblyName="MeGUI.VisualStudio, Version=1.14.0.0, Culture=neutral, PublicKeyToken=null" />
   </Assets>
 </PackageManifest>

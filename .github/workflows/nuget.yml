@@ -64,14 +64,14 @@ jobs:
       - run: >
           cmake -S . -B build -A x64 -DMEGUI_TESTS=OFF
           -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
-      - run: cmake --build build --config Release --target megui_creator megui_designer megui_mcp --parallel
+      - run: cmake --build build --config Release --target megui_hub megui_designer megui_mcp --parallel
       - run: ./visualstudio/build.ps1 build/Release/megui_designer.exe build/Release
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
           name: designer
           path: |
-            build/Release/megui_creator.exe
+            build/Release/megui_hub.exe
             build/Release/megui_mcp.exe
             build/Release/megui_designer.exe
             build/Release/MeGUI.Designer.vsix

@@ -1,6 +1,6 @@
 # megui_embed_forms(<program> <file.megui>...)
 # Puts the forms into the program itself, so nothing of MeGUI has to be beside it. mg_form_load("file.megui") finds them there.
-# In a debug build the program also follows the file, so what you save in MeGUI Creator appears at once (mg_form_live).
+# In a debug build the program also follows the file, so what you save in MeGUI Hub appears at once (mg_form_live).
 if(CMAKE_SCRIPT_MODE_FILE) # cmake -DIN=... -DOUT=... -P MeGUIForms.cmake
   file(READ "${IN}" hex HEX)
   string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," bytes "${hex}")

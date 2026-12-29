@@ -1,3 +1,29 @@
+**New in 1.14.0: MeGUI Creator is MeGUI Hub now, and forms get functions.**
+
+**Visual Studio**
+
+- **Add > New Item > MeGUI Form** for C#, Visual Basic and C++: a form and a script beside it.
+- **Functions in their own script:** F7 opens the script at the function of the selected control, and writes it if it is new.
+- **A form that has code in it** no longer ends in an error. The designer offers to make it a form again.
+- **Updates come by themselves** from now on. To get this version, close Visual Studio, download `MeGUI.Designer.vsix` below and double-click it once.
+
+**Everywhere**
+
+- **All languages have it:** C++, C#, F#, Visual Basic, PowerShell, Python, Java, JavaScript, Lua, Rust and Unity use the same 1.14 core.
+- **MeGUI Hub** is the new name of the app. Your files, your account and your settings stay as they are. In CMake the program is now `megui_hub`.
+- **In your game:** choose what a control does, and the Code tab writes the function for Unity or Roblox. New guides for [Unity](unity.md) and [Roblox](roblox.md).
+- **316 themes** (54 before), **182 backgrounds** (150 before) and **43 soundtracks** (25 before). 18 backgrounds follow the mouse, the keys, the music or the window.
+- **Masks and faded edges** on any control, 16 presets for glass and 14 for bloom.
+- **Microphone:** `mg_voice` and a mark that shows who is talking.
+- **New controls:** stepper, like button, swatches, compass, battery, music player, quote, code box, carousel, wheel, trend and 3D model.
+- **70 ready movements** (32 before) and **25 kinds of particles** (11 before).
+- **Elements of your own:** keep what you made in the toolbox.
+- **Together:** undo and redo for the team, a list of all steps, and you see what everybody is working on. Invite people by the name of their account.
+- **Earlier versions** of the forms in your account, up to ten each.
+- **AI in one click:** the Hub finds Claude, Codex and others and connects them. Or use a key of your own.
+
+Invitations by name and earlier versions of forms need the new server from `marketplace/`, which is not online yet.
+
 **New in 1.13.1: the designer in Visual Studio has everything MeGUI Creator has, and Unity has interfaces in the 3D world.**
 
 **Visual Studio**

@@ -12,6 +12,9 @@ export const TABLES = [
   "CREATE TABLE IF NOT EXISTS secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS badges (account TEXT NOT NULL, kind TEXT NOT NULL, at BIGINT NOT NULL, PRIMARY KEY (account, kind))", // kind: verified, or blocked
   "CREATE TABLE IF NOT EXISTS picks (form TEXT PRIMARY KEY, at BIGINT NOT NULL)", "CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, value TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS versions (id TEXT PRIMARY KEY, form TEXT NOT NULL, account TEXT NOT NULL, body TEXT NOT NULL, size INTEGER NOT NULL, at BIGINT NOT NULL)", // what a kept form was before
+  "CREATE TABLE IF NOT EXISTS invites (id TEXT PRIMARY KEY, sender TEXT NOT NULL, receiver TEXT NOT NULL, title TEXT NOT NULL, code TEXT NOT NULL, at BIGINT NOT NULL, UNIQUE (sender, receiver))", // to work on a form together
+  "CREATE INDEX IF NOT EXISTS versions_account ON versions (account, at)", "CREATE INDEX IF NOT EXISTS invites_receiver ON invites (receiver)",
   "CREATE INDEX IF NOT EXISTS sessions_account ON sessions (account)", "CREATE INDEX IF NOT EXISTS shared_account ON shared (account)",
 ];
 // Pieces of SQL. The badge comes from the account that shared a form, never from the name that is written on it.
@@ -20,7 +23,7 @@ const BADGE = `CASE WHEN accounts.owner = 1 THEN 'owner' WHEN ${has("verified")}
 export const ROW = `forms.*, COALESCE((SELECT ${BADGE} FROM shared JOIN accounts ON accounts.id = shared.account WHERE shared.form = forms.id), '') AS badge, (SELECT COUNT(*) FROM picks WHERE picks.form = forms.id) AS pick`;
 export const OPEN = "hidden = 0 AND NOT EXISTS (SELECT 1 FROM shared JOIN badges ON badges.account = shared.account WHERE shared.form = forms.id AND badges.kind = 'blocked')";
 const MINUTE = 60000, DAY = 86400000, NEVER = 99991231, LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // without the ones that look alike
-const FREE = { forms: 30, bytes: 2 << 20 }, PRO = { forms: 500, bytes: 40 << 20 }, OWNER = { forms: 2000, bytes: 100 << 20 }, FORM = 262144;
+const FREE = { forms: 30, bytes: 2 << 20 }, PRO = { forms: 500, bytes: 40 << 20 }, OWNER = { forms: 2000, bytes: 100 << 20 }, FORM = 262144, VERSIONS = 10, INVITES = 30, WAITING = 20, HOURS12 = DAY / 2;
 const hash = (s) => createHash("sha256").update(s).digest("hex");
 const code = (parts) => Array.from({ length: parts }, () => Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join("")).join("-");
 const bare = (s) => (typeof s === "string" ? s.toUpperCase().replace(/[^A-Z0-9]/g, "") : "");
@@ -58,7 +61,7 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
   const session = async (account) => {
     const token = randomBytes(32).toString("base64url");
     await db.q("DELETE FROM sessions WHERE used < ?", [now() - 90 * DAY]);
-    await db.q("DELETE FROM marks WHERE kind IN ('try', 'join') AND at < ?", [now() - DAY]);
+    await db.q("DELETE FROM marks WHERE kind IN ('try', 'join', 'invite') AND at < ?", [now() - DAY]);
     await db.q("INSERT INTO sessions (hash, account, used) VALUES (?, ?, ?)", [hash(token), account, now()]);
     return token;
   };
@@ -80,9 +83,11 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
     return a ? { ...a, session: hash(t) } : null;
   };
 
+  // Who invited this account to work together. They end after half a day: nobody shares longer than that
+  const invited = async (a) => (await db.q(`SELECT invites.*, accounts.name AS name, ${BADGE} AS badge FROM invites JOIN accounts ON accounts.id = invites.sender WHERE receiver = ? AND invites.at > ? AND NOT ${has("blocked")} ORDER BY invites.at DESC`, [a.id, now() - HOURS12])).map((r) => ({ id: r.id, from: r.name, badge: r.badge, title: r.title, code: r.code, at: Number(r.at) }));
   const notice = async () => (await db.q("SELECT value FROM settings WHERE name = 'notice'"))[0]?.value ?? "";
   const answer = async (request, path, computer) => { // a Response, or null when this is not about accounts
-    const m = path.match(/^\/api\/(account|session|recover|mine|pro|owner|key)(?:\/([\w-]+))?$/), method = request.method;
+    const m = path.match(/^\/api\/(account|session|recover|mine|versions|version|invites|pro|owner|key)(?:\/([\w-]+))?$/), method = request.method;
     if (!m) return null;
     const [, what, more] = m;
     if (what === "key" && method === "GET") return json({ public: createPublicKey(await signer()).export({ format: "der", type: "spki" }).subarray(-32).toString("hex") });
@@ -141,12 +146,13 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
       }
       await db.q("DELETE FROM picks WHERE form IN (SELECT form FROM shared WHERE account = ?)", [a.id]);
       await db.q("DELETE FROM forms WHERE id IN (SELECT form FROM shared WHERE account = ?)", [a.id]);
-      for (const t of ["shared", "mine", "sessions", "badges"]) await db.q(`DELETE FROM ${t} WHERE account = ?`, [a.id]);
+      for (const t of ["shared", "mine", "sessions", "badges", "versions"]) await db.q(`DELETE FROM ${t} WHERE account = ?`, [a.id]);
+      await db.q("DELETE FROM invites WHERE sender = ? OR receiver = ?", [a.id, a.id]);
       await db.q("DELETE FROM accounts WHERE id = ?", [a.id]);
       return json({ ok: true });
     }
     if (what === "mine") {
-      if (!more && method === "GET") return json({ forms: (await db.q("SELECT id, name, size, at FROM mine WHERE account = ? ORDER BY at DESC", [a.id])).map((r) => ({ id: r.id, name: r.name, size: Number(r.size), at: Number(r.at) })), shared: (await db.q("SELECT forms.* FROM shared JOIN forms ON forms.id = shared.form WHERE account = ? ORDER BY at DESC", [a.id])).map((r) => ({ ...shown(r), text: undefined, hidden: Number(r.hidden) === 1 })) });
+      if (!more && method === "GET") return json({ invites: await invited(a), forms: (await db.q("SELECT id, name, size, at FROM mine WHERE account = ? ORDER BY at DESC", [a.id])).map((r) => ({ id: r.id, name: r.name, size: Number(r.size), at: Number(r.at) })), shared: (await db.q("SELECT forms.* FROM shared JOIN forms ON forms.id = shared.form WHERE account = ? ORDER BY at DESC", [a.id])).map((r) => ({ ...shown(r), text: undefined, hidden: Number(r.hidden) === 1 })) });
       if (!more && method === "POST") {
         const title = name.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, " ").slice(0, 60), text = o.text, size = typeof text === "string" ? Buffer.byteLength(text) : 0;
         if (!title) return no(400, "It needs a name");
@@ -154,11 +160,34 @@ export function accounts({ db, salt, now, json, no, read, shown }) {
         if (size > FORM) return no(413, "The form is too large, 256 KB is the most");
         const room = space(a), [m2] = await db.q("SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM mine WHERE account = ? AND name <> ?", [a.id, title]);
         if (Number(m2.n) >= room.forms || Number(m2.size) + size > room.bytes) return no(409, `Your account is full: ${room.forms} forms and ${room.bytes >> 20} MB are the most${room === FREE ? ", and more with Pro" : ""}`);
+        await db.q("INSERT INTO versions (id, form, account, body, size, at) SELECT ?, id, account, body, size, at FROM mine WHERE account = ? AND name = ? AND body <> ?", [randomBytes(8).toString("hex"), a.id, title, text]);
         const [r] = await db.q("INSERT INTO mine (id, account, name, body, size, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (account, name) DO UPDATE SET body = excluded.body, size = excluded.size, at = excluded.at RETURNING id", [randomBytes(8).toString("hex"), a.id, title, text, size, now()]);
+        // the last ten of each form, and all of them together no more than the account has room
+        await db.q("DELETE FROM versions WHERE account = ? AND id IN (SELECT id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY form ORDER BY at DESC, id) AS nr, SUM(size) OVER (ORDER BY at DESC, id) AS sum FROM versions WHERE account = ?) AS v WHERE nr > ? OR sum > ?)", [a.id, a.id, VERSIONS, room.bytes]);
         return json({ id: r.id }, 201);
       }
       if (more && method === "GET") { const [r] = await db.q("SELECT name, body FROM mine WHERE id = ? AND account = ?", [more, a.id]); return r ? json({ name: r.name, text: r.body }) : no(404, "This form is not in your account any more"); }
-      if (more && method === "DELETE") { await db.q("DELETE FROM mine WHERE id = ? AND account = ?", [more, a.id]); return json({ ok: true }); }
+      if (more && method === "DELETE") { await db.q("DELETE FROM mine WHERE id = ? AND account = ?", [more, a.id]); await db.q("DELETE FROM versions WHERE form = ? AND account = ?", [more, a.id]); return json({ ok: true }); }
+    }
+    if (what === "versions" && more && method === "GET") return json({ versions: (await db.q("SELECT id, size, at FROM versions WHERE form = ? AND account = ? ORDER BY at DESC, id", [more, a.id])).map((r) => ({ id: r.id, size: Number(r.size), at: Number(r.at) })) });
+    if (what === "version" && more && method === "GET") { const [r] = await db.q("SELECT versions.body AS body, mine.name AS name FROM versions JOIN mine ON mine.id = versions.form WHERE versions.id = ? AND versions.account = ?", [more, a.id]); return r ? json({ name: r.name, text: r.body }) : no(404, "This version is not kept any more"); }
+    if (what === "invites") {
+      if (!more && method === "GET") return json({ invites: await invited(a) });
+      if (!more && method === "POST") {
+        const title = (typeof o.title === "string" ? o.title : "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, " ").trim().slice(0, 60);
+        if (typeof o.code !== "string" || !/^[\x21-\x7e]{10,200}$/.test(o.code)) return no(400, "This is no invitation");
+        if (Number(a.blocked)) return no(403, "The owner of this server does not let your account invite people");
+        if (await many(a.id, "invite", DAY) >= INVITES) return no(429, `You can invite ${INVITES} times a day`);
+        await count(a.id, "invite"); // names that do not exist count too, so nobody can go through all of them
+        const [b] = await db.q("SELECT id, name FROM accounts WHERE low = ?", [name.toLowerCase()]);
+        if (!b) return no(404, "There is no account with that name");
+        if (b.id === a.id) return no(400, "That is you");
+        await db.q("DELETE FROM invites WHERE at < ?", [now() - HOURS12]);
+        if (Number((await db.q("SELECT COUNT(*) AS n FROM invites WHERE receiver = ? AND sender <> ?", [b.id, a.id]))[0].n) >= WAITING) return no(409, "Too many invitations wait for this person");
+        await db.q("INSERT INTO invites (id, sender, receiver, title, code, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (sender, receiver) DO UPDATE SET title = excluded.title, code = excluded.code, at = excluded.at", [randomBytes(8).toString("hex"), a.id, b.id, title, o.code, now()]);
+        return json({ ok: true, name: b.name }, 201);
+      }
+      if (more && method === "DELETE") { await db.q("DELETE FROM invites WHERE id = ? AND (receiver = ? OR sender = ?)", [more, a.id, a.id]); return json({ ok: true }); }
     }
     if (what === "pro" && !more && method === "POST") { // a code that was bought
       if (boss(a)) return no(400, "You are the owner: your Pro never ends. Keep the code for somebody else");

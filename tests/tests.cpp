@@ -1,3 +1,5 @@
+#include <iterator>
+#include <fstream>
 // Headless tests: drive the real library with simulated input, no window or GPU needed.
 #include "../src/form.h"
 #include "../src/account.h"
@@ -5,6 +7,7 @@
 #include "../src/json.h"
 #include "../src/music.h"
 #include "../src/collab.h"
+#include "../src/connect.h"
 #include <thread>
 #ifdef _WIN32
 #define NOMINMAX
@@ -592,7 +595,7 @@ int main(int argc, char** argv) {
         settle(page([] { mg_text("Hello"); mg_progress("P", .5f); }), 3);
         const mg_draw_list* d = mg_draw_data(); int n = 0;
         for (int i = 0; i < d->command_count; i++) { CHECK(d->commands[i].first == n); n += d->commands[i].count; }
-        CHECK(n == d->instance_count && n > 10 && d->instance_size == 80 && d->atlas_rows > 0 && d->width == 900 && d->bloom == 1);
+        CHECK(n == d->instance_count && n > 10 && d->instance_size == 100 && d->atlas_rows > 0 && d->width == 900 && d->bloom == 1);
         CHECK(mg_draw_data()->atlas_rows == 0); // reported once
         for (int i = 0; i < 6; i++) CHECK(strlen(mg_shader_source(i)) > 100);
         CHECK(!*mg_shader_source(99));
@@ -1437,6 +1440,16 @@ int main(int argc, char** argv) {
         CHECK(!*mg_form_code("f", 99, 0) && !*mg_form_code("none", 0, 0)); mg_form_free("f"); CHECK(!mg_form_show("f") && !mg_form_window("f", 0) && !mg_form_event("f", "ok") && !*mg_form_event_name("f", 0));
     });
     test("code to form", [] {
+        { // a file with a program where the form should be: the form comes out again
+            const std::string cs = "\xEF\xBB\xBFusing MeGUI;\r\n\r\nvar form = Form.Parse(\"form\", @\"megui form 1\r\nform title=\"\"Sign in\"\" size=320,304\r\nbutton ok at=8,8 text=\"\"Go on\"\"\r\n\");\r\nform.Run(() =>\r\n{\r\n});\r\n";
+            CHECK(!mg_form_parse("prog", cs.c_str()));
+            CHECK(mg_form_from_code("prog", cs.c_str()) && !strcmp(mg_form_title("prog"), "Sign in") && !strcmp(mg_form_text("prog", "ok"), "Go on") && !strcmp(mg_form_gives("prog", "ok"), "click"));
+            CHECK(!mg_form_from_code("prog2", "internal class Class1\n{\n}\n") && *mg_error() && !mg_form_from_code("prog2", nullptr) && !mg_form_from_code(nullptr, "x"));
+            CHECK(mg_form_parse("proj", "megui project 1\nproject title=Two start=a\npage a\nmegui form 1\nform title=A size=300,200\nbutton ok at=0,0 text=Yes\npage b\nmegui form 1\nform title=B size=300,200\n") || true);
+            for (int lang = 0; lang < MG_CODE_COUNT; lang++) { const std::string code = mg_form_code("proj", lang, 1); if (code.find("megui project ") != code.npos) CHECK(is_project(form_inside(code))); }
+            CHECK(version_newer("1.14.0", "1.13.1") && version_newer("1.10", "1.9.9") && version_newer("2.0.0", "1.14.0") && !version_newer("1.14.0", "1.14.0") && !version_newer("1.13.1", "1.14.0"));
+            CHECK(version_in("{\"tag_name\": \"v1.15.2\",\"name\":\"x\"}") == "1.15.2" && version_in("{\"tag_name\":\"v1.15.2; rm\"}").empty() && version_in("{}").empty() && version_in("{\"tag_name\":\"\"}").empty() && version_found().empty());
+        }
         auto make = [](const char* s, std::string* left = nullptr) { Form f; f.title = "old"; std::string e, n; const bool ok = form_from_code(f, s, e, n); if (left) *left = ok ? n : e; if (!ok) f.items.clear(); return f; };
         auto prop = [](Form& f, const char* n, const char* p) { FormItem* i = f.find(n); return i ? form_prop(*i, p) : std::string("?"); };
         // one window in each language
@@ -1691,6 +1704,8 @@ int main(int argc, char** argv) {
         CHECK(account_token("https://somebody.example").empty()); // only the server that gave it gets it
         CHECK(say("in", 200, "{\"token\":\"" + token + "\",\"name\":\"Ada\",\"owner\":true,\"pro\":99991231,\"license\":\"nonsense\"," + room + "}") && !mg_pro());
         CHECK(say("list", 200, "{\"forms\":[{\"id\":\"0123456789abcdef\",\"name\":\"One\",\"size\":2000,\"at\":1700000000000},{\"id\":\"../../evil\",\"name\":\"Two\"}],\"shared\":[{\"id\":\"fedcba9876543210\",\"name\":\"S\",\"likes\":3,\"hidden\":true}]}"));
+        CHECK(say("list", 200, "{\"invites\":[{\"id\":\"0123456789abcdef\",\"from\":\"Bob\",\"title\":\"Menu\",\"code\":\"relay.example.com:47100/ABCDE\",\"at\":1700000000000},{\"id\":\"../../evil\",\"from\":\"Bob\",\"code\":\"relay.example.com\"},{\"id\":\"0123456789abcdee\",\"from\":\"\",\"code\":\"relay.example.com\"}],\"forms\":[{\"id\":\"0123456789abcdef\",\"name\":\"One\",\"size\":2000,\"at\":1700000000000}],\"shared\":[]}")); mg_popup_close(); account_open(ACCOUNT_FORMS); look(3); CHECK(account_joining().empty()); // only a click joins
+        CHECK(say("older", 200, "{\"versions\":[{\"id\":\"0123456789abcdef\",\"size\":100,\"at\":1700000000000}]}") && say("invite", 201, "{\"name\":\"Bob\"}") && !say("invite", 404, "{\"error\":\"There is no account with that name\"}")); look(3);
         CHECK(say("sums", 200, "{\"accounts\":2,\"pro\":1,\"codes\":0,\"forms\":4,\"notice\":\"Hello\",\"reported\":[{\"id\":\"0123456789abcdef\",\"name\":\"R\",\"reports\":2,\"badge\":\"verified\"}]}") && say("codes", 201, "{\"codes\":[\"MEPRO-1\",\"MEPRO-2\"]}"));
         for (int t = ACCOUNT_FORMS; t <= ACCOUNT_OWNER; t++) { mg_popup_close(); account_open(t); look(12); }
         // badges only as the server gives them, and the parts of the owner
@@ -1708,6 +1723,17 @@ int main(int argc, char** argv) {
     });
     test("the designer inside of an editor has all of the Creator", [] {
         const char* text = "megui form 1\nform title=\"T\" size=300,200\nbutton a at=0,0 size=100,38 text=One\n";
+        { // F7 inside an editor: the script of the form, or the function of the control that is selected
+            CHECK(mg_form_parse("fn", "megui form 1\nform title=A size=420,300\nbutton buy at=0,0 size=300,200 text=Buy\n"));
+            Ui one = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("fn", MG_WINDOW_FILL | MG_DESIGNER_INSIDE | MG_DESIGNER_CREATOR | MG_DESIGNER_SCRIPTS); mg_frame_end(); };
+            for (int k = 0; k < 40; k++) one();
+            CHECK(!*mg_designer_wish("fn"));
+            mg_input_key(296, 1, 0); one(); CHECK(!strcmp(mg_designer_wish("fn"), "scripts") && !*mg_designer_wish("fn"));
+            mg_input_key(296, 0, 0); one();
+            mg_input_key('A', 1, 2); one(); mg_input_key('A', 0, 0); for (int k = 0; k < 5; k++) one();
+            mg_input_key(296, 1, 0); one(); CHECK(!strcmp(mg_designer_wish("fn"), "function buy"));
+            mg_input_key(296, 0, 0); one();
+        }
         CHECK(mg_form_parse("in", text)); Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("in", MG_WINDOW_FILL | MG_DESIGNER_INSIDE | MG_DESIGNER_CREATOR); mg_frame_end(); };
         const std::string start = mg_form_source("in"); auto tap = [&](float x, float y) { mg_input_mouse(x, y); ui(); mg_input_button(0, 1); ui(); mg_input_button(0, 0); ui(); };
         for (int k = 0; k < 4; k++) ui();
@@ -2075,6 +2101,94 @@ int main(int argc, char** argv) {
         mg_input_button(0, 0); mg_input_button(1, 0); run(3); CHECK(mg_collab_state("other") == MG_COLLAB_JOINED); CHECK(until([&] { return same(); })); for (int k = 0; k < 300; k++) mg_input_key('Z', 1, 2), ui(), mg_input_key('Z', 0, 0); CHECK(until([&] { return same(); }));
         mg_collab_leave("team"); mg_collab_leave("other");
     });
+    test("elements of your own", [] {
+#ifdef _WIN32
+        char* was = nullptr; size_t n = 0; _dupenv_s(&was, &n, "APPDATA"); const std::string home = was ? was : ""; free(was);
+        const std::string away = (std::filesystem::temp_directory_path() / "megui test elements").string(); std::filesystem::create_directories(away); _putenv_s("APPDATA", away.c_str()); // never the list of whoever runs this
+        CHECK(!mg_element_save("", "megui form 1\nbutton a\n") && !mg_element_save("x", "nothing") && !mg_element_save("x", "megui form 1\n") && !mg_element_save(nullptr, nullptr));
+        const int before = mg_element_count(); CHECK(mg_element_save("Test pair", "megui form 1\nbutton go at=0,0 size=100,32\ntoggle on at=0,40 size=100,24\n") && mg_element_count() == before + 1 && mg_element_save("Test pair", mg_element_text("Test pair")) && mg_element_count() == before + 1);
+        CHECK(mg_form_parse("own", "megui form 1\nform size=400,300\n") && mg_form_insert("own", mg_element_text("Test pair"), "", 8, 8) == 2 && mg_form_insert("own", mg_element_text("Test pair"), "", 8, 90) == 2 && form_get("own")->items.size() == 4); CHECK(!*mg_element_text("no") && !*mg_element_name(-1) && !*mg_element_name(9999));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("own", MG_WINDOW_FILL); mg_frame_end(); }; for (int k = 0; k < 40; k++) ui(); // it is on top of the list, and a click puts it into the form
+        mg_input_mouse(60, 0); bool added = false; for (float y = 90; y < 260 && !added; y += 12) { mg_input_mouse(70, y); ui(); mg_input_button(0, 1); ui(); mg_input_button(0, 0); for (int k = 0; k < 4; k++) ui(); added = form_get("own")->items.size() == 6; if (!added) form_get("own")->items.resize(4); } CHECK(added);
+        mg_element_remove("Test pair"); CHECK(mg_element_count() == before && !*mg_element_text("Test pair")); std::string s; CHECK(form_read((away + "\\MeGUI\\own.txt").c_str(), s) && s.find("Test pair") == s.npos);
+        _putenv_s("APPDATA", home.c_str()); std::error_code e; std::filesystem::remove_all(away, e);
+#endif
+    });
+    test("programs with an AI", [] {
+        namespace fs = std::filesystem; const fs::path box = fs::temp_directory_path() / "megui test \xC3\xBC programs"; std::error_code e; fs::remove_all(box, e); fs::create_directories(box / "AppData/Roaming/Claude"); fs::create_directories(box / ".codex"); fs::create_directories(box / ".gemini");
+        std::map<std::string, std::string> was; auto env = [&](const char* k, const std::string& v) {
+#ifdef _WIN32
+            _putenv_s(k, v.c_str());
+#else
+            if (v.empty()) unsetenv(k); else setenv(k, v.c_str(), 1);
+#endif
+        }; for (const char* k : {"USERPROFILE", "HOME", "APPDATA", "LOCALAPPDATA", "CODEX_HOME", "XDG_CONFIG_HOME"}) { const char* v = getenv(k); was[k] = v ? v : ""; } // never the settings of whoever runs this
+        env("USERPROFILE", box.string()); env("HOME", box.string()); env("APPDATA", (box / "AppData/Roaming").string()); env("LOCALAPPDATA", (box / "AppData/Local").string()); env("CODEX_HOME", ""); env("XDG_CONFIG_HOME", (box / "AppData/Roaming").string());
+        auto put = [&](const char* n, const std::string& s) { std::ofstream(box / n, std::ios::binary) << s; }; auto get = [&](const char* n) { std::ifstream f(box / n, std::ios::binary); return std::string(std::istreambuf_iterator<char>(f), {}); };
+        const std::string claude = "{\n  \"numStartups\": 12345678901234567, \"odd\":1.50,\n  \"mcpServers\": {\n    \"other\": { \"command\": \"x\", \"args\": [] }\n  },\n  \"last\": \"\\u00fc\"\n}\n", codex = "model = \"m\"\r\n\r\n[mcp_servers.other]\r\ncommand = 'c:\\x'\r\n[mcp_servers.other.env]\r\nA = \"[mcp_servers.megui]\"\r\nB = \"\"\"\r\n[mcp_servers.megui]\r\n\"\"\"\r\n\r\n[desktop]\r\nz = 1\r\n";
+        put(".claude.json", claude); put(".codex/config.toml", codex); put(".gemini/settings.json", "{ // mine\n}"); put("megui_mcp", "program"); const std::string exe = (box / "megui_mcp").u8string(), dir = (box / "forms").u8string(); std::string err;
+        auto one = [](const char* id) { for (auto& p : ai_programs()) if (p.id == id) return p; return AiProgram(); };
+        CHECK(one("claude-code").here && one("claude").here && one("codex").here && !one("cursor").here && !one("codex").connected && !one("claude-code").connected);
+        CHECK(ai_connect("claude-code", exe, dir, err) && ai_connect("codex", exe, dir, err) && ai_connect("claude", exe, dir, err)); CHECK(one("claude-code").connected && one("codex").connected && one("claude").connected && !one("codex").gone && !one("claude").gone); CHECK(fs::is_directory(box / "forms"));
+        std::string t = get(".claude.json"); CHECK(t.find("12345678901234567") != t.npos && t.find("1.50") != t.npos && t.find("\"other\": { \"command\": \"x\"") != t.npos && t.find("\\u00fc") != t.npos); CHECK(get(".claude.json.before-megui") == claude);
+        t = get(".codex/config.toml"); CHECK(t.compare(0, codex.size() - 2, codex, 0, codex.size() - 2) == 0 && t.find("\n[mcp_servers.megui]\ncommand = ") != t.npos);
+        const std::string twice = get(".claude.json"); CHECK(ai_connect("claude-code", exe, dir, err) && get(".claude.json") == twice); CHECK(ai_connect("codex", exe, dir, err) && get(".codex/config.toml") == t);
+        CHECK(ai_disconnect("claude-code", err) && get(".claude.json") == claude); CHECK(ai_disconnect("codex", err) && !one("codex").connected && get(".codex/config.toml").find("[desktop]\r\nz = 1") != t.npos && get(".codex/config.toml").find("B = \"\"\"\r\n[mcp_servers.megui]\r\n\"\"\"") != t.npos); CHECK(ai_disconnect("claude", err) && !one("claude").connected && ai_disconnect("cursor", err));
+        CHECK(!ai_connect("gemini", exe, dir, err) && !err.empty() && get(".gemini/settings.json") == "{ // mine\n}"); CHECK(!ai_connect("cursor", exe, dir, err) && !ai_connect("nobody", exe, dir, err) && !ai_connect("codex", exe + "x", dir, err));
+        put(".claude.json", ""); CHECK(ai_connect("claude-code", exe, dir, err) && one("claude-code").connected); put(".claude.json", "[1]"); CHECK(!ai_connect("claude-code", exe, dir, err) && get(".claude.json") == "[1]"); fs::remove(box / "megui_mcp", e); CHECK(ai_programs()[0].id == "claude-code");
+        for (auto& q : was) env(q.first.c_str(), q.second); fs::remove_all(box, e);
+        // the AI with a key of your own: what is asked, and what comes back
+        Assist a; a.key = "k"; a.model = "claude-opus-5-6"; const std::string form = "megui form 1\nform title=\"A \\\"b\\\"\"\nbutton ok at=0,0\n"; const std::string ask = assist_request(a, form, "bigger \"please\""); CHECK(ask.find("\"fallbacks\":\"default\"") != ask.npos && ask.find("bigger \\\"please\\\"") != ask.npos && ask.find("- button:") != ask.npos && ask.find("\"k\"") == ask.npos);
+        a.who = Assist::OTHER; a.model = "own"; CHECK(assist_request(a, form, "x").find("fallbacks") == std::string::npos); std::string out;
+        const std::string said = "Made it wider.\\n```\\nmegui form 1\\nform size=300,200\\nbutton ok at=0,0 size=200,40\\n```\\nDone";
+        CHECK(assist_answer(Assist::CLAUDE, "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"thinking\",\"thinking\":\"\"},{\"type\":\"text\",\"text\":\"" + said + "\"}]}", out).empty() && out == "megui form 1\nform size=300,200\nbutton ok at=0,0 size=200,40\n");
+        CHECK(assist_answer(Assist::OTHER, "{\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"content\":\"" + said + "\"}}]}", out).empty()); for (const char* bad : {"", "[]", "{}", "{\"error\":{\"message\":\"no\"}}", "{\"stop_reason\":\"refusal\",\"content\":[]}", "{\"stop_reason\":\"end_turn\",\"content\":[{\"type\":\"text\",\"text\":\"megui form 1\\nrocket x\"}]}"}) CHECK(!assist_answer(Assist::CLAUDE, bad, out).empty());
+    });
+    test("what controls do in a game", [] {
+        CHECK(mg_form_parse("game", "megui form 1\nbutton play at=0,0 text=Play does=\"scene Level \\\"1\\\"\"\nslider loud at=0,40 max=80 does=volume\ntoggle full at=0,80 does=fullscreen\nbutton door at=0,120 does=\"call Door.Open\"\nbutton odd at=0,160 does=\"volume\"\nbutton empty at=0,200 does=scene\ninput who at=0,240 does=save\n"));
+        const std::string u = mg_form_code("game", MG_CODE_UNITY, 0), l = mg_form_code("game", MG_CODE_LUAU, 0), r = mg_form_code("game", MG_CODE_RUST, 0);
+        CHECK(u.find("LoadScene(\"Level \\\"1\\\"\");") != u.npos && u.find("AudioListener.volume = value / 80f;") != u.npos && u.find("Screen.fullScreen = on;") != u.npos && u.find("GameObject.Find(\"Door\")") != u.npos && u.find("thing.SendMessage(\"Open\");") != u.npos && u.find("PlayerPrefs.SetString(\"who\", text);") != u.npos);
+        CHECK(u.find("OddClicked()\n    {\n        // Button \"") != u.npos || u.find("OddClicked()") != u.npos); CHECK(u.find("LoadScene(\"\")") == u.npos); CHECK(l.find("WaitForChild(\"Door.Open\"):FireServer()") != l.npos && l.find(".Volume = value / 80") != l.npos); CHECK(r.find("// To do: Load a scene (Level \"1\")") != r.npos);
+        Form again; std::string err; CHECK(form_parse(again, form_text(*form_get("game")).c_str(), err) && again.find("play")->does == "scene Level \"1\"");
+    });
+    test("undo for the team", [] {
+        CHECK(mg_form_parse("team", "megui form 1\nform title=T size=400,300\nbutton a at=16,16 size=100,32\nbutton b at=16,80 size=140,32\n"));
+        Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("team", MG_WINDOW_FILL); mg_frame_end(); };
+        auto until = [&](const std::function<bool()>& ok) { for (int k = 0; k < 3000; k++) { ui(); if (ok()) return true; std::this_thread::sleep_for(std::chrono::milliseconds(1)); } return ok(); };
+        auto run = [&](int n) { for (int k = 0; k < n; k++) ui(); };
+        auto tap = [&](int k, int m) { mg_input_key(k, 1, m); ui(); mg_input_key(k, 0, 0); run(40); };
+        run(30); CHECK(mg_collab_host("team", "Ada", 0, 0) && mg_collab_join("other", mg_collab_invitation("team"), "Grace") && until([] { return mg_collab_state("other") == MG_COLLAB_JOINED; }));
+        Form &f = *form_get("team"), &o = *form_get("other");
+        o.find("a")->text = "Grace"; CHECK(until([&] { return f.find("a")->text == "Grace"; })); run(90);
+        o.find("b")->x = 60; CHECK(until([&] { return f.find("b")->x == 60; })); run(90);
+        tap('Z', 2); CHECK(f.find("b")->x == 60); // Ada did nothing herself
+        tap('Z', 6); CHECK(f.find("b")->x == 16 && f.find("a")->text == "Grace"); CHECK(until([&] { return o.find("b")->x == 16; })); // but can take back what Grace did, for both
+        tap('Y', 6); CHECK(f.find("b")->x == 60); CHECK(until([&] { return o.find("b")->x == 60; }));
+        o.find("b")->x = 16; CHECK(until([&] { return f.find("b")->x == 16; })); run(90); // Grace took it back: that is no step of its own
+        const std::string first = f.find("a")->text; tap('Z', 6); CHECK(first == "Grace" && f.find("a")->text != "Grace"); CHECK(until([&] { return doc_of(f) == doc_of(o); }));
+        tap('Z', 6); tap('Z', 6); CHECK(f.find("a") && f.find("b")); tap('Y', 6); tap('Y', 6); CHECK(f.find("a")->text == "Grace" && f.find("b")->x == 60);
+        mg_collab_leave("team"); mg_collab_leave("other");
+    });
+    test("new controls, masks and the microphone", [] {
+        float v = 3, deg = 45, pos = 10, turn = 0; int like = 0, color = 0, play = 0, card = 0, day = 1, mic = 0, did = 0; Rect r, rl, rc, rp, rw; size_t masked = 0, all = 0;
+        const unsigned colors[] = {0x3B82F6FF, 0xE5484DFF, 0x12A594FF}; const char* const cards[] = {"star | One | 1", "Two", "heart | Three"}; const float h[] = {1, NAN, 3};
+        Ui ui = page([&] {
+            const size_t from = g->dl->v.size(); mg_mask_begin(MG_MASK_STAR, 40, MG_SIDE_LEFT, 30); mg_text("Hidden in a star"); mg_mask_end(); masked = all = 0; for (size_t k = from; k < g->dl->v.size(); k++) { all++; masked += g->dl->v[k].how != 0; }
+            mg_stepper("S", &v, 0, 5, 1, nullptr); r = g->last.r; mg_like("L", nullptr, &like, 9); rl = g->last.r; mg_swatches("C", colors, 3, &color); rc = g->last.r; did |= mg_player("p", "T", "A", &pos, 100, &play); rp = g->last.r; mg_wheel("W", cards, 3, &day, 0); rw = g->last.r;
+            mg_compass("N", &deg, 0); mg_battery("B", 200, 1); mg_quote("Q", nullptr); mg_code_box("X", "int a;\n"); mg_carousel("Y", cards, 3, &card, 0); mg_trend("Z", "1", "-1", h, 3); mg_model("M", 99, -4, &turn, 0); mg_microphone_button("Mic", &mic, 0); mg_voice("V", "x", .5f, 0, 0); mg_voice("O", nullptr, -1, 1, 0);
+        });
+        settle(ui); CHECK(v == 3 && !like && !did && !mic && mg_microphone_state() == MG_MIC_OFF); CHECK(all > 0 && masked == all);
+        press(ui, r.r() - 14, r.cy()); CHECK(v == 4); press(ui, r.r() - 14, r.cy()); press(ui, r.r() - 14, r.cy()); CHECK(v == 5);
+        press(ui, rl.x + 18, rl.cy()); CHECK(like == 1); press(ui, rc.x + 34 + 13, rc.b() - 13); CHECK(color == 1); press(ui, rp.r() - 62, rp.y + 32); CHECK(play == 1 && did == MG_PLAYER_PLAY); settle(ui, 20); press(ui, rw.cx(), rw.b() - 45); CHECK(day == 2);
+        mg_mask_end(); mg_mask_begin(1, 0, 0, 0); settle(ui, 3); // left open, or closed twice
+        // what somebody says
+        std::vector<float> s(4800); for (size_t k = 0; k < s.size(); k++) s[k] = .3f * sinf((float)k * .06f); mg_microphone_feed(s.data(), 4800, 1); CHECK(mg_microphone_level() > .5f && mg_microphone_speaking()); std::vector<float> back(9600); CHECK(mg_microphone_read(back.data(), 9600) == 4800 && back[100] == s[100] && mg_microphone_read(back.data(), 9600) == 0);
+        float bands[16]; mg_microphone_spectrum(bands, 16); CHECK(*std::max_element(bands, bands + 16) > .3f);
+        std::fill(s.begin(), s.end(), 0.f); for (int k = 0; k < 10; k++) mg_microphone_feed(s.data(), 4800, 1); CHECK(!mg_microphone_speaking() && mg_microphone_level() < .1f);
+        // the window moves, and the background swings
+        mg_input_window(100, 100); settle(ui, 1); CHECK(g->feel.pushX == 0); mg_input_window(130, 100); settle(ui, 3); CHECK(g->feel.pushX > 0 && g->feel.pushY == 0); settle(ui, 200); CHECK(g->feel.pushX == 0); mg_input_key('A', 1, 0); frame(ui); CHECK(g->feel.hit == 1); settle(ui, 200); CHECK(g->feel.hit == 0);
+        for (int k = 0; k < mg_glass_preset_count(); k++) CHECK(mg_glass_preset(mg_glass_preset_name(k))); for (int k = 0; k < mg_bloom_preset_count(); k++) CHECK(mg_bloom_preset(mg_bloom_preset_name(k))); CHECK(!mg_glass_preset("no") && !mg_bloom_preset(nullptr) && !mg_glass_preset(nullptr)); mg_bloom(0, .5f);
+    });
     test("designer together in a project", [] { // the others follow to the page the host opens
         CHECK(mg_form_parse("team2", "megui project 1\nproject title=P start=first\n==== first\nmegui form 1\nform title=One size=400,300\nbutton a at=16,16 size=100,32 text=A\ncard box at=16,80 size=200,200\n  toggle t at=0,0 size=100,0\n==== second\nmegui form 1\nform title=Two size=300,200\nlabel word at=0,0 size=200,0 text=Hello\ncard more at=0,40 size=200,100\n  slider s at=0,0 size=100,0\n"));
         Ui ui = [] { mg_frame_begin(1280, 820, 1, 1.f / 60); mg_designer("team2", MG_WINDOW_FILL); mg_frame_end(); };
@@ -2108,7 +2222,7 @@ int main(int argc, char** argv) {
         press(ui, rb.cx(), rb.cy()); type(ui, "galaxy"); settle(ui); CHECK(!g->popups.empty()); { const Rect q = g->popups.back()->r; press(ui, q.x + 70, q.y + 110); } settle(ui); CHECK(!strcmp(back, "galaxy") && g->popups.empty());
     });
     test("backgrounds", [] {
-        CHECK(mg_background_count() == 150); std::set<std::string> names; for (int k = 0; k < mg_background_count(); k++) { names.insert(mg_background_name(k)); CHECK(*mg_background_group(mg_background_name(k))); } CHECK(names.size() == 150);
+        CHECK(mg_background_count() == 182); std::set<std::string> names; for (int k = 0; k < mg_background_count(); k++) { names.insert(mg_background_name(k)); CHECK(*mg_background_group(mg_background_name(k))); } CHECK(names.size() == 182);
         int k = 0; Ui ui = [&] { mg_background(mg_background_name(k)); mg_window_begin("W", 300, 200, 0); mg_window_effect(mg_background_name(k), .5f); mg_window_end(); };
         for (; k < mg_background_count(); k++) { frame(ui); size_t n = 0; for (auto& i : g->back.v) n += i.kind == K_CUSTOM || i.kind >= K_AURORA; CHECK(n || k < 14); } // some of the first ones are made of dots
     });

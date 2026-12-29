@@ -1,6 +1,7 @@
 // megui_mcp: lets an AI work on MeGUI forms. It speaks the Model Context Protocol on its standard input and output, so Claude, Codex, Gemini and Copilot can start it.
 //   megui_mcp [--folder <where the forms are>]     megui_mcp --setup    prints how to connect each of them
 // It reads and writes only .megui files inside that folder. It opens no network connection.
+#include "../src/connect.h"
 #include "../src/internal.h"
 #include "../src/form.h"
 #include "../src/collab.h"
@@ -110,7 +111,7 @@ void set_props(Form& f, FormItem* i, const Json& props) {
         for (const char* k : {"x", "y", "width", "height", "at", "size"}) there = there || (q.first == k && (i || (q.first != "x" && q.first != "y" && q.first != "at")));
         if (!there) throw Wrong{(i ? i->name : std::string("The form")) + " has no property \"" + q.first + "\". There are: " + [&] { std::string o = i ? "x, y, width, height" : "width, height"; for (const char* k : known) o += std::string(", ") + k; return o; }()};
         if (!(i ? form_prop_set(f, *i, q.first, v) : form_head_set(f, q.first, v))) throw Wrong{(i ? i->name : std::string("The form")) + ": \"" + v.substr(0, 60) + "\" is no " + q.first + (i && q.first == "style" ? std::string(". There are: ") + FORM_KINDS[i->kind].styles : "")};
-        if (!i && q.first == "theme" && !v.empty() && props["palette"].kind == Json::Null) { bool ok = false; for (int k = 0; k < theme_count(); k++) ok = ok || v == THEME_NAMES[k]; if (!ok) throw Wrong{"There is no theme \"" + v + "\", see list_looks"}; f.palette.clear(); }
+        if (!i && q.first == "theme" && !v.empty() && props["palette"].kind == Json::Null) { bool ok = false; for (int k = 0; k < theme_count(); k++) ok = ok || v == theme_name(k); if (!ok) throw Wrong{"There is no theme \"" + v + "\", see list_looks"}; f.palette.clear(); }
         if (!i && q.first == "background" && props["shader"].kind == Json::Null) { bool ok = v.empty(); for (int k = 0; k < mg_background_count(); k++) ok = ok || v == mg_background_name(k); if (!ok) throw Wrong{"There is no background \"" + v + "\", see list_looks"}; f.shader.clear(); }
         if (i && q.first == "icon" && !v.empty()) { bool ok = false; for (int k = 0; k < mg_icon_count(); k++) ok = ok || v == mg_icon_name(k); if (!ok) throw Wrong{i->name + ": there is no icon \"" + v + "\", see list_looks with what=icons"}; }
     }
@@ -155,20 +156,7 @@ struct Tool { const char *name, *title, *about, *schema; bool reads; std::functi
 #define PATH_ "\"path\":{\"type\":\"string\",\"description\":\"The .megui file, relative to the folder\"}"
 #define PAGE_ "\"page\":{\"type\":\"string\",\"description\":\"Of a project: which page. Without it, the first one\"}"
 
-std::string guide() {
-    std::string o = "MeGUI forms are windows for programs in C++, C, C#, Python, JavaScript, Java, Lua, Rust, Luau and Unity. A .megui file is text:\n\n"
-        "megui form 1\nform title=\"Sign in\" size=360,240 theme=nord\ninput user at=0,0 size=332 text=Name hint=\"you@example.com\"\nbutton ok at=0,70 size=332,40 text=\"Sign in\" icon=log-in style=accent anchor=left,right\n\n"
-        "- Units are pixels at 100%. size of the form is the room inside; at=0,0 is its top left corner. Controls inside of a card or tabs are indented by two spaces and count from inside of it.\n"
-        "- A property is key=value, with quotes around text with spaces. In quotes, \\n separates lines: items=\"One\\nTwo\". Programs find a control by its name, so give good names.\n"
-        "- anchor: left, top, right, bottom. Two opposite sides stretch it with the window.\n"
-        "- goes=<page>, back, close or https://... is where a click leads. sound=<name> is heard with it. Pages are in a project, see the tool pages.\n"
-        "- enter=<button> on an input: Enter presses that button, so typing and Enter adds, searches or sends.\n"
-        "- Every control: tooltip, enabled, visible, opacity (0-100), color, accent, fill, edge (#RRGGBBAA), radius, line, shadow, glow, font, turn, effect (" + std::string(FORM_EFFECTS) + "), motion (" + FORM_MOTIONS + "), delay.\n"
-        "- Of the form: title, size, theme, background, backdrop (0-100), titlebar, resize, sounds, music, and shader or palette for its own background or theme.\n"
-        "- A row is about 38 high and a label 20. Leave 8 to 16 between controls. After changes, use look_at_form and mend what overlaps.\n\nKinds: id (usual size) properties [styles]\n";
-    for (auto& k : FORM_KINDS) o += std::string("- ") + k.id + ": " + k.title + " (" + form_num(k.w) + (k.h > 0 ? " x " + form_num(k.h) : "") + ") " + k.props + (*k.styles ? std::string(" [") + k.styles + "]" : "") + (k.box ? " holds other controls" : "") + "\n";
-    return o;
-}
+std::string guide() { return form_guide(); }
 std::vector<Tool>& tools() {
     static std::vector<Tool> all = {
         {"megui_guide", "How forms work", "Read this first: the text format, all kinds of controls and their properties.", "{\"type\":\"object\",\"properties\":{}}", true, [](const Json&) { return Answer{guide(), ""}; }},
@@ -193,7 +181,7 @@ std::vector<Tool>& tools() {
             const std::string w = in["what"].text();
             std::string o;
             auto add = [&](const char* n) { if (has(n, in["search"].text())) o += (o.empty() ? "" : ", ") + std::string(n); };
-            if (w == "themes") for (int k = 0; k < theme_count(); k++) add(THEME_NAMES[k]);
+            if (w == "themes") for (int k = 0; k < theme_count(); k++) add(theme_name(k));
             else if (w == "backgrounds") for (int k = 0; k < mg_background_count(); k++) add(mg_background_name(k));
             else if (w == "icons") for (int k = 0; k < mg_icon_count(); k++) add(mg_icon_name(k));
             else if (w == "sounds") for (int k = 0; k < mg_sound_preset_count(); k++) add(mg_sound_preset(k));
@@ -220,7 +208,7 @@ std::vector<Tool>& tools() {
             if (w.many) { o = "A project with the pages "; for (auto& q : w.p.pages) o += (&q == &w.p.pages[0] ? "" : ", ") + q.name; o += ". It starts with " + w.p.pages[(size_t)w.p.start].name + ". This is " + w.p.pages[(size_t)w.page].name + ":\n\n"; }
             return Answer{o + form_text(w.f), ""};
         }},
-        {"edit_form", "Change a form", "Changes a form step by step. Either all steps happen or none. MeGUI Creator shows it at once when it has the file open. do: add (kind, name, into, tab, props), set (name, props; without a name the form itself), remove (name), rename (name, to), move (name, into, tab, props), front, back, insert (preset or text, into, x, y).", "{\"type\":\"object\",\"properties\":{" PATH_ "," PAGE_ ",\"changes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"do\":{\"type\":\"string\",\"enum\":[\"add\",\"set\",\"remove\",\"rename\",\"move\",\"front\",\"back\",\"insert\"]},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"into\":{\"type\":\"string\",\"description\":\"The card or tabs it belongs to\"},\"tab\":{\"type\":\"number\"},\"props\":{\"type\":\"object\",\"description\":\"For example {\\\"at\\\":\\\"0,40\\\",\\\"size\\\":\\\"200,38\\\",\\\"text\\\":\\\"Save\\\",\\\"icon\\\":\\\"save\\\"}\"},\"preset\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"}},\"required\":[\"do\"]}}},\"required\":[\"path\",\"changes\"]}", false, [](const Json& in) {
+        {"edit_form", "Change a form", "Changes a form step by step. Either all steps happen or none. MeGUI Hub shows it at once when it has the file open. do: add (kind, name, into, tab, props), set (name, props; without a name the form itself), remove (name), rename (name, to), move (name, into, tab, props), front, back, insert (preset or text, into, x, y).", "{\"type\":\"object\",\"properties\":{" PATH_ "," PAGE_ ",\"changes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"do\":{\"type\":\"string\",\"enum\":[\"add\",\"set\",\"remove\",\"rename\",\"move\",\"front\",\"back\",\"insert\"]},\"kind\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"to\":{\"type\":\"string\"},\"into\":{\"type\":\"string\",\"description\":\"The card or tabs it belongs to\"},\"tab\":{\"type\":\"number\"},\"props\":{\"type\":\"object\",\"description\":\"For example {\\\"at\\\":\\\"0,40\\\",\\\"size\\\":\\\"200,38\\\",\\\"text\\\":\\\"Save\\\",\\\"icon\\\":\\\"save\\\"}\"},\"preset\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"}},\"required\":[\"do\"]}}},\"required\":[\"path\",\"changes\"]}", false, [](const Json& in) {
             Work w = open(in);
             std::string o;
             if (in["changes"].kind != Json::Array || in["changes"].a.empty()) throw Wrong{"changes is a list with at least one step"};
@@ -289,7 +277,7 @@ std::vector<Tool>& tools() {
 void setup(const std::string& me) {
     std::string esc;
     for (char c : me) { if (c == '\\') esc += '\\'; esc += c; }
-    std::printf("Start each of these in the folder of your project.\n\n"
+    std::printf("The short way: megui_mcp --connect --folder <your project>. It finds the programs with an AI on this computer.\n\nBy hand, start each of these in the folder of your project.\n\n"
         "Claude Code\n  claude mcp add megui -- \"%s\"\n\n"
         "Claude for the desktop: Settings, Developer, Edit config\n  { \"mcpServers\": { \"megui\": { \"command\": \"%s\", \"args\": [\"--folder\", \"C:/your/project\"] } } }\n\n"
         "ChatGPT: in Codex\n  codex mcp add megui -- \"%s\"\n\n"
@@ -297,9 +285,29 @@ void setup(const std::string& me) {
         "GitHub Copilot: .vscode/mcp.json for Visual Studio Code, or .mcp.json beside the solution for Visual Studio\n  { \"servers\": { \"megui\": { \"type\": \"stdio\", \"command\": \"%s\", \"args\": [\"--folder\", \"${workspaceFolder}\"] } } }\n  Visual Studio does not know ${workspaceFolder}: write the folder there.\n", me.c_str(), esc.c_str(), me.c_str(), me.c_str(), esc.c_str());
 }
 
+int connect(const std::string& todo, const std::string& who, std::string me) { // --programs, --connect [name], --disconnect [name]
+    std::error_code e;
+#ifdef _WIN32
+    if (!fs::exists(fs::u8path(me), e)) me += ".exe";
+#endif
+    int bad = 0, done = 0;
+    for (auto& p : ai_programs()) {
+        if (todo == "--programs") { std::printf("%-12s %-32s %s\n", p.id.c_str(), p.title.c_str(), !p.here ? "not on this computer" : p.gone ? "connected, but with a program that is gone" : p.connected ? "connected" : "found"); continue; }
+        if (who == "all" ? !p.here || (todo == "--disconnect" && !p.connected) : who != p.id) continue;
+        std::string err;
+        const bool ok = todo == "--connect" ? ai_connect(p.id, me, utf8(folder), err) : ai_disconnect(p.id, err);
+        done++; bad += !ok;
+        if (ok) std::printf("%s: %s\n", p.title.c_str(), todo == "--connect" ? ("connected. " + p.then).c_str() : "disconnected");
+        else std::fprintf(stderr, "%s: %s\n", p.title.c_str(), err.c_str());
+    }
+    if (todo != "--programs" && !done) { std::fprintf(stderr, who == "all" ? "Nothing to do. See megui_mcp --programs\n" : "There is no %s. See megui_mcp --programs\n", who.c_str()); return 1; }
+    return bad ? 1 : 0;
+}
+
 int main(int argc, char** argv) {
     std::error_code e;
     folder = fs::current_path(e);
+    std::string todo, who = "all";
     std::vector<fs::path> args(argv, argv + argc);
 #ifdef _WIN32
     if (LPWSTR* wide = CommandLineToArgvW(GetCommandLineW(), &argc)) { args.assign(wide, wide + argc); LocalFree(wide); } // folders in any language
@@ -308,8 +316,10 @@ int main(int argc, char** argv) {
         const std::string a = utf8(args[(size_t)k]);
         if (a == "--setup") { setup(utf8(fs::absolute(args[0], e).make_preferred())); return 0; }
         if (a == "--folder" && k + 1 < argc) folder = args[(size_t)++k];
+        if (a == "--connect" || a == "--disconnect" || a == "--programs") { todo = a; if (k + 1 < argc && args[(size_t)k + 1].string().compare(0, 2, "--")) who = utf8(args[(size_t)++k]); }
     }
     folder = fs::weakly_canonical(folder, e);
+    if (!todo.empty()) return connect(todo, who, utf8(fs::absolute(args[0], e).make_preferred()));
     if (!fs::is_directory(folder, e)) { std::fprintf(stderr, "There is no folder %s\n", utf8(folder).c_str()); return 2; }
 #ifdef _WIN32
     _setmode(_fileno(stdin), _O_BINARY);

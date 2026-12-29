@@ -793,6 +793,18 @@ void frame_begin(float w, float h, float scale, float dt) {
     c.desc.clear();
     atlas_frame();
 
+    { // what backgrounds can react to
+        auto& f = c.feel;
+        float l = 0, r = 0;
+        if (!f.forced) { mg_sound_level(&l, &r); l = std::max({l, r, mg_microphone_level()}); f.music = lerpf(f.music, clampf(l * 1.5f, 0, 1), 1 - expf(-c.dt * (l * 1.5f > f.music ? 28.f : 7.f))); }
+        f.hit = c.pressed[0] || c.pressed[1] || !c.keys.empty() ? 1 : f.hit * expf(-c.dt * 2.6f);
+        if (f.hit < .004f) f.hit = 0;
+        // the content stays behind when the window moves, and swings back
+        f.vx += (-f.pushX * 95 - f.vx * 7) * c.dt; f.vy += (-f.pushY * 95 - f.vy * 7) * c.dt;
+        f.pushX = clampf(f.pushX + f.vx * c.dt, -1, 1); f.pushY = clampf(f.pushY + f.vy * c.dt, -1, 1);
+        if (fabsf(f.pushX) + fabsf(f.vx) < .003f) f.pushX = f.vx = 0;
+        if (fabsf(f.pushY) + fabsf(f.vy) < .003f) f.pushY = f.vy = 0;
+    }
     float k = c.animOn ? 1 - expf(-9 * motion_dt()) : 1;
     for (int i = 0; i < MG_COL_COUNT; i++) {
         Col &a = c.th.c[i], b = c.thTo.c[i];
@@ -985,7 +997,7 @@ using namespace mg;
 extern "C" {
 
 const char* mg_error(void) { return g_error.c_str(); }
-const char* mg_version(void) { return "1.13.1"; }
+const char* mg_version(void) { return "1.14.0"; }
 
 int mg_embed_init(mg_gl_loader loader) { return create(loader, loader == nullptr); }
 int mg_embed_init_d3d11(void* device, void* context) {
@@ -1117,6 +1129,13 @@ void mg_input_key(int key, int down, int mods) {
     if (down) g->keys.push_back({key, mods});
     g->idleFrames = 0;
 }
+void mg_input_window(float x, float y) { // where the app window is on the desktop
+    if (!g || !std::isfinite(x + y)) return;
+    auto& f = g->feel;
+    if (f.placed) { const float dx = x - f.x, dy = y - f.y; if (fabsf(dx) + fabsf(dy) < 600) { f.vx = clampf(f.vx + dx * .10f, -14, 14); f.vy = clampf(f.vy + dy * .10f, -14, 14); } }
+    f.x = x; f.y = y; f.placed = true;
+}
+void mg_background_music(float level) { if (g) { g->feel.forced = level >= 0; if (level >= 0) g->feel.music = clampf(level, 0, 1); } }
 void mg_input_char(unsigned cp) {
     if (!g || cp < 32 || cp == 127 || cp > 0x10FFFF) return;
     std::string& s = g->chars;

@@ -1,0 +1,4 @@
+megui form 1
+form title="$title$" size=420,300
+label hello at=0,0 size=420,28 text="Hello"
+button ok at=0,48 size=120,36 text="Press me" icon=check style=accent

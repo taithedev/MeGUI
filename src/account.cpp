@@ -1,4 +1,4 @@
-// Accounts in the Creator and the designer. The password is sent once and never kept; what is kept is a token that the server can take back.
+// Accounts in the Hub and the designer. The password is sent once and never kept; what is kept is a token that the server can take back.
 #include "account.h"
 #include "json.h"
 #include "pro.h"
@@ -9,6 +9,7 @@ namespace mg {
 namespace {
 
 struct Kept { std::string id, name; int size = 0; double at = 0; bool hidden = false; int likes = 0, used = 0, reports = 0; std::string badge; };
+struct Invite { std::string id, from, badge, title, code; double at = 0; };
 struct Person { std::string name, badge; bool blocked = false; int pro = 0, shared = 0; double at = 0; };
 struct People {
     bool read = false, off = false, looked = false, owner = false, licensed = false; // off: no files and no network. licensed: the license on this computer came from the account
@@ -17,7 +18,8 @@ struct People {
     char user[24] = "", pass[201] = "", other[201] = "", back[40] = "", title[61] = "", code[60] = "", who[24] = "", spare[60] = "", notice[201] = "";
     int much = 0, length = 0, until = 0, part = 0;
     std::vector<Person> people; std::string chosen, looked_for; bool peopled = false; float typed = -1; // the owner's list of accounts
-    std::vector<Kept> mine, shared, reported;
+    std::vector<Kept> mine, shared, reported, older; std::string olderOf; // the versions of one form
+    std::vector<Invite> invites; std::string joining, inviting; bool peeked = false, peeking = false; // peeked: looked once for invitations, without the dialog
     std::string sums, sure, last; // sure: the form that a second click deletes. last: what was kept at last
     bool listed = false, summed = false;
     std::future<Reply> wait; std::string doing, sent;
@@ -44,7 +46,7 @@ void wipe(char* b, size_t n) { volatile char* v = b; while (n--) *v++ = 0; }
 void sign_out() { // on this computer
     People& p = P();
     if (p.licensed) mg_pro_forget();
-    p.token.clear(); p.name.clear(); p.at.clear(); p.mine.clear(); p.shared.clear(); p.reported.clear(); p.codes.clear(); p.recovery.clear(); p.sums.clear(); p.last.clear(); p.badge.clear(); p.people.clear(); p.chosen.clear(); p.notice[0] = 0;
+    p.token.clear(); p.name.clear(); p.at.clear(); p.mine.clear(); p.shared.clear(); p.older.clear(); p.olderOf.clear(); p.invites.clear(); p.joining.clear(); p.reported.clear(); p.codes.clear(); p.recovery.clear(); p.sums.clear(); p.last.clear(); p.badge.clear(); p.people.clear(); p.chosen.clear(); p.notice[0] = 0;
     p.owner = p.licensed = p.listed = p.summed = p.peopled = false; p.pro = p.forms = p.tab = 0;
     keep();
 }
@@ -74,6 +76,15 @@ void about(const Json& j) { // who it is, and the license that belongs to it
 std::vector<Kept> list(const Json& j) {
     std::vector<Kept> o;
     for (auto& f : j.a) { Kept k; k.id = f["id"].text(); k.name = f["name"].text().substr(0, 80); k.size = (int)f["size"].n; k.at = f["at"].n; k.hidden = f["hidden"].b; k.likes = (int)f["likes"].n; k.used = (int)f["downloads"].n; k.reports = (int)f["reports"].n; k.badge = badge_kind(f["badge"].text()); if (k.id.size() == 16 && k.id.find_first_not_of("0123456789abcdef") == k.id.npos && o.size() < 500) o.push_back(k); }
+    return o;
+}
+bool plain_id(const std::string& s) { if (s.size() != 16) return false; for (char c : s) if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false; return true; } // it becomes part of an address
+std::vector<Invite> invited(const Json& j) {
+    std::vector<Invite> o;
+    for (auto& f : j.a) {
+        Invite k; k.id = f["id"].text(); k.from = f["from"].text().substr(0, 20); k.badge = badge_kind(f["badge"].text()); k.title = f["title"].text().substr(0, 80); k.code = f["code"].text(); k.at = f["at"].n;
+        if (plain_id(k.id) && !k.from.empty() && k.code.size() >= 10 && k.code.size() <= 200 && o.size() < 50) o.push_back(std::move(k));
+    }
     return o;
 }
 std::string pair_json(std::initializer_list<std::pair<const char*, std::string>> l) { std::string o = "{"; for (auto& q : l) o += (o.size() > 1 ? "," : "") + json_str(q.first) + ":" + json_str(q.second); return o + "}"; }
@@ -133,8 +144,22 @@ bool entry(const Kept& k, const std::string& detail, float buttons, Rect& r) {
     return h.click;
 }
 bool side(const Rect& r, float from, float w, const char* label, const char* ic, int style = MG_BUTTON_GHOST) { lay_push(Flow::V, {r.r() - from, r.y + 6, w, 34}, 0); const bool c = mg_button_ex(label, ic, style) != 0; lay_pop(); return c; }
+void invitations() { // people who want to work together
+    People& p = P();
+    for (size_t n = 0; n < p.invites.size(); n++) {
+        const Invite k = p.invites[n];
+        Kept line; line.id = k.id; line.name = k.from + " invites you" + (k.title.empty() ? "" : " to " + k.title);
+        Rect r;
+        id_push(k.id.c_str());
+        entry(line, "To work on it together, " + ago(k.at), 214, r);
+        const bool yes = side(r, 208, 96, "Join", "log-in", MG_BUTTON_ACCENT), no = side(r, 106, 100, "No", "x");
+        id_pop();
+        if ((yes || no) && !p.wait.valid()) { if (yes) p.joining = k.code; p.invites.erase(p.invites.begin() + (long)n); ask("answered", "DELETE", "invites/" + k.id); return; }
+    }
+}
 void forms(const std::string& now, const std::string& title) {
     People& p = P();
+    invitations();
     if (!*p.title) snprintf(p.title, sizeof p.title, "%s", title.c_str());
     mg_row_begin(2);
     mg_input_text("##kept name", p.title, sizeof p.title, "Name of this form", 0);
@@ -146,13 +171,19 @@ void forms(const std::string& now, const std::string& title) {
     mg_row_end();
     if (p.mine.empty()) mg_empty(p.listed ? "cloud" : "hourglass", p.listed ? "No forms here yet" : "One moment", p.listed ? "Save the one you work on, and open it on any computer. Only you can see it." : "", 0);
     else {
-        mg_scroll_begin("##kept", std::min(300.f, 54.f * (float)p.mine.size()));
+        mg_scroll_begin("##kept", std::min(320.f, 54.f * (float)(p.mine.size() + (p.olderOf.empty() ? 0 : std::max<size_t>(1, p.older.size())))));
         for (auto& k : p.mine) {
             Rect r;
             id_push(k.id.c_str());
-            if (entry(k, size_text(k.size) + ", " + ago(k.at), 122, r)) ask("open", "GET", "mine/" + k.id);
+            const bool open = p.olderOf == k.id;
+            if (entry(k, size_text(k.size) + ", " + ago(k.at), 236, r)) ask("open", "GET", "mine/" + k.id);
+            if (side(r, 230, 110, open ? "Close" : "Earlier", open ? "chevron-up" : "history")) { p.older.clear(); if (open) p.olderOf.clear(); else { p.olderOf = k.id; ask("older", "GET", "versions/" + k.id); } }
             const bool sure = p.sure == k.id;
             if (side(r, 116, 110, sure ? "Really?" : "Delete", "trash", sure ? MG_BUTTON_DANGER : MG_BUTTON_GHOST)) { if (sure) { ask("drop", "DELETE", "mine/" + k.id); p.sure.clear(); } else p.sure = k.id; }
+            if (open) {
+                if (p.older.empty()) mg_text_muted(p.wait.valid() ? "One moment" : "Nothing yet. Whenever you save over a form, the one before is kept here, up to ten.");
+                for (auto& v : p.older) { Rect q; id_push(v.id.c_str()); if (entry(v, size_text(v.size) + ". Opens as a copy, and changes nothing until you save", 0, q)) ask("open", "GET", "version/" + v.id); id_pop(); }
+            }
             id_pop();
         }
         mg_scroll_end();
@@ -311,7 +342,7 @@ void owner_forms() {
 }
 void owner_notice() {
     People& p = P();
-    mg_text_muted("Everybody reads this above the marketplace, in the Creator and in the browser. Leave it empty to take it away.");
+    mg_text_muted("Everybody reads this above the marketplace, in the Hub and in the browser. Leave it empty to take it away.");
     mg_input_text("##notice", p.notice, sizeof p.notice, "For example: the contest ends on Sunday", 0);
     mg_disabled_begin(p.wait.valid());
     if (mg_button_ex(*p.notice ? "Show it" : "Take it away", "bell", MG_BUTTON_ACCENT)) ask("notice", "POST", "owner/notice", pair_json({{"text", p.notice}}));
@@ -369,7 +400,9 @@ bool account_answer(const std::string& doing, const Reply& r) {
     } else if (doing == "start" || doing == "code") {
         about(j);
         if (doing == "code") { p.code[0] = 0; mg_notify(MG_SUCCESS, "Pro is on", "Thank you!", 4); mg_burst("confetti", g->mx, g->my); }
-    } else if (doing == "list") { p.mine = list(j["forms"]); p.shared = list(j["shared"]); p.listed = true; }
+    } else if (doing == "list") { p.mine = list(j["forms"]); p.shared = list(j["shared"]); p.invites = invited(j["invites"]); p.listed = true; if (p.peeking) for (auto& k : p.invites) mg_notify(MG_INFO, (k.from + " invites you").c_str(), "To work on a form together. It is in your account.", 6); p.peeking = false; }
+    else if (doing == "older") { p.older = list(j["versions"]); for (auto& k : p.older) k.name = "From " + ago(k.at); }
+    else if (doing == "invite") mg_notify(MG_SUCCESS, "Invited", (j["name"].text().substr(0, 20) + " finds it in the account.").c_str(), 4);
     else if (doing == "keep") { p.listed = false; p.last = p.sent; mg_notify(MG_SUCCESS, "Saved in your account", "Open it on any computer where you sign in.", 4); }
     else if (doing == "drop" || doing == "drop shared") p.listed = false;
     else if (doing == "password") mg_notify(MG_SUCCESS, "The password is changed", "Everywhere else you are signed out now.", 5);
@@ -398,6 +431,8 @@ std::string account_name() { return P().name; }
 std::string account_token(const std::string& address) { load(); return address == P().at ? P().token : ""; }
 bool account_owner(const std::string& address) { return P().owner && !account_token(address).empty(); }
 bool account_kept(const std::string& mine) { return account_on() && !P().last.empty() && P().last == mine; }
+void account_invite(const std::string& who, const std::string& invitation, const std::string& title) { if (account_on()) ask("invite", "POST", "invites", pair_json({{"name", who}, {"code", invitation}, {"title", title}})); }
+std::string account_joining() { std::string s; s.swap(P().joining); return s; }
 void account_forget() { People& p = P(); if (p.wait.valid()) p.wait.wait(); p = People(); p.read = p.off = true; g_start = false; }
 
 bool account_dialog(const std::string& mine, const std::string& title, std::string& chosen) {
@@ -407,7 +442,10 @@ bool account_dialog(const std::string& mine, const std::string& title, std::stri
     if (p.wait.valid() && p.wait.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const Reply r = p.wait.get();
         const std::string doing = p.doing;
-        if (account_answer(doing, r) && doing == "open") {
+        const bool well = account_answer(doing, r);
+        if (!well && doing == "invite") { mg_notify(MG_ERROR, "Not invited", P().trouble.c_str(), 6); P().trouble.clear(); }
+        if (!well && doing == "older") p.olderOf.clear();
+        if (well && doing == "open") {
             Json j; Form f; Project q; std::string err;
             json_read(r.body, j);
             chosen = j["text"].text();
@@ -415,6 +453,7 @@ bool account_dialog(const std::string& mine, const std::string& title, std::stri
             if (use) { p.last = chosen; snprintf(p.title, sizeof p.title, "%s", j["name"].text().c_str()); } else p.trouble = "This form cannot be opened: " + err;
         }
     }
+    if (p.looked && !p.peeked && !p.wait.valid()) { p.peeked = true; if (!p.token.empty() && !p.listed) { p.peeking = true; ask("list", "GET", "mine"); } } // did somebody invite this person?
     if (p.wait.valid()) g->animating = true;
     if (!mg_modal_begin("designer account", "Your MeGUI account", 600)) { p.sure.clear(); p.codes.clear(); return use; }
     load();
@@ -436,7 +475,7 @@ bool account_dialog(const std::string& mine, const std::string& title, std::stri
         else if (p.tab == ACCOUNT_SETTINGS) settings();
         else owner();
     }
-    if (use) mg_popup_close();
+    if (use || !p.joining.empty()) mg_popup_close();
     mg_modal_end();
     return use;
 }

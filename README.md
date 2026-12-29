@@ -1,6 +1,6 @@
-# MeGUI Creator
+# MeGUI Hub
 
-This branch is MeGUI for C++ with **MeGUI Creator**: draw a window, animate it, and work on it with others anywhere in the world. [Skip to the Creator](#megui-creator-1).
+This branch is MeGUI for C++ with **MeGUI Hub**: draw a window, animate it, and work on it with others anywhere in the world. [Skip to the Hub](#megui-hub-1).
 
 A modern immediate-mode GUI. You write plain code each frame, and it looks finished without styling work.
 
@@ -32,7 +32,7 @@ C++ and [Rust](https://github.com/taithedev/MeGUI/tree/rust) are the recommended
 
 ## Add it to your project
 
-**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.13.1.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
+**Visual Studio, with NuGet.** Download `MeGUI.Cpp.1.14.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder. Add that folder under **Tools > Options > NuGet Package Manager > Package Sources**, choose it in **Manage NuGet Packages** and install `MeGUI.Cpp`. Then `#include <megui.hpp>` and build. Include folder, C++17 and the library that fits (x64, x86 or ARM64, Debug or Release, `/MD` or `/MT`) are set for you. It needs Visual Studio 2022 or newer.
 
 **CMake:**
 
@@ -57,7 +57,7 @@ Open `http://localhost:8000/megui_showcase.html`. For your own program, link `me
 
 - Start with `ui::run` (in C, `mg_app_run`). A browser stops a program that keeps looping on its own, as `while (mg_app_begin())` does.
 - `ui::look_file`, `mg_state_save` and saved themes stay in the browser. Other files do not outlive the page.
-- Touch, the keyboard of a phone, copy and paste, sound and the liquid glass work. Separate windows, the Creator and the Direct3D and Vulkan renderers do not exist there.
+- Touch, the keyboard of a phone, copy and paste, sound and the liquid glass work. Separate windows, the Hub and the Direct3D and Vulkan renderers do not exist there.
 
 To try the examples on your computer:
 
@@ -66,7 +66,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release
 ```
 
-This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_creator` (draw forms, see below), `megui_designer` (the same for Visual Studio), `megui_relay` (a meeting point for people who work together), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
+This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, theme and effect), `megui_editor` (a game editor with docking), `megui_studio` (nodes, timeline, charts, tables, command palette), `megui_liquid` (glass, sounds, every icon, styles of your own), `megui_hub` (draw forms, see below), `megui_designer` (the same for Visual Studio), `megui_relay` (a meeting point for people who work together), `megui_vulkan` and, on Windows, `megui_direct3d11` and `megui_direct3d12`.
 
 ## What you get
 
@@ -90,16 +90,18 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 - **Structure:** windows, docking, panels as separate desktop windows, three sidebar styles, header, menus and submenus, tabs, search, footer, scrolling content, columns, cards, panels, split panes
 - **Controls:** toggle, checkbox, radio, slider, range, number, vectors, knob, vertical slider, combo, multi-select, date, text input, suggestions, password, code editor, key binding, color picker, buttons, drag and drop
 - **Phone-style controls:** floating tab bar, tiles, chips, stars, activity rings, icon picker with search, segments, code boxes, time picker, calendar, a password field that says how good it is, a button that has to be held
+- **Voice:** the microphone, and a mark that shows who is talking
+- **More:** stepper, like button, swatches, compass, battery, music player, quote, code box, carousel, wheel, trend, 3D model
 - **For games:** joystick, inventory slots, health and energy bars, radar charts, countdowns
 - **Parts of pages:** chat bubbles, prices, questions and answers, what happened when, running text, QR codes, messages, people, steps, breadcrumbs, page numbers, key caps, placeholders while loading, empty pages, folds
 - **Tools:** node editor, zoomable canvas, curve editor, timeline, command palette, undo and redo for every control, Markdown, inspector, theme editor
 - **Data:** line, area, bar and scatter charts with zoom and a legend, donut, heatmap, gauges, stat tiles, tables with resizable, movable and hideable columns and controls in cells, selecting many rows, trees, logs, lists with a million rows
 - **Feedback:** notifications, modals, context menus, tooltips, progress, loading screens
 - **Motion:** 7 easing curves, springs, keyframes, entrance transitions, staggered page changes
-- **Effects:** bloom, 150 backgrounds with a gallery to choose from, backgrounds of your own from sliders or code, button and text effects, confetti
-- **Liquid glass:** refraction, blur, color fringes, light on the rim, drops that merge. For the whole app or a single button
-- **Sound:** 61 built-in sounds, 9 sets of sounds for the controls, 25 soundtracks made in code, WAV files, your own samples and tones, pitch, pan, loops, a spectrum, an equalizer, moving bars
-- **Look:** 54 themes that cross-fade, controls with which your users change the look, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
+- **Effects:** bloom, 182 backgrounds with a gallery to choose from, 18 of them follow the mouse, the keys, the music or the window, backgrounds of your own from sliders or code, masks and faded edges, 14 presets for bloom, button and text effects, confetti
+- **Liquid glass:** refraction, blur, color fringes, light on the rim, drops that merge. For the whole app or a single button, with 16 presets
+- **Sound:** 61 built-in sounds, 9 sets of sounds for the controls, 43 soundtracks made in code, WAV files, your own samples and tones, pitch, pan, loops, a spectrum, an equalizer, moving bars
+- **Look:** 316 themes that cross-fade, controls with which your users change the look, 17 colors and 32 sizes you can change anywhere, a radius for each corner, theme files, 913 vector icons, a sign such as a check mark on any of them, plus any 24x24 SVG path you register
 
 ## How it differs from Dear ImGui
 
@@ -130,11 +132,11 @@ This builds `megui_hello`, `megui_hello_c`, `megui_showcase` (every control, the
 
 Choose Dear ImGui if you need a ready-made Metal renderer or its long track record.
 
-## MeGUI Creator
+## MeGUI Hub
 
-Draw a window, bring it to life, and use it in every language of MeGUI. Start `megui_creator` from the build folder, or `megui_creator.exe` for Windows from the [releases](https://github.com/taithedev/MeGUI/releases). Drag controls onto a form, set their text, icon, values and anchors, and save.
+Draw a window, bring it to life, and use it in every language of MeGUI. Start `megui_hub` from the build folder, or `megui_hub.exe` for Windows from the [releases](https://github.com/taithedev/MeGUI/releases). Drag controls onto a form, set their text, icon, values and anchors, and save.
 
-![MeGUI Creator](docs/previews/creator-draw.png)
+![MeGUI Hub](docs/previews/creator-draw.png)
 
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
@@ -194,11 +196,19 @@ if (form.event("ok")) form.play("bye");       // form.play_back("bye") plays it 
 if (!form.playing("bye")) { /* it is over */ }
 ```
 
+### Give it a function
+
+Select a control and choose **In your game**: load a scene, pause, set the volume, open a door. The Code tab writes that function for Unity and Roblox. The guides start at zero: [Unity](docs/unity.md), [Roblox](docs/roblox.md).
+
+### Elements of your own
+
+Right-click what you selected and choose **Keep as my element**. It is in the toolbox under **Yours** from then on, in every form.
+
 ### Your account
 
 Press the round button at the top right. With an account
 
-- your **forms are online**, and you open them on any computer. Only you can see them. There is room for 30, and with Pro for 500,
+- your **forms are online**, and you open them on any computer. Only you can see them. There is room for 30, and with Pro for 500. **Earlier** shows the last ten versions of each,
 - what you share in the Marketplace **carries your name**, and nobody else can use it there,
 - **MeGUI Pro** turns itself on wherever you sign in,
 - you can get the **verified badge**: a blue mark after your name that nobody can copy. The owner of the marketplace gives it.
@@ -213,12 +223,14 @@ Press **Market** to look through forms other people shared, open a copy, and sha
 
 ### Work on it together, from anywhere
 
-Press **Share**, choose who can join, and send the invitation to up to 2 others, or with [MeGUI Pro](#megui-pro) to 4. You see each other's mouse, selection and what everybody is doing. Undo only takes back your own changes.
+Press **Share**, choose who can join, and send the invitation to up to 2 others, or with [MeGUI Pro](#megui-pro) to 4. You see each other's mouse, selection and what everybody is doing. Ctrl+Z only takes back your own changes. **Undo for the team** (Ctrl+Alt+Z) takes back the last one of anybody, and under **Steps of the team** you go back to any step.
+
+When you both have an account, type the name of the other person under **Invite by name**: the invitation waits in their account. The server of the accounts can read an invitation sent this way.
 
 ![Four people in one form](docs/previews/designer-together.png)
 
 - **My network**: people in the same network or VPN.
-- **Everywhere**: your router is asked to open a port while you share, and to close it afterwards (UPnP). If your router or internet provider does not allow that, the Creator says so.
+- **Everywhere**: your router is asked to open a port while you share, and to close it afterwards (UPnP). If your router or internet provider does not allow that, the Hub says so.
 - **Everywhere, at a relay**: works behind every router. Somebody runs `megui_relay` on a server that everybody can reach, and the host types its address. It needs port 47100.
 
 Everything is encrypted with the code in the invitation (ChaCha20-Poly1305). A relay cannot read it. Whoever has the invitation can change the form, so send it only to people you trust.
@@ -275,20 +287,30 @@ It uses the [JavaScript package](https://github.com/taithedev/MeGUI/tree/javascr
 
 ### In Visual Studio
 
-**The designer** is the Creator inside Visual Studio 2022 and 2026, like the one of WinForms. Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`.
+**The designer** is the Hub inside Visual Studio 2022 and 2026, like the one of WinForms. Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, choose **Add > New Item > MeGUI Form**. It works in projects for C#, Visual Basic and C++. You get two files: the form, which opens in the designer, and beside it a script for your functions. The project gets the MeGUI package too.
+
+**Functions stay out of the form.** Select a control and press F7: the script opens at the function of this control, and it is written for you if it is not there yet.
+
+**"This is not a form":** a `.megui` file holds the form, never code. If it has the code from the Code tab in it, the designer offers **Make it a form again** and moves the code into a script.
 
 ![The designer](docs/previews/designer.png)
 
-It has everything the Creator has, also the timeline and drawing with the mouse, and forms are the same in both. `megui_designer` is a program of its own without these two.
+It has everything the Hub has, also the timeline and drawing with the mouse, and forms are the same in both. `megui_designer` is a program of its own without these two.
 
-**To update it,** do the same again with the new `MeGUI.Designer.vsix`: it replaces the old one. Visual Studio does not update extensions that came from a file by itself. The title of the designer says which version you have. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) has a project with all of it inside.
+**To update it,** if you have 1.13.1 or older, do the same again once with the new `MeGUI.Designer.vsix`: it replaces the old one. From 1.14 on, Visual Studio finds new versions by itself, under **Extensions > Manage Extensions > Updates**. The title of the designer says which version you have, and the Hub tells you when there is a newer one. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) has a project with all of it inside.
 
 ## Let an AI work on your forms
 
-`megui_mcp` is a small program that gives Claude, ChatGPT (in Codex), Gemini and GitHub Copilot tools for your forms: read and change them step by step, make pages, find icons and presets, and look at a picture of the result. While the Creator or Visual Studio has the form open, you see each change at once.
+`megui_mcp` is a small program that gives Claude, ChatGPT (in Codex), Gemini and GitHub Copilot tools for your forms: read and change them step by step, make pages, find icons and presets, and look at a picture of the result. While the Hub or Visual Studio has the form open, you see each change at once.
+
+In the Hub, press the AI button: it finds Claude, Codex, Gemini CLI, Cursor, VS Code and Windsurf on your computer, and connects them with one click. It only changes its own entry, and keeps a copy of the file as it was. Without any of them, use a key of your own under **Your own key**.
+
+The same without the Hub:
 
 ```sh
-megui_mcp --setup     # prints what to paste for each of them
+megui_mcp --programs      # what is on this computer
+megui_mcp --connect all   # or the name of one
+megui_mcp --setup         # prints what to paste, to do it by hand
 ```
 
 It speaks the Model Context Protocol over standard input and output, opens no port, and can only reach `.megui` files in the folder after `--folder`.
@@ -301,7 +323,7 @@ The library is linked into your program. With one line in CMake your forms are i
 megui_embed_forms(my_program sign_in.megui app.megui)
 ```
 
-`form.load("sign_in.megui")` finds them there. A debug build still follows the file, so what you save in the Creator appears at once. With the NuGet package it is enough to add the form to the project. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) does the same, and has ten finished programs to start from.
+`form.load("sign_in.megui")` finds them there. A debug build still follows the file, so what you save in the Hub appears at once. With the NuGet package it is enough to add the form to the project. For C#, the branch [visual-studio-template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) does the same, and has ten finished programs to start from.
 
 ## MeGUI Pro
 
@@ -312,7 +334,7 @@ MeGUI is free and stays under the MIT license, with everything on this page. **M
 - **32 more sounds**,
 - room for **500 forms online** instead of 30.
 
-You get a code for the time you paid for, and type it into the Creator under **Account > Pro**. From then on Pro is on wherever you sign in, also up to 40 days without the internet. Programs you make never need a license, and the people who use them do not either.
+You get a code for the time you paid for, and type it into the Hub under **Account > Pro**. From then on Pro is on wherever you sign in, also up to 40 days without the internet. Programs you make never need a license, and the people who use them do not either.
 
 Pro is not on sale yet. This page will say where to get it.
 
@@ -325,7 +347,7 @@ ui::theme("violet");          // ocean violet rose frost crimson eclipse lunar e
                               // nord dracula gruvbox solarized "solarized light" catppuccin tokyo midnight sunset forest coffee
                               // sakura mint paper lavender cyber terminal contrast "contrast light" "liquid rose"
 ui::accent(0x22C55EFF);       // 0xRRGGBBAA
-ui::background("aurora");     // every frame. 150 to choose from: galaxy ocean matrix plasma ... see ui::background_names()
+ui::background("aurora");     // every frame. 182 to choose from: galaxy ocean matrix plasma ... see ui::background_names()
 ui::window_effect("snow");    // inside the current window
 mg_zoom(1.25f);
 ```

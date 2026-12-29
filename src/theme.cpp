@@ -3,19 +3,74 @@
 #endif
 #include "internal.h"
 #include "form.h"
+#include "themes.h"
 
 namespace mg {
 
-const char* const THEME_NAMES[] = {"ocean", "violet", "rose", "frost", "crimson", "eclipse", "lunar", "emerald", "graphite", "light", "liquid", "liquid light",
+static const char* const THEME_NAMES[] = {"ocean", "violet", "rose", "frost", "crimson", "eclipse", "lunar", "emerald", "graphite", "light", "liquid", "liquid light",
     "nord", "dracula", "gruvbox", "solarized", "solarized light", "catppuccin", "tokyo", "midnight", "sunset", "forest", "coffee", "sakura", "mint", "paper", "lavender", "cyber", "terminal", "contrast", "contrast light", "liquid rose",
     "arctic", "aurora", "neon", "vapor", "ember", "cherry", "honey", "olive", "teal", "denim", "peach", "sky", "sand", "grape", "pine", "atom", "retro", "ink", "gold", "candy", "liquid mint", "liquid gold"};
 const char* const COLOR_NAMES[] = {"background", "background2", "window", "sidebar", "card", "field", "border", "text", "text_dim", "text_faint", "accent", "accent2", "on_accent", "danger", "success", "warning", "shadow"};
 const char* const METRIC_NAMES[] = {"window_radius", "card_radius", "field_radius", "font_size", "row_height", "padding", "gap", "glass", "glow", "solid", "smoothing", "border_width", "shadow", "popup_radius", "button_radius",
     "switch_radius", "check_radius", "knob_radius", "knob_size", "track_height", "scrollbar", "header_height", "icon_stroke", "motion_speed", "bounce", "liquid", "glass_blur", "glass_refraction", "glass_dispersion", "glass_highlight", "glass_depth", "glass_light"};
 static_assert(sizeof COLOR_NAMES / sizeof *COLOR_NAMES == MG_COL_COUNT && sizeof METRIC_NAMES / sizeof *METRIC_NAMES == MG_METRIC_COUNT, "one name for each");
-int theme_count() { return (int)(sizeof(THEME_NAMES) / sizeof(*THEME_NAMES)); }
+static const int OLD_THEMES = (int)(sizeof(THEME_NAMES) / sizeof(*THEME_NAMES)), NEW_THEMES = (int)(sizeof(MORE_THEMES) / sizeof(*MORE_THEMES));
+int theme_count() { return OLD_THEMES + NEW_THEMES; }
+const char* theme_name(int i) { return i < 0 || i >= theme_count() ? "" : i < OLD_THEMES ? THEME_NAMES[i] : MORE_THEMES[i - OLD_THEMES].name; }
+static const char* theme_group(int i) { return i < 0 || i >= theme_count() ? "" : i < OLD_THEMES ? "Classic" : MORE_THEMES[i - OLD_THEMES].group; }
+
+// A line of themes.h becomes a theme. Colors are moved until everything on them can be read.
+static Theme theme_grown(const ThemeRow& q) {
+    Theme t = theme_make(0);
+    const Col white{1, 1, 1, 1}, black{0, 0, 0, 1};
+    Col win = hex(q.window << 8 | 255), acc = hex(q.accent << 8 | 255), acc2 = hex(q.accent2 << 8 | 255);
+    const bool light = readable(win, black) > readable(win, white);
+    const Col far = light ? black : white, near = light ? white : black;
+    auto solid = [](Col c) { c.a = 1; return c; };
+    auto move = [&](Col c, Col to, float k) { return solid(mix(c, to, k)); };
+    const Col card = light ? move(win, white, .65f) : move(win, white, .045f), field = light ? move(win, move(acc, black, .4f), .065f) : move(win, white, .10f);
+    Col tx = move(far, win, light ? .13f : .07f), dim = move(far, win, .36f);
+    auto least = [&](Col c) { return std::min({readable(c, win), readable(c, card), readable(c, field)}); };
+    for (int k = 0; k < 40 && least(tx) < 8.5f; k++) tx = move(tx, far, .12f);
+    for (int k = 0; k < 40 && least(dim) < 4.8f; k++) dim = move(dim, far, .1f);
+    for (int k = 0; k < 40 && readable(acc, win) < 3; k++) acc = move(acc, far, .06f);
+    const Col ink = move(black, win, light ? .08f : .5f), on = readable(white, acc) >= 3.2f || readable(white, acc) > readable(ink, acc) ? white : ink;
+    for (int k = 0; k < 40 && readable(on, acc) < 3.2f; k++) acc = move(acc, on.r > .5f ? black : white, .04f);
+    Col edge = far; edge.a = light ? .11f : .085f;
+    const Col bg = light ? move(win, black, .07f) : move(win, black, .30f), bg2 = light ? move(win, acc2, .38f) : move(win, acc, .34f);
+    const std::pair<int, Col> all[] = {{MG_COL_BACKGROUND, bg}, {MG_COL_BACKGROUND2, bg2}, {MG_COL_WINDOW, win}, {MG_COL_SIDEBAR, light ? move(win, black, .028f) : move(win, black, .18f)}, {MG_COL_CARD, card}, {MG_COL_FIELD, field}, {MG_COL_BORDER, edge},
+        {MG_COL_TEXT, tx}, {MG_COL_TEXT_DIM, dim}, {MG_COL_TEXT_FAINT, move(dim, win, .38f)}, {MG_COL_ACCENT, acc}, {MG_COL_ACCENT2, acc2}, {MG_COL_ON_ACCENT, on}};
+    for (auto& c : all) t.c[c.first] = c.second;
+    if (light) { t.c[MG_COL_SHADOW] = hex(0x1A254040); t.c[MG_COL_DANGER] = hex(0xC6303AFF); t.c[MG_COL_SUCCESS] = hex(0x1E7D4AFF); t.c[MG_COL_WARNING] = hex(0x9A6400FF); }
+    float* m = t.m;
+    auto round = [&](float w, float c, float f) { m[MG_METRIC_WINDOW_RADIUS] = w; m[MG_METRIC_CARD_RADIUS] = c; m[MG_METRIC_FIELD_RADIUS] = f; };
+    m[MG_METRIC_GLOW] = 0;
+    switch (q.shape) {
+    case 'r': round(20, 16, 11); m[MG_METRIC_SMOOTHING] = .6f; m[MG_METRIC_BUTTON_RADIUS] = 99; break;
+    case 's': round(2, 0, 0); m[MG_METRIC_SOLID] = 1; m[MG_METRIC_SHADOW] = .5f; t.square = 1; break;
+    case 'c': round(8, 6, 4); m[MG_METRIC_FONT_SIZE] = 12.5f; m[MG_METRIC_ROW_HEIGHT] = 25; m[MG_METRIC_PADDING] = 10; m[MG_METRIC_GAP] = 8; break;
+    case 'o': round(6, 4, 4); m[MG_METRIC_SOLID] = 1; m[MG_METRIC_SHADOW] = 0; m[MG_METRIC_BORDER_WIDTH] = 1.5f; t.c[MG_COL_CARD] = win; edge.a = .55f; t.c[MG_COL_BORDER] = edge; break;
+    case 'f': round(10, 8, 6); m[MG_METRIC_SHADOW] = .35f; m[MG_METRIC_SOLID] = 1; break;
+    case 'n': round(6, 5, 4); m[MG_METRIC_GLOW] = .95f; edge = acc2; edge.a = .2f; t.c[MG_COL_BORDER] = edge; break;
+    case 'g': {
+        m[MG_METRIC_LIQUID] = m[MG_METRIC_GLASS] = 1; round(26, 22, 11); m[MG_METRIC_SMOOTHING] = .7f; m[MG_METRIC_POPUP_RADIUS] = 18; m[MG_METRIC_BUTTON_RADIUS] = 99; m[MG_METRIC_BOUNCE] = .5f; m[MG_METRIC_KNOB_SIZE] = 18; m[MG_METRIC_TRACK_HEIGHT] = 6; m[MG_METRIC_PADDING] = 16;
+        t.c[MG_COL_BACKGROUND2] = light ? move(win, acc2, .6f) : move(win, acc, .55f);
+        auto thin = [&](int slot, Col c, float a) { c.a = a; t.c[slot] = c; };
+        thin(MG_COL_WINDOW, win, light ? .55f : .42f); thin(MG_COL_SIDEBAR, win, light ? .55f : .42f); thin(MG_COL_CARD, white, light ? .42f : .07f); thin(MG_COL_FIELD, light ? move(win, black, .45f) : white, light ? .16f : .11f); thin(MG_COL_BORDER, far, light ? .1f : .15f);
+        t.c[MG_COL_TEXT] = light ? move(black, win, .06f) : white; t.c[MG_COL_TEXT_DIM] = move(far, win, light ? .24f : .18f);
+        break;
+    }
+    default: break;
+    }
+    return t;
+}
+
 
 Theme theme_make(int i) {
+    if (i >= OLD_THEMES && i < theme_count()) {
+        static const std::vector<Theme> grown = [] { std::vector<Theme> v; for (auto& q : MORE_THEMES) v.push_back(theme_grown(q)); return v; }();
+        return grown[(size_t)(i - OLD_THEMES)];
+    }
     Theme t;
     auto set = [&](u32 bg, u32 bg2, u32 win, u32 side, u32 card, u32 field, u32 edge, u32 tx, u32 dim, u32 faint, u32 acc, u32 acc2, u32 on) {
         u32 v[] = {bg, bg2, win, side, card, field, edge, tx, dim, faint, acc, acc2, on, 0xF0565BFF, 0x3FCF8EFF, 0xF2B24CFF, 0x00000090};
@@ -151,7 +206,8 @@ static void settle() {
 }
 extern "C" {
 int mg_theme_count(void) { return theme_count() + (g ? (int)g->themes.size() : 0); }
-const char* mg_theme_name(int i) { return i < 0 || i >= mg_theme_count() ? "" : i < theme_count() ? THEME_NAMES[i] : g->themes[(size_t)(i - theme_count())].first.c_str(); }
+const char* mg_theme_name(int i) { return i < 0 || i >= mg_theme_count() ? "" : i < theme_count() ? theme_name(i) : g->themes[(size_t)(i - theme_count())].first.c_str(); }
+const char* mg_theme_group(const char* name) { if (name) for (int i = 0; i < mg_theme_count(); i++) if (!strcmp(name, mg_theme_name(i))) return i < theme_count() ? theme_group(i) : "Yours"; return ""; }
 int mg_theme(const char* name) {
     if (!g || !name) return 0;
     for (int i = 0; i < mg_theme_count(); i++)
@@ -165,7 +221,7 @@ int mg_theme(const char* name) {
 }
 int mg_theme_add(const char* name) {
     if (!g || !name || !*name) return 0;
-    for (int i = 0; i < theme_count(); i++) if (!strcmp(name, THEME_NAMES[i])) return 0; // the built-in ones stay as they are
+    for (int i = 0; i < theme_count(); i++) if (!strcmp(name, theme_name(i))) return 0; // the built-in ones stay as they are
     for (auto& t : g->themes) if (t.first == name) { t.second = g->thTo; return 1; }
     g->themes.push_back({name, g->thTo});
     return 1;
@@ -210,7 +266,7 @@ int mg_theme_load(const char* path) {
 const char* mg_theme_text(void) { static std::string s; s = g ? theme_text(g->thTo) : ""; return s.c_str(); }
 int mg_theme_parse(const char* name, const char* text) {
     if (!g || !name || !*name || !text) return 0;
-    for (int i = 0; i < theme_count(); i++) if (!strcmp(name, THEME_NAMES[i])) return 0;
+    for (int i = 0; i < theme_count(); i++) if (!strcmp(name, theme_name(i))) return 0;
     Theme t = theme_make(0);
     if (!theme_read(t, text)) { g_error = "This is not a MeGUI theme"; return 0; }
     for (auto& q : g->themes) if (q.first == name) { q.second = t; return 1; }

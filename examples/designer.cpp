@@ -1,4 +1,4 @@
-// The MeGUI designer. Inside Visual Studio (visualstudio/) it has everything MeGUI Creator has. On its own, use the Creator: it also has the timeline (creator.cpp, which includes this file).
+// The MeGUI designer. Inside Visual Studio (visualstudio/) it has everything MeGUI Hub has. On its own, use the Hub: it also has the timeline (hub.cpp, which includes this file).
 //   megui_designer [form.megui] [--project <file>]
 // With --project, an editor such as Unity runs beside it. It gets a line in that file for each thing it should do: "scripts <form>" or "function <control> <form>", with tabs between.
 #include <megui.hpp>
@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 namespace ui = megui;
-#ifdef MEGUI_CREATOR // examples/creator.cpp
-static const char* const APP = "MeGUI Creator";
-static const unsigned MORE = MG_DESIGNER_CREATOR;
+#ifdef MEGUI_CREATOR // examples/hub.cpp
+static const char* const APP = "MeGUI Hub";
+static const unsigned MORE = MG_DESIGNER_HUB;
 #else
 static const char* const APP = "MeGUI Designer";
 static const unsigned MORE = 0;
@@ -25,7 +25,7 @@ static const unsigned MORE = 0;
 
 // Inside an editor such as Visual Studio:  megui_designer --inside <window>
 // The editor has the file. Each line it writes here is "name ...", "text ..." (the form) or "theme ...". Lines from here: "ready", "text ...",
-// "bad ..." (it is no form), "save", "focus" and "key ..." (a key that belongs to the editor). Line breaks are written as \n.
+// "code ..." (it is a program, and this is the form in it), "bad ..." (it is no form), "function <control>\n<what it gives>\n<its label>", "scripts", "save", "focus" and "key ..." (a key that belongs to the editor). Line breaks are written as \n.
 namespace {
 HWND window, parent;
 WNDPROC before;
@@ -61,7 +61,7 @@ LRESULT CALLBACK on_message(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_KILLFOCUS && (GetCapture() == w || GetKeyState(VK_LBUTTON) < 0)) return 0; // the editor moves the focus around during a click and gives it back: the click goes on
     if (m == WM_LBUTTONUP || m == WM_RBUTTONUP) { const LRESULT r = CallWindowProcW(before, w, m, a, b); if (!active) { active = true; say("focus"); } return r; } // the editor marks its tab only after the click
     if (m == WM_KILLFOCUS) active = false;
-    if (m == WM_KEYDOWN && (a == VK_F5 || a == VK_F7 || (a == 'B' && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_SHIFT) < 0)))
+    if (m == WM_KEYDOWN && (a == VK_F5 || (a == 'B' && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_SHIFT) < 0)))
         say("key " + std::to_string((int)a) + (GetKeyState(VK_CONTROL) < 0 ? " ctrl" : "") + (GetKeyState(VK_SHIFT) < 0 ? " shift" : ""));
     return CallWindowProcW(before, w, m, a, b);
 }
@@ -96,11 +96,22 @@ int inside(const char* where) {
             else if (l.compare(0, 5, "text ") == 0) {
                 std::string t = plain(l.substr(5));
                 if (t.find_first_not_of(" \t\n") == t.npos) t = std::string("megui form 1\nform title=\"") + id + "\" size=420,300\n"; // a new file is empty
-                if (mg_form_parse(id.c_str(), t.c_str())) { shown = true; last = mg_form_source(id.c_str()); } else say(std::string("bad ") + mg_error());
+                if (mg_form_parse(id.c_str(), t.c_str())) { shown = true; last = mg_form_source(id.c_str()); }
+                else {
+                    const std::string why = mg_error();
+                    const size_t first = t.find_first_not_of(" \t\n");
+                    const bool broken = t.compare(first, 11, "megui form ") == 0 || t.compare(first, 14, "megui project ") == 0; // a form with a mistake: nothing is guessed
+                    shown = false;
+                    if (!broken && mg_form_from_code("taken", t.c_str())) say(std::string("code ") + mg_form_source("taken"));
+                    else say((broken ? "bad " : "none ") + why);
+                }
             } else if (l.compare(0, 6, "theme ") == 0) mg_theme(plain(l.substr(6)).c_str());
         }
         if (shown) {
-            if (mg_designer(id.c_str(), MG_WINDOW_FILL | MG_DESIGNER_INSIDE | MG_DESIGNER_CREATOR)) say("save");
+            if (mg_designer(id.c_str(), MG_WINDOW_FILL | MG_DESIGNER_INSIDE | MG_DESIGNER_CREATOR | MG_DESIGNER_SCRIPTS)) say("save");
+            const std::string wish = mg_designer_wish(id.c_str());
+            if (wish.compare(0, 9, "function ") == 0) { std::string who = wish.substr(9); if (!*mg_form_gives(id.c_str(), who.c_str())) who = who.substr(who.find_last_of('/') + 1); say(wish + "\n" + mg_form_gives(id.c_str(), who.c_str()) + "\n" + mg_form_text(id.c_str(), who.c_str())); }
+            else if (!wish.empty()) say(wish);
             const std::string now = mg_form_source(id.c_str());
             if (now != last) { last = now; say("text " + now); }
         }
@@ -126,6 +137,9 @@ int main(int argc, char** argv) {
     }
 #endif
     mg_pro_find();
+#ifdef MEGUI_CREATOR
+    mg_update(); // looks once for a newer Hub
+#endif
     const std::string path = args.size() > 1 ? args[1] : "", project = args.size() > 3 && args[2] == "--project" ? args[3] : "";
     if (!path.empty() && !mg_form_load("form", path.c_str())) std::fprintf(stderr, "%s\n", mg_error());
     const size_t at = path.find_last_of("/\\") + 1; // 0 without a folder

@@ -62,7 +62,9 @@ bool recipe_read(const std::string& code, Recipe& r) {
 
 // ---- the collection -----------------------------------------------------------------------
 
-struct Mine { bool theme = false; std::string name, text; };
+enum { MINE_BACKGROUND = 0, MINE_THEME = 1, MINE_ELEMENT = 2 };
+const char* const MINE_WORDS[] = {"background", "theme", "element"};
+struct Mine { int theme = 0; std::string name, text; }; // theme: which of the three it is
 std::vector<Mine>& mine() { static std::vector<Mine> m; return m; }
 std::string mine_file() { return user_file("MeGUI", "own.txt"); }
 void mine_load() {
@@ -75,7 +77,7 @@ void mine_load() {
         std::vector<std::pair<std::string, std::string>> all;
         if (!form_words(l, all)) continue;
         Mine m;
-        m.theme = l.compare(0, 6, "theme ") == 0;
+        for (int k = 0; k < 3; k++) if (l.compare(0, strlen(MINE_WORDS[k]) + 1, std::string(MINE_WORDS[k]) + " ") == 0) m.theme = k;
         for (auto& q : all) { if (q.first == "name") m.name = q.second; if (q.first == "text") m.text = q.second; }
         if (!m.name.empty() && !m.text.empty() && mine().size() < 500) mine().push_back(m);
     }
@@ -86,20 +88,30 @@ bool mine_keep(const Mine& m) {
     for (auto& q : mine()) if (q.theme == m.theme && q.name == m.name) { q.text = m.text; there = true; }
     if (!there) mine().push_back(m);
     std::string s = "megui own 1\n";
-    for (auto& q : mine()) s += std::string(q.theme ? "theme" : "background") + " name=" + form_quote(q.name) + " text=" + form_quote(q.text) + "\n";
+    for (auto& q : mine()) s += std::string(MINE_WORDS[q.theme]) + " name=" + form_quote(q.name) + " text=" + form_quote(q.text) + "\n";
     return form_write(mine_file().c_str(), s);
 }
-void mine_drop(bool theme, const std::string& name) {
+void mine_drop(int theme, const std::string& name) {
     mine().erase(std::remove_if(mine().begin(), mine().end(), [&](const Mine& q) { return q.theme == theme && q.name == name; }), mine().end());
     std::string s = "megui own 1\n";
-    for (auto& q : mine()) s += std::string(q.theme ? "theme" : "background") + " name=" + form_quote(q.name) + " text=" + form_quote(q.text) + "\n";
+    for (auto& q : mine()) s += std::string(MINE_WORDS[q.theme]) + " name=" + form_quote(q.name) + " text=" + form_quote(q.text) + "\n";
     form_write(mine_file().c_str(), s);
 }
 
-bool built_in_theme(const std::string& n) { for (int k = 0; k < theme_count(); k++) if (n == THEME_NAMES[k]) return true; return false; }
+bool built_in_theme(const std::string& n) { for (int k = 0; k < theme_count(); k++) if (n == theme_name(k)) return true; return false; }
 bool built_in_background(const std::string& n) { for (int k = 0; k < mg_background_count(); k++) if (n == mg_background_name(k)) return true; return n == "none"; }
 std::string free_name(const std::string& wanted, bool theme) { std::string n = wanted.empty() ? "mine" : wanted.substr(0, 40); while (theme ? built_in_theme(n) : built_in_background(n)) n = "my " + n; return n; }
 }
+
+std::vector<OwnElement> own_elements() { mine_load(); std::vector<OwnElement> o; for (auto& q : mine()) if (q.theme == MINE_ELEMENT) o.push_back({q.name, q.text}); return o; }
+bool own_element_keep(const std::string& name, const std::string& text) {
+    Form f; std::string err;
+    if (name.empty() || name.size() > 60 || !form_parse(f, text.c_str(), err)) { g_error = name.empty() ? "It needs a name" : err; return false; }
+    if (f.items.empty()) { g_error = "There is nothing in it"; return false; }
+    if (!mine_keep({MINE_ELEMENT, name, form_text(f)})) { g_error = "The list of your elements cannot be written"; return false; }
+    return true;
+}
+void own_element_drop(const std::string& name) { mine_load(); mine_drop(MINE_ELEMENT, name); }
 
 bool own_plain(const std::string& code, std::string& clean) { Recipe r; if (!recipe_read(code, r)) return false; clean = recipe_code(r); return true; }
 std::string own_sample(int kind) { Recipe r; r.kind = kind; r.angle = 20; r.scale = 1.5f; r.mouse = .5f; r.colors = kind % 2 != 0; return kind < 0 || kind >= KIND_COUNT ? "" : recipe_code(r); }
@@ -139,7 +151,7 @@ Theme theme_from(Col accent, bool light, float tint) { // a whole theme that goe
     auto of = [&](float sat, float val, float a = 1) { Col c = from_hsv(h, clampf(sat * k, 0, 1), val); c.a = a; return c; };
     if (light) {
         int day = 0;
-        for (int n = 0; n < theme_count(); n++) if (!strcmp(THEME_NAMES[n], "light")) day = n;
+        for (int n = 0; n < theme_count(); n++) if (!strcmp(theme_name(n), "light")) day = n;
         t = theme_make(day);
         const std::pair<int, Col> all[] = {{MG_COL_BACKGROUND, of(.10f, .92f)}, {MG_COL_BACKGROUND2, of(.42f, .90f)}, {MG_COL_WINDOW, of(.015f, .99f)}, {MG_COL_SIDEBAR, of(.045f, .965f)}, {MG_COL_CARD, of(0, 1)}, {MG_COL_FIELD, of(.05f, .955f)}, {MG_COL_BORDER, of(.8f, .25f, .12f)}, {MG_COL_TEXT, of(.55f, .13f)}, {MG_COL_TEXT_DIM, of(.35f, .38f)}, {MG_COL_TEXT_FAINT, of(.25f, .56f)}};
         for (auto& q : all) t.c[q.first] = q.second;
@@ -177,7 +189,7 @@ bool own_studio(Form& f) { // 1 = the form changed
         mine_load();
         page = 0; err.clear(); tried.clear();
         if (studio_tab == 0) { const std::string s = f.shader.empty() ? "" : f.shader; if (s.empty() || !recipe_read(s, r)) { if (s.empty()) r = Recipe(), r.kind = 1; else page = 1; } put(code, s.empty() ? recipe_code(r) : s); put(name, f.shader.empty() ? "" : f.background); }
-        else { t = theme_make(0); for (int k = 0; k < theme_count(); k++) if (f.theme == THEME_NAMES[k]) t = theme_make(k); if (!f.palette.empty()) theme_read(t, f.palette); put(palette, theme_text(t)); put(name, f.palette.empty() ? "" : f.theme); }
+        else { t = theme_make(0); for (int k = 0; k < theme_count(); k++) if (f.theme == theme_name(k)) t = theme_make(k); if (!f.palette.empty()) theme_read(t, f.palette); put(palette, theme_text(t)); put(name, f.palette.empty() ? "" : f.theme); }
     };
     if (mg_tabs("studio", TABS, 2, &studio_tab) || !open) { open = true; fresh(); }
     const Rect all = alloc(0, 470);
@@ -210,12 +222,12 @@ bool own_studio(Form& f) { // 1 = the form changed
             if (recipe_line(was) != recipe_line(r)) put(code, recipe_code(r));
         } else if (page == 1) {
             mg_text_area("shader", code.data(), (int)code.size(), 330, MG_TEXT_CODE | MG_TEXT_LINE_NUMBERS);
-            mg_text_muted("uv goes from 0 to 1 downwards and from 0 to aspect across. There are BACK, BACK2, ACCENT, MOUSE, hash, vnoise and fbm.");
+            mg_text_muted("uv goes from 0 to 1 downwards and from 0 to aspect across. There are BACK, BACK2, ACCENT, MOUSE, MUSIC, HIT, PUSH, hash, vnoise and fbm.");
         } else {
             int n = 0;
             std::string gone;
-            for (auto& q : mine()) if (!q.theme) { n++; mg_row_begin(2); if (mg_button_ex((q.name + "##own").c_str(), "image", 0)) { put(code, q.text); put(name, q.name); if (recipe_read(q.text, r)) page = 0; else page = 1; } if (mg_button_ex(("Remove##" + q.name).c_str(), "trash", MG_BUTTON_GHOST)) gone = q.name; mg_row_end(); }
-            if (!gone.empty()) mine_drop(false, gone);
+            for (auto& q : mine()) if (q.theme == MINE_BACKGROUND) { n++; mg_row_begin(2); if (mg_button_ex((q.name + "##own").c_str(), "image", 0)) { put(code, q.text); put(name, q.name); if (recipe_read(q.text, r)) page = 0; else page = 1; } if (mg_button_ex(("Remove##" + q.name).c_str(), "trash", MG_BUTTON_GHOST)) gone = q.name; mg_row_end(); }
+            if (!gone.empty()) mine_drop(MINE_BACKGROUND, gone);
             if (!n) mg_empty("image", "Nothing yet", "Keep a background, and it is here for all your forms.", 160);
         }
         mg_scroll_end();
@@ -245,8 +257,8 @@ bool own_studio(Form& f) { // 1 = the form changed
         else {
             int n = 0;
             std::string gone;
-            for (auto& q : mine()) if (q.theme) { n++; mg_row_begin(2); if (mg_button_ex((q.name + "##own").c_str(), "palette", 0)) { theme_read(t, q.text); put(name, q.name); } if (mg_button_ex(("Remove##" + q.name).c_str(), "trash", MG_BUTTON_GHOST)) gone = q.name; mg_row_end(); }
-            if (!gone.empty()) mine_drop(true, gone);
+            for (auto& q : mine()) if (q.theme == MINE_THEME) { n++; mg_row_begin(2); if (mg_button_ex((q.name + "##own").c_str(), "palette", 0)) { theme_read(t, q.text); put(name, q.name); } if (mg_button_ex(("Remove##" + q.name).c_str(), "trash", MG_BUTTON_GHOST)) gone = q.name; mg_row_end(); }
+            if (!gone.empty()) mine_drop(MINE_THEME, gone);
             if (!n) mg_empty("palette", "Nothing yet", "Keep a theme, and it is here for all your forms.", 160);
         }
         if (page != 3 && theme_text(t) != was) put(palette, theme_text(t));
@@ -268,3 +280,13 @@ bool own_studio(Form& f) { // 1 = the form changed
     return changed;
 }
 } // namespace mg
+
+// ---- elements of your own: a few controls that belong together, under one name ---------------------------
+
+extern "C" {
+int mg_element_count(void) { return (int)mg::own_elements().size(); }
+const char* mg_element_name(int index) { static std::string o; auto v = mg::own_elements(); o = index >= 0 && index < (int)v.size() ? v[(size_t)index].name : ""; return o.c_str(); }
+const char* mg_element_text(const char* name) { static std::string o; o.clear(); if (name) for (auto& e : mg::own_elements()) if (e.name == name) o = e.text; return o.c_str(); }
+int mg_element_save(const char* name, const char* text) { return name && text && mg::own_element_keep(name, text); }
+void mg_element_remove(const char* name) { if (name) mg::own_element_drop(name); }
+}

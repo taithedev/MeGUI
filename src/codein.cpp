@@ -133,6 +133,8 @@ const Word WORDS[] = {
     {"table", F_TABLE, 0, false}, {"chart", F_CHART, 0, false}, {"plotline", F_CHART, 0, false}, {"plotlines", F_CHART, 0, false}, {"plotbars", F_CHART, 2, false}, {"plothistogram", F_CHART, 2, false}, {"donut", F_DONUT, 0, false},
     {"segmented", F_SEGMENTED, 0, false}, {"hold", F_HOLD, 0, false}, {"pin", F_PIN, 0, false}, {"clock", F_TIME, 0, false}, {"timepicker", F_TIME, 0, false}, {"calendar", F_CALENDAR, 0, false}, {"joystick", F_JOYSTICK, 0, false}, {"bubble", F_BUBBLE, 0, false}, {"countdown", F_COUNTDOWN, 0, false},
     {"ticker", F_TICKER, 0, false}, {"activity", F_ACTIVITY, 0, false}, {"price", F_PRICE, 0, false}, {"qr", F_QR, 0, false}, {"health", F_HEALTH, 0, false}, {"visualizer", F_VISUALIZER, 0, false}, {"levels", F_VISUALIZER, 0, false}, {"faq", F_FAQ, 0, false}, {"slots", F_SLOTS, 0, false}, {"equalizer", F_EQUALIZER, 0, false}, {"radar", F_RADAR, 0, false},
+    {"quote", F_QUOTE, 0, false}, {"codebox", F_CODEBOX, 0, false}, {"voice", F_VOICE, 0, false}, {"model", F_MODEL, 0, false}, {"stepper", F_STEPPER, 0, false}, {"like", F_LIKE, 0, false}, {"swatches", F_SWATCHES, 0, false}, {"compass", F_COMPASS, 0, false},
+    {"carousel", F_CAROUSEL, 0, false}, {"wheel", F_WHEEL, 0, false}, {"player", F_PLAYER, 0, false}, {"microphonebutton", F_MIC, 0, false}, {"microphone", F_MIC, 0, false}, {"battery", F_BATTERY, 0, false}, {"rings", F_RINGS, 0, false}, {"trend", F_TREND, 0, false},
     {"card", F_CARD, 0, false}, {"cardtoggle", F_CARD, 0, false}, {"panel", F_CARD, 0, false}, {"child", F_CARD, 0, false}, {"collapsingheader", F_CARD, 0, false}, {"treenode", F_CARD, 0, false}, {"tabs", F_TABS, 0, false}, {"tabbar", C_NONE, 0, false}, {"tabitem", C_PAGE, 0, false},
     {"window", C_WINDOW, 0, false}, {"begin", C_WINDOW, 0, false}, {"run", C_WINDOW, 1, false}, {"appopen", C_WINDOW, 1, false}, {"page", C_PAGE, 0, false}, {"tab", C_PAGE, 0, false},
     {"row", C_ROW, 0, true}, {"columns", C_COLUMNS, 0, true}, {"nextcolumn", C_NEXT, 0, true}, {"columnnext", C_NEXT, 0, true}, {"sameline", C_SAME_LINE, 0, true}, {"tooltip", C_TIP, 0, false}, {"settooltip", C_TIP, 0, false},
@@ -495,7 +497,7 @@ struct Maker {
         case F_TILE: icon_text(); if (!texts.empty() && texts[0]->s != i.icon) i.hint = texts[0]->s; [[fallthrough]];
         case F_TOGGLE: case F_CHECKBOX: i.num[0] = var ? var->on || (one(var) && var->nums[0] != 0) : on; break;
         case F_RADIO: i.items = list ? joined(l) : text; if (i.items.empty()) i.items = "First\nSecond"; if (one(var)) i.num[0] = (float)var->nums[0]; break;
-        case F_COMBO: case F_LIST: case F_TABS: case F_MULTI: case F_CHIPS: case F_SEGMENTED: case F_ACTIVITY:
+        case F_COMBO: case F_LIST: case F_TABS: case F_MULTI: case F_CHIPS: case F_SEGMENTED: case F_ACTIVITY: case F_WHEEL: case F_CAROUSEL:
             if (!l.empty()) i.items = joined(l);
             if (n.kind != F_MULTI && n.kind != F_CHIPS) i.num[0] = one(var) ? (float)var->nums[0] : before && list ? (float)z[0] : 0;
             for (size_t q = 0; q < l.size(); q++) if (!value.empty() && l[q] == value) i.num[0] = (float)q;
@@ -545,6 +547,7 @@ struct Maker {
         case F_RATING: case F_COLOR: case F_KEY: return 30; case F_INPUT: return i.text.empty() ? 34.f : 54.f; case F_NUMBER: case F_SPINNER: case F_ICON: return 32; case F_SLIDER: case F_RANGE: return 38;
         case F_SEGMENTED: return i.text.empty() ? 36.f : 56.f; case F_HOLD: return 36; case F_PIN: return i.text.empty() ? 48.f : 68.f; case F_PASSWORD: return i.text.empty() ? 54.f : 74.f; case F_TIME: return 34; case F_CALENDAR: return 272; case F_BUBBLE: return 62; case F_COUNTDOWN: return i.text.empty() ? 66.f : 86.f;
         case F_TICKER: return 30; case F_ACTIVITY: return 48.f * (float)form_lines(i.items).size(); case F_FAQ: return 48.f * (float)form_lines(i.items).size() + 70; case F_PRICE: return 142 + 24.f * (float)form_lines(i.items).size(); case F_HEALTH: return 38; case F_SLOTS: return 130;
+        case F_QUOTE: return 76; case F_CODEBOX: return 46 + 20.f * (float)form_lines(i.items).size(); case F_VOICE: return 46; case F_LIKE: return 34; case F_SWATCHES: return 54; case F_PLAYER: return 94; case F_MIC: return 38; case F_BATTERY: return 30; case F_TREND: return 98;
         case F_KNOB: return 104; case F_GAUGE: return 124; case F_STAT: return 92; default: return std::max(32.f, i.h);
         }
     }
@@ -654,6 +657,13 @@ bool form_line(const std::string& l) { // button ok at=0,0 ...
 
 } // namespace
 
+std::string form_inside(const std::string& code) {
+    std::string t;
+    for (char c : code) if (c != '\r') t += c;
+    const size_t p = std::min(t.find("megui form "), t.find("megui project "));
+    if (p == t.npos) return "";
+    return p == t.find_first_not_of(" \t\n") ? t : embedded(t, p);
+}
 // Changes f only when it could make something of the text. note: what it left out.
 bool form_from_code(Form& f, const std::string& text, std::string& err, std::string& note) {
     note.clear();

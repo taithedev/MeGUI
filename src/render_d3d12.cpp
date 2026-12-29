@@ -157,14 +157,14 @@ ID3D12PipelineState* pipeline(int kind, DXGI_FORMAT f, UINT samples) {
     const DXGI_FORMAT f4 = DXGI_FORMAT_R32G32B32A32_FLOAT, c4 = DXGI_FORMAT_R8G8B8A8_UNORM;
     const D3D12_INPUT_ELEMENT_DESC el[] = {
         at("A", f4, offsetof(Inst, rect)), at("B", f4, offsetof(Inst, uv)), at("C", f4, offsetof(Inst, clip)), at("D", c4, offsetof(Inst, c0)), at("E", c4, offsetof(Inst, c1)),
-        at("F", c4, offsetof(Inst, c2)), at("G", DXGI_FORMAT_R32_UINT, offsetof(Inst, corners)), at("H", f4, offsetof(Inst, radius))};
+        at("F", c4, offsetof(Inst, c2)), at("G", DXGI_FORMAT_R32_UINT, offsetof(Inst, corners)), at("H", f4, offsetof(Inst, radius)), at("K", f4, offsetof(Inst, mask)), at("L", DXGI_FORMAT_R32_UINT, offsetof(Inst, how))};
     const bool shapes = kind >= 0;
     ID3DBlob *v = shapes ? vs : postVs, *x = kind > 0 ? custom[(size_t)kind - 1] : shapes ? ps : postPs;
     D3D12_GRAPHICS_PIPELINE_STATE_DESC d{};
     d.pRootSignature = shapes ? mainRoot : postRoot;
     d.VS = {v->GetBufferPointer(), v->GetBufferSize()};
     d.PS = {x->GetBufferPointer(), x->GetBufferSize()};
-    if (shapes) d.InputLayout = {el, 8};
+    if (shapes) d.InputLayout = {el, 10};
     auto& t = d.BlendState.RenderTarget[0];
     t.BlendEnable = kind != NONE;
     t.SrcBlend = D3D12_BLEND_ONE; t.BlendOp = t.BlendOpAlpha = D3D12_BLEND_OP_ADD; t.LogicOp = D3D12_LOGIC_OP_NOOP; t.RenderTargetWriteMask = 15;
