@@ -1,6 +1,6 @@
 # MeGUI
 
-A modern GUI library for tools, games and dashboards. It looks finished from the first line: 54 themes, 150 backgrounds, liquid glass, 913 icons, 200 finished forms and blocks, sound, music, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in. Write the interface in code, or draw it in MeGUI Creator.
+A modern GUI library for tools, games and dashboards. It looks finished from the first line: 316 themes, 182 backgrounds, liquid glass, 913 icons, 200 finished forms and blocks, sound, music, animation, bloom, docking, charts, a node editor, a timeline, undo and a command palette are built in. Write the interface in code, or draw it in MeGUI Hub.
 
 ![Liquid glass](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/liquid.png)
 
@@ -29,23 +29,23 @@ Each branch has a guide, examples and tests. All but Roblox share one core, so t
 
 Using another language? Any language that can call C can use the functions in [`megui.h`](https://github.com/taithedev/MeGUI/blob/cpp/include/megui.h).
 
-## Draw it in MeGUI Creator
+## Draw it in MeGUI Hub
 
-Download `megui_creator.exe` from the [releases](https://github.com/taithedev/MeGUI/releases). Drag controls onto a form, set how they look, animate them on a timeline, and join several pages into one project. Start from 119 finished forms and 81 blocks. Up to 3 people can work on one form at the same time.
+Download `megui_hub.exe` from the [releases](https://github.com/taithedev/MeGUI/releases). Drag controls onto a form, set how they look, animate them on a timeline, and join several pages into one project. Start from 119 finished forms and 81 blocks. Up to 3 people can work on one form at the same time.
 
-![MeGUI Creator](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
+![MeGUI Hub](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
 
 - **Marketplace:** use forms other people shared, and share your own.
 - **AI:** `megui_mcp` lets Claude, ChatGPT, Gemini and GitHub Copilot work on your forms.
 - **Your own look:** make themes and backgrounds with sliders or code.
 
-[The guide](https://github.com/taithedev/MeGUI/tree/cpp#megui-creator-1) explains all of it. MeGUI and the Creator are free. MeGUI Pro has 62 more icons, 32 more sounds, 5 people in one form and 500 forms online.
+[The guide](https://github.com/taithedev/MeGUI/tree/cpp#megui-hub-1) explains all of it. MeGUI and the Hub are free. MeGUI Pro has 62 more icons, 32 more sounds, 5 people in one form and 500 forms online.
 
 **Or write it.** In the Write tab you type or paste code and the form appears beside it, laid out for you. It reads MeGUI code in all its languages, Dear ImGui calls, and short lines such as `button("Save", "check", accent)`. Calls it does not know are skipped and named.
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, add a new text file and name it with the ending `.megui`. The designer opens the same files as MeGUI Creator.
+**Inside Visual Studio 2022 and 2026.** Close Visual Studio, download `MeGUI.Designer.vsix` from the [releases](https://github.com/taithedev/MeGUI/releases) and double-click it. After that, `.megui` files open in the designer as a tab, and Visual Studio's own Save, Save All and close question work with them. To start a form, choose **Add > New Item > MeGUI Form**: you get the form, and a script beside it for your functions. F7 opens the function of the selected control. From 1.14 on, Visual Studio finds new versions by itself. The designer opens the same files as MeGUI Hub.
 
 The Code tab writes the finished program in C++, C, C#, Rust, Lua, Python, JavaScript, TypeScript, Java, F#, Visual Basic, PowerShell, Unity or Roblox Luau. The form itself is a small text file that every version of MeGUI opens. For C# there is also a [Visual Studio template](https://github.com/taithedev/MeGUI/tree/visual-studio-template) with ten finished programs.
 
