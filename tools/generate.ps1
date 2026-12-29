@@ -103,7 +103,7 @@ $enc = [Text.UTF8Encoding]::new($false)
 [IO.File]::WriteAllText("$root/MeGUI/MeGUI.psd1", @"
 @{
     RootModule = 'MeGUI.psm1'
-    ModuleVersion = '1.13.0'
+    ModuleVersion = '1.14.0'
     GUID = '5b0f8a86-2f4c-4b8e-9d1e-6d9f2f7a1c13'
     Author = 'taithedev'
     Copyright = 'MIT'

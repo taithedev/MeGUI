@@ -18,7 +18,7 @@ $null = New-Module {
         }
     }
 }
-Check ((ui.version) -eq '1.13.0' -and (ui.themes).Count -eq 54 -and (ui.backgrounds).Count -eq 150 -and @(ui.icons).Count -eq 913) 'names'
+Check ((ui.version) -eq '1.14.0' -and (ui.themes).Count -eq 316 -and (ui.backgrounds).Count -eq 182 -and @(ui.icons).Count -eq 913) 'names'
 $v = @{ on = $false; card = $true; volume = 5; whole = 3; text = ('h' + [char]0xE9 + 'llo ' + [char]0x20AC); pick = 1; color = 'Green'; mask = 3; low = 2; high = 8; day = [datetime]'2026-12-24'; rgba = '#22C55EFF'; vec = 1, 2, 3; page = 'home'; tab = 1 }
 $controls = {
     $v.card = ui.card 'Card' 'home' $v.card {
@@ -83,6 +83,8 @@ Page {
     ui.activity 'log' 0 ('Built | all | now')
     ui.qr 'Link' 'https://example.com'
     ui.health 'Life' 20
+    $n.new = (ui.stepper 'Count' 3 0 9) -eq 3 -and (ui.like 'Like' $true 4) -and (ui.wheel 'Wheel' ('a', 'b', 'c') 2) -eq 2 -and (ui.model 'Body' Gem 20) -eq 20 -and -not (ui.microphoneButton 'Mic' $false) -and -not (ui.voice 'Ada' '' 0 Orb)
+    ui.mask Star 20 Left { ui.muted 'Cut' }
     ui.radar 'Skills' ('Speed', 'Power', 'Luck') (3, 5, 2)
     ui.levels 'Level' (0.2, 0.9) 0 Dots
     ui.levels 'Now'
@@ -99,7 +101,7 @@ Page {
     ui.dock 'd' 120 { ui.dockPanel 'One' { ui.text '1' }; ui.dockPanel 'Two' 'star' Right { ui.text '2' } }
     $n.tab = ui.tabBar 'bar' $n.tab ([ordered]@{ Home = 'home'; You = 'user' })
 } 10
-Check ($n.part -eq 1 -and $n.code -eq '12' -and $n.secret -eq 'abc' -and $n.hour -eq 9 -and $n.minute -eq 30 -and "$y $m $d" -eq '2026 12 24' -and $n.asked -eq -1 -and $n.slot -eq 1 -and -not $n.clicked -and $n.tab -eq 0) 'the new controls change nothing on their own'
+Check ($n.part -eq 1 -and $n.code -eq '12' -and $n.secret -eq 'abc' -and $n.hour -eq 9 -and $n.minute -eq 30 -and "$y $m $d" -eq '2026 12 24' -and $n.asked -eq -1 -and $n.slot -eq 1 -and -not $n.clicked -and $n.new -and $n.tab -eq 0) 'the new controls change nothing on their own'
 Check ($n.rows -gt 0 -and $n.rows -lt 200) "a list draws only what you see: $($n.rows)"
 
 # forms, presets, sounds, themes and colors
@@ -107,7 +109,7 @@ Check ((ui.presets).Count -eq 200 -and @(ui.presets | Where-Object Whole).Count 
 $form = [MeGUI.Form]::Parse('f', "megui form 1`nform title=T size=300,200`nbutton go at=0,0 size=100,30 text=Go`ninput who at=0,40 size=200,0 text=Name value=Nova`n")
 Page { $null = $form.Show() }
 Check ($form.Text('who') -eq 'Nova' -and -not $form.Event('go') -and $form.Set('who', 'Ada') -and $form.Text('who') -eq 'Ada') 'a form'
-Check ((ui.soundtracks).Count -eq 25 -and (ui.soundPack 'arcade') -and (ui.soundPack 'usual') -and -not (ui.soundPack 'nope')) 'sounds'
+Check ((ui.soundtracks).Count -eq 43 -and (ui.soundPack 'arcade') -and (ui.soundPack 'usual') -and -not (ui.soundPack 'nope')) 'sounds'
 Check ((ui.parseTheme 'mine' (ui.themeText)) -and (ui.themes) -contains 'mine' -and (ui.theme 'mine')) 'themes'
 ui.themeColor Accent '#22C55E'
 Check ((ui.themeColor Accent) -eq 583360255) 'colors'
@@ -116,6 +118,6 @@ Check ((ui.themeColor Accent) -eq 4286201343) 'a color as a number'
 $bad = $false; try { ui.themeColor Accent 'red-ish' } catch { $bad = $true }
 Check $bad 'a wrong color says so'
 $exported = (Get-Module MeGUI).ExportedFunctions.Count
-Check ($exported -eq 258 -and -not (Get-Command ConvertTo-MeGUIColor -ErrorAction Ignore)) "exports $exported functions"
+Check ($exported -eq 284 -and -not (Get-Command ConvertTo-MeGUIColor -ErrorAction Ignore)) "exports $exported functions"
 "$checks checks, $failed failed on PowerShell $($PSVersionTable.PSVersion)"
 exit [int]($failed -gt 0)

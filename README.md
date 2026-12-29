@@ -49,7 +49,7 @@ For your own script, copy the folder `MeGUI` beside it and write `Import-Module 
 |---|---|
 | ![Controls](docs/previews/controls.png) | ![Games](docs/previews/games.png) |
 
-There are 258 functions: every control, charts, docking, tables, nodes, sounds, 54 themes, 150 backgrounds, 913 icons and 200 presets. `Get-Command -Module MeGUI` lists them, and `Get-Help ui.slider` shows what one takes.
+There are 284 functions: every control, charts, docking, tables, nodes, sounds, 316 themes, 182 backgrounds, 913 icons and 200 presets. `Get-Command -Module MeGUI` lists them, and `Get-Help ui.slider` shows what one takes.
 
 ```powershell
 $season = ui.combo 'Season' $season 'Spring', 'Summer', 'Autumn', 'Winter'   # a text gives the text, a number the place
@@ -78,9 +78,9 @@ The class `[MeGUI.Ui]` has the same functions as C# sees them.
 - **Speed.** The showcase takes 2 ms for a frame on the computer it was made on, so there is room up to 60 pictures a second.
 - **Without a console.** `powershell -WindowStyle Hidden -File app.ps1` in a shortcut starts only the window.
 
-## Draw the window in the MeGUI Creator
+## Draw the window in MeGUI Hub
 
-The Creator has PowerShell on its Code tab. It writes the script around your form:
+MeGUI Hub has PowerShell on its Code tab. It writes the script around your form:
 
 ```powershell
 Import-Module MeGUI

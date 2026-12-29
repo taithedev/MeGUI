@@ -172,6 +172,8 @@ function ui.axisY { param([string]$Label, [single]$Min = 0, [single]$Max = 0, [s
 function ui.background { param([string]$Effect) [MeGUI.Ui]::Background($Effect) }
 # Classic, Space, Nature, Pattern, Tech, Soft, World, Energy or Abstract. Empty when it is not built in.
 function ui.backgroundGroup { param([string]$Name) [MeGUI.Ui]::BackgroundGroup($Name) }
+# What backgrounds that react to music hear, 0 to 1. Below 0 they listen by themselves.
+function ui.backgroundMusic { param([single]$Level) [MeGUI.Ui]::BackgroundMusic($Level) }
 # A field that opens a gallery with moving pictures of all of them.
 function ui.backgroundPicker { param([string]$Label, [string]$Name)
     $null = [MeGUI.Ui]::BackgroundPicker($Label, [ref]$Name)
@@ -180,8 +182,12 @@ function ui.backgroundPicker { param([string]$Label, [string]$Name)
 # The names of all backgrounds that are built in.
 function ui.backgrounds { [MeGUI.Ui]::Backgrounds }
 function ui.badge { param([string]$Label, [string]$Value, [MeGUI.Level]$Level = 'Info') [MeGUI.Ui]::Badge($Label, $Value, $Level) }
+function ui.battery { param([string]$Label, [single]$Percent, [bool]$Charging = $false) [MeGUI.Ui]::Battery($Label, $Percent, $Charging) }
 # Makes accent colors and effects glow. Strength 0 is off and 1 is strong.
 function ui.bloom { param([single]$Strength, [single]$Radius = 0.6) [MeGUI.Ui]::Bloom($Strength, $Radius) }
+# How bright things bleed: "soft", "dreamy", "neon" ... see BloomPresets.
+function ui.bloomPreset { param([string]$Name) [MeGUI.Ui]::BloomPreset($Name) }
+function ui.bloomPresets { [MeGUI.Ui]::BloomPresets }
 function ui.brand { param([string]$Title, [string]$Subtitle = '', [string]$Icon = '') [MeGUI.Ui]::Brand($Title, $Subtitle, $Icon) }
 # The way to this page. Returns the one that was clicked, or -1.
 function ui.breadcrumbs { param([string]$Id, [string[]]$Items) [MeGUI.Ui]::Breadcrumbs($Id, $Items) }
@@ -205,6 +211,11 @@ function ui.canvasItem { param([single]$X, [single]$Y, [single]$Width) [MeGUI.Ui
 function ui.canvasMouse { [MeGUI.Ui]::CanvasMouse() }
 # Turns a canvas position into one for the Native.mg_draw_ functions.
 function ui.canvasPoint { param([single]$X, [single]$Y) [MeGUI.Ui]::CanvasPoint($X, $Y) }
+# Cards to swipe through, each "icon | title | text".
+function ui.carousel { param([string]$Label, [string[]]$Cards, [int]$Index, [single]$Height = 0)
+    $null = [MeGUI.Ui]::Carousel($Label, $Cards, [ref]$Index, $Height)
+    $Index
+}
 # A table cell with a control in it. Check Open before adding the control.
 function ui.cellControl { param([scriptblock]$Body)
     $part = [MeGUI.Ui]::CellControl()
@@ -238,12 +249,19 @@ function ui.clock { param([string]$Label, [int]$Hour, [int]$Minute)
 }
 # Closes the popup or modal this is called in.
 function ui.closePopup { [MeGUI.Ui]::ClosePopup() }
+# Colored code with a button that copies it. True when it was copied.
+function ui.codeBox { param([string]$Label, [string]$Code) [MeGUI.Ui]::CodeBox($Label, $Code) }
 function ui.columns { param([int]$Count, [scriptblock]$Body)
     $part = [MeGUI.Ui]::Columns($Count)
     try { if ($part.Open) { $null = . $Body } } finally { $part.Dispose() }
 }
 # True when it was chosen: run it.
 function ui.command { param([string]$Label, [string]$Icon = '', [string]$Shortcut = '') [MeGUI.Ui]::Command($Label, $Icon, $Shortcut) }
+# A direction: 0 is north, 90 is east. With Shift in steps of 15.
+function ui.compass { param([string]$Label, [single]$Degrees, [single]$Size = 0)
+    $null = [MeGUI.Ui]::Compass($Label, [ref]$Degrees, $Size)
+    $Degrees
+}
 # The scrolling page area.
 function ui.content { param([scriptblock]$Body)
     $part = [MeGUI.Ui]::Content()
@@ -340,6 +358,9 @@ function ui.glass { param([string]$Id, [object]$Height = 0, [scriptblock]$Body)
     $part = [MeGUI.Ui]::Glass($Id, [single]$Height)
     try { if ($part.Open) { $null = . $Body } } finally { $part.Dispose() }
 }
+# What glass looks like: "clear", "frosted", "crystal" ... see GlassPresets.
+function ui.glassPreset { param([string]$Name) [MeGUI.Ui]::GlassPreset($Name) }
+function ui.glassPresets { [MeGUI.Ui]::GlassPresets }
 # Moves, scales and fades what follows. Clicks still use the unmoved place.
 function ui.group { param([single]$X, [single]$Y, [object]$Scale = 1, [object]$Opacity = 1, [scriptblock]$Body)
     if ($Scale -is [scriptblock]) { $Body = $Scale; $Scale = 1 } elseif ($Opacity -is [scriptblock]) { $Body = $Opacity; $Opacity = 1 }
@@ -414,6 +435,11 @@ function ui.leaf { param([string]$Label, [string]$Icon, [int]$Selected, [int]$Va
     $null = [MeGUI.Ui]::Leaf($Label, $Icon, [ref]$Selected, $Value)
     $Selected
 }
+# A heart that pops. A count below 0 shows no number.
+function ui.like { param([string]$Label, [bool]$On, [int]$Count = -1, [string]$Icon = 'heart')
+    $null = [MeGUI.Ui]::Like($Label, [ref]$On, $Count, $Icon)
+    $On
+}
 # A full-window loading screen. A negative fraction means unknown.
 function ui.loading { param([string]$Title, [string]$Status = '', [single]$Fraction = -1) [MeGUI.Ui]::Loading($Title, $Status, $Fraction) }
 # Controls take their value the next time they are shown.
@@ -442,6 +468,12 @@ function ui.lookThemes { param([string[]]$Names) [MeGUI.Ui]::LookThemes($Names) 
 function ui.loop { param([single]$Seconds) [MeGUI.Ui]::Loop($Seconds) }
 # Returns the address of a link that was clicked, or null.
 function ui.markdown { param([string]$Text) [MeGUI.Ui]::Markdown($Text) }
+# What is drawn inside is cut to a shape, fades out at some sides, or both. Round goes from 0 to 100.
+function ui.mask { param([MeGUI.MaskShape]$Shape, [object]$Round = 0, [object]$Fade = 'None', [object]$FadePercent = 20, [scriptblock]$Body)
+    if ($Round -is [scriptblock]) { $Body = $Round; $Round = 0 } elseif ($Fade -is [scriptblock]) { $Body = $Fade; $Fade = 'None' } elseif ($FadePercent -is [scriptblock]) { $Body = $FadePercent; $FadePercent = 20 }
+    $part = [MeGUI.Ui]::Mask($Shape, [single]$Round, [MeGUI.Sides]$Fade, [single]$FadePercent)
+    try { if ($part.Open) { $null = . $Body } } finally { $part.Dispose() }
+}
 # A button that opens a menu. Fits in a header.
 function ui.menu { param([string]$Label, [scriptblock]$Body)
     $part = [MeGUI.Ui]::Menu($Label)
@@ -452,10 +484,29 @@ function ui.menuCheck { param([string]$Label, [bool]$Value, [string]$Shortcut = 
     $Value
 }
 function ui.menuItem { param([string]$Label, [string]$Icon = '', [string]$Shortcut = '') [MeGUI.Ui]::MenuItem($Label, $Icon, $Shortcut) }
+# Nothing listens before this or MicrophoneButton. Nothing is stored or sent.
+function ui.microphone { param([bool]$On) [MeGUI.Ui]::Microphone($On) }
+# Switches the microphone, fills with the voice, and says why when it cannot listen.
+function ui.microphoneButton { param([string]$Label, [bool]$On, [bool]$Round = $false)
+    $null = [MeGUI.Ui]::MicrophoneButton($Label, [ref]$On, $Round)
+    $On
+}
+# 0 to 1, as loud as people hear it.
+function ui.microphoneLevel { [MeGUI.Ui]::MicrophoneLevel }
+# True while somebody speaks, also in the short pauses between words.
+function ui.microphoneSpeaking { [MeGUI.Ui]::MicrophoneSpeaking }
+function ui.microphoneState { [MeGUI.Ui]::MicrophoneState }
+# From which level on it counts as speaking, and how much louder it is made.
+function ui.microphoneTune { param([single]$Gate = 0.16, [single]$Gain = 1) [MeGUI.Ui]::MicrophoneTune($Gate, $Gain) }
 function ui.modal { param([string]$Id, [string]$Title, [object]$Width = 380, [scriptblock]$Body)
     if ($Width -is [scriptblock]) { $Body = $Width; $Width = 380 }
     $part = [MeGUI.Ui]::Modal($Id, $Title, [single]$Width)
     try { if ($part.Open) { $null = . $Body } } finally { $part.Dispose() }
+}
+# A solid body to turn with the mouse. True when somebody turned it.
+function ui.model { param([string]$Label, [MeGUI.ModelShape]$Shape, [single]$Turn, [MeGUI.ModelStyle]$Style = 'Wire', [single]$Height = 0)
+    $null = [MeGUI.Ui]::Model($Label, $Shape, [ref]$Turn, $Style, $Height)
+    $Turn
 }
 # Any of up to 32 items, one bit each.
 function ui.multiCombo { param([string]$Label, [uint32]$Mask, [string[]]$Items)
@@ -536,6 +587,11 @@ function ui.pin { param([string]$Label, [string]$Code, [int]$Digits = 6, [MeGUI.
 }
 # Plays a built-in sound or one of your own. Pan is -1 (left) to 1 (right). Returns its number, or 0 if there is no such sound.
 function ui.play { param([string]$Sound, [single]$Volume = 1, [single]$Pitch = 1, [single]$Pan = 0) [MeGUI.Ui]::Play($Sound, $Volume, $Pitch, $Pan) }
+# The buttons and the time of a song, in seconds. You play it.
+function ui.player { param([string]$Id, [string]$Title, [string]$Artist, [single]$Position, [single]$Length, [bool]$Playing)
+    $null = [MeGUI.Ui]::Player($Id, $Title, $Artist, [ref]$Position, $Length, [ref]$Playing)
+    $Position, $Playing
+}
 function ui.playLoop { param([string]$Sound, [single]$Volume = 1, [single]$Pitch = 1, [single]$Pan = 0) [MeGUI.Ui]::PlayLoop($Sound, $Volume, $Pitch, $Pan) }
 function ui.plotBars { param([string]$Id, [single[]]$Values, [single]$Min = 0, [single]$Max = 0, [single]$Height = 130) [MeGUI.Ui]::PlotBars($Id, $Values, $Min, $Max, $Height) }
 # Equal min and max fit the data.
@@ -557,6 +613,7 @@ function ui.pulse { param([single]$Seconds) [MeGUI.Ui]::Pulse($Seconds) }
 # A QR code for up to 666 bytes.
 function ui.qr { param([string]$Label, [string]$Text, [single]$Size = 0) [MeGUI.Ui]::Qr($Label, $Text, $Size) }
 function ui.quit { [MeGUI.Ui]::Quit() }
+function ui.quote { param([string]$Text, [string]$Who = '') [MeGUI.Ui]::Quote($Text, $Who) }
 # Several qualities of one thing. most 0 is the largest one.
 function ui.radar { param([string]$Label, [string[]]$Names, [single[]]$Values, [single]$Most = 0, [single]$Height = 0) [MeGUI.Ui]::Radar($Label, $Names, $Values, $Most, $Height) }
 function ui.radio { param([string]$Label, [int]$Current, [int]$Value)
@@ -657,6 +714,11 @@ function ui.split { param([string]$Id, [single]$Ratio, [object]$Vertical = $fals
 function ui.splitNext { [MeGUI.Ui]::SplitNext() }
 function ui.spring { param([string]$Id, [single]$Target, [single]$Stiffness = 200, [single]$Damping = 18) [MeGUI.Ui]::Spring($Id, $Target, $Stiffness, $Damping) }
 function ui.stat { param([string]$Label, [string]$Value, [string]$Change = '', [MeGUI.Level]$Level = 'Success', [single[]]$History = @()) [MeGUI.Ui]::Stat($Label, $Value, $Change, $Level, $History) }
+# A number between - and +.
+function ui.stepper { param([string]$Label, [single]$Value, [single]$Min = 0, [single]$Max = 100, [single]$Step = 1, [string]$Format = '%.0f')
+    $null = [MeGUI.Ui]::Stepper($Label, [ref]$Value, $Min, $Max, $Step, $Format)
+    $Value
+}
 # Where somebody is in a process. = the number of items: all done.
 function ui.steps { param([string]$Id, [int]$Current, [string[]]$Items)
     $null = [MeGUI.Ui]::Steps($Id, [ref]$Current, $Items)
@@ -669,6 +731,11 @@ function ui.submenu { param([string]$Label, [object]$Icon = '', [scriptblock]$Bo
     if ($Icon -is [scriptblock]) { $Body = $Icon; $Icon = '' }
     $part = [MeGUI.Ui]::Submenu($Label, [string]$Icon)
     try { if ($part.Open) { $null = . $Body } } finally { $part.Dispose() }
+}
+# One of several colors, each 0xRRGGBBAA.
+function ui.swatches { param([string]$Label, [uint32[]]$Colors, [int]$Index)
+    $null = [MeGUI.Ui]::Swatches($Label, $Colors, [ref]$Index)
+    $Index
 }
 function ui.table { param([string]$Id, [single]$Height, [string[]]$Headers, [scriptblock]$Body)
     $part = [MeGUI.Ui]::Table($Id, $Height, $Headers)
@@ -692,6 +759,8 @@ function ui.textEffect { param([string]$Text, [string]$Effect, [single]$Size = 0
 function ui.theme { param([string]$Name) [MeGUI.Ui]::Theme($Name) }
 # Controls for every color and size of the theme, and a button that copies them as code.
 function ui.themeEditor { [MeGUI.Ui]::ThemeEditor() }
+# "Nature", "Work" and so on. "Yours" for themes the program added.
+function ui.themeGroup { param([string]$Theme) [MeGUI.Ui]::ThemeGroup($Theme) }
 function ui.themes { [MeGUI.Ui]::Themes }
 # The theme that is used now, as the text of a theme file.
 function ui.themeText { [MeGUI.Ui]::ThemeText }
@@ -726,6 +795,8 @@ function ui.tree { param([string]$Label, [string]$Icon, [int]$Selected, [int]$Va
     try { if ($part.Open) { $null = . $Body } } finally { $part.Dispose() }
     $Selected
 }
+# A number with its history. A change that begins with - is red.
+function ui.trend { param([string]$Label, [string]$Value, [string]$Change, [single[]]$History) [MeGUI.Ui]::Trend($Label, $Value, $Change, $History) }
 # What happened in the last frame, for your own audio engine.
 function ui.uiEvent { [MeGUI.Ui]::UiEvent }
 # Another sound for something people do. Empty is silence, null the usual one.
@@ -741,6 +812,13 @@ function ui.userFile { param([string]$App, [string]$Name) [MeGUI.Ui]::UserFile($
 function ui.version { [MeGUI.Ui]::Version }
 # Bars that move with the sound.
 function ui.visualizer { param([string]$Id, [int]$Bands = 32, [single]$Height = 64) [MeGUI.Ui]::Visualizer($Id, $Bands, $Height) }
+# Shows who speaks. The level goes from 0 to 1, below 0 it is the microphone of this computer. True while they speak.
+function ui.voice { param([string]$Label, [string]$Detail = '', [single]$Level = -1, [MeGUI.VoiceStyle]$Style = 'Ring', [single]$Height = 0) [MeGUI.Ui]::Voice($Label, $Detail, $Level, $Style, $Height) }
+# A drum to turn, as on phones.
+function ui.wheel { param([string]$Label, [string[]]$Items, [int]$Index, [single]$Height = 0)
+    $null = [MeGUI.Ui]::Wheel($Label, $Items, [ref]$Index, $Height)
+    $Index
+}
 # Minimize and close buttons. True when close was clicked.
 function ui.windowControls { [MeGUI.Ui]::WindowControls() }
 function ui.windowEffect { param([string]$Effect, [single]$Opacity = 1) [MeGUI.Ui]::WindowEffect($Effect, $Opacity) }
