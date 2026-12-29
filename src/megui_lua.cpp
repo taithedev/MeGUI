@@ -1078,6 +1078,102 @@ int slots(lua_State* L) { // (label, icons [, selected, counts, columns])
     int r = mg_slots(label, icons, counts, n, columns, &selected);
     return maybe_result(L, selected, r);
 }
+
+// ---- since 1.14 -------------------------------------------------------------------
+
+int stepper(lua_State* L) { // (label, value [, min, max, step, format])
+    float v = num(L, 2), was = v;
+    int r = mg_stepper(str(L, 1), &v, optnum(L, 3, 0), optnum(L, 4, 100), optnum(L, 5, 1), opt(L, 6, "%.0f"));
+    return same_number(L, 2, v, was, r);
+}
+int like(lua_State* L) { // (label, on [, count, icon])
+    int on = lua_toboolean(L, 2), r = mg_like(str(L, 1), opt(L, 4, "heart"), &on, (int)luaL_optnumber(L, 3, -1));
+    lua_pushboolean(L, on);
+    lua_pushboolean(L, r);
+    return 2;
+}
+int one_of(lua_State* L, int at, int r) { lua_pushinteger(L, at + 1); lua_pushboolean(L, r); return 2; }
+int swatches(lua_State* L) { // (label, index, colors)
+    luaL_checktype(L, 3, LUA_TTABLE);
+    int n = (int)lua_rawlen(L, 3), at = integer(L, 2) - 1;
+    auto v = (unsigned*)lua_newuserdata(L, sizeof(unsigned) * (size_t)(n + 1));
+    for (int i = 0; i < n; i++) { lua_rawgeti(L, 3, i + 1); v[i] = (unsigned)(long long)lua_tonumber(L, -1); lua_pop(L, 1); }
+    int r = mg_swatches(str(L, 1), v, n, &at);
+    return one_of(L, at, r);
+}
+int compass(lua_State* L) { float v = num(L, 2), was = v; int r = mg_compass(str(L, 1), &v, optnum(L, 3, 0)); return same_number(L, 2, v, was, r); }
+int battery(lua_State* L) { mg_battery(str(L, 1), num(L, 2), lua_toboolean(L, 3)); return 0; }
+int player(lua_State* L) { // (id, title, artist, position, length, playing) -> position, playing, action
+    static const char* const ACTIONS[] = {"play", "back", "next", "seek"};
+    float at = num(L, 4);
+    int on = lua_toboolean(L, 6), r = mg_player(str(L, 1), str(L, 2), str(L, 3), &at, num(L, 5), &on);
+    lua_pushnumber(L, at);
+    lua_pushboolean(L, on);
+    if (r > 0 && r <= 4) lua_pushstring(L, ACTIONS[r - 1]); else lua_pushnil(L);
+    return 3;
+}
+int quote(lua_State* L) { const char* text = str(L, 1); mg_quote(text, lua_isnoneornil(L, 2) ? nullptr : str(L, 2)); return 0; }
+int code_box(lua_State* L) { const char *label = str(L, 1), *code = str(L, 2); return boolean(L, mg_code_box(label, code) != 0); }
+int carousel(lua_State* L) { int n, at = integer(L, 2) - 1; const char* label = str(L, 1); const float h = optnum(L, 4, 0); const char** all = list(L, 3, &n); int r = mg_carousel(label, all, n, &at, h); return one_of(L, at, r); }
+int wheel(lua_State* L) { int n, at = integer(L, 2) - 1; const char* label = str(L, 1); const float h = optnum(L, 4, 0); const char** all = list(L, 3, &n); int r = mg_wheel(label, all, n, &at, h); return one_of(L, at, r); }
+int trend(lua_State* L) { int n; const char *label = str(L, 1), *value = str(L, 2), *change = opt(L, 3); const float* v = floats(L, 4, &n); mg_trend(label, value, change, v, n); return 0; }
+int model(lua_State* L) { // (label, shape [, turn, style, height]) -> turn, changed
+    static const char* const SHAPES[] = {"sphere", "cube", "gem", "pyramid", "torus", "cylinder", "knot", "wave", nullptr};
+    static const char* const STYLES[] = {"wire", "dots", "both", "bold", nullptr};
+    int shape = luaL_checkoption(L, 2, nullptr, SHAPES), style = luaL_checkoption(L, 4, "wire", STYLES);
+    float v = optnum(L, 3, 0);
+    int r = mg_model(str(L, 1), shape, style, &v, optnum(L, 5, 0));
+    lua_pushnumber(L, v);
+    lua_pushboolean(L, r);
+    return 2;
+}
+int mask(lua_State* L) { // (shape [, {round =, left =, top =, right =, bottom =, percent =}], fn)
+    static const char* const SHAPES[] = {"none", "round", "ellipse", "diamond", "hexagon", "star", "heart", "slant", "arch", "ticket", nullptr};
+    int shape = luaL_checkoption(L, 1, "none", SHAPES), fn = find_function(L, 2);
+    float round = 0, percent = 20;
+    if (lua_istable(L, 2)) {
+        lua_getfield(L, 2, "round"); if (lua_isnumber(L, -1)) round = (float)lua_tonumber(L, -1);
+        lua_getfield(L, 2, "percent"); if (lua_isnumber(L, -1)) percent = (float)lua_tonumber(L, -1);
+        lua_pop(L, 2);
+    }
+    int sides = (option(L, 2, "left") ? 1 : 0) | (option(L, 2, "top") ? 2 : 0) | (option(L, 2, "right") ? 4 : 0) | (option(L, 2, "bottom") ? 8 : 0);
+    mg_mask_begin(shape, round, sides, percent);
+    return body(L, fn, mg_mask_end);
+}
+int numbers(lua_State* L, const float* v, int n) { lua_createtable(L, n, 0); for (int i = 0; i < n; i++) { lua_pushnumber(L, v[i]); lua_rawseti(L, -2, i + 1); } return 1; }
+int microphone(lua_State* L) { return boolean(L, mg_microphone(lua_toboolean(L, 1)) != 0); }
+int microphone_state(lua_State* L) { static const char* const STATES[] = {"off", "starts", "on", "refused", "missing"}; lua_pushstring(L, STATES[mg_microphone_state()]); return 1; }
+int microphone_level(lua_State* L) { lua_pushnumber(L, mg_microphone_level()); return 1; }
+int microphone_speaking(lua_State* L) { return boolean(L, mg_microphone_speaking() != 0); }
+int microphone_tune(lua_State* L) { mg_microphone_tune(optnum(L, 1, .16), optnum(L, 2, 1)); return 0; }
+int microphone_read(lua_State* L) {
+    int most = (int)luaL_optnumber(L, 1, 4800);
+    if (most < 1 || most > 480000) return luaL_argerror(L, 1, "1 to 480000 samples");
+    auto v = (float*)lua_newuserdata(L, sizeof(float) * (size_t)most);
+    int n = mg_microphone_read(v, most);
+    return numbers(L, v, n);
+}
+int microphone_spectrum(lua_State* L) {
+    int n = (int)luaL_optnumber(L, 1, 32);
+    if (n < 1 || n > 1024) return luaL_argerror(L, 1, "1 to 1024 bands");
+    float v[1024];
+    mg_microphone_spectrum(v, n);
+    return numbers(L, v, n);
+}
+int microphone_button(lua_State* L) { int on = lua_toboolean(L, 2), r = mg_microphone_button(str(L, 1), &on, lua_toboolean(L, 3)); lua_pushboolean(L, on); lua_pushboolean(L, r); return 2; }
+int voice(lua_State* L) { // (label [, detail, level, style, height])
+    static const char* const STYLES[] = {"ring", "orb", "bars", "line", nullptr};
+    const char *label = str(L, 1), *detail = opt(L, 2);
+    return boolean(L, mg_voice(label, detail, optnum(L, 3, -1), luaL_checkoption(L, 4, "ring", STYLES), optnum(L, 5, 0)) != 0);
+}
+int theme_group(lua_State* L) { lua_pushstring(L, mg_theme_group(str(L, 1))); return 1; }
+int background_music(lua_State* L) { mg_background_music(num(L, 1)); return 0; }
+int bloom_preset(lua_State* L) { return boolean(L, mg_bloom_preset(str(L, 1)) != 0); }
+int glass_preset(lua_State* L) { return boolean(L, mg_glass_preset(str(L, 1)) != 0); }
+int all_names(lua_State* L, int n, const char* (*name)(int)) { lua_createtable(L, n, 0); for (int i = 0; i < n; i++) { lua_pushstring(L, name(i)); lua_rawseti(L, -2, i + 1); } return 1; }
+int bloom_presets(lua_State* L) { return all_names(L, mg_bloom_preset_count(), mg_bloom_preset_name); }
+int glass_presets(lua_State* L) { return all_names(L, mg_glass_preset_count(), mg_glass_preset_name); }
+
 int radar(lua_State* L) { // (label, {{"Name", 3}, ...} [, height, most])
     float most = optnum(L, 4, 0), h = optnum(L, 3, 0);
     return parts(L, [most, h](const char* label, const char* const* names, const float* v, int n, float) { mg_radar(label, names, v, n, most, h); });
@@ -1169,6 +1265,7 @@ int form_new(lua_State* L, const char* name, int ok) {
 }
 int form_load(lua_State* L) { const char* p = str(L, 1); return form_new(L, p, mg_form_load(p, p)); }
 int form_parse(lua_State* L) { const char* p = str(L, 1); return form_new(L, p, mg_form_parse(p, str(L, 2))); }
+int form_from_code(lua_State* L) { const char* p = str(L, 1); return form_new(L, p, mg_form_from_code(p, str(L, 2))); }
 #ifndef MEGUI_LUA_NO_APP
 int form_frame(lua_State* L) { // the name and the function are its upvalues
     const char* f = lua_tostring(L, lua_upvalueindex(1));
@@ -1312,7 +1409,7 @@ int form_pages(lua_State* L) {
 int form_go(lua_State* L) { const char* page = str(L, 2); return boolean(L, mg_project_go(form(L), page) != 0); }
 int form_back(lua_State* L) { return boolean(L, mg_project_back(form(L)) != 0); }
 
-const luaL_Reg FORM[] = {{"load", form_load}, {"parse", form_parse},
+const luaL_Reg FORM[] = {{"load", form_load}, {"parse", form_parse}, {"from_code", form_from_code},
 #ifndef MEGUI_LUA_NO_APP
     {"run", form_run},
 #endif
@@ -1358,6 +1455,7 @@ const luaL_Reg FUNCS[] = {
     F(theme_metric), F(theme_color), F(theme_add), F(theme_save), F(theme_load), F(styled), F(corners), F(glass), F(draw_glass), F(draw_glass_pair), F(draw_rim),
     F(ui_sounds), F(ui_sound), F(ui_event), F(play), F(play_loop), F(set_sound), F(stop_sound), F(is_playing), F(sound_volume), F(load_sound), F(create_sound), F(create_tone), F(sound_level), F(sound_spectrum), F(visualizer),
     F(segmented), F(pin), F(password), F(password_strength), F(calendar), F(joystick), F(hold), F(bubble), F(countdown), F(ticker), F(activity), F(price), F(qr), F(faq), F(health), F(slots), F(radar), F(equalizer), F(levels), F(clipboard), F(set_clipboard), F(open_link), F(sound_pack), F(sound_packs), F(sounds), F(soundtrack), F(soundtracks), F(presets), F(preset), F(theme_text), F(theme_parse), {"clock", clock_},
+    F(stepper), F(like), F(swatches), F(compass), F(battery), F(player), F(quote), F(code_box), F(carousel), F(wheel), F(trend), F(model), F(mask), F(microphone), F(microphone_state), F(microphone_level), F(microphone_speaking), F(microphone_tune), F(microphone_read), F(microphone_spectrum), F(microphone_button), F(voice), F(theme_group), F(background_music), F(bloom_preset), F(bloom_presets), F(glass_preset), F(glass_presets),
     F(theme), F(themes), F(icons), F(accent), F(zoom), F(background), F(backgrounds), F(background_group), F(background_picker), F(window_effect), F(window_opacity),
     F(alert), F(avatar), F(avatars), F(person), F(steps), F(breadcrumbs), F(pages), F(key_caps), F(skeleton), F(empty), F(fold), F(opacity), F(animations), F(disabled), F(id), F(filter), F(item_hovered), F(shortcut), F(key_name), {"time", time_}, F(fps), F(stats),
     F(save_state), F(load_state), F(screenshot), F(font), F(font_fallback), F(register_icon), F(item), F(mouse), F(draw_rect), F(draw_line), F(draw_circle), F(draw_text), F(draw_icon), F(text_width),

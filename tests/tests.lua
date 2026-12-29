@@ -15,8 +15,8 @@ local function click(x, y, build)
 end
 
 t.start()
-check(ui.version == "1.13.0", "version")
-check(#ui.themes() == 54 and #ui.icons() >= 200, "names")
+check(ui.version == "1.14.0", "version")
+check(#ui.themes() == 316 and #ui.icons() >= 200, "names")
 check(ui.theme("violet") and not ui.theme("nope"), "theme")
 check(not pcall(t.start), "only one app at a time")
 
@@ -226,7 +226,7 @@ end
 run(30, parts); click(p.at[1], p.at[2], parts); run(30, parts)
 check(p.fold and p.inside > 0, "fold opens")
 check(p.open and p.step == 1 and p.page == 3 and p.see == 0.5 and p.back == "galaxy" and not p.clicked, "parts change nothing by themselves")
-check(#ui.backgrounds() == 150 and ui.background_group("ocean") == "Nature" and ui.background_group("nope") == "", "backgrounds")
+check(#ui.backgrounds() == 182 and ui.background_group("ocean") == "Nature" and ui.background_group("nope") == "", "backgrounds")
 
 -- working together
 local a, b = ui.Form.parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), ui.Form.parse("b", "megui form 1\nform title=Mine\n")
@@ -245,6 +245,12 @@ run(30, function()
   n.open = ui.faq("Help", { { "How?", "Like this" }, { "Why?", "Because" } }, n.open); n.slot = ui.slots("Bag", { "sword", "", "heart" }, n.slot, { 1, 0, 5 })
   if ui.equalizer("Sound", { "60", "1k" }, n.bands) or ui.hold("Delete", "trash") or ui.price("Plus", "$4", { "All themes", "-Support" }, "a month", "Choose", "Popular") then n.clicks = n.clicks + 1 end
   ui.bubble("Hello", true, "Nova", "10:02"); ui.countdown("Starts", 3700); ui.ticker("news", "Hello"); ui.activity("log", { "Built | all | now" }, 1); ui.qr("Link", "https://example.com")
+  check(ui.stepper("Count", 3, 0, 9) == 3 and ui.like("Like", true, 4) and ui.swatches("Color", 2, { 0xFF0000FF, 0x00FF00FF }) == 2 and ui.compass("Way", 0.1) == 0.1, "new controls")
+  local at, plays, action = ui.player("song", "Title", "Artist", 5, 60, true)
+  check(at == 5 and plays and action == nil and ui.carousel("Cards", 2, { "star | A | B", "heart | C | D" }) == 2 and ui.wheel("Wheel", 3, { "a", "b", "c" }) == 3, "songs and cards")
+  check(ui.model("Body", "gem", 20, "both") == 20 and not ui.code_box("Code", "x = 1") and not ui.microphone_button("Mic", false) and not ui.voice("Ada", "", 0, "orb"), "more of them")
+  ui.battery("Power", 40, true); ui.quote("Well said", "Ada"); ui.quote("Alone"); ui.trend("Sales", "12", "-3%", { 1, 3, 2 })
+  ui.mask("heart", function() ui.button("Cut") end); ui.mask("star", { round = 20, left = true, bottom = true }, function() ui.button("Cut too") end)
   ui.health("Life", 20); ui.health("Parts", 3, 5, "star", "parts"); ui.radar("Skills", { { "Speed", 3 }, { "Power", 5 }, { "Luck", 2 } }); ui.levels("Level", { 0.2, 0.9 }, 0, "dots"); ui.levels("Now")
 end)
 check(n.seg == 2 and n.pin == "12" and n.pass == "abc" and n.h == 9 and n.m == 30 and n.d == 24 and n.sx == 0 and n.open == nil and n.slot == 2 and n.bands[1] == 3 and n.clicks == 0, "the new controls change nothing by themselves")
@@ -252,7 +258,10 @@ check(ui.password_strength("") == 0 and ui.password_strength("abc") < ui.passwor
 for _, bad in ipairs({ function() ui.faq("Help", { "no table" }) end, function() ui.faq("Help", { { "no answer" } }) end, function() ui.slots("Bag", { "a", "b" }, nil, { 1 }) end, function() ui.health("Life", 1, 2, "heart", "nope") end }) do check(not pcall(bad), "wrong arguments") end
 local function has(all, name) for _, v in ipairs(all) do if v == name or type(v) == "table" and v.name == name then return true end end return false end
 check(has(ui.sound_packs(), "arcade") and ui.sound_pack("arcade") and ui.sound_pack("usual") and not ui.sound_pack("nope"), "sound packs")
-check(#ui.soundtracks() == 25 and has(ui.sounds(), "success") and ui.soundtrack(ui.soundtracks()[1].name, 0.2) and ui.soundtrack(""), "soundtracks")
+check(ui.microphone_state() == "off" and ui.microphone_level() == 0 and not ui.microphone_speaking() and #ui.microphone_read(64) == 0 and #ui.microphone_spectrum(8) == 8, "nothing listens")
+check(has(ui.bloom_presets(), "neon") and ui.bloom_preset("none") and not ui.bloom_preset("nope") and has(ui.glass_presets(), "ice") and ui.theme_group("violet") ~= "", "presets of light and glass")
+check(has(ui.Form.from_code("code", 'local form = ui.Form.parse("form", [[megui form 1\nform title=A size=300,200\nbutton go at=0,0 size=90,34 text=Go\n]])\n'):controls(), "go"), "a form out of its program")
+check(#ui.soundtracks() == 43 and has(ui.sounds(), "success") and ui.soundtrack(ui.soundtracks()[1].name, 0.2) and ui.soundtrack(""), "soundtracks")
 check(not ui.open_link("file:///nope") and ui.theme_parse("mine", ui.theme_text()) and has(ui.themes(), "mine"), "links and themes")
 local whole, block, wholes = nil, nil, 0
 for _, p in ipairs(ui.presets()) do if p.whole then wholes = wholes + 1; whole = whole or p.name else block = block or p.name end end

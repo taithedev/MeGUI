@@ -165,6 +165,8 @@ void attribs(size_t first) {
     gl.VertexAttribPointer(5, 4, UBYTE, 1, sizeof(Inst), at(56));
     gl.VertexAttribIPointer(6, 1, UINT, sizeof(Inst), at(60));
     gl.VertexAttribPointer(7, 4, FLOAT, 0, sizeof(Inst), at(64));
+    gl.VertexAttribPointer(8, 4, FLOAT, 0, sizeof(Inst), at(80));
+    gl.VertexAttribIPointer(9, 1, UINT, sizeof(Inst), at(96));
 }
 void do_blur(GLuint target, int w, int h) {
     int qw = std::max(1, w / 4), qh = std::max(1, h / 4);
@@ -318,7 +320,7 @@ void gl_render(const DrawList& dl, int w, int h, float time) {
     gl.BindVertexArray(vao);
     gl.BindBuffer(ARRAY, vbo);
     gl.BufferData(ARRAY, (ptrdiff_t)(dl.v.size() * sizeof(Inst)), dl.v.data(), 0x88E0);
-    for (GLuint i = 0; i < 8; i++) { gl.EnableVertexAttribArray(i); gl.VertexAttribDivisor(i, 1); }
+    for (GLuint i = 0; i < 10; i++) { gl.EnableVertexAttribArray(i); gl.VertexAttribDivisor(i, 1); }
     draw_all(dl, (GLuint)oDraw, w, h, time, 0);
     if (g->bloom > 0 && glows(dl)) do_bloom(dl, (GLuint)oDraw, w, h, time, g->bloom, lerpf(.35f, 1.1f, g->bloomRadius));
 

@@ -1201,6 +1201,161 @@ function ui.health(label, value, most, icon, style) end
 ---@return integer? selected
 ---@return boolean changed
 function ui.slots(label, icons, selected, counts, columns) end
+---A number between - and +.
+---@param label string
+---@param value number
+---@param min? number
+---@param max? number
+---@param step? number
+---@param format? string
+---@return number
+---@return boolean changed
+function ui.stepper(label, value, min, max, step, format) end
+---A heart that pops. Without a count it shows no number.
+---@param label string
+---@param on boolean
+---@param count? integer
+---@param icon? string
+---@return boolean
+---@return boolean changed
+function ui.like(label, on, count, icon) end
+---One of several colors, each 0xRRGGBBAA.
+---@param label string
+---@param index integer
+---@param colors integer[]
+---@return integer
+---@return boolean changed
+function ui.swatches(label, index, colors) end
+---A direction: 0 is north, 90 is east. With Shift in steps of 15.
+---@param label string
+---@param degrees number
+---@param size? number
+---@return number
+---@return boolean changed
+function ui.compass(label, degrees, size) end
+---How full a battery is.
+---@param label string
+---@param percent number
+---@param charging? boolean
+function ui.battery(label, percent, charging) end
+---The buttons and the time of a song, in seconds. You play it.
+---@param id string
+---@param title string
+---@param artist string
+---@param position number
+---@param length number
+---@param playing boolean
+---@return number position
+---@return boolean playing
+---@return "play"|"back"|"next"|"seek"|nil action
+function ui.player(id, title, artist, position, length, playing) end
+---Words of somebody.
+---@param text string
+---@param who? string
+function ui.quote(text, who) end
+---Colored code with a button that copies it. True when it was copied.
+---@param label string
+---@param code string
+---@return boolean
+function ui.code_box(label, code) end
+---Cards to swipe through, each "icon | title | text".
+---@param label string
+---@param index integer
+---@param cards string[]
+---@param height? number
+---@return integer
+---@return boolean changed
+function ui.carousel(label, index, cards, height) end
+---A drum to turn, as on phones.
+---@param label string
+---@param index integer
+---@param items string[]
+---@param height? number
+---@return integer
+---@return boolean changed
+function ui.wheel(label, index, items, height) end
+---A number with its history. A change that begins with - is red.
+---@param label string
+---@param value string
+---@param change string
+---@param history number[]
+function ui.trend(label, value, change, history) end
+---A solid body to turn with the mouse.
+---@param label string
+---@param shape "sphere"|"cube"|"gem"|"pyramid"|"torus"|"cylinder"|"knot"|"wave"
+---@param turn? number
+---@param style? "wire"|"dots"|"both"|"bold"
+---@param height? number
+---@return number degrees
+---@return boolean changed
+function ui.model(label, shape, turn, style, height) end
+---What is drawn inside is cut to a shape. Options: round (0 to 100), left, top, right and bottom (it fades out there), percent.
+---@param shape "none"|"round"|"ellipse"|"diamond"|"hexagon"|"star"|"heart"|"slant"|"arch"|"ticket"
+---@param options? table
+---@param build fun()
+---@overload fun(shape: string, build: fun())
+function ui.mask(shape, options, build) end
+---Nothing listens before this or ui.microphone_button. Nothing is stored or sent.
+---@param on boolean
+---@return boolean
+function ui.microphone(on) end
+---Whether it listens.
+---@return "off"|"starts"|"on"|"refused"|"missing"
+function ui.microphone_state() end
+---0 to 1, as loud as people hear it.
+---@return number
+function ui.microphone_level() end
+---True while somebody speaks, also in the short pauses between words.
+---@return boolean
+function ui.microphone_speaking() end
+---From which level on it counts as speaking (0.16), and how much louder it is made (1).
+---@param gate? number
+---@param gain? number
+function ui.microphone_tune(gate, gain) end
+---What was heard since the last call: one channel, 48000 samples in a second, -1 to 1.
+---@param most? integer
+---@return number[]
+function ui.microphone_read(most) end
+---Each 0 to 1, from low to high.
+---@param bands? integer
+---@return number[]
+function ui.microphone_spectrum(bands) end
+---Switches the microphone, fills with the voice, and says why when it cannot listen.
+---@param label string
+---@param on boolean
+---@param round? boolean
+---@return boolean
+---@return boolean changed
+function ui.microphone_button(label, on, round) end
+---Shows who speaks. The level goes from 0 to 1; without one it is the microphone of this computer. True while they speak.
+---@param label string
+---@param detail? string
+---@param level? number
+---@param style? "ring"|"orb"|"bars"|"line"
+---@param height? number
+---@return boolean
+function ui.voice(label, detail, level, style, height) end
+---Nature, Work and so on. Yours for themes the program added.
+---@param theme string
+---@return string
+function ui.theme_group(theme) end
+---What backgrounds that react to music hear, 0 to 1. Below 0 they listen by themselves.
+---@param level number
+function ui.background_music(level) end
+---How bright things bleed, see ui.bloom_presets.
+---@param name string
+---@return boolean
+function ui.bloom_preset(name) end
+---All of them.
+---@return string[]
+function ui.bloom_presets() end
+---What glass looks like, see ui.glass_presets.
+---@param name string
+---@return boolean
+function ui.glass_preset(name) end
+---All of them.
+---@return string[]
+function ui.glass_presets() end
 ---Several qualities of one thing: ui.radar("Skills", { { "Speed", 3 }, { "Power", 5 }, { "Luck", 2 } })
 ---@param label string
 ---@param parts table[]
@@ -1270,6 +1425,11 @@ ui.Form = {}
 ---@param path string
 ---@return megui.Form
 function ui.Form.load(path) end
+---Takes the form out of a program in any language, or draws what that program asks for.
+---@param name string
+---@param code string
+---@return megui.Form
+function ui.Form.from_code(name, code) end
 ---Reads the text of such a file.
 ---@param name string
 ---@param source string
@@ -1401,7 +1561,7 @@ function ui.Form.line(text) end
 ---@param y? number
 ---@return integer
 function ui.Form:insert(text, into, x, y) end
----The names of the animations made in the Creator.
+---The names of the animations made in MeGUI Hub.
 ---@return string[]
 function ui.Form:animations() end
 ---Plays an animation from its start, or backwards from where it is. False when there is none with this name.
