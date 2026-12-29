@@ -21,7 +21,7 @@ jobs:
         shell: bash
         run: |
           ctest --test-dir build -C Release --output-on-failure 2>&1 | tee log.txt || {
-            grep -E "FAILED|\*\*\*|rror" log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
+            grep -E "FAILED|\*\*\*|rror|^ +h [0-9]" log.txt | head -9 | sed 's/^/::error::/'; exit 1; }
   web:
     runs-on: ubuntu-latest
     container: emscripten/emsdk:3.1.64

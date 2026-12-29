@@ -2115,7 +2115,13 @@ int main(int argc, char** argv) {
 #endif
     });
     test("programs with an AI", [] {
-        namespace fs = std::filesystem; const fs::path box = fs::temp_directory_path() / "megui test \xC3\xBC programs"; std::error_code e; fs::remove_all(box, e); fs::create_directories(box / "AppData/Roaming/Claude"); fs::create_directories(box / ".codex"); fs::create_directories(box / ".gemini");
+        namespace fs = std::filesystem; const fs::path box = fs::temp_directory_path() / "megui test \xC3\xBC programs"; std::error_code e;
+#ifdef __APPLE__
+        const std::string desk = "Library/Application Support/Claude"; // where the app for the desktop has its settings
+#else
+        const std::string desk = "AppData/Roaming/Claude";
+#endif
+        fs::remove_all(box, e); fs::create_directories(box / desk); fs::create_directories(box / ".codex"); fs::create_directories(box / ".gemini");
         std::map<std::string, std::string> was; auto env = [&](const char* k, const std::string& v) {
 #ifdef _WIN32
             _putenv_s(k, v.c_str());
