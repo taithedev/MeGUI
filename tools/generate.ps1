@@ -8,7 +8,7 @@ $xml = [IO.Path]::ChangeExtension((Resolve-Path $Library), 'xml')
 if (Test-Path $xml) { foreach ($m in ([xml](Get-Content $xml -Raw)).doc.members.member) { if ($m.summary) { $docs[$m.name] = (($m.SelectSingleNode('summary').InnerXml -replace '<see cref="[^"]*?([^."(]+)(\([^"]*)?"\s*/>', '$1' -replace '<[^>]+>', '') -replace '\s+', ' ').Trim() } } }
 $words = 'to open end type val base begin done function global in of rec then use with params process constraint component const include parallel pure sig trait virtual tailcall atomic break checked fixed select default'.Split(' ')
 # Written by hand below, or only useful in C#: they fill arrays that you hand over.
-$skip = 'MultiSelect', 'SoundMix', 'SoundSpectrum', 'Run'
+$skip = 'MultiSelect', 'SoundMix', 'SoundSpectrum', 'MicrophoneRead', 'MicrophoneSpectrum', 'Run'
 function Get-FsName($n) { if ($words -contains $n) { "````$n````" } else { $n } }
 function Get-Small($n) { $n.Substring(0, 1).ToLowerInvariant() + $n.Substring(1) }
 function Get-FsType($t) { # how F# writes a type

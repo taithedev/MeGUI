@@ -26,7 +26,7 @@ let click (rect: Vector4) x y body =
 type Fruit = Apple = 0 | Banana = 1 | Cherry = 2
 
 check (Native.mg_embed_init(Unchecked.defaultof<_>) = 1) "starts without a window"
-check (ui.version = "1.13.0" && ui.themes.Count = 54 && ui.backgrounds.Count = 150 && Seq.length ui.icons = 913) "names"
+check (ui.version = "1.14.0" && ui.themes.Count = 316 && ui.backgrounds.Count = 182 && Seq.length ui.icons = 913) "names"
 
 // values come back as they are, and change when somebody clicks
 let mutable on, volume, text, fruit, pick, mask = false, 5f, "héllo €", Fruit.Banana, 1, 3u
@@ -104,6 +104,9 @@ for _ in 1..20 do
         ui.activity("log", 0, [ "Built | all | now" ])
         ui.qr("Link", "https://example.com")
         ui.health("Life", 20f)
+        check (ui.stepper("Count", 3f, 0f, 9f) = 3f && ui.like("Like", true, 4) && ui.wheel("Wheel", [ "a"; "b"; "c" ], 2) = 2 && ui.model("Body", ModelShape.Gem, 20f) = 20f) "new controls"
+        check (not (ui.microphoneButton("Mic", false)) && not (ui.voice("Ada", "", 0f, VoiceStyle.Orb))) "nobody speaks"
+        ui.mask (MaskShape.Star, 20f, Sides.Left) { ui.muted "Cut" }
         ui.radar("Skills", [ "Speed"; "Power"; "Luck" ], [| 3f; 5f; 2f |])
         ui.levels("Level", [| 0.2f; 0.9f |], 0f, LevelsStyle.Dots)
         ui.levels "Now"
@@ -117,7 +120,7 @@ check (ui.presets.Count = 200 && (ui.presets |> Seq.filter _.Whole |> Seq.length
 let form = Form.Parse("f", "megui form 1\nform title=T size=300,200\nbutton go at=0,0 size=100,30 text=Go\ninput who at=0,40 size=200,0 text=Name value=Nova\n")
 page (fun () -> form.Show() |> ignore)
 check (form.Text "who" = "Nova" && not (form.Event "go") && form.Set("who", "Ada") && form.Text "who" = "Ada") "a form"
-check (ui.soundtracks.Count = 25 && ui.soundPack "arcade" && ui.soundPack "usual" && not (ui.soundPack "nope")) "sounds"
+check (ui.soundtracks.Count = 43 && ui.soundPack "arcade" && ui.soundPack "usual" && not (ui.soundPack "nope")) "sounds"
 check (ui.parseTheme("mine", ui.themeText) && Seq.contains "mine" ui.themes && ui.theme "mine") "themes"
 check (ui.themeColor ThemeColor.Accent <> 0u) "colors"
 

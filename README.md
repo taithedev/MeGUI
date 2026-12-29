@@ -47,7 +47,7 @@ You need .NET 8 or newer, or .NET Core 3 to .NET 7, and OpenGL 3.3.
 |---|---|
 | ![Games](docs/previews/games.png) | ![A form](docs/previews/form.png) |
 
-`ui` has 275 functions: every control, charts, docking, tables, nodes, sounds, 54 themes, 150 backgrounds, 913 icons and 200 presets. The type `Ui` has the same as C# sees it, with `&` for the values, and tells you with `true` that something changed.
+`ui` has 301 functions: every control, charts, docking, tables, nodes, sounds, 316 themes, 182 backgrounds, 913 icons and 200 presets. The type `Ui` has the same as C# sees it, with `&` for the values, and tells you with `true` that something changed.
 
 ```fsharp
 type Season = Spring = 0 | Summer = 1 | Autumn = 2 | Winter = 3
@@ -68,9 +68,9 @@ ui.background "aurora"               // every frame
 ui.soundtrack("lofi", 0.4f) |> ignore
 ```
 
-## Draw the window in the MeGUI Creator
+## Draw the window in MeGUI Hub
 
-The Creator has F# on its Code tab. It writes the program around your form:
+MeGUI Hub has F# on its Code tab. It writes the program around your form:
 
 ```fsharp
 open MeGUI

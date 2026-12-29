@@ -4,7 +4,7 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PathMap>$(MSBuildProjectDirectory)=/MeGUI.FSharp</PathMap>
     <PackageId>MeGUI.FSharp</PackageId>
-    <Version>1.13.0</Version>
+    <Version>1.14.0</Version>
     <Authors>taithedev</Authors>
     <Title>MeGUI for F#</Title>
     <Description>A modern immediate-mode GUI for F#. Parts of the page are blocks, and controls return their new value.</Description>
@@ -17,7 +17,7 @@
   <ItemGroup>
     <Compile Include="Part.fs" />
     <Compile Include="Ui.g.fs" />
-    <PackageReference Include="MeGUI.Net" Version="1.13.0" />
+    <PackageReference Include="MeGUI.Net" Version="1.14.0" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

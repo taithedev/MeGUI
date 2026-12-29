@@ -49,6 +49,8 @@ type ui =
     static member background(effect: string) : unit = Ui.Background(effect)
     /// Classic, Space, Nature, Pattern, Tech, Soft, World, Energy or Abstract. Empty when it is not built in.
     static member backgroundGroup(name: string) : string = Ui.BackgroundGroup(name)
+    /// What backgrounds that react to music hear, 0 to 1. Below 0 they listen by themselves.
+    static member backgroundMusic(level: float32) : unit = Ui.BackgroundMusic(level)
     /// A field that opens a gallery with moving pictures of all of them.
     static member backgroundPicker(label: string, name: string) =
         let mutable name = name
@@ -57,8 +59,12 @@ type ui =
     /// The names of all backgrounds that are built in.
     static member backgrounds = Ui.Backgrounds
     static member badge(label: string, value: string, ?level: Level) : unit = Ui.Badge(label, value, (defaultArg level Level.Info))
+    static member battery(label: string, percent: float32, ?charging: bool) : unit = Ui.Battery(label, percent, (defaultArg charging false))
     /// Makes accent colors and effects glow. Strength 0 is off and 1 is strong.
     static member bloom(strength: float32, ?radius: float32) : unit = Ui.Bloom(strength, (defaultArg radius 0.6f))
+    /// How bright things bleed: "soft", "dreamy", "neon" ... see BloomPresets.
+    static member bloomPreset(name: string) : bool = Ui.BloomPreset(name)
+    static member bloomPresets = Ui.BloomPresets
     static member brand(title: string, ?subtitle: string, ?icon: string) : unit = Ui.Brand(title, (defaultArg subtitle ""), (defaultArg icon ""))
     /// The way to this page. Returns the one that was clicked, or -1.
     static member breadcrumbs(id: string, items: seq<string>) : int = Ui.Breadcrumbs(id, Seq.toArray items)
@@ -99,6 +105,11 @@ type ui =
             let part = Ui.Card(title, icon, &enabled)
             try (if part.Open then body ()) finally part.Dispose()
             enabled)
+    /// Cards to swipe through, each "icon | title | text".
+    static member carousel(label: string, cards: seq<string>, index: int, ?height: float32) =
+        let mutable index = index
+        Ui.Carousel(label, Seq.toArray cards, &index, (defaultArg height 0f)) |> ignore
+        index
     static member cell(text: string) : unit = Ui.Cell(text)
     static member cell(text: string, level: Level) : unit = Ui.Cell(text, level)
     /// A table cell with a control in it. Check Open before adding the control.
@@ -135,6 +146,8 @@ type ui =
         (hour, minute)
     /// Closes the popup or modal this is called in.
     static member closePopup() : unit = Ui.ClosePopup()
+    /// Colored code with a button that copies it. True when it was copied.
+    static member codeBox(label: string, code: string) : bool = Ui.CodeBox(label, code)
     /// Red, green, blue and alpha from 0 to 1.
     static member color(label: string, rgba: System.Numerics.Vector4) =
         let mutable rgba = rgba
@@ -150,6 +163,11 @@ type ui =
         current
     /// True when it was chosen: run it.
     static member command(label: string, ?icon: string, ?shortcut: string) : bool = Ui.Command(label, (defaultArg icon ""), (defaultArg shortcut ""))
+    /// A direction: 0 is north, 90 is east. With Shift in steps of 15.
+    static member compass(label: string, degrees: float32, ?size: float32) =
+        let mutable degrees = degrees
+        Ui.Compass(label, &degrees, (defaultArg size 0f)) |> ignore
+        degrees
     /// The scrolling page area.
     static member content() =
         Part<unit>(fun body ->
@@ -255,6 +273,9 @@ type ui =
         Part<unit>(fun body ->
             let part = Ui.Glass(id, (defaultArg height 0f))
             try (if part.Open then body ()) finally part.Dispose())
+    /// What glass looks like: "clear", "frosted", "crystal" ... see GlassPresets.
+    static member glassPreset(name: string) : bool = Ui.GlassPreset(name)
+    static member glassPresets = Ui.GlassPresets
     /// Moves, scales and fades what follows. Clicks still use the unmoved place.
     static member group(x: float32, y: float32, ?scale: float32, ?opacity: float32) =
         Part<unit>(fun body ->
@@ -331,6 +352,11 @@ type ui =
     static member levels(label: string, ?height: float32, ?style: LevelsStyle) : unit = Ui.Levels(label, (defaultArg height 0f), (defaultArg style LevelsStyle.Bars))
     /// Moving bars for levels of your own, from 0 to 1.
     static member levels(label: string, levels: float32[], ?height: float32, ?style: LevelsStyle) : unit = Ui.Levels(label, ReadOnlySpan(levels), (defaultArg height 0f), (defaultArg style LevelsStyle.Bars))
+    /// A heart that pops. A count below 0 shows no number.
+    static member like(label: string, on: bool, ?count: int, ?icon: string) =
+        let mutable on = on
+        Ui.Like(label, &on, (defaultArg count -1), (defaultArg icon "heart")) |> ignore
+        on
     /// Calls only for the rows on screen, so a million cost the same as twenty.
     static member list(id: string, height: float32, count: int, rowHeight: float32, row: int -> unit) : unit = Ui.List(id, height, count, rowHeight, Action<_> row)
     /// A full-window loading screen. A negative fraction means unknown.
@@ -364,6 +390,11 @@ type ui =
     static member loop(seconds: float32) : float32 = Ui.Loop(seconds)
     /// Returns the address of a link that was clicked, or null.
     static member markdown(text: string) : string = Ui.Markdown(text)
+    /// What is drawn inside is cut to a shape, fades out at some sides, or both. Round goes from 0 to 100.
+    static member mask(shape: MaskShape, ?round: float32, ?fade: Sides, ?fadePercent: float32) =
+        Part<unit>(fun body ->
+            let part = Ui.Mask(shape, (defaultArg round 0f), (defaultArg fade Sides.None), (defaultArg fadePercent 20f))
+            try (if part.Open then body ()) finally part.Dispose())
     /// A button that opens a menu. Fits in a header.
     static member menu(label: string) =
         Part<unit>(fun body ->
@@ -374,10 +405,29 @@ type ui =
         Ui.MenuCheck(label, &value, (defaultArg shortcut "")) |> ignore
         value
     static member menuItem(label: string, ?icon: string, ?shortcut: string) : bool = Ui.MenuItem(label, (defaultArg icon ""), (defaultArg shortcut ""))
+    /// Nothing listens before this or MicrophoneButton. Nothing is stored or sent.
+    static member microphone(on: bool) : bool = Ui.Microphone(on)
+    /// Switches the microphone, fills with the voice, and says why when it cannot listen.
+    static member microphoneButton(label: string, on: bool, ?round: bool) =
+        let mutable on = on
+        Ui.MicrophoneButton(label, &on, (defaultArg round false)) |> ignore
+        on
+    /// 0 to 1, as loud as people hear it.
+    static member microphoneLevel = Ui.MicrophoneLevel
+    /// True while somebody speaks, also in the short pauses between words.
+    static member microphoneSpeaking = Ui.MicrophoneSpeaking
+    static member microphoneState = Ui.MicrophoneState
+    /// From which level on it counts as speaking, and how much louder it is made.
+    static member microphoneTune(?gate: float32, ?gain: float32) : unit = Ui.MicrophoneTune((defaultArg gate 0.16f), (defaultArg gain 1f))
     static member modal(id: string, title: string, ?width: float32) =
         Part<unit>(fun body ->
             let part = Ui.Modal(id, title, (defaultArg width 380f))
             try (if part.Open then body ()) finally part.Dispose())
+    /// A solid body to turn with the mouse. True when somebody turned it.
+    static member model(label: string, shape: ModelShape, turn: float32, ?style: ModelStyle, ?height: float32) =
+        let mutable turn = turn
+        Ui.Model(label, shape, &turn, (defaultArg style ModelStyle.Wire), (defaultArg height 0f)) |> ignore
+        turn
     /// Any of up to 32 items, one bit each.
     static member multiCombo(label: string, mask: uint32, items: seq<string>) =
         let mutable mask = mask
@@ -460,6 +510,12 @@ type ui =
         code
     /// Plays a built-in sound or one of your own. Pan is -1 (left) to 1 (right). Returns its number, or 0 if there is no such sound.
     static member play(sound: string, ?volume: float32, ?pitch: float32, ?pan: float32) : int = Ui.Play(sound, (defaultArg volume 1f), (defaultArg pitch 1f), (defaultArg pan 0f))
+    /// The buttons and the time of a song, in seconds. You play it.
+    static member player(id: string, title: string, artist: string, position: float32, length: float32, playing: bool) =
+        let mutable position = position
+        let mutable playing = playing
+        Ui.Player(id, title, artist, &position, length, &playing) |> ignore
+        (position, playing)
     static member playLoop(sound: string, ?volume: float32, ?pitch: float32, ?pan: float32) : int = Ui.PlayLoop(sound, (defaultArg volume 1f), (defaultArg pitch 1f), (defaultArg pan 0f))
     /// The values are at x = 0, 1, 2 and so on.
     static member plot(kind: Series, name: string, y: float32[], ?rgba: uint32) : unit = Ui.Plot(kind, name, ReadOnlySpan(y), (defaultArg rgba 0u))
@@ -483,6 +539,7 @@ type ui =
     /// A QR code for up to 666 bytes.
     static member qr(label: string, text: string, ?size: float32) : unit = Ui.Qr(label, text, (defaultArg size 0f))
     static member quit() : unit = Ui.Quit()
+    static member quote(text: string, ?who: string) : unit = Ui.Quote(text, (defaultArg who ""))
     /// Several qualities of one thing. most 0 is the largest one.
     static member radar(label: string, names: seq<string>, values: float32[], ?most: float32, ?height: float32) : unit = Ui.Radar(label, Seq.toArray names, ReadOnlySpan(values), (defaultArg most 0f), (defaultArg height 0f))
     static member radio(label: string, current: int, value: int) =
@@ -587,6 +644,11 @@ type ui =
     static member splitNext() : unit = Ui.SplitNext()
     static member spring(id: string, target: float32, ?stiffness: float32, ?damping: float32) : float32 = Ui.Spring(id, target, (defaultArg stiffness 200f), (defaultArg damping 18f))
     static member stat(label: string, value: string, ?change: string, ?level: Level, ?history: float32[]) : unit = Ui.Stat(label, value, (defaultArg change ""), (defaultArg level Level.Success), ReadOnlySpan(defaultArg history [||]))
+    /// A number between - and +.
+    static member stepper(label: string, value: float32, ?min: float32, ?max: float32, ?step: float32, ?format: string) =
+        let mutable value = value
+        Ui.Stepper(label, &value, (defaultArg min 0f), (defaultArg max 100f), (defaultArg step 1f), (defaultArg format "%.0f")) |> ignore
+        value
     /// Where somebody is in a process. = the number of items: all done.
     static member steps(id: string, current: int, items: seq<string>) =
         let mutable current = current
@@ -609,6 +671,11 @@ type ui =
         Part<unit>(fun body ->
             let part = Ui.Submenu(label, (defaultArg icon ""))
             try (if part.Open then body ()) finally part.Dispose())
+    /// One of several colors, each 0xRRGGBBAA.
+    static member swatches(label: string, colors: uint32[], index: int) =
+        let mutable index = index
+        Ui.Swatches(label, colors, &index) |> ignore
+        index
     /// Floats over the bottom of the window, on glass. Call it after the content.
     static member tabBar(id: string, current: int, items: seq<string * string>) =
         let mutable current = current
@@ -641,6 +708,8 @@ type ui =
     static member themeColor(slot: ThemeColor, rgba: uint32) : unit = Ui.ThemeColor(slot, rgba)
     /// Controls for every color and size of the theme, and a button that copies them as code.
     static member themeEditor() : bool = Ui.ThemeEditor()
+    /// "Nature", "Work" and so on. "Yours" for themes the program added.
+    static member themeGroup(theme: string) : string = Ui.ThemeGroup(theme)
     static member themeMetric(slot: Metric) : float32 = Ui.ThemeMetric(slot)
     static member themeMetric(slot: Metric, value: float32) : unit = Ui.ThemeMetric(slot, value)
     static member themes = Ui.Themes
@@ -679,6 +748,8 @@ type ui =
             let part = Ui.Tree(label, icon, &selected, value)
             try (if part.Open then body ()) finally part.Dispose()
             selected)
+    /// A number with its history. A change that begins with - is red.
+    static member trend(label: string, value: string, change: string, history: float32[]) : unit = Ui.Trend(label, value, change, ReadOnlySpan(history))
     /// What happened in the last frame, for your own audio engine.
     static member uiEvent = Ui.UiEvent
     /// Another sound for something people do. Empty is silence, null the usual one.
@@ -709,6 +780,13 @@ type ui =
     static member version = Ui.Version
     /// Bars that move with the sound.
     static member visualizer(id: string, ?bands: int, ?height: float32) : unit = Ui.Visualizer(id, (defaultArg bands 32), (defaultArg height 64f))
+    /// Shows who speaks. The level goes from 0 to 1, below 0 it is the microphone of this computer. True while they speak.
+    static member voice(label: string, ?detail: string, ?level: float32, ?style: VoiceStyle, ?height: float32) : bool = Ui.Voice(label, (defaultArg detail ""), (defaultArg level -1f), (defaultArg style VoiceStyle.Ring), (defaultArg height 0f))
+    /// A drum to turn, as on phones.
+    static member wheel(label: string, items: seq<string>, index: int, ?height: float32) =
+        let mutable index = index
+        Ui.Wheel(label, Seq.toArray items, &index, (defaultArg height 0f)) |> ignore
+        index
     /// A window that fills the app.
     static member window(title: string) =
         Part<unit>(fun body ->
