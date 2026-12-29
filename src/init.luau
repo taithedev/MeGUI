@@ -24,7 +24,7 @@ local Themes = require(script.Themes)
 local Util = require(script.Util)
 local new = Util.new
 
-local MeGUI = { version = "1.13.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
+local MeGUI = { version = "1.14.0", themes = table.freeze(table.clone(Themes.order)), effects = table.freeze(table.clone(Effects.names)) }
 
 export type Level = "info" | "success" | "warning" | "error"
 export type WindowOptions = {
@@ -1398,7 +1398,7 @@ end
 local Pages = {}
 Pages.__index = Pages
 
--- Opens a project of the MeGUI Creator: several forms in one window. A control that goes to a page does it on its own.
+-- Opens a project of MeGUI Hub: several forms in one window. A control that goes to a page does it on its own.
 --
 --   local app = MeGUI.project(text)
 --   app:on("home/start", function() print(app:get("settings/volume")) end)
@@ -1535,6 +1535,46 @@ end
 function Pages:close()
 	self.window:setOpen(false)
 	return self
+end
+
+-- ---- in the world ------------------------------------------------------------------------------------------------
+
+-- A side of a part as a screen. Use what it returns as the parent of a window or a form:
+--   MeGUI.form(text, { parent = MeGUI.surface(workspace.Shop.Sign, { face = Enum.NormalId.Front }) })
+-- It is in PlayerGui, so that people can press what is on it. Destroy it when you do not need it any more.
+function MeGUI.surface(part: BasePart, options: { face: Enum.NormalId?, pixelsPerStud: number?, alwaysOnTop: boolean?, maxDistance: number?, parent: Instance? }?): SurfaceGui
+	local how: any = options or {}
+	return new("SurfaceGui", {
+		Name = "MeGUISurface",
+		Adornee = part,
+		Face = how.face or Enum.NormalId.Front,
+		SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud,
+		PixelsPerStud = math.clamp(how.pixelsPerStud or 50, 5, 200),
+		AlwaysOnTop = how.alwaysOnTop == true,
+		MaxDistance = how.maxDistance or 100,
+		LightInfluence = 0,
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = how.parent or Players.LocalPlayer:WaitForChild("PlayerGui"),
+	}) :: any
+end
+-- Floats over a part or an attachment and always looks at the player, such as a name or a health bar. size is in pixels, offset in studs.
+function MeGUI.billboard(over: BasePart | Attachment, options: { size: Vector2?, offset: Vector3?, alwaysOnTop: boolean?, maxDistance: number?, parent: Instance? }?): BillboardGui
+	local how: any = options or {}
+	local size = how.size or Vector2.new(240, 80)
+	return new("BillboardGui", {
+		Name = "MeGUIBillboard",
+		Adornee = over,
+		Size = UDim2.fromOffset(size.X, size.Y),
+		StudsOffsetWorldSpace = how.offset or Vector3.new(0, 3, 0),
+		AlwaysOnTop = how.alwaysOnTop == true,
+		MaxDistance = how.maxDistance or 60,
+		LightInfluence = 0,
+		Active = true,
+		ResetOnSpawn = false,
+		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		Parent = how.parent or Players.LocalPlayer:WaitForChild("PlayerGui"),
+	}) :: any
 end
 
 -- ---- loading screen --------------------------------------------------------------------------------------------

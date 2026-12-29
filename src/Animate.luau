@@ -1,5 +1,5 @@
 --!nonstrict
--- Plays the animations that were made in the Creator. They move, turn, resize, fade, count and write.
+-- Plays the animations that were made in MeGUI Hub. They move, turn, resize, fade, count and write.
 local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 local Util = require(script.Parent.Util)

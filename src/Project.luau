@@ -1,5 +1,5 @@
 --!nonstrict
--- Reads the project files of the MeGUI Creator: several pages in one file. Needs no engine.
+-- Reads the project files of MeGUI Hub: several pages in one file. Needs no engine.
 local FormFile = require(script.Parent.FormFile)
 
 local Project = {}

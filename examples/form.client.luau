@@ -1,5 +1,5 @@
 --!nonstrict
--- A window drawn with the MeGUI Creator. Open form.megui there to change it, then paste the text here.
+-- A window drawn with MeGUI Hub. Open form.megui there to change it, then paste the text here.
 local MeGUI = require(game:GetService("ReplicatedStorage"):WaitForChild("MeGUI"))
 
 local form = MeGUI.form([=[

@@ -1,4 +1,4 @@
-// Writes the presets of the Creator as Roblox modules: node tools/presets.mjs <folder with the MeGUI core>
+// Writes the presets of MeGUI Hub as Roblox modules: node tools/presets.mjs <folder with the MeGUI core>
 import fs from "node:fs";
 const core = process.argv[2];
 if (!core) throw Error("Usage: node tools/presets.mjs <folder with the MeGUI core>");

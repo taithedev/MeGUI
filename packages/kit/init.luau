@@ -23,7 +23,7 @@ end
 local MeGUI = find()
 
 -- theme: used by every screen that names none.
-local Kit = { version = "1.13.0", theme = "ocean", MeGUI = MeGUI }
+local Kit = { version = "1.14.0", theme = "ocean", MeGUI = MeGUI }
 
 local LOOK = { "theme", "effect", "background", "toggleKey", "parent", "scale", "opacity", "open", "openButton", "font", "boldFont" }
 local function open(options, title: string, icon: string, width: number, height: number, more)

@@ -70,6 +70,26 @@ local KINDS = {
 	tabs = { 320, 220, "i", "" },
 }
 FormFile.kinds = KINDS
+-- Controls of MeGUI Hub 1.14 that Roblox does not have. The nearest one stands in, with the same name and the same kind of value:
+-- the control, and its size when the form does not say one. item.wanted tells what it was.
+local STANDS = {
+	stepper = { "number", 260, 0 },
+	like = { "toggle", 120, 0 },
+	swatches = { "combo", 240, 0 },
+	compass = { "knob", 140, 150 },
+	carousel = { "combo", 320, 0 },
+	wheel = { "combo", 180, 0 },
+	player = { "slider", 360, 0 },
+	microphone = { "toggle", 200, 0 },
+	battery = { "progress", 200, 0 },
+	quote = { "label", 320, 0 },
+	codebox = { "label", 340, 0 },
+	rings = { "label", 300, 0 },
+	trend = { "stat", 220, 0 },
+	voice = { "label", 220, 0 },
+	model = { "label", 200, 0 },
+}
+FormFile.stands = STANDS
 -- These show a value, but people can't change it.
 local SHOWS = { progress = true, gauge = true, stat = true, effect = true, particles = true, health = true, qr = true, activity = true, price = true }
 function FormFile.gives(item)
@@ -384,6 +404,12 @@ function FormFile.parse(text)
 				end
 			end
 		else
+			local wanted, stand = first.key, STANDS[first.key]
+			if stand and not KINDS[wanted] then
+				first.key = stand[1]
+			else
+				stand = nil
+			end
 			local kind = KINDS[first.key]
 			if not kind then
 				return fail('there is no control called "' .. first.key .. '"')
@@ -441,7 +467,10 @@ function FormFile.parse(text)
 				item.lo, item.hi, item.step = 45, 5, 90
 			end
 			local from = 2
-			local name = first.key
+			if stand then
+				item.wanted, item.w, item.h = wanted, stand[2], stand[3]
+			end
+			local name = wanted
 			if list[2] and list[2].word then
 				name, from = list[2].key, 3
 			end
@@ -459,7 +488,7 @@ function FormFile.parse(text)
 					item.anim = animOf(value)
 				elseif key == "plays" then
 					item.plays = playsOf(value)
-				elseif key == "goes" or key == "sound" then
+				elseif key == "goes" or key == "sound" or key == "does" then
 					item[key] = value
 				elseif key == "align" then
 					item.look.align = styleOf("left|center|right", value)
@@ -495,6 +524,16 @@ function FormFile.parse(text)
 				else
 					setLook(item.look, key, value)
 				end
+			end
+			if wanted == "carousel" then -- "icon | title | text"
+				local titles = {}
+				for _, card in ipairs(FormFile.lines(item.items)) do
+					local parts = split(card, "|")
+					table.insert(titles, (string.gsub(parts[2] or parts[1] or "", "^%s*(.-)%s*$", "%1")))
+				end
+				item.items = table.concat(titles, "\n")
+			elseif wanted == "compass" then
+				item.lo, item.hi = 0, 360
 			end
 			if item.raw then
 				item.value = valueOf(letter, item.raw, item.value)

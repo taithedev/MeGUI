@@ -94,9 +94,21 @@ page:card("Look", "palette"):look({ themes = { "ocean", "nord" } })
 
 There are 54 themes, such as ocean, violet, rose, nord, dracula, gruvbox, catppuccin, tokyo, midnight, sakura, paper, cyber and contrast. `MeGUI.themes` lists them all.
 
-## Forms and the MeGUI Creator
+## In the 3D world
 
-You can draw a window instead of writing it. In the MeGUI Creator you drag controls onto a form, set their properties and save. It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). Draw your form, and choose **Luau** on its Code tab. It gives you a finished LocalScript:
+```lua
+local sign = MeGUI.surface(workspace.Shop.Sign, { face = Enum.NormalId.Front, pixelsPerStud = 50 })
+MeGUI.form(text, { parent = sign })
+
+local over = MeGUI.billboard(character.Head, { size = Vector2.new(240, 80) })
+MeGUI.form(nameTag, { parent = over })
+```
+
+`surface` is a side of a part, `billboard` floats over it and looks at the player. Use them from a LocalScript.
+
+## Forms and MeGUI Hub
+
+You can draw a window instead of writing it. In MeGUI Hub you drag controls onto a form, set their properties and save. It is part of the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). Draw your form, and choose **Luau** on its Code tab. It gives you a finished LocalScript:
 
 ```lua
 local MeGUI = require(game:GetService("ReplicatedStorage"):WaitForChild("MeGUI"))
@@ -123,16 +135,16 @@ The same file also opens in the C++, Rust, C#, Python, JavaScript, Java, Lua and
 | `setText(name, text)`, `setVisible(name, on)`, `setEnabled(name, on)` | |
 | `setOpacity(name, opacity)` | From 0 to 1 |
 | `control(name)`, `window` | The control and the window, with everything they can do |
-| `play(name)`, `stop(name)`, `seek(name, seconds)`, `playing(name)`, `animations()` | The animations you made in the Creator |
+| `play(name)`, `stop(name)`, `seek(name, seconds)`, `playing(name)`, `animations()` | The animations you made in MeGUI Hub |
 | `open()`, `close()` | |
 
-The colors, corners, borders, shadows, opacity and motions you choose in the Creator work here too, and so do its 20 effects, such as `neon`, `rainbow` or `burst`. They are made of plain frames, so they look a little simpler than on the desktop. A control that fades or comes in with a motion cuts off what an effect draws outside of it.
+The colors, corners, borders, shadows, opacity and motions you choose in MeGUI Hub work here too, and so do its 20 effects, such as `neon`, `rainbow` or `burst`. They are made of plain frames, so they look a little simpler than on the desktop. A control that fades or comes in with a motion cuts off what an effect draws outside of it.
 
 `card:form(text)` puts a form inside a page you wrote. The second argument of `MeGUI.form` takes the options of a window, such as `toggleKey` or `parent`.
 
 ### Projects with several pages
 
-A project of the Creator holds many pages in one file. `MeGUI.project` opens it in one window. Controls that lead to a page do it on their own, and a control of a page is `"page/control"`:
+A project of MeGUI Hub holds many pages in one file. `MeGUI.project` opens it in one window. Controls that lead to a page do it on their own, and a control of a page is `"page/control"`:
 
 ```lua
 local app = MeGUI.project(text)
@@ -197,7 +209,7 @@ for _, preset in Presets.list() do print(preset.group, preset.name, preset.hint)
 
 ## The Studio plugin
 
-Insert [`MeGUI-Plugin.rbxm`](packages/MeGUI-Plugin.rbxm) into any place, right-click it and choose **Save as Local Plugin**. It turns the text of the Creator, a preset or a ready screen into a LocalScript, and puts the modules into the game. It changes nothing until you press a button, and one Ctrl+Z takes a change back.
+Insert [`MeGUI-Plugin.rbxm`](packages/MeGUI-Plugin.rbxm) into any place, right-click it and choose **Save as Local Plugin**. It turns the text of MeGUI Hub, a preset or a ready screen into a LocalScript, and puts the modules into the game. It changes nothing until you press a button, and one Ctrl+Z takes a change back.
 
 ## Controls
 
@@ -303,8 +315,9 @@ print(MeGUI.icons())
 - `parent` puts the window in any GuiObject, for example a plugin's `DockWidgetPluginGui` frame.
 - `code` is an editor with colors. It does not run anything.
 - The backgrounds are built from plain frames, because Roblox has no shaders for a GUI. They have the names and the mood of the ones in the other versions, and look simpler.
-- Working on a form together, the marketplace and the sounds of the Creator are features of the desktop version. A form tells you which sound it wants: `form.sound:connect(function(name) end)`.
-- 1.13 was tested in Roblox Studio on Windows: the tests of the library, the kit and the presets, all backgrounds and themes, and the scripts the plugin makes. The window of Studio was covered during that, so motions and the final look were only checked outside Roblox. The plugin ran with a stand-in for the plugin object. If something looks wrong, please open an issue.
+- Controls that are new in MeGUI Hub 1.14 have the nearest Roblox control in their place, with the same name: a stepper is a number field, a wheel is a list to choose from. Masks and faded edges are left out.
+- Working on a form together, the marketplace and the sounds of MeGUI Hub are features of the desktop version. A form tells you which sound it wants: `form.sound:connect(function(name) end)`.
+- 1.14 was tested in Roblox Studio on Windows with the tests of the library, the kit and the presets. All backgrounds and themes, and the plugin inside of Studio, were last looked at with 1.13. The window of Studio was covered during that, so motions and the final look were only checked outside Roblox. The plugin ran with a stand-in for the plugin object. If something looks wrong, please open an issue.
 - To run the tests in Studio, open the showcase place and press Play and run `require(game.ReplicatedStorage.MeGUITests)()` and `require(game.ReplicatedStorage.MeGUIKitTests)()` in the command bar.
 
 For desktop Lua, use the [`lua` branch](https://github.com/taithedev/MeGUI/tree/lua).

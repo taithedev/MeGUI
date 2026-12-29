@@ -1,5 +1,5 @@
 --!nonstrict
--- MeGUI for Roblox Studio: puts the library into a game, and turns forms of the MeGUI Creator, presets and ready screens into scripts.
+-- MeGUI for Roblox Studio: puts the library into a game, and turns forms of MeGUI Hub, presets and ready screens into scripts.
 -- It only changes the game when you press a button, and every change can be undone with Ctrl+Z.
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -123,8 +123,8 @@ end)
 
 -- Forms
 local forms = window:page("Forms", "layout")
-local paste = forms:card("From the Creator", "clipboard", { full = true })
-paste:text("Draw a form or a whole project in the MeGUI Creator, copy the text of its .megui file and put it here.")
+local paste = forms:card("From MeGUI Hub", "clipboard", { full = true })
+paste:text("Draw a form or a whole project in MeGUI Hub, copy the text of its .megui file and put it here.")
 local box = paste:textArea("Text of the file", { height = 160 })
 local row = paste:row()
 row:button("Show it", { icon = "eye", activated = function()

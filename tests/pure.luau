@@ -2,6 +2,7 @@
 local Path = require("../src/Path")
 local Icons = require("../src/Icons")
 local Highlight = require("../src/Highlight")
+local FormFile = require("../src/FormFile")
 
 local checks = 0
 local function check(ok, message)
@@ -55,4 +56,9 @@ end })
 for _, source in { "", "local a = 1 < 2 -- x & y", 'print("<b>")', "a = [[x\ny]] .. `q`", "--[[ open\nclosed ]] b[1] = -2", '"open', "\n\n  é" } do
 	check(plain(Highlight(source, fake :: any)) == source, `highlighting changed: {source}`)
 end
+local file = assert(FormFile.parse('megui form 1\nform size=300,200 mask=star\nstepper guests max=8 value=3\ncarousel cards items="star | One | Text\\nheart | Two | Text" value=1\nbutton go does="call Buy" cut=round\nwheel\n'))
+check(#file.items == 4 and file.items[1].kind == "number" and file.items[1].wanted == "stepper" and file.items[1].name == "guests" and file.items[1].value == 3, "a stepper is a number field")
+check(file.items[2].kind == "combo" and file.items[2].items == "One\nTwo" and file.items[2].value == 1, "cards are a list")
+check(file.items[3].does == "call Buy" and file.items[3].wanted == nil and file.items[4].name == "wheel", "others stay")
+check(FormFile.parse("megui form 1\nnonsense a") == nil, "nonsense is refused")
 print(`{checks} checks, 0 failed`)

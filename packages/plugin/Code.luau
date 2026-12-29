@@ -1,5 +1,5 @@
 --!nonstrict
--- Turns a form or a project of the MeGUI Creator into a LocalScript.
+-- Turns a form or a project of MeGUI Hub into a LocalScript.
 return function(MeGUI, text: string): (string?, string?)
 	text = string.gsub(string.gsub(text, "\r\n", "\n"), "^\239\187\191", "")
 	local read = MeGUI.read(text)
