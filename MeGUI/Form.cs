@@ -24,6 +24,8 @@ public sealed unsafe class Form
     /// <summary>Reads a file made with the designer.</summary>
     public static Form Load(string path) { Inside.Form(path); return Make(path, Native.mg_form_load(path, path)); }
     /// <summary>Reads the text of such a file.</summary>
+    /// <summary>Takes the form out of a program in any language, or draws what that program asks for.</summary>
+    public static Form FromCode(string name, string code) => Make(name, Native.mg_form_from_code(name, code));
     public static Form Parse(string name, string source) => Make(name, Native.mg_form_parse(name, source));
 
     /// <summary>Opens the app window for the form and calls <paramref name="frame"/> until it is closed. Saving the file in the designer changes the running program at once.</summary>
@@ -83,7 +85,7 @@ public sealed unsafe class Form
 
     /// <summary>Puts the controls of another form or of a preset into this one, inside of the card or tabs <paramref name="into"/>, "" for the form itself. Returns how many.</summary>
     public int Insert(string source, string into = "", float x = 0, float y = 0) => Native.mg_form_insert(Name, source, into, x, y);
-    /// <summary>The names of the animations made in the Creator.</summary>
+    /// <summary>The names of the animations made in MeGUI Hub.</summary>
     public IEnumerable<string> Animations { get { for (int i = 0; Str(Native.mg_form_animation(Name, i)) is { Length: > 0 } name; i++) yield return name; } }
     /// <summary>Plays an animation from its start, or backwards from where it is. False when there is none with this name.</summary>
     public bool Play(string animation, bool back = false) => (back ? Native.mg_form_play_back(Name, animation) : Native.mg_form_play(Name, animation)) != 0;

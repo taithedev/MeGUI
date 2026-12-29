@@ -56,6 +56,18 @@ public sealed class Preset
     /// <summary>Its form, for <see cref="Form.Parse"/> or <see cref="Form.Insert"/>.</summary>
     public string Text => Marshal.PtrToStringUTF8(Native.mg_preset_text(Name)) ?? "";
 }
+/// <summary>A solid body, see <see cref="Ui.Model"/>.</summary>
+public enum ModelShape { Sphere, Cube, Gem, Pyramid, Torus, Cylinder, Knot, Wave }
+public enum ModelStyle { Wire, Dots, Both, Bold }
+/// <summary>What was done with a music player.</summary>
+public enum PlayerAction { None, Play, Back, Next, Seek }
+/// <summary>The shape that is left of the controls, see <see cref="Ui.Mask"/>.</summary>
+public enum MaskShape { None, Round, Ellipse, Diamond, Hexagon, Star, Heart, Slant, Arch, Ticket }
+[Flags]
+public enum Sides { None = 0, Left = 1, Top = 2, Right = 4, Bottom = 8, All = 15 }
+public enum MicrophoneState { Off, Starts, On, /// <summary>The system or the person does not allow it.</summary>
+    Refused, Missing }
+public enum VoiceStyle { Ring, Orb, Bars, Line }
 public enum HealthStyle { Auto, Accent, Accent2, Parts }
 public enum LevelsStyle { Bars, Mirror, Line, Dots }
 public enum ThemeColor { Background, Background2, Window, Sidebar, Card, Field, Border, Text, TextDim, TextFaint, Accent, Accent2, OnAccent, Danger, Success, Warning, Shadow }
@@ -89,7 +101,7 @@ public enum Mods { None = 0, Shift = 1, Ctrl = 2, Alt = 4, Super = 8 }
 /// <summary>A part of the page. Dispose it, normally with <c>using</c>, to close that part.</summary>
 public readonly struct Scope : IDisposable
 {
-    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group, Chart, Cell, Submenu, Palette, Glass, Style, Fold }
+    internal enum Kind : byte { None, Window, Sidebar, Header, Content, Columns, Row, Card, Panel, Scroll, Split, Tree, Table, Log, Settings, Popup, Modal, Disabled, Id, Dock, DockPanel, Menu, Motion, Group, Chart, Cell, Submenu, Palette, Glass, Style, Fold, Mask }
     private readonly Kind _kind;
     private readonly int _count;
     internal Scope(int styles) { _kind = Kind.Style; _count = styles; Open = true; }
@@ -120,6 +132,7 @@ public readonly struct Scope : IDisposable
             case Kind.Glass: Native.mg_glass_end(); break;
             case Kind.Style: Native.mg_style_pop(_count); break;
             case Kind.Group: Native.mg_group_end(); break;
+            case Kind.Mask: Native.mg_mask_end(); break;
             case Kind.Fold: if (Open) Native.mg_fold_end(); break;
             case Kind.Chart: Native.mg_chart_end(); break;
             case Kind.Cell when Open: Native.mg_table_cell_end(); break;
@@ -293,6 +306,65 @@ public static unsafe class Ui
         if (counts != null && counts.Length < icons.Length) throw new ArgumentException("one count for each icon", nameof(counts));
         fixed (int* c = counts, p = &selected) return Native.mg_slots(label, icons, c, icons.Length, columns, p) != 0;
     }
+    // ---- since 1.14 ---------------------------------------------------------
+
+    /// <summary>A number between - and +.</summary>
+    public static bool Stepper(string label, ref float value, float min = 0, float max = 100, float step = 1, string format = "%.0f") { fixed (float* p = &value) return Native.mg_stepper(label, p, min, max, step, format) != 0; }
+    /// <summary>A heart that pops. A count below 0 shows no number.</summary>
+    public static bool Like(string label, ref bool on, int count = -1, string icon = "heart") { int v = on ? 1 : 0; bool did = Native.mg_like(label, icon, &v, count) != 0; on = v != 0; return did; }
+    /// <summary>One of several colors, each 0xRRGGBBAA.</summary>
+    public static bool Swatches(string label, uint[] colors, ref int index) { fixed (uint* c = colors) fixed (int* p = &index) return Native.mg_swatches(label, c, colors.Length, p) != 0; }
+    /// <summary>A direction: 0 is north, 90 is east. With Shift in steps of 15.</summary>
+    public static bool Compass(string label, ref float degrees, float size = 0) { fixed (float* p = &degrees) return Native.mg_compass(label, p, size) != 0; }
+    public static void Battery(string label, float percent, bool charging = false) => Native.mg_battery(label, percent, charging ? 1 : 0);
+    /// <summary>The buttons and the time of a song, in seconds. You play it.</summary>
+    public static PlayerAction Player(string id, string title, string artist, ref float position, float length, ref bool playing)
+    {
+        int v = playing ? 1 : 0;
+        fixed (float* p = &position) { var did = (PlayerAction)Native.mg_player(id, title, artist, p, length, &v); playing = v != 0; return did; }
+    }
+    public static void Quote(string text, string who = "") => Native.mg_quote(text, who);
+    /// <summary>Colored code with a button that copies it. True when it was copied.</summary>
+    public static bool CodeBox(string label, string code) => Native.mg_code_box(label, code) != 0;
+    /// <summary>Cards to swipe through, each "icon | title | text".</summary>
+    public static bool Carousel(string label, string[] cards, ref int index, float height = 0) { fixed (int* p = &index) return Native.mg_carousel(label, cards, cards.Length, p, height) != 0; }
+    /// <summary>A drum to turn, as on phones.</summary>
+    public static bool Wheel(string label, string[] items, ref int index, float height = 0) { fixed (int* p = &index) return Native.mg_wheel(label, items, items.Length, p, height) != 0; }
+    /// <summary>A number with its history. A change that begins with - is red.</summary>
+    public static void Trend(string label, string value, string change, Floats history) { fixed (float* p = history) Native.mg_trend(label, value, change, p, history.Length); }
+    /// <summary>A solid body to turn with the mouse. True when somebody turned it.</summary>
+    public static bool Model(string label, ModelShape shape, ref float turn, ModelStyle style = ModelStyle.Wire, float height = 0) { fixed (float* p = &turn) return Native.mg_model(label, (int)shape, (int)style, p, height) != 0; }
+    /// <summary>What is drawn inside is cut to a shape, fades out at some sides, or both. Round goes from 0 to 100.</summary>
+    public static Scope Mask(MaskShape shape, float round = 0, Sides fade = Sides.None, float fadePercent = 20) { Native.mg_mask_begin((int)shape, round, (int)fade, fadePercent); return new(Scope.Kind.Mask); }
+
+    /// <summary>Nothing listens before this or <see cref="MicrophoneButton"/>. Nothing is stored or sent.</summary>
+    public static bool Microphone(bool on) => Native.mg_microphone(on ? 1 : 0) != 0;
+    public static MicrophoneState MicrophoneState => (MicrophoneState)Native.mg_microphone_state();
+    /// <summary>0 to 1, as loud as people hear it.</summary>
+    public static float MicrophoneLevel => Native.mg_microphone_level();
+    /// <summary>True while somebody speaks, also in the short pauses between words.</summary>
+    public static bool MicrophoneSpeaking => Native.mg_microphone_speaking() != 0;
+    /// <summary>From which level on it counts as speaking, and how much louder it is made.</summary>
+    public static void MicrophoneTune(float gate = .16f, float gain = 1) => Native.mg_microphone_tune(gate, gain);
+    /// <summary>What was heard since the last call: one channel, 48000 samples in a second. Returns how many there are.</summary>
+    public static int MicrophoneRead(FloatSpan samples) { fixed (float* p = samples) return Native.mg_microphone_read(p, samples.Length); }
+    public static void MicrophoneSpectrum(FloatSpan bands) { fixed (float* p = bands) Native.mg_microphone_spectrum(p, bands.Length); }
+    /// <summary>Switches the microphone, fills with the voice, and says why when it cannot listen.</summary>
+    public static bool MicrophoneButton(string label, ref bool on, bool round = false) { int v = on ? 1 : 0; bool did = Native.mg_microphone_button(label, &v, round ? 1 : 0) != 0; on = v != 0; return did; }
+    /// <summary>Shows who speaks. The level goes from 0 to 1, below 0 it is the microphone of this computer. True while they speak.</summary>
+    public static bool Voice(string label, string detail = "", float level = -1, VoiceStyle style = VoiceStyle.Ring, float height = 0) => Native.mg_voice(label, detail, level, (int)style, height) != 0;
+
+    /// <summary>"Nature", "Work" and so on. "Yours" for themes the program added.</summary>
+    public static string ThemeGroup(string theme) => Str(Native.mg_theme_group(theme));
+    /// <summary>What backgrounds that react to music hear, 0 to 1. Below 0 they listen by themselves.</summary>
+    public static void BackgroundMusic(float level) => Native.mg_background_music(level);
+    /// <summary>How bright things bleed: "soft", "dreamy", "neon" ... see <see cref="BloomPresets"/>.</summary>
+    public static bool BloomPreset(string name) => Native.mg_bloom_preset(name) != 0;
+    public static IReadOnlyList<string> BloomPresets { get { var all = new string[Native.mg_bloom_preset_count()]; for (int i = 0; i < all.Length; i++) all[i] = Str(Native.mg_bloom_preset_name(i)); return all; } }
+    /// <summary>What glass looks like: "clear", "frosted", "crystal" ... see <see cref="GlassPresets"/>.</summary>
+    public static bool GlassPreset(string name) => Native.mg_glass_preset(name) != 0;
+    public static IReadOnlyList<string> GlassPresets { get { var all = new string[Native.mg_glass_preset_count()]; for (int i = 0; i < all.Length; i++) all[i] = Str(Native.mg_glass_preset_name(i)); return all; } }
+
     /// <summary>Several qualities of one thing. most 0 is the largest one.</summary>
     public static void Radar(string label, string[] names, Floats values, float most = 0, float height = 0) { fixed (float* p = values) Native.mg_radar(label, names, p, Math.Min(names.Length, values.Length), most, height); }
     /// <summary>Vertical sliders side by side. A double click goes to the middle.</summary>

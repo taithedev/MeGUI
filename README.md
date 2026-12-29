@@ -92,7 +92,7 @@ class Hello() : FormApp("Hello.megui")
 - `Form.Items("list", lines)` fills lists, drop-downs, tables and charts. In a table, `|` is between the cells and the first line is the header. `Form.Line(text)` makes any text safe for that.
 - A control of a page is called `page/control`. `Form.Go("settings")` shows a page. Buttons with *When it is clicked* in the designer do that by themselves.
 - *Enter presses* in the designer connects a text box with a button.
-- **New** in the designer has 119 finished forms, and **Blocks** has 81 parts of them. To animate a form, open it in MeGUI Creator from the same releases, which uses the same files.
+- **New** in the designer has 119 finished forms, and **Blocks** has 81 parts of them. To animate a form, open it in MeGUI Hub from the same releases, which uses the same files.
 - You can also write controls in code: `Ui.Segmented`, `Ui.Pin`, `Ui.Password`, `Ui.Calendar`, `Ui.Hold`, `Ui.Price`, `Ui.Qr`, `Ui.Slots` and all others are in `MeGUI/Ui.cs`.
 - `Store.Load<T>("MyApp")` and `Store.Save("MyApp", data)` keep your data in the user's own folder.
 
