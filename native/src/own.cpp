@@ -145,7 +145,7 @@ void form_own(const Form& f) { // before it is drawn: what only this form has
 }
 Theme theme_from(Col accent, bool light, float tint) { // a whole theme that goes with one color
     Theme t = theme_make(0);
-    float h, s, v;
+    float h = 0, s = 0, v = 0; // a gray leaves the hue as it is
     to_hsv(accent, h, s, v);
     const float k = clampf(tint, 0, 1) * std::min(1.f, s * 1.4f);
     auto of = [&](float sat, float val, float a = 1) { Col c = from_hsv(h, clampf(sat * k, 0, 1), val); c.a = a; return c; };
