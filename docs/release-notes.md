@@ -22,7 +22,7 @@
 - **Earlier versions** of the forms in your account, up to ten each.
 - **AI in one click:** the Hub finds Claude, Codex and others and connects them. Or use a key of your own.
 
-Invitations by name and earlier versions of forms need the new server from `marketplace/`, which is not online yet.
+If you run a marketplace server of your own, put the new one from `marketplace/` online: invitations by name and earlier versions of forms need it.
 
 **New in 1.13.1: the designer in Visual Studio has everything MeGUI Creator has, and Unity has interfaces in the 3D world.**
 
