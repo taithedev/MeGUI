@@ -77,7 +77,8 @@ enum mg_window_flags {
     MG_WINDOW_NO_CONTROLS = 32, /* no buttons to minimize and close, as on a panel in a game */
     MG_DESIGNER_INSIDE  = 32 /* mg_designer only: the program around it opens and saves the form. 1 = the user wants to save */,
     MG_DESIGNER_SCRIPTS = 64 /* mg_designer only: the program around it writes scripts, see mg_designer_wish */,
-    MG_DESIGNER_CREATOR = 128 /* mg_designer only: MeGUI Creator, the designer with a timeline for animations */
+    MG_DESIGNER_HUB = 128, /* mg_designer only: MeGUI Hub, the designer with a timeline for animations and drawing with the mouse */
+    MG_DESIGNER_CREATOR = 128 /* the same, its name before 1.14 */
 };
 
 enum mg_sidebar_style {
@@ -203,6 +204,13 @@ MG_API void mg_d3d12_target(void* list, void* resource, int format); /* DXGI_FOR
 MG_API int  mg_embed_init_vulkan(void* instance, void* physical_device, void* device, void* queue, void* get_instance_proc_addr, int frames);
 MG_API void mg_vulkan_target(void* command_buffer, unsigned long long image, unsigned long long view, int format, int width, int height, int samples); /* format = the VkFormat of the view */
 MG_API void mg_embed_shutdown(void);
+/* Several interfaces at once, such as the screen of a game and panels on objects in its world. Each surface has its own size, windows, mouse,
+ * keyboard, focus and undo; the text, icons, effects, sounds and forms are shared, and it has the theme of surface 0 until it gets one of its own.
+ * mg_surface makes surface id if it is new, and everything after it belongs to that one: input, mg_frame_begin to mg_frame_end, mg_wants_mouse.
+ * 0 is the one that is always there. Not in the middle of a frame. If you draw with mg_draw_data, draw one before the next one begins. */
+MG_API int  mg_surface(int id); /* 0 = not possible, see mg_error */
+MG_API int  mg_surface_now(void);
+MG_API void mg_surface_free(int id); /* not 0 */
 MG_API void mg_frame_begin(float width, float height, float scale, float dt);
 MG_API void mg_frame_end(void);
 MG_API void mg_input_mouse(float x, float y);
@@ -210,6 +218,7 @@ MG_API void mg_input_button(int button, int down); /* 0 left, 1 right, 2 middle,
 MG_API void mg_input_scroll(float dx, float dy);
 MG_API void mg_input_key(int key, int down, int mods); /* GLFW key codes; mods: 1 shift, 2 ctrl, 4 alt, 8 super */
 MG_API void mg_input_char(unsigned codepoint);
+MG_API void mg_input_window(float x, float y); /* where your window is on the desktop: some backgrounds sway when it moves. The app loop of MeGUI does this by itself */
 MG_API void mg_input_gamepad(unsigned buttons, float x, float y); /* every frame: mg_pad_button bits that are down, and the left stick. mg_app_open does this for you */
 MG_API int  mg_wants_mouse(void);
 MG_API int  mg_wants_keyboard(void);
@@ -224,7 +233,7 @@ MG_API void mg_clipboard_hooks(mg_clipboard_get_fn get, mg_clipboard_set_fn set)
  * Each instance is a quad: draw 4 vertices as a triangle strip per instance with the shaders from mg_shader_source. */
 typedef struct mg_draw_command { int first, count; unsigned texture; int blur; /* 1 = copy and blur the target first */ int effect; /* 0, the nth registered effect, or 1000 and up: see mg_background_shader */ } mg_draw_command;
 typedef struct mg_draw_list {
-    const void* instances;     /* 80 bytes each: rect, uv, clip (float4), three RGBA8 colors, uint corners and glow, float4 radius, border, softness, kind */
+    const void* instances;     /* 100 bytes each: rect, uv, clip (float4), three RGBA8 colors, uint corners and glow, float4 radius, border, softness, kind, float4 mask, uint what kind of mask */
     int instance_count, instance_size;
     const mg_draw_command* commands;
     int command_count;
@@ -406,6 +415,46 @@ MG_API int  mg_equalizer(const char* label, float* values, const char* const* na
 enum mg_levels_style { MG_LEVELS_BARS = 0, MG_LEVELS_MIRROR = 1, MG_LEVELS_LINE = 2, MG_LEVELS_DOTS = 3 };
 MG_API void mg_levels(const char* label, const float* levels, int count, float height, int style); /* moving bars. levels 0 to 1, NULL = what MeGUI plays right now */
 
+/* ---- controls for whole apps ------------------------------------------------- */
+
+MG_API int  mg_stepper(const char* label, float* value, float min, float max, float step, const char* format); /* a number between - and +. format NULL = "%.0f" */
+MG_API int  mg_like(const char* label, const char* icon, int* on, int count); /* a heart that pops. icon NULL = heart. count below 0 = no number */
+MG_API int  mg_swatches(const char* label, const unsigned* colors, int count, int* index); /* 0xRRGGBBAA, one of them is chosen */
+MG_API int  mg_compass(const char* label, float* degrees, float size); /* a direction: 0 = north, 90 = east. Shift: steps of 15. size 0 = 130 */
+MG_API void mg_battery(const char* label, float percent, int charging);
+enum mg_player_action { MG_PLAYER_NONE = 0, MG_PLAYER_PLAY = 1, MG_PLAYER_BACK = 2, MG_PLAYER_NEXT = 3, MG_PLAYER_SEEK = 4 };
+MG_API int  mg_player(const char* id, const char* title, const char* artist, float* position, float length, int* playing); /* seconds. Returns what was done, see mg_player_action */
+MG_API void mg_quote(const char* text, const char* who); /* who may be NULL */
+MG_API int  mg_code_box(const char* label, const char* code); /* colored code with a button that copies it. 1 = it was copied */
+MG_API int  mg_carousel(const char* label, const char* const* items, int count, int* index, float height); /* cards to swipe through: "icon | title | text" */
+MG_API int  mg_wheel(const char* label, const char* const* items, int count, int* index, float height); /* a drum to turn, as on phones */
+MG_API void mg_trend(const char* label, const char* value, const char* change, const float* history, int count); /* a number with its history. A change that begins with - is red */
+enum mg_model_shape { MG_MODEL_SPHERE = 0, MG_MODEL_CUBE, MG_MODEL_GEM, MG_MODEL_PYRAMID, MG_MODEL_TORUS, MG_MODEL_CYLINDER, MG_MODEL_KNOT, MG_MODEL_WAVE, MG_MODEL_COUNT };
+enum mg_model_style { MG_MODEL_WIRE = 0, MG_MODEL_DOTS = 1, MG_MODEL_BOTH = 2, MG_MODEL_BOLD = 3 };
+MG_API int  mg_model(const char* label, int shape, int style, float* turn, float height); /* a solid body to turn with the mouse. turn: degrees. 1 = somebody turned it */
+
+/* Masks: what is drawn between these two is cut to a shape, fades out at its sides, or both. In one column, not across windows. */
+enum mg_mask_shape { MG_MASK_NONE = 0, MG_MASK_ROUND, MG_MASK_ELLIPSE, MG_MASK_DIAMOND, MG_MASK_HEXAGON, MG_MASK_STAR, MG_MASK_HEART, MG_MASK_SLANT, MG_MASK_ARCH, MG_MASK_TICKET, MG_MASK_COUNT };
+enum mg_side { MG_SIDE_LEFT = 1, MG_SIDE_TOP = 2, MG_SIDE_RIGHT = 4, MG_SIDE_BOTTOM = 8 };
+MG_API void mg_mask_begin(int shape, float round, int fade_sides, float fade_percent); /* round: 0 to 100. fade_sides: mg_side added together, fade_percent: of the width or height */
+MG_API void mg_mask_end(void);
+
+/* ---- microphone and voice ------------------------------------------------------
+ * Nothing listens before mg_microphone(1), or before somebody presses mg_microphone_button. Nothing is stored or sent. */
+enum mg_microphone_status { MG_MIC_OFF = 0, MG_MIC_STARTS = 1, MG_MIC_ON = 2, MG_MIC_REFUSED = 3, MG_MIC_MISSING = 4 };
+MG_API int   mg_microphone(int on); /* 1 = it listens, or will in a moment. Backgrounds that react to music hear it too */
+MG_API int   mg_microphone_state(void); /* mg_microphone_status */
+MG_API float mg_microphone_level(void); /* 0 to 1, as loud as people hear it */
+MG_API int   mg_microphone_speaking(void); /* 1 while somebody speaks, also in the short pauses between words */
+MG_API void  mg_microphone_tune(float gate, float gain); /* gate: from which level on it counts as speaking (0.16), gain: 1 = as it comes */
+MG_API int   mg_microphone_read(float* samples, int most); /* what came since the last call: one channel, 48000 in a second, -1 to 1. For voice chat or to record */
+MG_API void  mg_microphone_feed(const float* samples, int frames, int channels); /* sound from somewhere else, as if it came from the microphone */
+MG_API void  mg_microphone_spectrum(float* bands, int count); /* like mg_sound_spectrum */
+enum mg_microphone_look { MG_MIC_ROW = 0, MG_MIC_ROUND = 1 };
+MG_API int   mg_microphone_button(const char* label, int* on, int style); /* switches the microphone. It fills with the voice, and says why when it cannot listen */
+enum mg_voice_look { MG_VOICE_RING = 0, MG_VOICE_ORB = 1, MG_VOICE_BARS = 2, MG_VOICE_LINE = 3 };
+MG_API int   mg_voice(const char* label, const char* detail, float level, int style, float height); /* shows who speaks. level 0 to 1, below 0 = the microphone of this computer. 1 = speaks */
+
 /* ---- data ------------------------------------------------------------------ */
 
 MG_API int  mg_tree_begin(const char* label, const char* icon, int* selected, int value); /* 1 = open: call mg_tree_end */
@@ -502,6 +551,7 @@ MG_API void mg_list_end(void);
 MG_API int  mg_theme(const char* name); /* cross-fades; 0 if unknown */
 MG_API int  mg_theme_count(void);
 MG_API const char* mg_theme_name(int index);
+MG_API const char* mg_theme_group(const char* name); /* "Nature", "Work" and so on; "Yours" for those the program added, "" when there is none */
 MG_API void mg_accent(mg_color_t color, mg_color_t gradient_end);
 MG_API void mg_theme_color(int slot, mg_color_t color);
 MG_API void mg_theme_metric(int slot, float value);
@@ -533,6 +583,7 @@ MG_API void mg_zoom(float factor);
  * particles, fireflies, snow, rain, confetti, lights. 70 more come in the groups Space, Nature, Pattern, Tech and Soft, for example galaxy, ocean,
  * hexagons, matrix and plasma. Their shaders are made when one of the group is shown for the first time. */
 MG_API void mg_background(const char* effect); /* behind everything. Call it every frame */
+MG_API void mg_background_music(float level); /* what backgrounds that react to music hear, 0 to 1. Below 0 = by themselves: what MeGUI plays, and the microphone while it is on */
 MG_API void mg_window_effect(const char* effect, float opacity);
 MG_API int  mg_background_count(void);
 MG_API const char* mg_background_name(int index);
@@ -572,13 +623,19 @@ MG_API void mg_animations(int enabled); /* 0 = everything jumps to its end state
 /* ---- effects and bloom ----------------------------------------------------------- */
 
 MG_API void mg_bloom(float strength, float radius); /* accent colors and effects glow; strength 0 = off, 1 = strong; radius 0..1 */
+MG_API int  mg_bloom_preset(const char* name); /* "hint", "soft", "dreamy", "neon", "laser" ... see mg_bloom_preset_name. 0 = no such one */
+MG_API int  mg_bloom_preset_count(void);
+MG_API const char* mg_bloom_preset_name(int index);
+MG_API int  mg_glass_preset(const char* name); /* sets the MG_METRIC_GLASS_* sizes together: "clear", "frosted", "crystal", "water", "prism" ... */
+MG_API int  mg_glass_preset_count(void);
+MG_API const char* mg_glass_preset_name(int index);
 MG_API void mg_emission(float amount); /* how much the next mg_draw_* calls glow, 0..1; -1 = automatic */
 MG_API void mg_item_effect(const char* effect, float strength); /* on the previous item or card: glow, edge, shine, pulse, ripple, breathe, neon, rainbow, chase, rings,
     sparkle, orbit, dash, corners, scan, embers, bubbles, electric, spotlight (follows the mouse), burst (when clicked) */
 MG_API void mg_burst(const char* kind, float x, float y); /* once: confetti, sparks, ring */
 MG_API void mg_text_effect(const char* text, const char* effect, float size); /* shimmer, wave, rainbow, type, gradient; size 0 = normal */
 /* Your own background: vec3 effect(vec2 uv, float aspect, float time). uv is 0..1 down and 0..aspect across.
- * Use BACK, BACK2, ACCENT, MOUSE, hash, vnoise, fbm. 0 = did not compile, see mg_error. Then use its name like a built-in one. */
+ * Use BACK, BACK2, ACCENT, MOUSE, MUSIC (how loud it is, 0 to 1), HIT (1 at a key or a click, then it fades), PUSH (how the window moves), hash, vnoise, fbm. 0 = did not compile, see mg_error. Then use its name like a built-in one. */
 MG_API int  mg_effect_register(const char* name, const char* shader_code);
 MG_API const char* mg_effect_name(int effect); /* of a draw command: the name it was registered with. For a renderer of your own. Forms register their own backgrounds by themselves */
 
@@ -621,7 +678,7 @@ MG_API void mg_sound_external(int enabled);
 MG_API void mg_sound_mix(float* stereo, int frames, int rate); /* left, right, left, right ... */
 
 /* ---- forms: user interfaces from a file ------------------------------------------------
- * Draw them in MeGUI Creator (or in the designer for Visual Studio, or with mg_designer in your own program) and give them life here. Controls are asked for by name.
+ * Draw them in MeGUI Hub (or in the designer for Visual Studio, or with mg_designer in your own program) and give them life here. Controls are asked for by name.
  * Loading a form works before mg_app_open. */
 MG_API int  mg_form_load(const char* form, const char* path);  /* form = the name you give it. 0 when the file is wrong, see mg_error; what was there before stays */
 /* A form inside of the program, so there is no file beside it: from then on mg_form_load finds it by the name of its file. source = the file to follow with mg_form_live, or NULL.
@@ -649,7 +706,7 @@ MG_API int  mg_form_rect(const char* form, const char* control, float* xywh); /*
 MG_API const char* mg_form_get(const char* form, const char* control, const char* property); /* text, icon, hint, items, value, min, max, step, style, enter, format, tooltip, page, anchor, enabled, visible, x, y, width, height,
  * and the look: opacity, color, accent, fill, edge, radius, line, shadow, glow, font, effect, motion, delay, turn, align. control "" = the form itself: title, width, height, theme, background, backdrop, opacity ... */
 MG_API int  mg_form_set(const char* form, const char* control, const char* property, const char* value);
-/* Animations are made in MeGUI Creator and belong to the form. Those that start with it, or by a click, need no code. mg_form_set(form, "", "play", name) does the same as mg_form_play. */
+/* Animations are made in MeGUI Hub and belong to the form. Those that start with it, or by a click, need no code. mg_form_set(form, "", "play", name) does the same as mg_form_play. */
 MG_API int  mg_form_play(const char* form, const char* animation); /* from its start. 0 = there is none with this name */
 MG_API int  mg_form_play_back(const char* form, const char* animation); /* backwards, from where it is */
 MG_API int  mg_form_stop(const char* form, const char* animation); /* everything goes back to how it was. "" = all */
@@ -657,7 +714,7 @@ MG_API int  mg_form_seek(const char* form, const char* animation, float seconds)
 MG_API int  mg_form_playing(const char* form, const char* animation); /* "" = any */
 MG_API const char* mg_form_animation(const char* form, int index); /* the names of all, "" after the last */
 MG_API const char* mg_form_goes(const char* form); /* where the last click wants to go, when a control has the property "goes" and the form is not part of a project. "" = nowhere */
-/* Projects: several pages in one file, made in MeGUI Creator (Pages). A control goes to another page with its property "goes": the name of a page, "back", "close" or a web address.
+/* Projects: several pages in one file, made in MeGUI Hub (Pages). A control goes to another page with its property "goes": the name of a page, "back", "close" or a web address.
  * All mg_form_* functions work with a project as if it were a form: mg_form_load loads one, mg_form_window shows the page that is open now, and a control of a page is "page/control":
  *   mg_form_load("app", "app.megui"); mg_form_open("app");
  *   while (mg_app_begin()) { mg_form_window("app", MG_WINDOW_FILL); if (mg_form_event("app", "home/save")) save(mg_form_text("app", "home/name")); mg_app_end(); }
@@ -674,7 +731,7 @@ MG_API int  mg_project_page_count(const char* project);
 MG_API const char* mg_project_page(const char* project, int index);
 MG_API const char* mg_project_form(const char* project, const char* page); /* the name of its form. page "" = the one that is shown */
 MG_API int  mg_project_add(const char* project, const char* page, const char* form); /* form = its text. Makes the project if there is none */
-/* Forms that are ready to use, and blocks to put into your own. In MeGUI Creator: New, and Blocks. mg_form_parse(form, mg_preset_text("Sign in with a picture")) makes one yours. */
+/* Forms that are ready to use, and blocks to put into your own. In MeGUI Hub: New, and Blocks. mg_form_parse(form, mg_preset_text("Sign in with a picture")) makes one yours. */
 MG_API int  mg_preset_count(void);
 MG_API const char* mg_preset_name(int index);
 MG_API const char* mg_preset_group(const char* preset);
@@ -682,7 +739,14 @@ MG_API const char* mg_preset_about(const char* preset);
 MG_API int  mg_preset_whole(const char* preset);               /* 1 = a whole form, 0 = a block */
 MG_API const char* mg_preset_text(const char* preset);         /* "" when there is none with this name */
 MG_API int  mg_form_insert(const char* form, const char* text, const char* into, float x, float y); /* puts the controls of another form into this one, inside of the card or tabs "into" ("" = the form itself). How many, 0 = failed */
-/* MeGUI Pro. MeGUI Creator uses this; programs that you make with MeGUI never need a license. A license is a signed text that is checked on this computer, without the internet. */
+/* Elements of your own: controls that belong together, kept for this person under one name. MeGUI Hub lists them next to the
+   built-in controls. mg_form_insert puts the text of one into a form. */
+MG_API int  mg_element_count(void);
+MG_API const char* mg_element_name(int index);
+MG_API const char* mg_element_text(const char* name);              /* the text of a form, "" = there is none */
+MG_API int  mg_element_save(const char* name, const char* text);   /* 0 = it cannot be read or written, see mg_error */
+MG_API void mg_element_remove(const char* name);
+/* MeGUI Pro. MeGUI Hub uses this; programs that you make with MeGUI never need a license. A license is a signed text that is checked on this computer, without the internet. */
 MG_API int  mg_open_link(const char* address);                 /* in the browser. Only https:// and http:// */
 MG_API int  mg_pro(void);                                      /* 1 = a license is in use */
 MG_API int  mg_pro_unlock(const char* license);                /* 0 = it is not right or it ended, see mg_error */
@@ -691,9 +755,11 @@ MG_API int  mg_pro_find(void);                                 /* uses the one t
 MG_API void mg_pro_forget(void);
 MG_API int  mg_pro_until(void);                                /* its last day, such as 20271231, 0 = it never ends */
 MG_API int  mg_pro_pack(void);                                 /* 1 = this library was built with the icons and sounds of Pro */
-enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU, MG_CODE_TYPESCRIPT };
+enum mg_code_language { MG_CODE_CPP = 0, MG_CODE_C, MG_CODE_CSHARP, MG_CODE_RUST, MG_CODE_LUA, MG_CODE_PYTHON, MG_CODE_JAVASCRIPT, MG_CODE_JAVA, MG_CODE_UNITY, MG_CODE_LUAU, MG_CODE_TYPESCRIPT, MG_CODE_FSHARP, MG_CODE_VISUAL_BASIC, MG_CODE_POWERSHELL, MG_CODE_COUNT };
 MG_API const char* mg_form_code(const char* form, int language, int embed); /* a program for the form. embed: with the form inside instead of a file */
 MG_API int  mg_designer(const char* form, unsigned flags);     /* the designer, a window like mg_window_begin makes. 1 = the user saved */
+MG_API int  mg_form_from_code(const char* form, const char* code); /* takes the form out of a program in any language, or draws what the program asks for. 0 = there is none in it, see mg_error */
+MG_API const char* mg_update(void);                            /* asks GitHub once, in the background, for a newer MeGUI. "" = none, or not known yet, otherwise its version. Only the programs of MeGUI call it */
 MG_API const char* mg_designer_wish(const char* form);         /* with MG_DESIGNER_SCRIPTS, after mg_designer: "scripts", or "function <control>" when the user wants to see its code. "" = nothing */
 
 /* Several people in one form, up to 4 with the host. The designer has a button for this; here it is for your own programs.

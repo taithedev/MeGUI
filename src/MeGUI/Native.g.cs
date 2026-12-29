@@ -27,6 +27,7 @@ public static unsafe partial class Native
     public const int WindowNoControls = 32;
     public const int DesignerInside = 32;
     public const int DesignerScripts = 64;
+    public const int DesignerHub = 128;
     public const int DesignerCreator = 128;
     public const int SidebarFull = 0;
     public const int SidebarStacked = 1;
@@ -192,6 +193,50 @@ public static unsafe partial class Native
     public const int LevelsMirror = 1;
     public const int LevelsLine = 2;
     public const int LevelsDots = 3;
+    public const int PlayerNone = 0;
+    public const int PlayerPlay = 1;
+    public const int PlayerBack = 2;
+    public const int PlayerNext = 3;
+    public const int PlayerSeek = 4;
+    public const int ModelSphere = 0;
+    public const int ModelCube = 1;
+    public const int ModelGem = 2;
+    public const int ModelPyramid = 3;
+    public const int ModelTorus = 4;
+    public const int ModelCylinder = 5;
+    public const int ModelKnot = 6;
+    public const int ModelWave = 7;
+    public const int ModelCount = 8;
+    public const int ModelWire = 0;
+    public const int ModelDots = 1;
+    public const int ModelBoth = 2;
+    public const int ModelBold = 3;
+    public const int MaskNone = 0;
+    public const int MaskRound = 1;
+    public const int MaskEllipse = 2;
+    public const int MaskDiamond = 3;
+    public const int MaskHexagon = 4;
+    public const int MaskStar = 5;
+    public const int MaskHeart = 6;
+    public const int MaskSlant = 7;
+    public const int MaskArch = 8;
+    public const int MaskTicket = 9;
+    public const int MaskCount = 10;
+    public const int SideLeft = 1;
+    public const int SideTop = 2;
+    public const int SideRight = 4;
+    public const int SideBottom = 8;
+    public const int MicOff = 0;
+    public const int MicStarts = 1;
+    public const int MicOn = 2;
+    public const int MicRefused = 3;
+    public const int MicMissing = 4;
+    public const int MicRow = 0;
+    public const int MicRound = 1;
+    public const int VoiceRing = 0;
+    public const int VoiceOrb = 1;
+    public const int VoiceBars = 2;
+    public const int VoiceLine = 3;
     public const int WaveSine = 0;
     public const int WaveTriangle = 1;
     public const int WaveSquare = 2;
@@ -208,6 +253,10 @@ public static unsafe partial class Native
     public const int CodeUnity = 8;
     public const int CodeLuau = 9;
     public const int CodeTypescript = 10;
+    public const int CodeFsharp = 11;
+    public const int CodeVisualBasic = 12;
+    public const int CodePowershell = 13;
+    public const int CodeCount = 14;
     public const int CollabThisComputer = 1;
     public const int CollabInternet = 2;
     public const int CollabUpTo3 = 4;
@@ -266,6 +315,15 @@ public static unsafe partial class Native
     public static partial void mg_embed_shutdown();
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_surface(int id);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_surface_now();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_surface_free(int id);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_frame_begin(float width, float height, float scale, float dt);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -285,6 +343,9 @@ public static unsafe partial class Native
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_input_char(uint codepoint);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_input_window(float x, float y);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_input_gamepad(uint buttons, float x, float y);
@@ -683,6 +744,78 @@ public static unsafe partial class Native
     public static partial void mg_levels(string? label, float* levels, int count, float height, int style);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_stepper(string? label, float* value, float min, float max, float step, string? format);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_like(string? label, string? icon, int* on, int count);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_swatches(string? label, uint* colors, int count, int* index);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_compass(string? label, float* degrees, float size);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_battery(string? label, float percent, int charging);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_player(string? id, string? title, string? artist, float* position, float length, int* playing);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_quote(string? text, string? who);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_code_box(string? label, string? code);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_carousel(string? label, string[] items, int count, int* index, float height);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_wheel(string? label, string[] items, int count, int* index, float height);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_trend(string? label, string? value, string? change, float* history, int count);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_model(string? label, int shape, int style, float* turn, float height);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_mask_begin(int shape, float round, int fade_sides, float fade_percent);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_mask_end();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_microphone(int on);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_microphone_state();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial float mg_microphone_level();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_microphone_speaking();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_microphone_tune(float gate, float gain);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_microphone_read(float* samples, int most);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_microphone_feed(float* samples, int frames, int channels);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_microphone_spectrum(float* bands, int count);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_microphone_button(string? label, int* on, int style);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_voice(string? label, string? detail, float level, int style, float height);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_tree_begin(string? label, string? icon, int* selected, int value);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -906,6 +1039,9 @@ public static unsafe partial class Native
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial nint mg_theme_name(int index);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_theme_group(string? name);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_accent(uint color, uint gradient_end);
@@ -978,6 +1114,9 @@ public static unsafe partial class Native
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_background(string? effect);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_background_music(float level);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_window_effect(string? effect, float opacity);
@@ -1056,6 +1195,24 @@ public static unsafe partial class Native
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_bloom(float strength, float radius);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_bloom_preset(string? name);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_bloom_preset_count();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_bloom_preset_name(int index);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_glass_preset(string? name);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_glass_preset_count();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_glass_preset_name(int index);
     [LibraryImport(Lib)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial void mg_emission(float amount);
@@ -1311,6 +1468,21 @@ public static unsafe partial class Native
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_form_insert(string? form, string? text, string? into, float x, float y);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_element_count();
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_element_name(int index);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_element_text(string? name);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_element_save(string? name, string? text);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial void mg_element_remove(string? name);
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_open_link(string? address);
@@ -1341,6 +1513,12 @@ public static unsafe partial class Native
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial int mg_designer(string? form, uint flags);
+    [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial int mg_form_from_code(string? form, string? code);
+    [LibraryImport(Lib)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    public static partial nint mg_update();
     [LibraryImport(Lib, StringMarshalling = StringMarshalling.Utf8)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     public static partial nint mg_designer_wish(string? form);

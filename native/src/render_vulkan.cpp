@@ -288,9 +288,9 @@ VkPipeline pipeline(int kind, VkFormat f, int samples) {
     st[0].module = shapes ? vs : postVs; st[1].module = kind > 0 ? custom[(size_t)kind - 1] : shapes ? ps : postPs;
     const VkFormat f4 = VK_FORMAT_R32G32B32A32_SFLOAT, c4 = VK_FORMAT_R8G8B8A8_UNORM;
     const VkVertexInputBindingDescription bind{0, sizeof(Inst), VK_VERTEX_INPUT_RATE_INSTANCE};
-    const VkVertexInputAttributeDescription at[] = {{0, 0, f4, offsetof(Inst, rect)}, {1, 0, f4, offsetof(Inst, uv)}, {2, 0, f4, offsetof(Inst, clip)}, {3, 0, c4, offsetof(Inst, c0)}, {4, 0, c4, offsetof(Inst, c1)}, {5, 0, c4, offsetof(Inst, c2)}, {6, 0, VK_FORMAT_R32_UINT, offsetof(Inst, corners)}, {7, 0, f4, offsetof(Inst, radius)}};
+    const VkVertexInputAttributeDescription at[] = {{0, 0, f4, offsetof(Inst, rect)}, {1, 0, f4, offsetof(Inst, uv)}, {2, 0, f4, offsetof(Inst, clip)}, {3, 0, c4, offsetof(Inst, c0)}, {4, 0, c4, offsetof(Inst, c1)}, {5, 0, c4, offsetof(Inst, c2)}, {6, 0, VK_FORMAT_R32_UINT, offsetof(Inst, corners)}, {7, 0, f4, offsetof(Inst, radius)}, {8, 0, f4, offsetof(Inst, mask)}, {9, 0, VK_FORMAT_R32_UINT, offsetof(Inst, how)}};
     auto vi = info<VkPipelineVertexInputStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO);
-    if (shapes) { vi.vertexBindingDescriptionCount = 1; vi.pVertexBindingDescriptions = &bind; vi.vertexAttributeDescriptionCount = 8; vi.pVertexAttributeDescriptions = at; }
+    if (shapes) { vi.vertexBindingDescriptionCount = 1; vi.pVertexBindingDescriptions = &bind; vi.vertexAttributeDescriptionCount = 10; vi.pVertexAttributeDescriptions = at; }
     auto ia = info<VkPipelineInputAssemblyStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO);
     ia.topology = shapes ? VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP : VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     auto vp = info<VkPipelineViewportStateCreateInfo>(VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO);

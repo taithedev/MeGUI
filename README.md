@@ -23,7 +23,7 @@ Ui.Run("Hello MeGUI", 460, 380, () =>
 
 ## Add it to your project
 
-**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.13.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
+**With NuGet, in Visual Studio or any other editor.** Download `MeGUI.Net.1.14.0.nupkg` from the [releases](https://github.com/taithedev/MeGUI/releases) into a folder, then make that folder a package source and add the package:
 
 ```sh
 dotnet nuget add source C:/packages --name MeGUI
@@ -64,11 +64,11 @@ dotnet run --project examples/Showcase
 |---|---|
 | ![Dashboard](docs/previews/dashboard.png) | ![Editor](docs/previews/editor.png) |
 
-## Draw the window in the MeGUI Creator
+## Draw the window in MeGUI Hub
 
-In the MeGUI Creator you drag controls onto a form, set their text, icon, values and anchors, and save. It is `megui_creator` in the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp). The [releases](https://github.com/taithedev/MeGUI/releases) have the designer, which is the same without pages, drawing and the timeline.
+In MeGUI Hub you drag controls onto a form, set their text, icon, values and anchors, and save. For Windows it is `megui_hub.exe` in the [releases](https://github.com/taithedev/MeGUI/releases); elsewhere you build it from the [desktop version](https://github.com/taithedev/MeGUI/tree/cpp).
 
-![The Creator](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
+![MeGUI Hub](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/creator.png)
 
 **Start from something finished.** 119 whole forms and 81 blocks are built in, and in the Marketplace you find forms of other people. One file can hold many **pages**, and shapes, drawings and controls can be **animated** on a timeline.
 
@@ -76,9 +76,9 @@ In the MeGUI Creator you drag controls onto a form, set their text, icon, values
 
 ![The Write tab](https://raw.githubusercontent.com/taithedev/MeGUI/cpp/docs/previews/designer-write.png)
 
-**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 150.
+**Make it look the way you want.** Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size. Controls can glow, shine and enter with a motion. The background comes from a gallery of 182.
 
-**Work on it together.** Press Share, and up to 2 others can join, or 4 with MeGUI Pro, with the invitation you send them. You see each other's mouse and selection and what everybody is doing. The Creator can also do it from anywhere, over your router or a relay. Everything is encrypted with the code in the invitation, so send it only to people you trust. Your own program can share a form too:
+**Work on it together.** Press Share, and up to 2 others can join, or 4 with MeGUI Pro, with the invitation you send them. You see each other's mouse and selection and what everybody is doing. MeGUI Hub can also do it from anywhere, over your router or a relay. Everything is encrypted with the code in the invitation, so send it only to people you trust. Your own program can share a form too:
 
 ```csharp
 var form = Form.Load("window.megui");
@@ -288,7 +288,7 @@ Also `Ui.Clock`, `Ui.Calendar`, `Ui.Joystick`, `Ui.Countdown`, `Ui.Ticker`, `Ui.
 **Music and sounds without files**
 
 ```csharp
-Ui.Soundtrack("lofi", .4f);      // 25 of them, see Ui.Soundtracks. "" is silence
+Ui.Soundtrack("lofi", .4f);      // 43 of them, see Ui.Soundtracks. "" is silence
 Ui.SoundPack("glass");           // other sounds for all controls
 Ui.Play("coin");                 // 61 are built in, see Ui.Sounds
 ```
@@ -299,11 +299,22 @@ Ui.Play("coin");                 // 61 are built in, see Ui.Sounds
 var preset = Ui.Presets.First(p => p.Name == "Create an account");
 var form = Form.Parse("account", preset.Text);
 
-form.Play("bye");                          // an animation you made in the Creator
+form.Play("bye");                          // an animation you made in MeGUI Hub
 if (form.Event("home/start")) Begin();     // a project: the control "start" on the page "home"
 ```
 
-There are 54 themes, 150 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
+**New in 1.14**
+
+```cs
+Ui.Stepper("Tickets", ref tickets, 1, 9);                    // also Like, Swatches, Compass, Battery, Wheel, Carousel, Trend, Quote, CodeBox
+Ui.Model("Shape", ModelShape.Knot, ref turn);                // 3D, turned with the mouse
+using (Ui.Mask(MaskShape.Heart)) Ui.Image(photo, 200, 200);  // cut to a shape, or faded out at its sides
+Ui.MicrophoneButton("Microphone", ref listens);              // nothing listens before that. Nothing is stored or sent
+if (Ui.Voice("You")) { }                                     // shows who speaks. Give it a level for other people
+Ui.BloomPreset("neon"); Ui.GlassPreset("frosted");
+```
+
+There are 316 themes, 182 backgrounds and 200 presets: 119 whole forms and 81 blocks to insert into your own.
 
 **Charts, nodes, commands and undo**
 

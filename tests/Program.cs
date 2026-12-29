@@ -9,8 +9,8 @@ int failed = 0, checks = 0;
 void Check(bool ok, string what) { checks++; if (!ok) { failed++; Console.WriteLine("  FAILED " + what); } }
 
 unsafe { Check(Native.mg_embed_init(null) == 1, "starts without a window"); }
-Check(Ui.Version == "1.13.0", "version");
-Check(Ui.Themes.Count == 54 && Ui.Themes.Contains("violet"), "theme names");
+Check(Ui.Version == "1.14.0", "version");
+Check(Ui.Themes.Count == 316 && Ui.Themes.Contains("violet"), "theme names");
 Check(Ui.Icons.Count() >= 200 && Ui.Icons.Contains("home"), "icon names");
 
 bool toggle = false; float slider = 5; string text = "h\u00e9llo \u20ac"; var color = new Vector4(1, 0, 0, 1); var pick = Fruit.Banana; int combo = 1, key = 0; uint mask = 3;
@@ -86,7 +86,7 @@ Check(shown == 2 && open && rows is > 4 and < 12, $"docks and lists draw what is
 target = 2; Docked(); Check(value is > 1 and < 2, "animations start from the last value");
 for (int i = 0; i < 60; i++) Docked();
 Check(value == 2 && Ui.Keyframes([new(0, 1), new(1, 3)], .5f, Ease.Linear) == 2, "animations arrive");
-unsafe { DrawList* d = Native.mg_draw_data(); Check(d->InstanceCount > 20 && d->InstanceSize == 80 && d->Commands[0].Count > 0 && d->Bloom == 1, "draw data"); }
+unsafe { DrawList* d = Native.mg_draw_data(); Check(d->InstanceCount > 20 && d->InstanceSize == 100 && d->Commands[0].Count > 0 && d->Bloom == 1, "draw data"); }
 unsafe
 {
     float* desk = stackalloc float[] { 0, 0, 1920, 1080 };
@@ -197,7 +197,7 @@ unsafe
     for (int i = 0; i < 30; i++) Draw();
     Native.mg_input_mouse(atX, atY); Draw(); Native.mg_input_button(0, 1); Draw(); Native.mg_input_button(0, 0); for (int i = 0; i < 30; i++) Draw();
     Check(fold && inside > 0, "fold opens"); Check(none && noticed && stage == 1 && leafed == 3 && see == .5f && behind == "galaxy", "parts change nothing by themselves");
-    Check(Ui.Backgrounds.Count == 150 && Ui.Backgrounds.Contains("plasma") && Ui.BackgroundGroup("ocean") == "Nature" && Ui.BackgroundGroup("nope") == "", "backgrounds");
+    Check(Ui.Backgrounds.Count == 182 && Ui.Backgrounds.Contains("plasma") && Ui.BackgroundGroup("ocean") == "Nature" && Ui.BackgroundGroup("nope") == "", "backgrounds");
 }
 { // working together
     Form a = Form.Parse("a", "megui form 1\nform title=T size=300,200\nbutton a at=0,0 size=100,30 text=A\n"), b = Form.Parse("b", "megui form 1\nform title=Mine\n");
@@ -220,13 +220,24 @@ unsafe
                 && !Ui.Joystick("Move", ref stick) && !Ui.Hold("Delete", "trash") && !Ui.Price("Plus", "$4", "a month", "Choose", "Popular", "All themes", "-Support") && !Ui.Faq("Help", new[] { "How?", "Why?" }, new[] { "Like this", "Because" }, ref asked)
                 && !Ui.Slots("Bag", new[] { "sword", "", "heart" }, ref slot, 0, new[] { 1, 0, 5 }) && !Ui.Equalizer("Sound", bands, new[] { "60", "1k" });
             Ui.Bubble("Hello", true, "Nova", "10:02"); Ui.Countdown("Starts", 3700); Ui.Ticker("news", "Hello"); Ui.Activity("log", 0, "Built | all | now"); Ui.Qr("Link", "https://example.com"); Ui.Health("Life", 20);
+            {
+                float n = 3, way = 90, turn = 20, at = 5; bool on = true, plays = true, mic = false; int one = 1;
+                Check(!Ui.Stepper("Count", ref n, 0, 9) && !Ui.Like("Like", ref on, 4) && !Ui.Swatches("Color", new uint[] { 0xFF0000FF, 0x00FF00FF }, ref one) && !Ui.Compass("Way", ref way) && Ui.Player("song", "Title", "Artist", ref at, 60, ref plays) == PlayerAction.None && !Ui.CodeBox("Code", "int x;"), "new controls are quiet");
+                Check(!Ui.Carousel("Cards", new[] { "star | A | B", "heart | C | D" }, ref one) && !Ui.Wheel("Wheel", new[] { "a", "b", "c" }, ref one) && !Ui.Model("Body", ModelShape.Gem, ref turn, ModelStyle.Both) && !Ui.MicrophoneButton("Mic", ref mic) && !Ui.Voice("Ada", "", 0, VoiceStyle.Orb), "more of them");
+                Check(n == 3 && way == 90 && turn == 20 && one == 1 && on && plays && !mic, "and change nothing");
+                Ui.Battery("Power", 40, true); Ui.Quote("Well said", "Ada"); Ui.Quote("Alone"); Ui.Trend("Sales", "12", "-3%", new float[] { 1, 3, 2 });
+                using (Ui.Mask(MaskShape.Star, 20, Sides.Left | Sides.Bottom)) Ui.Button("Cut");
+            }
             Ui.Radar("Skills", new[] { "Speed", "Power", "Luck" }, new float[] { 3, 5, 2 }); Ui.Levels("Now"); Ui.Levels("Level", new float[] { .2f, .9f }, 0, LevelsStyle.Dots);
         }
         Native.mg_frame_end();
     }
     Check(none && part == 1 && asked == -1 && slot == 1 && hour == 9 && day == 24 && code == "12" && secret == "abc" && bands[0] == 3, "the new controls change nothing by themselves");
     Check(Ui.PasswordStrength("") == 0 && Ui.PasswordStrength("abc") < Ui.PasswordStrength("Correct-horse-7-battery"), "password strength");
-    Check(Ui.SoundPacks.Contains("arcade") && Ui.SoundPack("arcade") && Ui.SoundPack("usual") && !Ui.SoundPack("nope") && Ui.Soundtracks.Count == 25 && Ui.Soundtrack(Ui.Soundtracks[0].Name) && Ui.Soundtrack("") && Ui.Sounds.Any(s => s.Name == "success"), "sound packs and soundtracks");
+    Check(Ui.MicrophoneState == MicrophoneState.Off && Ui.MicrophoneLevel == 0 && !Ui.MicrophoneSpeaking && Ui.MicrophoneRead(new float[64]) == 0, "nothing listens");
+    Check(Ui.BloomPresets.Contains("neon") && Ui.BloomPreset("neon") && !Ui.BloomPreset("nope") && Ui.BloomPreset("none") && Ui.GlassPresets.Contains("ice") && Ui.ThemeGroup("violet") != "", "presets of light and glass");
+    Check(Form.FromCode("code", "using MeGUI;\nvar form = Form.Parse(\"form\", @\"megui form 1\nform title=A size=300,200\nbutton go at=0,0 size=90,34 text=Go\n\");\n").Controls.Contains("go"), "a form out of its program");
+    Check(Ui.SoundPacks.Contains("arcade") && Ui.SoundPack("arcade") && Ui.SoundPack("usual") && !Ui.SoundPack("nope") && Ui.Soundtracks.Count == 43 && Ui.Soundtrack(Ui.Soundtracks[0].Name) && Ui.Soundtrack("") && Ui.Sounds.Any(s => s.Name == "success"), "sound packs and soundtracks");
     Check(!Ui.OpenLink("file:///nope") && Ui.ParseTheme("mine", Ui.ThemeText) && Ui.Themes.Contains("mine"), "links and themes");
     Check(Ui.Presets.Count == 200 && Ui.Presets.Count(p => p.Whole) == 119, "presets");
     var form = Form.Parse("preset", Ui.Presets.First(p => p.Whole).Text); int before = form.Controls.Count(), added = form.Insert(Ui.Presets.First(p => !p.Whole).Text, "", 10, 10);

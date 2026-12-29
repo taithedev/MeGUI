@@ -68,8 +68,10 @@ struct Inst {
     float clip[4]; // x0 y0 x1 y1, or x1 y1 x0 y0 when it was made inside of something that is turned
     u32 c0, c1, c2, corners; // corners: bits 0-3 which are round, 8-15 how much it glows, 16 too small to block glow, 17-23 smoothing, 4-7 and 24-31 how far it is turned around its middle
     float radius, border, soft, kind; // soft: for filled shapes four radii as 6-bit parts of radius, 0 = all the same
+    float mask[4]; // x y w h of a mask around it, see mask_from
+    u32 how;       // which mask, 0 = none
 };
-static_assert(sizeof(Inst) == 80, "instance layout is shared with the shader");
+static_assert(sizeof(Inst) == 100, "instance layout is shared with the shader");
 
 struct Cmd {
     int start = 0;
@@ -135,7 +137,7 @@ struct Theme {
     float m[MG_METRIC_COUNT];
     float square = 0; // 1 = square slider knobs
 };
-extern const char* const THEME_NAMES[];
+const char* theme_name(int index); // the built-in ones, below theme_count()
 extern const char* const COLOR_NAMES[];
 extern const char* const METRIC_NAMES[];
 extern const char* const COLOR_TITLES[];
@@ -346,7 +348,21 @@ bool close_scope(Sc k);
 bool within(Sc k);
 void close_loose(); // what was left open outside of windows; names and groups can go around windows
 
+// What all surfaces have in common: the letters that are drawn already, and what the program has added.
+struct Shared {
+    Atlas atlas;
+    std::vector<std::pair<std::string, Theme>> themes; // added by the program
+    std::vector<std::string> customFx;
+    signed char packs[16] = {}; // of backgrounds.h: 0 not made yet, 1 ready, -1 the graphics card refused it
+};
+constexpr u64 ID_SEED = 14695981039346656037ull;
+enum { FOLLOW_THEME = 1, FOLLOW_MOTION = 2, FOLLOW_GLOW = 4 };
+
 struct Ctx {
+    explicit Ctx(Shared& s) : atlas(s.atlas), themes(s.themes), customFx(s.customFx), packs(s.packs) {}
+    int surface = 0;    // see mg_surface
+    unsigned follow = 0; // what it takes from surface 0 as long as it has nothing of its own
+    u64 seed = ID_SEED;  // so that equal names on two surfaces are two things
     std::vector<Sc> scopes;
     int refused = 0; // windows that were begun inside of a window
     // frame
@@ -371,10 +387,13 @@ struct Ctx {
     u64 capId = 0; int capFrame = 0;
     char hexBuf[16] = {};
     int cursor = 0;          // 0 arrow, 1 text, 2 hand, 3 ew, 4 ns, 5 nwse
+    struct Feel { float music = 0, hit = 0, pushX = 0, pushY = 0, x = 0, y = 0, vx = 0, vy = 0; bool placed = false, forced = false; } feel; // for backgrounds that react, see mg_input_window
+    struct Masked { DrawList* dl; size_t from, depth; float y; int shape; float round; int sides; float amount; int frame; };
+    std::vector<Masked> masks; // open mg_mask_begin
     // identity
     struct IdSave { size_t len; u64 h; };
     std::vector<IdSave> ids;
-    u64 idHash = 14695981039346656037ull;
+    u64 idHash = ID_SEED;
     std::string lastLabel; int lastDup = 0; // a copy of the label: bindings pass temporary strings
     std::unordered_map<u64, State> states;
     std::unordered_map<u64, Scroll> scrolls;
@@ -455,11 +474,11 @@ struct Ctx {
     DrawList back, over, out;
     DrawList every, tip, tag; // shown on all windows; a tooltip or drag label outside the app
     DrawList* dl = nullptr;
-    Atlas atlas;
+    Atlas& atlas;
     Theme th, thTo;
     int themeIndex = 0;
     Look look;
-    std::vector<std::pair<std::string, Theme>> themes; // added by the program
+    std::vector<std::pair<std::string, Theme>>& themes;
     std::vector<Style> styles;
     Radii corners;           // for the next shape or control
     const Radii* shape = nullptr; // what is drawn now has these radii
@@ -468,8 +487,8 @@ struct Ctx {
     std::unordered_map<u64, Tween> tweens;
     std::vector<Group> groups;
     std::vector<Burst> bursts;
-    std::vector<std::string> customFx;
-    signed char packs[16] = {}; // of backgrounds.h: 0 not made yet, 1 ready, -1 the graphics card refused it
+    std::vector<std::string>& customFx;
+    signed char (&packs)[16];
     float bloom = 0, bloomRadius = .6f;
     float align = 0;      // where paragraphs begin: 0 left, .5 in the middle, 1 right
     float emit = -1;      // how much the next primitives glow; below 0 = accent colors glow by themselves
@@ -524,6 +543,8 @@ void backdrop(const Rect& r); // glass on r needs what is drawn so far
 void rim(const Rect& r, float radius, float strength);
 bool on_wallpaper(); // directly on the background of a window that has no sheet of glass itself
 void mask(const Rect& r, float radius); // cuts away everything outside
+bool glass_look(const char* name, Theme& t); // 0 = no such look
+void mask_from(size_t from, const Rect& r, int shape, float round, int sides, float amount); // the same for what was drawn since then, in the shape of an mg_mask
 struct Shape { const Radii* old; Shape(const Radii& r) : old(g->shape) { if (r.on) g->shape = &r; } ~Shape() { g->shape = old; } };
 Radii take_corners();
 void icon(const char* name, float cx, float cy, float size, Col c);
@@ -624,6 +645,7 @@ void dock_recover();
 
 void sound_quiet(bool on); // never open the system's output: tests and hidden windows
 void sound_frame();
+void spectrum_of(const float* samples, float* bands, int count); // of 1024 samples
 void sound_close();
 void sound_ui_set(float volume);
 float sound_ui(); // volume of the sounds of controls
