@@ -23,6 +23,9 @@ vec4 pre(vec4 c, float a) { a *= c.a; return vec4(c.rgb * a, a); }
 #define BACK2 vC1.rgb
 #define ACCENT vC2.rgb
 #define MOUSE vUV.yz
+#define MUSIC vC1.a // what a custom effect hears: how loud it is, 0 to 1
+#define HIT vC2.a // 1 when a key or a mouse button goes down, then it fades
+#define PUSH vP.yz // how the app window moves, about -1 to 1
 #if defined(MEGUI_PACK)
 #include "MeGUIPacks.hlsl"
 #elif !defined(MEGUI_EFFECT)
@@ -327,8 +330,42 @@ void shade() {
     oColor = pre(c, m);
 }
 #endif
+// A mask around several shapes, see mask_from. vHow: bits 0-3 the shape, 4-9 how round, 10-13 the sides that fade, 14-19 how far, 20 it is turned with its shape, 31 there is one.
+float mgMask() {
+    vec2 p = ((vHow >> 20) & 1u) != 0u ? vPos : mgAt(vPos), hs = max(vMask.zw * .5, vec2(.5, .5)), q = p - vMask.xy - hs, n = q / hs;
+    int shape = int(vHow & 15u);
+    float soft = float((vHow >> 4) & 63u) / 63., small_ = min(hs.x, hs.y), d = -1.;
+    if (shape == 1) d = box(q, hs, soft * small_);
+    else if (shape == 2) { float k = length(n); d = (k - 1.) * small_ * mix(1., .5, soft); }
+    else if (shape == 3) d = (abs(n.x) + abs(n.y) - 1.) * small_ * .7;
+    else if (shape == 4) { vec2 h = abs(q) / small_; d = (max(h.x * .866 + h.y * .5, h.y) - .98) * small_; }
+    else if (shape == 5) { // folded five times, then the distance to one side
+        vec2 h = vec2(abs(q.x), -q.y) / small_, k = vec2(.809017, -.587785), g = vec2(-k.x, k.y);
+        h -= 2. * max(dot(k, h), 0.) * k; h -= 2. * max(dot(g, h), 0.) * g;
+        h.x = abs(h.x); h.y -= 1.;
+        vec2 e = mix(.38, .8, soft) * vec2(-k.y, k.x) - vec2(0., 1.);
+        d = length(h - e * clamp(dot(h, e) / dot(e, e), 0., 1.)) * (h.y * e.x - h.x * e.y < 0. ? -1. : 1.) * small_;
+    }
+    else if (shape == 6) { vec2 h = vec2(abs(q.x), .22 * small_ - q.y) / small_ * 1.12; float s = h.y - .62 * sqrt(max(h.x, 0.)); d = (sqrt(h.x * h.x + s * s) - .78) * small_ * .8; }
+    else if (shape == 7) d = (abs(q.x + q.y * mix(.15, .6, soft)) - (hs.x - hs.y * mix(.15, .6, soft))) * .9;
+    else if (shape == 8) { vec2 h = vec2(q.x, min(q.y + hs.y - hs.x, 0.)); d = q.y + hs.y < hs.x ? length(h) - hs.x : abs(q.x) - hs.x; }
+    else if (shape == 9) { float r = .16 * small_ + .18 * small_ * soft; d = max(box(q, hs, .12 * small_), r - length(vec2(hs.x - abs(q.x), q.y))); }
+    float m = clamp(.5 - d, 0., 1.);
+    uint side = (vHow >> 10) & 15u;
+    if (side != 0u) {
+        vec2 u = (p - vMask.xy) / max(vMask.zw, vec2(1., 1.));
+        float far = max(float((vHow >> 14) & 63u) / 63., .01), f = 1.;
+        if ((side & 1u) != 0u) f *= clamp(u.x / far, 0., 1.);
+        if ((side & 2u) != 0u) f *= clamp(u.y / far, 0., 1.);
+        if ((side & 4u) != 0u) f *= clamp((1. - u.x) / far, 0., 1.);
+        if ((side & 8u) != 0u) f *= clamp((1. - u.y) / far, 0., 1.);
+        m *= f * f * (3. - 2. * f);
+    }
+    return m;
+}
 // In the bloom pass every primitive is drawn again: glowing ones in color, the rest in black, so they still cover what is behind.
 void emission() {
+    if (vHow != 0u) oColor *= mgMask();
     if (uEmit < .5) return;
     float e = float((vCorners >> 8) & 255u) / 255.;
     // Labels and knobs are left out, or they would cut holes in the glow of the shape they sit on.

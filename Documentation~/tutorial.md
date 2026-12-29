@@ -12,7 +12,7 @@ In the Project window, right-click a folder and choose **Create > MeGUI > Form w
 - two scripts: one shows the form, one says what its controls do,
 - an object in the open scene with both on it.
 
-MeGUI Creator opens as well.
+MeGUI Hub opens as well.
 
 ## 2. Change how it looks
 
@@ -41,7 +41,7 @@ Press Play and click the button.
 
 ## 4. More than one page
 
-Choose **Create > MeGUI > Form with pages**. This form has a menu and settings. In MeGUI Creator you add pages under **Pages**, and choose for a button which page it opens under **When it is clicked**. That needs no code.
+Choose **Create > MeGUI > Form with pages**. This form has a menu and settings. In MeGUI Hub you add pages under **Pages**, and choose for a button which page it opens under **When it is clicked**. That needs no code.
 
 In a script, a control of a page is called `page/control`, and a function can run when a page opens:
 

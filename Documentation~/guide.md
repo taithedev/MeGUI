@@ -70,7 +70,7 @@ int chosen = (int)Form.Number("scores");
 
 ## Make your own background
 
-Click the form in MeGUI Creator. Under Background choose your own: move sliders, or write the code. It is one function in GLSL:
+Click the form in MeGUI Hub. Under Background choose your own: move sliders, or write the code. It is one function in GLSL:
 
 ```glsl
 vec3 effect(vec2 uv, float aspect, float time) {
@@ -85,7 +85,7 @@ A background you wrote as a normal Unity shader goes in with `Ui.RegisterEffect(
 
 ## Make your own theme
 
-For one form: click the form in MeGUI Creator and choose your colors and sizes under Theme. They belong to the file.
+For one form: click the form in MeGUI Hub and choose your colors and sizes under Theme. They belong to the file.
 
 For the whole game: **Create > MeGUI > Theme**. Choose a built-in theme it starts from, press **Take its colors**, and change what you like. Drag it onto **Theme** of a **MeGUI > Look** in the scene, or call `theme.Use()`. While the game runs, you see each change at once.
 
@@ -124,7 +124,7 @@ F1 opens the console. In a finished game it only opens when **Only Development**
 
 ## Music and sounds
 
-MeGUI makes them itself, so you need no files. A button gets its sound in MeGUI Creator.
+MeGUI makes them itself, so you need no files. A button gets its sound in MeGUI Hub.
 
 ```csharp
 Ui.Soundtrack("adventure", .4f);   // "" is silence, Ui.Soundtracks has all names

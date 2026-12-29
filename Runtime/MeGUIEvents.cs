@@ -15,7 +15,7 @@ namespace MeGUI
         [Serializable] public sealed class Words : UnityEvent<string> { }
         [Serializable] public sealed class Entry
         {
-            [Tooltip("The name of the control in MeGUI Creator. With pages: \"menu/play\", or \"play\" for any page.")] public string control = "";
+            [Tooltip("The name of the control in MeGUI Hub. With pages: \"menu/play\", or \"play\" for any page.")] public string control = "";
             [Tooltip("Somebody clicked or changed it.")] public UnityEvent used = new();
             [Tooltip("The same, with its number: sliders, lists.")] public Number number = new();
             [Tooltip("The same, with on or off: switches.")] public Switch on = new();

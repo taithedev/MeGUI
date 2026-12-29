@@ -92,11 +92,12 @@ namespace MeGUI
         }
         [Test] public void Backgrounds()
         {
-            Assert.AreEqual(150, Ui.Backgrounds.Count);
-            for (int i = 0; i < 10; i++) { var shader = Resources.Load<Shader>("MeGUIPack" + i); Assert.IsNotNull(shader); Assert.IsTrue(shader.isSupported); Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "pack " + i); }
+            Assert.AreEqual(182, Ui.Backgrounds.Count);
+            for (int i = 0; i < 12; i++) { var shader = Resources.Load<Shader>("MeGUIPack" + i); Assert.IsNotNull(shader); Assert.IsTrue(shader.isSupported); Assert.IsFalse(ShaderUtil.ShaderHasError(shader), "pack " + i); }
             var seen = new Dictionary<int, string>();
             foreach (string name in Ui.Backgrounds)
             {
+                Native.mg_input_mouse(160, 100); // some of them are only lit where the mouse is
                 for (int i = 0; i < 2; i++) Frame(() => Ui.Background(name), 320, 200);
                 Color32[] p = Picture();
                 var colors = new HashSet<int>(); int sum = 17; foreach (Color32 c in p) { int k = c.r << 16 | c.g << 8 | c.b; colors.Add(k); sum = unchecked(sum * 31 + k); }

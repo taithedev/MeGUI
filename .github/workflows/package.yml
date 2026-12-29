@@ -38,13 +38,13 @@ jobs:
         with:
           name: native-${{ matrix.rid }}
           path: out
-      - name: MeGUI Creator and the server for AIs, programs without other files
+      - name: MeGUI Hub and the server for AIs, programs without other files
         if: matrix.rid != 'win-x86'
         run: |
           cmake -S . -B app ${{ matrix.options }} -DCMAKE_BUILD_TYPE=Release -DMEGUI_TESTS=OFF -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          cmake --build app --config Release --target megui_creator megui_mcp --parallel
+          cmake --build app --config Release --target megui_hub megui_mcp --parallel
           mkdir creator
-          for f in app/megui_creator app/megui_mcp app/Release/megui_creator.exe app/Release/megui_mcp.exe; do if [ -f $f ]; then cp $f creator/; fi; done
+          for f in app/megui_hub app/megui_mcp app/Release/megui_hub.exe app/Release/megui_mcp.exe; do if [ -f $f ]; then cp $f creator/; fi; done
           [ $(ls creator | wc -l) = 2 ]
       - if: matrix.rid != 'win-x86'
         uses: actions/upload-artifact@v4
@@ -78,7 +78,7 @@ jobs:
       - run: |
           node tools~/pack.mjs native-all out/package creator-all
           cd out && npm pack ./package && tar tzf *.tgz | grep -E "Plugins|Creator~"
-          [ $(tar tzf *.tgz | grep -c "Creator~/.*megui_creator") = 3 ]
+          [ $(tar tzf *.tgz | grep -c "Creator~/.*megui_hub") = 3 ]
           node ../tools~/unitypackage.mjs . package
       - uses: actions/upload-artifact@v4
         with:

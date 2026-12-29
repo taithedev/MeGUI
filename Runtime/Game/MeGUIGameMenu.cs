@@ -8,7 +8,7 @@ namespace MeGUI
 {
     /// <summary>
     /// A main menu, a pause menu with Escape, and settings that work and stay after the game was closed. How it looks is in its form:
-    /// copy "Main menu.megui" into Assets, change it in MeGUI Creator and drag it onto File. A page or control you do not want can be deleted there.
+    /// copy "Main menu.megui" into Assets, change it in MeGUI Hub and drag it onto File. A page or control you do not want can be deleted there.
     /// </summary>
     [AddComponentMenu("MeGUI/Game/Main menu")]
     public class MeGUIGameMenu : MeGUIView

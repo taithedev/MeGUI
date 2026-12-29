@@ -2,7 +2,7 @@
 //   float3 effect(float2 uv, float aspect, float time) { ... }     with BACK, BACK2 and ACCENT for the colors of the theme.
 #pragma target 4.5
 #pragma exclude_renderers gles gles3 webgpu
-struct MeGUIInstance { float4 rect, uv, clip; uint c0, c1, c2, corners; float4 p; };
+struct MeGUIInstance { float4 rect, uv, clip; uint c0, c1, c2, corners; float4 p, mask; uint how; };
 StructuredBuffer<MeGUIInstance> _MeGUIInstances;
 int _MeGUIFirst;
 float2 uView; float uTime; float uEmit;
@@ -14,9 +14,10 @@ struct V2P {
     nointerpolation float4 c0 : TEXCOORD3; nointerpolation float4 c1 : TEXCOORD4; nointerpolation float4 c2 : TEXCOORD5;
     nointerpolation uint corners : TEXCOORD6; nointerpolation float4 p : TEXCOORD7;
     float4 at : TEXCOORD8;
+    nointerpolation float4 mask : TEXCOORD9; nointerpolation uint how : TEXCOORD10;
 };
-static float4 vRect, vUV, vClip, vC0, vC1, vC2, vP, oColor;
-static uint vCorners;
+static float4 vRect, vUV, vClip, vC0, vC1, vC2, vP, vMask, oColor;
+static uint vCorners, vHow;
 static float2 vPos, vTex;
 // A render texture in Unity starts at the bottom.
 #define ATLAS(p) uAtlas.SampleLevel(sampler_PointClamp, p, 0).r
@@ -37,7 +38,7 @@ V2P vert(uint id : SV_VertexID, uint instance : SV_InstanceID) {
     if (k == 20 && i.uv.z > 0.) { lo = min(lo, i.uv.xy); hi = max(hi, i.uv.xy + i.uv.zw); grow = 1. + i.p.y * .25; }
     float2 p = lo - grow + c * (hi - lo + 2. * grow);
     o.at = float4(p, lerp(i.uv.xy, i.uv.zw, c));
-    o.rect = i.rect; o.uv = i.uv; o.clip = i.clip; o.c0 = meguiColor(i.c0); o.c1 = meguiColor(i.c1); o.c2 = meguiColor(i.c2); o.corners = i.corners; o.p = i.p;
+    o.rect = i.rect; o.uv = i.uv; o.clip = i.clip; o.c0 = meguiColor(i.c0); o.c1 = meguiColor(i.c1); o.c2 = meguiColor(i.c2); o.corners = i.corners; o.p = i.p; o.mask = i.mask; o.how = i.how;
     o.pos = float4(p.x / uView.x * 2. - 1., 1. - p.y / uView.y * 2., .5, 1.);
 #ifndef SHADER_API_GLCORE // everywhere else the first row is the top one
     o.pos.y = -o.pos.y;
@@ -45,7 +46,7 @@ V2P vert(uint id : SV_VertexID, uint instance : SV_InstanceID) {
     return o;
 }
 float4 frag(V2P i) : SV_Target {
-    vRect = i.rect; vUV = i.uv; vClip = i.clip; vC0 = i.c0; vC1 = i.c1; vC2 = i.c2; vCorners = i.corners; vP = i.p; vPos = i.at.xy; vTex = i.at.zw;
+    vRect = i.rect; vUV = i.uv; vClip = i.clip; vC0 = i.c0; vC1 = i.c1; vC2 = i.c2; vCorners = i.corners; vP = i.p; vMask = i.mask; vHow = i.how; vPos = i.at.xy; vTex = i.at.zw;
     oColor = float4(0, 0, 0, 0);
     shade();
     emission();

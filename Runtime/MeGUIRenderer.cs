@@ -112,15 +112,15 @@ namespace MeGUI
         {
             _letters.Take(list);
             if (list->InstanceCount == 0) return;
-            if (list->InstanceSize != 80) throw new InvalidOperationException("MeGUI: the native library is another version than the package");
-            if (_instances == null || _instances.count < list->InstanceCount) { _instances?.Release(); _instances = new ComputeBuffer(list->InstanceCount + 2048, 80, ComputeBufferType.Structured); }
+            if (list->InstanceSize != sizeof(Instance)) throw new InvalidOperationException("MeGUI: the native library is another version than the package");
+            if (_instances == null || _instances.count < list->InstanceCount) { _instances?.Release(); _instances = new ComputeBuffer(list->InstanceCount + 2048, sizeof(Instance), ComputeBufferType.Structured); }
             var data = NativeArrayUnsafeUtility.ConvertExistingDataToNativeArray<Instance>(list->Instances, list->InstanceCount, Allocator.None);
 #if ENABLE_UNITY_COLLECTIONS_CHECKS
             NativeArrayUnsafeUtility.SetAtomicSafetyHandle(ref data, AtomicSafetyHandle.GetTempUnsafePtrSliceHandle());
 #endif
             _instances.SetData(data);
         }
-        private struct Instance { public fixed float Data[20]; }
+        private struct Instance { public fixed float Data[25]; }
 
         private Material? Pack(int index)
         {

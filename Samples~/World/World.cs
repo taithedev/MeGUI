@@ -29,7 +29,7 @@ public class World : MonoBehaviour
         lamp = new GameObject("Lamp").AddComponent<Light>();
         lamp.transform.position = new Vector3(0, 4, 3); lamp.type = LightType.Point; lamp.range = 14; lamp.intensity = 3;
 
-        // A form made with MeGUI Creator, on a panel beside the door
+        // A form made with MeGUI Hub, on a panel beside the door
         door.Used += (form, control) => { if (control == "open") Try(form); };
         shop.Used += (form, control) => { if (control == "buy") form.Set("text", $"You have bought {form.Number("count"):0} x {form.Text("what")}."); };
 

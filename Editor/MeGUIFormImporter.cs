@@ -136,7 +136,7 @@ namespace MeGUI
         {
             string path = ((AssetImporter)target).assetPath;
             if (File.Exists(path) && File.GetLastWriteTimeUtc(path) != _read && Event.current.type == EventType.Layout) Look();
-            if (GUILayout.Button("Open in MeGUI Creator", GUILayout.Height(30))) MeGUICreator.Open(path);
+            if (GUILayout.Button("Open in MeGUI Hub", GUILayout.Height(30))) MeGUICreator.Open(path);
             if (_problem.Length > 0) { EditorGUILayout.HelpBox(_problem, MessageType.Error); return; }
             if (!path.StartsWith("Assets/")) { EditorGUILayout.HelpBox("This form belongs to a package. Copy it into Assets to give it scripts.", MessageType.Info); return; }
             if (GUILayout.Button(_scripts.Count == 0 ? "Create its scripts and put it into the scene" : "Put it into the scene", GUILayout.Height(24))) { MeGUIScripts.Place(path); Look(); GUIUtility.ExitGUI(); }

@@ -46,7 +46,7 @@ namespace MeGUI
         {
             Begin();
             string[] built = Ui.Themes.ToArray();
-            Assert.AreEqual(54, built.Length);
+            Assert.AreEqual(316, built.Length);
             foreach (string name in built)
             {
                 var theme = AssetDatabase.LoadAssetAtPath<MeGUITheme>($"{MeGUIHome.Path}/Themes/{name}.asset");
@@ -221,7 +221,7 @@ namespace MeGUI
                     for (int i = 0; i < all.Count; i += kind == MeGUIAssets.Kind.Icons ? 40 : kind == MeGUIAssets.Kind.Backgrounds ? 15 : 9) { Texture2D t = MeGUIAssets.Draw(r!, kind, all[i].Name); Assert.Greater(Colors(t), 4, kind + " " + all[i].Name); UnityEngine.Object.DestroyImmediate(t); }
                 }
             }));
-            Assert.AreEqual(200, MeGUIAssets.Things(MeGUIAssets.Kind.Forms).Count); Assert.AreEqual(150, MeGUIAssets.Things(MeGUIAssets.Kind.Backgrounds).Count); Assert.AreEqual(913, MeGUIAssets.Things(MeGUIAssets.Kind.Icons).Count);
+            Assert.AreEqual(200, MeGUIAssets.Things(MeGUIAssets.Kind.Forms).Count); Assert.AreEqual(182, MeGUIAssets.Things(MeGUIAssets.Kind.Backgrounds).Count); Assert.AreEqual(913, MeGUIAssets.Things(MeGUIAssets.Kind.Icons).Count);
         }
         [Test] public void FormsNameThemesThatExist()
         {

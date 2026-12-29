@@ -80,11 +80,11 @@ else {
     fs.writeFileSync(p.file + ".meta", meta(p));
     for (let dir = path.posix.dirname(p.file); dir !== "."; dir = path.posix.dirname(dir)) if (!fs.existsSync(dir + ".meta")) folder(dir, 7);
   }
-  if (creator) for (const [rid, file] of [["win-x64", "megui_creator.exe"], ["linux-x64", "megui_creator"], ["osx", "megui_creator"]]) {
+  if (creator) for (const [rid, file] of [["win-x64", "megui_hub.exe"], ["linux-x64", "megui_hub"], ["osx", "megui_hub"]]) {
     fs.mkdirSync("Creator~/" + rid, { recursive: true });
     fs.copyFileSync(path.join(path.resolve(home, creator), "creator-" + rid, file), `Creator~/${rid}/${file}`);
     fs.chmodSync(`Creator~/${rid}/${file}`, 0o755);
-    const ai = file.replace("creator", "mcp"), made = path.join(path.resolve(home, creator), "creator-" + rid, ai); // the server for AIs
+    const ai = file.replace("hub", "mcp"), made = path.join(path.resolve(home, creator), "creator-" + rid, ai); // the server for AIs
     if (fs.existsSync(made)) { fs.copyFileSync(made, `Creator~/${rid}/${ai}`); fs.chmodSync(`Creator~/${rid}/${ai}`, 0o755); }
   }
   console.log("packed " + Object.keys(plugins).length + " platforms");

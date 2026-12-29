@@ -150,7 +150,7 @@ namespace MeGUI
         }
         internal static string Code(Kind kind, string name) => kind switch
         {
-            Kind.Forms => "Becomes a .megui file. Double-click it to change it in MeGUI Creator.", Kind.Themes => $"Ui.Theme(\"{name}\");", Kind.Backgrounds => $"Ui.Background(\"{name}\");", Kind.Icons => $"Ui.Button(\"Text\", ButtonStyle.Default, \"{name}\")",
+            Kind.Forms => "Becomes a .megui file. Double-click it to change it in MeGUI Hub.", Kind.Themes => $"Ui.Theme(\"{name}\");", Kind.Backgrounds => $"Ui.Background(\"{name}\");", Kind.Icons => $"Ui.Button(\"Text\", ButtonStyle.Default, \"{name}\")",
             Kind.Sounds => $"Ui.Sound(\"{name}\");", Kind.Music => $"Ui.Soundtrack(\"{name}\", .4f);", _ => "The same as GameObject > MeGUI in the menu.",
         };
         private void Do(Thing t) { if (_kind == Kind.Prefabs) MeGUIMenus.Put(t.Name); else Add(_kind, new List<string> { t.Name }); }

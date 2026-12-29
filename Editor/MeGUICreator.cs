@@ -10,7 +10,7 @@ using Debug = UnityEngine.Debug;
 namespace MeGUI
 {
     /// <summary>
-    /// Starts MeGUI Creator, a program of its own in the folder Creator~ of this package. It stays open while the game runs and while scripts compile.
+    /// Starts MeGUI Hub, a program of its own in the folder Creator~ of this package. It stays open while the game runs and while scripts compile.
     /// The two talk through files, because everything else ends when Unity reloads the scripts: the form itself, and one with a line for each wish.
     /// </summary>
     [InitializeOnLoad]
@@ -29,18 +29,18 @@ namespace MeGUI
             {
                 string? home = MeGUIHome.Folder("Creator");
 #if UNITY_EDITOR_WIN
-                const string file = "win-x64/megui_creator.exe";
+                const string file = "win-x64/megui_hub.exe";
 #elif UNITY_EDITOR_OSX
-                const string file = "osx/megui_creator";
+                const string file = "osx/megui_hub";
 #else
-                const string file = "linux-x64/megui_creator";
+                const string file = "linux-x64/megui_hub";
 #endif
                 string? path = home == null ? null : Path.GetFullPath(Path.Combine(home, file));
                 return path != null && File.Exists(path) ? path : null;
             }
         }
 
-        [MenuItem("Window/MeGUI Creator")]
+        [MenuItem("Window/MeGUI Hub")]
         private static void Menu() => Open(Selection.activeObject is MeGUIForm form ? AssetDatabase.GetAssetPath(form) : "");
 
         /// <summary>Opens a form. An empty path is a new one.</summary>
@@ -63,7 +63,7 @@ namespace MeGUI
                 all.Add(new Running { Process = started.Id, Saved = Stamp(path), Path = path });
                 Save(all);
             }
-            catch (Exception e) { Debug.LogError($"MeGUI: MeGUI Creator did not start ({e.Message}). The designer opens inside Unity instead."); MeGUIDesignerWindow.Open(path); }
+            catch (Exception e) { Debug.LogError($"MeGUI: MeGUI Hub did not start ({e.Message}). The designer opens inside Unity instead."); MeGUIDesignerWindow.Open(path); }
         }
 
         private sealed class Running { public int Process; public long Saved; public string Path = ""; }
@@ -72,7 +72,7 @@ namespace MeGUI
         private static long Stamp(string path) => path.Length > 0 && File.Exists(path) ? File.GetLastWriteTimeUtc(path).Ticks : 0;
         private static Process? Find(int id)
         {
-            try { Process p = Process.GetProcessById(id); return !p.HasExited && p.ProcessName.StartsWith("megui_creator", StringComparison.Ordinal) ? p : null; } // numbers are used again
+            try { Process p = Process.GetProcessById(id); return !p.HasExited && p.ProcessName.StartsWith("megui_hub", StringComparison.Ordinal) ? p : null; } // numbers are used again
             catch (Exception) { return null; }
         }
         /// <summary>The process that has a form open, or 0.</summary>
@@ -137,7 +137,7 @@ namespace MeGUI
         private static void Show(Process p) { IntPtr w = WindowOf(p.Id); if (IsIconic(w)) ShowWindow(w, 9); SetForegroundWindow(w); }
 #else
         internal static string TitleOf(int process) => "";
-        private static void Show(Process p) => Debug.Log("MeGUI: this form is already open in MeGUI Creator.");
+        private static void Show(Process p) => Debug.Log("MeGUI: this form is already open in MeGUI Hub.");
 #endif
     }
 }

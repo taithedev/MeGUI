@@ -1,6 +1,6 @@
 # MeGUI for Unity
 
-A modern immediate-mode GUI for Unity: menus, debug tools and settings screens that look finished without styling work. You write plain code each frame, or draw the window in MeGUI Creator: drag buttons onto a form, set their look, and animate them.
+A modern immediate-mode GUI for Unity: menus, debug tools and settings screens that look finished without styling work. You write plain code each frame, or draw the window in MeGUI Hub: drag buttons onto a form, set their look, and animate them.
 
 ![MeGUI over a Unity scene](docs~/glass.png)
 
@@ -35,7 +35,7 @@ Put the script on any object and press Play. There is no canvas, prefab or camer
 
 You need Unity 2022.3 or newer.
 
-**For Windows, Linux and macOS:** download `com.taithedev.megui-1.13.1.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
+**For Windows, Linux and macOS:** download `com.taithedev.megui-1.14.0.tgz` from the [releases](https://github.com/taithedev/MeGUI/releases). In Unity open **Window > Package Manager**, press **+**, choose **Install package from tarball** and pick it.
 
 **For 64-bit Windows only:** press **+**, choose **Install package from git URL** and enter
 
@@ -43,7 +43,7 @@ You need Unity 2022.3 or newer.
 https://github.com/taithedev/MeGUI.git#unity
 ```
 
-**As files in your Assets folder:** `node tools~/unitypackage.mjs <folder>` in a copy of this branch makes `MeGUI-1.13.1.unitypackage`. Drag it into the Project window. Use either this or the package, not both.
+**As files in your Assets folder:** `node tools~/unitypackage.mjs <folder>` in a copy of this branch makes `MeGUI-1.14.0.unitypackage`. Drag it into the Project window. Use either this or the package, not both.
 
 Then import a sample from the package's page. **Showcase** has every part of MeGUI: put `MeGUIShowcase` on an object. **Game menu** is a main menu, a pause menu with Escape and settings that are saved: put `GameMenu` on an object and drag its form onto **File**. **Small game** is a scene you can play, made of the prefabs below. **World** is a room with interfaces in 3D: a bent desk, a door with a code, a shop in the air and names over heads.
 
@@ -56,7 +56,7 @@ Then import a sample from the package's page. **Showcase** has every part of MeG
 | | |
 |---|---|
 | **Look** | Theme, background, sounds and music for the whole scene |
-| **Main menu** | Main menu, pause menu with Escape, and settings that are saved. The form is a file you can change in MeGUI Creator |
+| **Main menu** | Main menu, pause menu with Escape, and settings that are saved. The form is a file you can change in MeGUI Hub |
 | **HUD** | Health and energy, a goal, points, quick slots on 1 to 9 and a crosshair |
 | **Inventory** | A bag on I. The items are assets: **Create > MeGUI > Item** |
 | **Dialogue** | Conversations with answers. They are assets too: **Create > MeGUI > Conversation** |
@@ -71,26 +71,26 @@ Then import a sample from the package's page. **Showcase** has every part of MeG
 
 ![The window MeGUI Assets](docs~/assets.png)
 
-**Window > MeGUI Assets** shows everything that is built in, with pictures and a search: 200 forms and blocks, 54 themes, 150 backgrounds, 913 icons, 61 sounds and 25 pieces of music. **Add to project** makes a normal asset of Unity out of it: a form, a theme, a sprite or an audio clip. You can use the sprites and clips with Unity's own UI as well.
+**Window > MeGUI Assets** shows everything that is built in, with pictures and a search: 200 forms and blocks, 316 themes, 182 backgrounds, 913 icons, 61 sounds and 25 pieces of music. **Add to project** makes a normal asset of Unity out of it: a form, a theme, a sprite or an audio clip. You can use the sprites and clips with Unity's own UI as well.
 
 A theme is an asset: **Create > MeGUI > Theme**, or take one from `Themes` in the package. Change its colors in the Inspector, also while the game runs, and drag it onto **Look**.
 
 **MeGUI > Form Events** connects the controls of a form to your objects in the Inspector, like `On Click` of a Unity button.
 
-## MeGUI Creator
+## MeGUI Hub
 
-MeGUI Creator is a program of its own that comes with the package. It opens beside Unity and stays open while scripts compile and while the game runs.
+MeGUI Hub is a program of its own that comes with the package. It opens beside Unity and stays open while scripts compile and while the game runs.
 
-1. In the Project window choose **Create > MeGUI > Form with scripts** and give it a name. You get the form, its scripts and an object in the open scene, and MeGUI Creator opens.
+1. In the Project window choose **Create > MeGUI > Form with scripts** and give it a name. You get the form, its scripts and an object in the open scene, and MeGUI Hub opens.
 2. Drag controls onto the form, move and resize them, and set text, icons, values, colors and effects on the right.
 3. Save. Unity takes it over at once, also in a running game.
 4. Select a button and press **Its function**. Your code editor opens at the function for it. If there is none yet, it is written first.
 
-A double click on a `.megui` file opens it there again. **Create > MeGUI > Form** makes one without scripts, and **Window > MeGUI Creator** opens the program.
+A double click on a `.megui` file opens it there again. **Create > MeGUI > Form** makes one without scripts, and **Window > MeGUI Hub** opens the program.
 
-![MeGUI Creator](docs~/creator.png)
+![MeGUI Hub](docs~/creator.png)
 
-Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size, 20 effects such as neon, rainbow, sparkle or electric, and 13 entrances. The background comes from a gallery of 150, and `Ui.Background("galaxy")` draws one in your own code.
+Each control, and the form itself, has an opacity, its own colors, corners, border, shadow and text size, 20 effects such as neon, rainbow, sparkle or electric, and 13 entrances. The background comes from a gallery of 182, and `Ui.Background("galaxy")` draws one in your own code.
 
 Press **New** for a gallery of 119 finished forms, from a main menu and an inventory to a shop, and **Blocks** for 81 parts of them. The tab **Animate** has a timeline. With an account, the round button at the top right, your forms are online and you open them on any computer. **Market** has forms other people shared.
 
@@ -138,7 +138,7 @@ Without all this, `file.Open()` gives you the form, `form.Window()` shows it and
 
 ## Forms with several pages
 
-**Create > MeGUI > Form with pages** makes a menu with settings. You add pages in MeGUI Creator, and a button opens one without any code. The window takes the size of the page it shows.
+**Create > MeGUI > Form with pages** makes a menu with settings. You add pages in MeGUI Hub, and a button opens one without any code. The window takes the size of the page it shows.
 
 ```csharp
 [UIEvent("menu/play")]                       // a control of one page
@@ -184,7 +184,7 @@ More about it is in the [guide](Documentation~/guide.md#show-the-interface-in-th
 
 ## With Claude, ChatGPT, Gemini or Copilot
 
-**Window > MeGUI with AI** shows what to paste. The AI can then read, change and look at the forms in your Assets folder, and nothing else there. You see each change in MeGUI Creator and in the running game.
+**Window > MeGUI with AI** shows what to paste. The AI can then read, change and look at the forms in your Assets folder, and nothing else there. You see each change in MeGUI Hub and in the running game.
 
 ## Working with the game
 
@@ -195,7 +195,7 @@ More about it is in the [guide](Documentation~/guide.md#show-the-interface-in-th
 | `MeGUIScreen.WantsMouse`, `WantsKeyboard` | True while the pointer is on an interface or someone types, on the screen or in the world. Skip your game's input then |
 | `MeGUIScreen.Scale`, `Visible` | Size of everything, and hiding it |
 | `Ui.Image(texture, width, height)` | Shows any Unity texture, also a `RenderTexture` |
-| `Ui.RegisterEffect(name, material)` | A background effect with your own shader. One that was written in MeGUI Creator becomes a Unity shader by itself |
+| `Ui.RegisterEffect(name, material)` | A background effect with your own shader. One that was written in MeGUI Hub becomes a Unity shader by itself |
 | `Ui.Soundtrack("adventure", .4f)`, `Ui.Sound("coin")` | Music and sounds without any files |
 | `Ui.Theme("liquid")` | Glass that bends and blurs the game behind it |
 
@@ -214,14 +214,14 @@ Mouse, keyboard and text work with the old Input Manager and with the Input Syst
 - The game menu, a background of its own and a Surface were looked at in a built game on Windows with Direct3D 11 and the built-in render pipeline.
 - Version 1.11 was checked in built games on Windows with Direct3D 11, Direct3D 12, Vulkan and OpenGL, in Linear and Gamma color, with the built-in render pipeline.
 - Mouse, typing and keys were checked in a built game with the Input System package 1.7.
-- Not tried yet: the High Definition pipeline (use **Keep Material** there for what is in the world), the interface on the screen with the Universal pipeline, and Linux and macOS, also MeGUI Creator there. MeGUI draws after the camera is done, so it does not depend on the pipeline. Please open an issue if something looks wrong.
+- Not tried yet: the High Definition pipeline (use **Keep Material** there for what is in the world), the interface on the screen with the Universal pipeline, and Linux and macOS, also MeGUI Hub there. MeGUI draws after the camera is done, so it does not depend on the pipeline. Please open an issue if something looks wrong.
 - Not supported: phones, consoles, the web and Windows on ARM. The library is native code for desktops.
 
 ## Good to know
 
 - The prefabs come from `tools~/Maker.cs`. An audio clip from the window is a WAV file; Unity compresses it when you build.
 - MeGUI copies the finished frame to draw glass, which costs a little GPU time at high resolutions.
-- The package has MeGUI Creator for Windows, Linux and macOS, from the git URL only for Windows. Where it is missing, a designer without the timeline opens in a window of Unity and closes while the game plays.
+- The package has MeGUI Hub for Windows, Linux and macOS, from the git URL only for Windows. Where it is missing, a designer without the timeline opens in a window of Unity and closes while the game plays.
 - `Runtime/*.g.cs` and the shaders of the shapes and backgrounds are written by `node tools~/port.mjs <cpp checkout> <csharp checkout>`.
 
 ## License
