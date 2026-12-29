@@ -20,6 +20,13 @@ const METRICS = { windowRadius: 0, cardRadius: 1, fieldRadius: 2, fontSize: 3, r
 const COLORS = { background: 0, background2: 1, window: 2, sidebar: 3, card: 4, field: 5, border: 6, text: 7, textDim: 8, textFaint: 9, accent: 10, accent2: 11, onAccent: 12, danger: 13, success: 14, warning: 15, shadow: 16 };
 const EVENTS = { hover: 0, type: 1, slide: 2, click: 3, tab: 4, on: 5, off: 6, open: 7, close: 8, info: 9, success: 10, warning: 11, error: 12 };
 const HEALTH = { auto: 0, accent: 1, accent2: 2, parts: 3 };
+const PLAYER = ["", "play", "back", "next", "seek"];
+const MODELS = { sphere: 0, cube: 1, gem: 2, pyramid: 3, torus: 4, cylinder: 5, knot: 6, wave: 7 };
+const MODEL_STYLES = { wire: 0, dots: 1, both: 2, bold: 3 };
+const MASKS = { none: 0, round: 1, ellipse: 2, diamond: 3, hexagon: 4, star: 5, heart: 6, slant: 7, arch: 8, ticket: 9 };
+const FADES = { left: 1, top: 2, right: 4, bottom: 8 };
+const MICROPHONE = ["off", "starts", "on", "refused", "missing"];
+const VOICES = { ring: 0, orb: 1, bars: 2, line: 3 };
 const BARS = { bars: 0, mirror: 1, line: 2, dots: 3 };
 const WAVES = { sine: 0, triangle: 1, square: 2, saw: 3, noise: 4 };
 const pick = (options, name) => {
@@ -403,6 +410,51 @@ export function slots(label, icons, selected = -1, { counts, columns = 0 } = {})
   did(native.mg_slots(label, icons, counts ? Int32Array.from(counts) : null, icons.length, columns, i32));
   return i32[0];
 }
+// ---- since 1.14 -----------------------------------------------------------------
+
+const flag = (on, call) => { i32[0] = on ? 1 : 0; did(call(i32)); return i32[0] !== 0; };
+const index = (at, call) => { i32[0] = at; did(call(i32)); return i32[0]; };
+export function stepper(label, value, { min = 0, max = 100, step = 1, format = "%.0f" } = {}) { return float(value, (v) => native.mg_stepper(label, v, min, max, step, format)); }
+export function like(label, on, { count = -1, icon = "heart" } = {}) { return flag(on, (v) => native.mg_like(label, icon, v, count)); }
+export function swatches(label, colors, at) { return index(at, (v) => native.mg_swatches(label, Uint32Array.from(colors), colors.length, v)); }
+export function compass(label, degrees, size = 0) { return float(degrees, (v) => native.mg_compass(label, v, size)); }
+export function battery(label, percent, charging = false) { native.mg_battery(label, percent, charging ? 1 : 0); }
+export function player(id, title, artist, { position, length, playing }) {
+  f32[0] = position;
+  i32[0] = playing ? 1 : 0;
+  const before = f32[0], action = native.mg_player(id, title, artist, f32, length, i32);
+  did(action);
+  return { position: f32[0] === before ? position : f32[0], length, playing: i32[0] !== 0, action: PLAYER[action] };
+}
+export function quote(text, who = "") { native.mg_quote(text, who); }
+export function codeBox(label, code) { return native.mg_code_box(label, code) !== 0; }
+export function carousel(label, at, cards, height = 0) { return index(at, (v) => native.mg_carousel(label, cards, cards.length, v, height)); }
+export function wheel(label, at, items, height = 0) { return index(at, (v) => native.mg_wheel(label, items, items.length, v, height)); }
+export function trend(label, value, change, history) { native.mg_trend(label, value, change, Float32Array.from(history), history.length); }
+export function model(label, shape, turn = 0, { style = "wire", height = 0 } = {}) { return float(turn, (v) => native.mg_model(label, pick(MODELS, shape), pick(MODEL_STYLES, style), v, height)); }
+export function mask(shape, ...args) {
+  const [options, build] = late(args.length < 2 ? [undefined, args[0]] : args);
+  const { round = 0, fade = [], fadePercent = 20 } = options ?? {};
+  body(build, "mask");
+  native.mg_mask_begin(pick(MASKS, shape), round, fade.reduce((sum, side) => sum | pick(FADES, side), 0), fadePercent);
+  run(build, native.mg_mask_end);
+}
+export function microphone(on) { return native.mg_microphone(on ? 1 : 0) !== 0; }
+export function microphoneState() { return MICROPHONE[native.mg_microphone_state()]; }
+export function microphoneLevel() { return native.mg_microphone_level(); }
+export function microphoneSpeaking() { return native.mg_microphone_speaking() !== 0; }
+export function microphoneTune(gate = 0.16, gain = 1) { native.mg_microphone_tune(gate, gain); }
+export function microphoneRead(most = 4800) { const v = new Float32Array(most); return v.subarray(0, native.mg_microphone_read(v, most)); }
+export function microphoneSpectrum(bands = 32) { const v = new Float32Array(bands); native.mg_microphone_spectrum(v, bands); return v; }
+export function microphoneButton(label, on, { round = false } = {}) { return flag(on, (v) => native.mg_microphone_button(label, v, round ? 1 : 0)); }
+export function voice(label, { detail = "", level = -1, style = "ring", height = 0 } = {}) { return native.mg_voice(label, detail, level, pick(VOICES, style), height) !== 0; }
+export function themeGroup(theme) { return native.mg_theme_group(theme); }
+export function backgroundMusic(level) { native.mg_background_music(level); }
+export function bloomPreset(name) { return native.mg_bloom_preset(name) !== 0; }
+export function bloomPresets() { return Array.from({ length: native.mg_bloom_preset_count() }, (_, i) => native.mg_bloom_preset_name(i)); }
+export function glassPreset(name) { return native.mg_glass_preset(name) !== 0; }
+export function glassPresets() { return Array.from({ length: native.mg_glass_preset_count() }, (_, i) => native.mg_glass_preset_name(i)); }
+
 export function radar(label, parts, { most = 0, height = 0 } = {}) { const names = Object.keys(parts); native.mg_radar(label, names, Float32Array.from(Object.values(parts)), names.length, most, height); }
 export function equalizer(label, bands, { min = -12, max = 12, height = 0 } = {}) {
   const names = Object.keys(bands), before = Float32Array.from(Object.values(bands)), v = before.slice();
@@ -759,6 +811,7 @@ export class Form {
     this.name = name;
   }
   static load(path) { return new Form(path, native.mg_form_load(path, path)); }
+  static fromCode(name, code) { return new Form(name, native.mg_form_from_code(name, code)); }
   static parse(name, source) { return new Form(name, native.mg_form_parse(name, source)); }
   run(options, frame) {
     [options, frame] = late([options, frame]);

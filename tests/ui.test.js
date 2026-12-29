@@ -259,7 +259,7 @@ test("parts of pages", () => {
   draw(build, 30);
   assert.ok(more && inside > 0);
   assert.deepEqual([shown, step, page, see, back], [true, 1, 3, 0.5, "galaxy"]);
-  assert.ok(ui.backgrounds().length === 150 && ui.backgrounds().includes("plasma") && ui.backgroundGroup("ocean") === "Nature" && ui.backgroundGroup("nope") === "");
+  assert.ok(ui.backgrounds().length === 182 && ui.backgrounds().includes("plasma") && ui.backgroundGroup("ocean") === "Nature" && ui.backgroundGroup("nope") === "");
 });
 
 test("working together", async () => {
@@ -292,6 +292,12 @@ test("the controls of 1.13", () => {
     s.bands = ui.equalizer("Sound", s.bands);
     assert.ok(!ui.hold("Delete", "trash") && !ui.price("Plus", "$4", ["All themes", "-Support"], { per: "a month", badge: "Popular" }));
     ui.bubble("Hello", true, { name: "Nova", time: "10:02" }); ui.countdown("Starts", 3700); ui.ticker("news", "Hello"); ui.activity("log", ["Built | all | now"], 0);
+    assert.deepEqual([ui.stepper("Count", 3), ui.like("Like", true, { count: 4 }), ui.swatches("Color", [0xff0000ff, 0x00ff00ff], 1), ui.compass("Way", 0.1)], [3, true, 1, 0.1]);
+    assert.deepEqual(ui.player("song", "Title", "Artist", { position: 5.1, length: 60, playing: true }), { position: 5.1, length: 60, playing: true, action: "" });
+    assert.deepEqual([ui.carousel("Cards", 1, ["star | A | B", "heart | C | D"]), ui.wheel("Wheel", 2, ["a", "b", "c"]), ui.model("Body", "gem", 20.1, { style: "both" })], [1, 2, 20.1]);
+    assert.ok(!ui.codeBox("Code", "let x;") && !ui.microphoneButton("Mic", false) && !ui.voice("Ada", { level: 0, style: "orb" }));
+    ui.battery("Power", 40, true); ui.quote("Well said", "Ada"); ui.quote("Alone"); ui.trend("Sales", "12", "-3%", [1, 3, 2]);
+    ui.mask("heart", () => ui.button("Cut")); ui.mask("star", { round: 20, fade: ["left", "bottom"] }, () => ui.button("Cut too"));
     ui.qr("Link", "https://example.com"); ui.health("Life", 20); ui.radar("Skills", { Speed: 3, Power: 5, Luck: 2 }); ui.levels("Level", [0.2, 0.9], { style: "dots" }); ui.levels("Now");
   }, 30);
   assert.deepEqual(s, start);
@@ -302,7 +308,10 @@ test("the controls of 1.13", () => {
 
 test("presets, soundtracks and pages", () => {
   assert.ok(ui.soundPacks().includes("arcade") && ui.soundPack("arcade") && ui.soundPack("usual") && !ui.soundPack("nope"));
-  assert.ok(ui.soundtracks().length === 25 && ui.sounds().some((s) => s.name === "success") && ui.soundtrack(ui.soundtracks()[0].name, 0.2) && ui.soundtrack(""));
+  assert.deepEqual([ui.microphoneState(), ui.microphoneLevel(), ui.microphoneSpeaking(), ui.microphoneRead(64).length, ui.microphoneSpectrum(8).length], ["off", 0, false, 0, 8]);
+  assert.ok(ui.bloomPresets().includes("neon") && ui.bloomPreset("none") && !ui.bloomPreset("nope") && ui.glassPresets().includes("ice") && ui.themeGroup("violet"));
+  assert.ok(ui.Form.fromCode("code", 'const form = ui.Form.parse("form", `megui form 1\nform title=A size=300,200\nbutton go at=0,0 size=90,34 text=Go\n`);\n').controls().includes("go"));
+  assert.ok(ui.soundtracks().length === 43 && ui.sounds().some((s) => s.name === "success") && ui.soundtrack(ui.soundtracks()[0].name, 0.2) && ui.soundtrack(""));
   assert.ok(!ui.openLink("file:///nope") && ui.parseTheme("mine", ui.themeText()) && ui.themes().includes("mine"));
   const all = ui.presets();
   assert.deepEqual([all.length, all.filter((p) => p.whole).length], [200, 119]);
@@ -315,7 +324,7 @@ test("presets, soundtracks and pages", () => {
 });
 
 test("names and types", () => {
-  assert.equal(ui.themes().length, 54);
+  assert.equal(ui.themes().length, 316);
   assert.ok(ui.icons().length >= 200 && ui.icons().includes("home"));
   assert.ok(ui.theme("violet") && !ui.theme("nope"));
   assert.equal(ui.keyName(70), "F");

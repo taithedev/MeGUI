@@ -500,6 +500,63 @@ export function health(label: string, value: number, most?: number, options?: { 
 export function slots(label: string, icons: readonly string[], selected?: number, options?: { counts?: readonly number[]; columns?: number }): number;
 /** Several qualities of one thing. most 0 is the largest one. */
 export function radar(label: string, parts: Record<string, number>, options?: { most?: number; height?: number }): void;
+
+// ---- since 1.14 ----
+
+/** A number between - and +. */
+export function stepper(label: string, value: number, options?: { min?: number; max?: number; step?: number; format?: string }): number;
+/** A heart that pops. Without a count it shows no number. */
+export function like(label: string, on: boolean, options?: { count?: number; icon?: string }): boolean;
+/** One of several colors, each 0xRRGGBBAA. Returns which one. */
+export function swatches(label: string, colors: readonly number[], index: number): number;
+/** A direction: 0 is north, 90 is east. With Shift in steps of 15. */
+export function compass(label: string, degrees: number, size?: number): number;
+export function battery(label: string, percent: number, charging?: boolean): void;
+export interface Song { position: number; length: number; playing: boolean }
+/** The buttons and the time of a song, in seconds. You play it. */
+export function player(id: string, title: string, artist: string, song: Song): Song & { action: "" | "play" | "back" | "next" | "seek" };
+export function quote(text: string, who?: string): void;
+/** Colored code with a button that copies it. True when it was copied. */
+export function codeBox(label: string, code: string): boolean;
+/** Cards to swipe through, each "icon | title | text". */
+export function carousel(label: string, index: number, cards: readonly string[], height?: number): number;
+/** A drum to turn, as on phones. */
+export function wheel(label: string, index: number, items: readonly string[], height?: number): number;
+/** A number with its history. A change that begins with - is red. */
+export function trend(label: string, value: string, change: string, history: ArrayLike<number>): void;
+/** A solid body to turn with the mouse. Returns its turn in degrees. */
+export function model(label: string, shape: "sphere" | "cube" | "gem" | "pyramid" | "torus" | "cylinder" | "knot" | "wave", turn?: number, options?: { style?: "wire" | "dots" | "both" | "bold"; height?: number }): number;
+export type MaskShape = "none" | "round" | "ellipse" | "diamond" | "hexagon" | "star" | "heart" | "slant" | "arch" | "ticket";
+export interface MaskOptions { /** 0 to 100 */ round?: number; /** The sides where it fades out. */ fade?: readonly ("left" | "top" | "right" | "bottom")[]; fadePercent?: number }
+/** What is drawn inside is cut to a shape, fades out at some sides, or both. */
+export function mask(shape: MaskShape, build: () => void): void;
+export function mask(shape: MaskShape, options: MaskOptions, build: () => void): void;
+/** Nothing listens before this or `microphoneButton`. Nothing is stored or sent. On a web page it stays "missing". */
+export function microphone(on: boolean): boolean;
+export function microphoneState(): "off" | "starts" | "on" | "refused" | "missing";
+/** 0 to 1, as loud as people hear it. */
+export function microphoneLevel(): number;
+/** True while somebody speaks, also in the short pauses between words. */
+export function microphoneSpeaking(): boolean;
+/** From which level on it counts as speaking (0.16), and how much louder it is made (1). */
+export function microphoneTune(gate?: number, gain?: number): void;
+/** What was heard since the last call: one channel, 48000 samples in a second, -1 to 1. */
+export function microphoneRead(most?: number): Float32Array;
+export function microphoneSpectrum(bands?: number): Float32Array;
+/** Switches the microphone, fills with the voice, and says why when it cannot listen. */
+export function microphoneButton(label: string, on: boolean, options?: { round?: boolean }): boolean;
+/** Shows who speaks. The level goes from 0 to 1; without one it is the microphone of this computer. True while they speak. */
+export function voice(label: string, options?: { detail?: string; level?: number; style?: "ring" | "orb" | "bars" | "line"; height?: number }): boolean;
+/** "Nature", "Work" and so on. "Yours" for themes the program added. */
+export function themeGroup(theme: string): string;
+/** What backgrounds that react to music hear, 0 to 1. Below 0 they listen by themselves. */
+export function backgroundMusic(level: number): void;
+/** How bright things bleed, see `bloomPresets`. */
+export function bloomPreset(name: string): boolean;
+export function bloomPresets(): string[];
+/** What glass looks like, see `glassPresets`. */
+export function glassPreset(name: string): boolean;
+export function glassPresets(): string[];
 /** Vertical sliders side by side. A double click goes to the middle. Returns the new values. */
 export function equalizer<T extends Record<string, number>>(label: string, bands: T, options?: { min?: number; max?: number; height?: number }): T;
 /** Moving bars for levels from 0 to 1. Without values they show what MeGUI plays right now. */
@@ -532,6 +589,8 @@ export class Form {
   /** Reads a file made with the designer. Throws when the file is wrong. */
   static load(path: string): Form;
   /** Reads the text of such a file. */
+  /** Takes the form out of a program in any language, or draws what that program asks for. */
+  static fromCode(name: string, code: string): Form;
   static parse(name: string, source: string): Form;
   readonly name: string;
   /** Opens the app window for the form. Saving the file in the designer changes the running program at once. */
@@ -574,7 +633,7 @@ export class Form {
   static line(text: string): string;
   /** Puts the controls of another form or of a preset into this one, inside of the card or tabs `into`. Returns how many. */
   insert(source: string, options?: { into?: string; x?: number; y?: number }): number;
-  /** The names of the animations made in the Creator. */
+  /** The names of the animations made in MeGUI Hub. */
   readonly animations: string[];
   /** Plays an animation from its start, or backwards from where it is. False when there is none with this name. */
   play(animation: string, options?: { back?: boolean }): boolean;

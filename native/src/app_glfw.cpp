@@ -321,6 +321,7 @@ int mg_app_begin(void) {
     double now = glfwGetTime();
     float dt = hidden ? 1.f / 60 : (float)(now - last); // off-screen frames advance at a fixed rate
     last = now;
+    if (!hidden) { int wx, wy; glfwGetWindowPos(win, &wx, &wy); mg_input_window((float)wx / s, (float)wy / s); }
     frame_begin(lw, lh, lw > 0 ? fw / lw : 1, dt);
     g->fbw = fw; g->fbh = fh;
     return 1;

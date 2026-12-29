@@ -977,6 +977,10 @@ void effect(const char* name, const Rect& r, float radius, float op) {
         if (Inst* i = push_tex((Kind)kind, r, fade(T(MG_COL_BACKGROUND), op), 0, 1, fx)) {
             i->c1 = pack(fade(T(MG_COL_BACKGROUND2), op)); i->c2 = pack(fade(acc, op));
             shape(i, r, radius); i->soft = 0; i->uv[0] = t; i->uv[1] = (g->mx - r.x) / r.h; i->uv[2] = (g->my - r.y) / r.h; i->uv[3] = (float)part;
+            if (kind == K_CUSTOM) { // what it can react to
+                auto part8 = [](u32& c, float v) { c = (c & 0xFFFFFF) | (u32)(clampf(v, 0, 1) * 255 + .5f) << 24; };
+                part8(i->c1, g->feel.music); part8(i->c2, g->feel.hit); i->border = g->feel.pushX; i->soft = g->feel.pushY;
+            }
         }
         return;
     }
