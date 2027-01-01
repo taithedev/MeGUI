@@ -415,6 +415,45 @@ namespace MeGUI
             finally { AssetDatabase.DeleteAsset("Assets/MeGUI guide test"); }
             Assert.AreEqual(2, Form.Parse("new pages", MeGUIFormImporter.Pages).Pages.Count);
         }
+        [Test] public void ElementsWithoutAForm()
+        {
+            Ui.Theme("violet");
+            var made = new List<GameObject>();
+            try
+            {
+                MeGUIElement Make(MeGUIElement.Kind kind, TextAnchor at) { var o = new GameObject(kind.ToString()); made.Add(o); var e = o.AddComponent<MeGUIElement>(); e.kind = kind; e.text = kind.ToString(); e.anchor = at; e.offset = new Vector2(20, 20); return e; }
+                MeGUIElement button = Make(MeGUIElement.Kind.Button, TextAnchor.UpperLeft), turn = Make(MeGUIElement.Kind.Switch, TextAnchor.UpperRight), slider = Make(MeGUIElement.Kind.Slider, TextAnchor.LowerLeft), box = Make(MeGUIElement.Kind.TextBox, TextAnchor.LowerRight), text = Make(MeGUIElement.Kind.Text, TextAnchor.MiddleCenter);
+                int clicks = 0, code = 0; bool on = false; float value = -1; string typed = "";
+                button.clicked.AddListener(() => clicks++); turn.switched.AddListener(v => on = v); slider.moved.AddListener(v => value = v); box.typed.AddListener(v => typed = v);
+                var draw = new List<Action>();
+                foreach (GameObject o in made) draw.Add((Action)Delegate.CreateDelegate(typeof(Action), o.GetComponent<MeGUIElement>(), typeof(MeGUIElement).GetMethod("OnUI", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!));
+                Vector2 before = MeGUIScreen.Size;
+                void Build()
+                {
+                    Native.mg_draw_rect(0, 0, 800, 600, 0, 0x206040FF);
+                    MeGUIScreen.Size = new Vector2(800, 600);
+                    try { foreach (Action d in draw) d(); } finally { MeGUIScreen.Size = before; }
+                    using (Ui.Free("code", 300, 100, 200)) if (Ui.Button("Code")) code++;
+                }
+                void Click(float x, float y) { Native.mg_input_mouse(x, y); Frame(Build); Frame(Build); Native.mg_input_button(0, 1); Frame(Build); Native.mg_input_button(0, 0); Frame(Build); Frame(Build); }
+                for (int i = 0; i < 5; i++) Frame(Build);
+                Color32[] p = Picture();
+                Near(At(p, 400, 200), new Color32(0x20, 0x60, 0x40, 255)); // the game
+                Near(At(p, 15, 15), new Color32(0x20, 0x60, 0x40, 255), 24); // beside the button there is no window, only its shadow
+                Assert.AreNotEqual(new Color32(0x20, 0x60, 0x40, 255), At(p, 60, 35));
+                Click(120, 38); Assert.AreEqual(1, clicks); Assert.IsTrue(Native.mg_wants_mouse() != 0);
+                Click(400, 118); Assert.AreEqual(1, code);
+                Click(768, 38); Assert.IsTrue(on && turn.on);
+                Click(60, 571); Assert.AreNotEqual(-1f, value); Assert.AreEqual(value, slider.value);
+                Click(700, 560); new MeGUIInput().KeyEvent(new Event { type = EventType.KeyDown, character = 'a' }); Frame(Build); Assert.AreEqual("a", typed);
+                Native.mg_input_mouse(400, 200); Frame(Build); Frame(Build); Assert.IsTrue(Native.mg_wants_mouse() == 0, "the game gets the mouse beside them");
+                button.offset = new Vector2(20, 120); Click(120, 38); Assert.AreEqual(1, clicks); Click(120, 138); Assert.AreEqual(2, clicks); // it moves
+                string glass = ""; foreach (string t in Ui.Themes) if (glass.Length == 0 && t.Contains("liquid")) glass = t;
+                Assert.IsNotEmpty(glass); Ui.Theme(glass); for (int i = 0; i < 5; i++) Frame(Build);
+                p = Picture(); Near(At(p, 302, 325), new Color32(0x20, 0x60, 0x40, 255)); // no sheet of glass either
+            }
+            finally { foreach (GameObject o in made) UnityEngine.Object.DestroyImmediate(o); }
+        }
         [Test] public void Clipboard()
         {
             string before = GUIUtility.systemCopyBuffer;

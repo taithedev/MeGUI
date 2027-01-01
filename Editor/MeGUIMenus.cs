@@ -34,6 +34,19 @@ namespace MeGUI
         [MenuItem("GameObject/MeGUI/3D curved panel", false, 31)] private static void Curved(MenuCommand c) => Put("3D curved panel", c.context as GameObject);
         [MenuItem("GameObject/MeGUI/3D window in the air", false, 32)] private static void Air(MenuCommand c) => Put("3D window in the air", c.context as GameObject);
         [MenuItem("GameObject/MeGUI/3D name tag", false, 33)] private static void Tag(MenuCommand c) => Put("3D name tag", c.context as GameObject);
+        private static void Element(MeGUIElement.Kind kind, string name, MenuCommand c)
+        {
+            var o = new GameObject(name);
+            GameObjectUtility.SetParentAndAlign(o, c.context as GameObject);
+            MeGUIElement e = o.AddComponent<MeGUIElement>(); e.kind = kind; e.text = name;
+            Undo.RegisterCreatedObjectUndo(o, "MeGUI " + name);
+            Selection.activeObject = o;
+        }
+        [MenuItem("GameObject/MeGUI/Element without a form/Button", false, 50)] private static void ElementButton(MenuCommand c) => Element(MeGUIElement.Kind.Button, "Button", c);
+        [MenuItem("GameObject/MeGUI/Element without a form/Switch", false, 51)] private static void ElementSwitch(MenuCommand c) => Element(MeGUIElement.Kind.Switch, "Switch", c);
+        [MenuItem("GameObject/MeGUI/Element without a form/Slider", false, 52)] private static void ElementSlider(MenuCommand c) => Element(MeGUIElement.Kind.Slider, "Slider", c);
+        [MenuItem("GameObject/MeGUI/Element without a form/Text box", false, 53)] private static void ElementTextBox(MenuCommand c) => Element(MeGUIElement.Kind.TextBox, "Text box", c);
+        [MenuItem("GameObject/MeGUI/Element without a form/Text", false, 54)] private static void ElementText(MenuCommand c) => Element(MeGUIElement.Kind.Text, "Text", c);
     }
 
     /// <summary>A text field with a list of the names that MeGUI knows.</summary>

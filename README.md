@@ -77,6 +77,22 @@ A theme is an asset: **Create > MeGUI > Theme**, or take one from `Themes` in th
 
 **MeGUI > Form Events** connects the controls of a form to your objects in the Inspector, like `On Click` of a Unity button.
 
+## Elements without a form
+
+A button on the screen needs no form and no window. **GameObject > MeGUI > Element without a form** has a button, switch, slider, text box and text. Choose the place and what happens in the Inspector.
+
+In code, `Ui.Free` is a place for any elements. Nothing is drawn behind them, and the game gets the clicks beside them:
+
+```csharp
+protected override void OnUI()
+{
+    using (Ui.Free("shop", TextAnchor.UpperRight, new Vector2(20, 20), 160))
+        if (Ui.Button("Shop", ButtonStyle.Accent)) OpenShop();
+}
+```
+
+Give each place a name of its own, and a height when more than one element is in it: `Ui.Free("tools", 20, 20, 200, 140)`.
+
 ## MeGUI Hub
 
 MeGUI Hub is a program of its own that comes with the package. It opens beside Unity and stays open while scripts compile and while the game runs.
